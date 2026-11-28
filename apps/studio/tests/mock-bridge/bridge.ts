@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 
 /** Electron's five-member bridge, injected before any Studio module runs. */
-export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; statusAfterHello?: boolean; dataSlots?: Record<string, string[]> } = {}): Promise<void> {
+export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; statusAfterHello?: boolean; dataSlots?: Record<string, string[]>; controllerStream?: boolean } = {}): Promise<void> {
   await page.addInitScript((options) => {
     type Message = Record<string, any>;
     const listeners = new Set<(m: Message) => void>();
@@ -37,6 +37,7 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
       emit({ v: 0, type: 'configDeferred', session: session(), deferId: entry.deferId,
         moduleId, outcome, generation: String(gen) });
     };
+    let ctlKinds: string[] = [], ctlUnmatched = false;
     let learnArmed = false, learnSeq = 0, learnPacket: Message | null = null;
     const session = () => 's' + sessionNo;
     const emit = (m: Message) => { for (const cb of listeners) cb(m); };
@@ -60,7 +61,7 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
         }
       }
       emit({ v: 0, type: 'hello', session: session(), protocol: 0,
-        engine: { version: 'test', sha: 'abc1234' }, capabilities: ['midiLearn', 'telemetry.playhead', ...(options.applyGraph ? ['applyGraph'] : []), ...(options.configDeferred ? ['configDeferred'] : []), ...(options.noTransport ? [] : ['transport'])],
+        engine: { version: 'test', sha: 'abc1234' }, capabilities: ['midiLearn', 'telemetry.playhead', ...(options.applyGraph ? ['applyGraph'] : []), ...(options.configDeferred ? ['configDeferred'] : []), ...(options.noTransport ? [] : ['transport']), ...(options.controllerStream ? ['controllerStream'] : [])],
         catalogue, audio: audioStatus,
         midi: midiStatus() });
       // The real sidecar pushes status continuously after hello; opt in so older tests keep their exact sequences.
@@ -207,6 +208,17 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
           reply(cmd, true, { result: { armed: learnArmed } }, s);
           emitStatus();
           break;
+        case 'controllerStream': {
+          const ok = ['cc', 'pc', 'note', 'osc'];
+          if (!options.controllerStream || !Array.isArray(cmd.kinds) ||
+              cmd.kinds.some((k: string, i: number) => !ok.includes(k) || cmd.kinds.indexOf(k) !== i) ||
+              (cmd.oscUnmatched !== undefined && typeof cmd.oscUnmatched !== 'boolean')) {
+            reply(cmd, false, { code: 'invalid', message: 'Invalid controllerStream' }, s); break;
+          }
+          ctlKinds = [...cmd.kinds].sort(); ctlUnmatched = cmd.oscUnmatched === true;
+          reply(cmd, true, { result: { kinds: ctlKinds, oscUnmatched: ctlUnmatched } }, s);
+          break;
+        }
         case 'setTransport':
           if (options.transportBusy) { reply(cmd, false, { code: 'busy', message: 'Event queue full' }, s); break; }
           if (cmd.bpm !== undefined) transport.bpm = cmd.bpm;
@@ -244,7 +256,7 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
         signal: null, expected });
       sessionNo++; gen = 0;
       deferredEnabled = false; deferred.clear(); deferNext = undefined;
-      learnArmed = false; learnPacket = null;
+      learnArmed = false; learnPacket = null; ctlKinds = []; ctlUnmatched = false;
       graph = { modules: [], connections: [] };
       setTimeout(() => void hello(), 250);
     };
@@ -308,6 +320,15 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
       devices: () => emit({ v: 0, type: 'devices', session: session(), gen: String(gen),
         audioDevices: copy(audio), midiDevices: copy(midi) }),
       status: emitStatus,
+      /** Simulated engine ingress: filtered by the session's stream setting like 0025 §3.1. */
+      controller: (events: Message[]) => {
+        const kindOf = (e: Message) => e.kind === 'noteOn' || e.kind === 'noteOff' ? 'note' : e.kind;
+        const out = events.filter(e => ctlKinds.includes(kindOf(e)) &&
+          (e.kind !== 'osc' || e.matched !== false || ctlUnmatched));
+        if (out.length) emit({ v: 0, type: 'controller', session: session(), gen: String(gen), events: out });
+      },
+      rawControllerPush: (s: string, events: Message[]) =>
+        emit({ v: 0, type: 'controller', session: s, gen: String(gen), events }),
       oscStatus: (osc: Message) => emit({ v: 0, type: 'status', session: session(), gen: String(gen),
         status: { audio: copy(audioStatus), midi: midiStatus(), osc, ...(options.noTransport ? {} : { transport: transportStatus() }) } }),
       captureCc: (deviceId: string, channel: number, controller: number, value: number) => {

@@ -5,7 +5,7 @@ import { connKey } from '../patch/types';
 import { ioObject, mergeSlotValue } from '../patch/ioProjection';
 import type { ModuleDescriptor } from '../modules/types';
 import type { ModuleRegistry } from '../modules/registry';
-import { EngineRefusal, type EngineClient, type DataAuthoring, type EngineError, type Device, type SystemStatus, type Telemetry, type TransportCommand, type UnappliedParameter } from './EngineClient';
+import { EngineRefusal, type ControllerEvent, type ControllerKind, type ControllerStreamSetting, type EngineClient, type DataAuthoring, type EngineError, type Device, type SystemStatus, type Telemetry, type TransportCommand, type UnappliedParameter } from './EngineClient';
 
 /** The complete five-member Electron preload surface; never expose Node to the renderer. */
 export interface WirescapeBridge {
@@ -109,6 +109,17 @@ export class RealEngine implements EngineClient {
   setSampleRate?: (hz: number) => void;
   setBufferFrames?: (frames: number) => void;
   midiLearn?: (armed: boolean) => void;
+  /** Present only when hello advertises `controllerStream` (0025 §3.1). */
+  controllerStream?: (setting: ControllerStreamSetting) => void;
+  private controllerSetting: { kinds: ControllerKind[]; oscUnmatched: boolean } = { kinds: [], oscUnmatched: false };
+  private controllerCbs = new Set<(events: ControllerEvent[]) => void>();
+  onController(cb: (events: ControllerEvent[]) => void): () => void {
+    this.controllerCbs.add(cb);
+    return () => this.controllerCbs.delete(cb);
+  }
+  private sendControllerStream(): void {
+    this.control('controllerStream', { kinds: this.controllerSetting.kinds, oscUnmatched: this.controllerSetting.oscUnmatched });
+  }
   /** Present only when hello advertises `transport`; old engines never see the command. */
   setTransport?: (t: TransportCommand) => Promise<void>;
 
@@ -428,6 +439,15 @@ export class RealEngine implements EngineClient {
         ? t => this.request('setTransport', { ...t }).then(() => undefined) : undefined;
       this.midiLearn = capabilities.includes('midiLearn')
         ? armed => this.control('midiLearn', { armed }) : undefined;
+      // The engine clears the stream with its session: remember the setting and re-send it after every hello.
+      this.controllerStream = capabilities.includes('controllerStream')
+        ? setting => {
+          const kinds = [...new Set(setting.kinds)].sort() as ControllerKind[];
+          this.controllerSetting = { kinds, oscUnmatched: kinds.length > 0 && setting.oscUnmatched === true };
+          this.sendControllerStream();
+        } : undefined;
+      if (!this.controllerStream) this.controllerSetting = { kinds: [], oscUnmatched: false };
+      else if (this.controllerSetting.kinds.length) this.sendControllerStream();
       if (isRecord(message.catalogue) && Array.isArray(message.catalogue.modules)) {
         this.registry.replace(message.catalogue.modules as ModuleDescriptor[]);
         for (const cb of this.catalogueCbs) cb();
@@ -451,6 +471,12 @@ export class RealEngine implements EngineClient {
       return;
     }
     if (message.type === 'configDeferred') { this.receiveDeferred(message); return; }
+    if (message.type === 'controller') {
+      if (message.session !== this.session || !this.controllerStream || !Array.isArray(message.events)) return;
+      const events = message.events.filter(isRecord) as unknown as ControllerEvent[];
+      if (events.length) for (const cb of this.controllerCbs) cb(events);
+      return;
+    }
     if (message.type?.toString().startsWith('app.menu')) return; // App consumes menu intents.
     if (message.type === 'status' || message.type === 'telemetry' || message.type === 'devices') {
       const pushedGen = generation(message.gen);

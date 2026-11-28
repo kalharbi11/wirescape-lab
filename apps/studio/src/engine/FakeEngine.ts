@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {
   EngineClient, DataAuthoring, OscStatus, Telemetry, SystemStatus, Device, EngineError, MonitorEntry, UnavailableAudioDriver,
-  UnappliedParameter,
+  UnappliedParameter, ControllerEvent, ControllerStreamSetting,
 } from './EngineClient';
 import { EngineRefusal, type TransportCommand } from './EngineClient';
 import type { PatchV2, Connection } from '../patch/types';
@@ -98,7 +98,7 @@ export class FakeEngine implements EngineClient {
     if (!window.wirescape && !registry.has('essentials.macro'))
       registry.replace([...registry.all, fakeMacroDescriptor()]);
     // Browser Web mode cannot host UDP or advertise the osc.out capability.
-    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport'];
+    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport', 'controllerStream'];
     this.status.midi.devices = this.midiDevices.map(d => ({ ...d }));
     this.recomputeLatency();
   }
@@ -506,6 +506,25 @@ export class FakeEngine implements EngineClient {
   setMidiEnabled(id: string, on: boolean): void {
     const d = this.midiDevices.find(d => d.id === id);
     if (d) { d.enabled = on; this.pushStatus(); }
+  }
+
+  private controllerSetting: { kinds: string[]; oscUnmatched: boolean } = { kinds: [], oscUnmatched: false };
+  private controllerCbs = new Set<(events: ControllerEvent[]) => void>();
+  controllerStream(setting: ControllerStreamSetting): void {
+    if (!this.capabilities.includes('controllerStream')) return;
+    const kinds = [...new Set(setting.kinds)].sort();
+    this.controllerSetting = { kinds, oscUnmatched: kinds.length > 0 && setting.oscUnmatched === true };
+  }
+  onController(cb: (events: ControllerEvent[]) => void): () => void {
+    this.controllerCbs.add(cb);
+    return () => this.controllerCbs.delete(cb);
+  }
+  /** Fake-only ingress simulation; filtered like the real stream (0025 §3.1). Not a wire command. */
+  emitController(events: ControllerEvent[]): void {
+    const { kinds, oscUnmatched } = this.controllerSetting;
+    const out = events.filter(e => kinds.includes(e.kind === 'noteOn' || e.kind === 'noteOff' ? 'note' : e.kind) &&
+      (e.kind !== 'osc' || e.matched || oscUnmatched));
+    if (out.length) for (const cb of this.controllerCbs) cb(out);
   }
 
   midiLearn(armed: boolean): void {
