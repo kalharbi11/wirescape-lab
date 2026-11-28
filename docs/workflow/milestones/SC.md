@@ -30,8 +30,8 @@ lab vendors them (SC3). The Player is not in this contract (`wirescape-headless`
 | **SC2** | Per-row indicator | `host/osc/`, `host/sidecar/` (status), schema, spec, Studio row list, tests | §4.2 indicator: `status.osc.routes[i].rows` (≤8 `{received, ageMs}`), four colours; counters on the worker (S3) | B2, after P1-e [#672](https://github.com/kalharbi11/wirescape-lab/issues/672) | Claude contract review |
 | **SC3** | Runner in desktop | `apps/desktop/scripting/` (vendored), `apps/desktop/main.ts`, `preload.ts`, tests | `wsrun.py serve` supervised by main over NDJSON stdio; Python discovery with a clear missing-interpreter message (S6) | B1, after headless H-10 merges | lead |
 | **SC4** | Bundle export | Studio export, `apps/desktop/main.ts` (folder write), tests | writes `patches/`, `player.json` (one entry per patch, macro pages, scripts from links) and `scripts/`; passes headless `python -m player check` | B1, Stage 2 | lead |
-| **SC5** | Tool host and Python editor | per the §8 decision | §8 boundaries: 0015's panel sandbox, another permission profile; Studio only; owner-approved local pages | Stage 3; **design first**, waits on the §9 trigger (H-10 exists) | Claude contract review |
-| **SC6** | Auto-sync | Studio OSC In editor, `ui.scriptLinks`, tests | §4.4 rules, each with a test: rename, add, remove, 9th row, unlink | after SC3, SC5 | lead |
+| **SC5** | Tool host and Python editor | per the §8 decision | §8 boundaries: 0015's panel sandbox, another permission profile; Studio only; owner-approved local pages; **r2:** one test that a script save in the editor triggers SC6's sync | Stage 3; **design first**, waits on the §9 trigger (H-10 exists) | Claude contract review |
+| **SC6** | Auto-sync | Studio OSC In editor, `ui.scriptLinks`, tests | §4.4 rules, each with a test: rename, add, remove, 9th row, unlink. Triggers: link and "Sync now" (the "on each script save in the editor" trigger moves to SC5's row as one test) | after SC3 (**r2**, 0026 D2: no longer after SC5) | lead |
 | **SC7** | Script controls in the generic panel | Studio panel, tests | §4.3 control types drawn by the 0015 generic panel | after SC6 | lead |
 
 **A117 (2026-11-27):** SC2 also writes `host/net/osc_service.{h,cpp}` and `engine/control/osc_host.{h,cpp}` with their tests, for worker telemetry only. It starts after SC1 #685 and MB2 #725 merge. Counts are taken at match time, before refusal, address-only.
@@ -44,6 +44,8 @@ Exact-head Lab CI green; Studio unit and Playwright suites green when Studio cha
 spec, generated files and fixtures are updated, and the default status bytes are unchanged when no OSC In
 is present. No golden change.
 
+**r2 (Architect, 2026-11-28; transcribes [0026](../../../proposals/0026-post-ob1-replan.md) D2, final as a planner ruling):** SC6 depends on SC3 only. Link and "Sync now" need only the runner's `--print-config` and `ui.scriptLinks` (0025 §4.3, §4.4); sync-on-save arrives with SC5. Owner acknowledgement of the reordered 0025 §4.5 phase list is asked in 0026 §8 item 0; the default is to proceed. Overturned if an auto-sync rule needs a tool-host grant: then SC6 returns behind SC5's design. SC3, SC6 and SC7 are track C bundle C1 (opens when headless H-10 merges).
+
 ## Acceptance
 SC is accepted when SC1–SC4 and SC6–SC7 are merged with their evidence. SC5 is accepted against its own
 design note.
@@ -52,4 +54,4 @@ design note.
 0025 §4.6, unchanged: fragile label matching → a stable `key` per output; read-only rows block real work →
 per-row detach; audible loopback jitter (a facts row) → timestamped bundles before graphics.
 
-Signed: claude-architect, 2026-11-26
+Signed: claude-architect, 2026-11-28

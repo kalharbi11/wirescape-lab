@@ -8,6 +8,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 62 — 2026-11-28 (owner: `architect:run`; file the trial's first issues, amend contracts, rule on the promotion tooling)
+- **Filed and released:** UI-1 [#784](https://github.com/kalharbi11/wirescape-lab/issues/784) (S0), MM2 [#785](https://github.com/kalharbi11/wirescape-lab/issues/785) (S1), PRES [#786](https://github.com/kalharbi11/wirescape-lab/issues/786) (M1; Claude contract review), Q2 fact row [#787](https://github.com/kalharbi11/wirescape-lab/issues/787). Each issue quotes the lines a builder needs (0026 §11 item 2).
+- **Rulings:** **A123** PRES is allowed: A122's own overturn condition is met. Stock sidecar frozen, folder files appended sorted by ID, generated output byte-identical with no folder files. **A124** promotion evidence: `tools/module/matrix.py` is a stub today, so PRES builds the sweep; `promote.py --verify` checks the byte copy; `module.json` is the one exclusion until `wirescape-test` U2.
+- **Contracts amended:** MM r2 (MM3a/MM3b, MM4 folded, hosted MM-f acceptance), SC r2 (SC6 after SC3 only), M3 r2.4 (PRES row, R7 gate with exact commands, R8 batches, bundle review).
+- **Lead (`gpt-lead`, or the trial coordinator):** the trial can start with S0 #784, T1 #740 and Q2 #787. M1 #786 takes the first free slot. MM2 #785 follows UI-1 in track S. Enable auto-merge on the lead tasks at release.
+- **Held:** MM3a, MM3b, PROMO Macro and GUTTR until filed (next run). Promotions also need PRES merged, or one at a time, and the `wirescape-test` pin at or after `027db95`. S3 and #771 parts 2–3 wait for their design rows. #734 waits for its pin scope. BUILDERS lane refresh skipped: lanes are history (0026 §5, §11 item 6).
+- **Next Architect run should:** (1) file MM3a, MM3b, OB-h2, RL, PROMO Macro, P1-h-osc and the three §6 limitation issues; re-scope #772 as PROMO GUTTR; (2) review PRES #786 when its inbox row appears; (3) close #200–#202 and inbox A3, decide #223 and #451; (4) design rows for #771 parts 2–3 and S3, plus the #734 pin scope; (5) add the R1.4 owner table to `OWNER_LOCAL_TESTS.md`; (6) the run-61 list (Codex Windows telemetry PR); (7) file the `wirescape-test` bundles U1–U7 and XU1/XD1/XP1 if the owner agrees.
+
+Signed: claude-architect, 2026-11-28
+
 ## Planner run 3, addendum — 2026-11-28 (owner: use `wirescape-test` for experiments)
 - **0026 §14 added** (checked at `wirescape-test` `dd605cc`). Experiments answer a question and never ship as they are (R9): one module source, no design authority, never in T0 or T1.
 - **UI-1** (new bundle S0, first in track S): promote the workshop panel overlay (LR-1). GUTTR's `panel.json` uses its keys, so **PROMO GUTTR follows UI-1**. M1's order is now PRES → PROMO Macro → PROMO GUTTR.
