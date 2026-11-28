@@ -3,7 +3,7 @@
 import tempfile
 from pathlib import Path
 import unittest
-from sdk_drop_in import DROP_ID, remove_empty_configure_reports, verify_discovery
+from sdk_drop_in import DROP_ID, remove_empty_configure_reports, verify_discovery, verify_folder_order
 
 def descriptor():
     return {
@@ -31,6 +31,30 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_positive(self):
         self.assertEqual(verify_discovery({"modules": [descriptor()]}), descriptor())
+
+STOCK = ["essentials.adsr", "essentials.vca", "sequencing.groove"]
+
+class FolderOrderTests(unittest.TestCase):
+    """The folder section follows the stock entries and is sorted by ID as a whole (A123, A137-style promotions)."""
+
+    def test_drop_in_between_promoted_ids_is_accepted(self):
+        # guttr has no prefix and sorts after example.*: the scratch module is not last.
+        verify_folder_order(STOCK + ["essentials.macro", DROP_ID, "guttr"], set(STOCK))
+
+    def test_drop_in_last_is_accepted(self):
+        verify_folder_order(STOCK + ["essentials.macro", DROP_ID], set(STOCK))
+
+    def test_unsorted_folder_section_refused(self):
+        with self.assertRaisesRegex(ValueError, "not sorted"):
+            verify_folder_order(STOCK + ["guttr", DROP_ID], set(STOCK))
+
+    def test_stock_entry_after_folder_entry_refused(self):
+        with self.assertRaisesRegex(ValueError, "stock"):
+            verify_folder_order(["essentials.adsr", "essentials.vca", DROP_ID, "sequencing.groove"], set(STOCK))
+
+    def test_drop_in_missing_from_folder_section_refused(self):
+        with self.assertRaisesRegex(ValueError, "folder"):
+            verify_folder_order(STOCK + ["guttr"], set(STOCK))
 
 class ConfigureReportsTests(unittest.TestCase):
     def test_empty_directories_removed(self):
