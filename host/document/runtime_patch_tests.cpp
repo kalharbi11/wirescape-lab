@@ -168,10 +168,47 @@ static void small_block_feedback_default() {
     }
 }
 
+// TR1h (0008 decision 1): settings.transport = {bpm, playing} sets the host
+// transport a new engine starts from; absent means today's {120, true}.
+static void settings_transport() {
+    Json patch = Json::parse(R"({"format":"wirescape.native.patch","version":2,"settings":{},
+      "modules":[{"id":1,"module":"essentials.lfo","version":1,"parameters":{"sync":1,"beats":4}}],
+      "connections":[],"outputs":[{"module":1,"port":"control","bus_channel":0}]})");
+    wirescape::engine2::Config cfg{};
+    cfg.max_block = 64;
+    std::string error;
+    auto phase_at = [&](uint32_t frame) {
+        Owner engine(wirescape::document::load_runtime_patch(patch.dump(), nullptr, cfg, error), app_engine_destroy);
+        check(bool(engine), ("TR1h transport patch loads: " + error).c_str());
+        float samples[64]{};
+        check(app_engine_render(engine.get(), samples, 64) == WS2_OK, "TR1h render");
+        return double(app_engine_native(engine.get()).output_sample(1, 1, 0, frame));
+    };
+    const double rate = cfg.sample_rate;
+    check(std::abs(phase_at(63) - 63. * 120. / (60. * rate) / 4.) < 1e-6, "TR1h absent transport is 120 BPM playing");
+    patch["settings"]["transport"] = {{"bpm", 90}, {"playing", true}};
+    check(std::abs(phase_at(63) - 63. * 90. / (60. * rate) / 4.) < 1e-6, "TR1h settings.transport bpm");
+    patch["settings"]["transport"] = {{"bpm", 90}, {"playing", false}};
+    check(phase_at(63) == 0., "TR1h settings.transport stopped");
+    patch["settings"]["transport"] = {{"playing", false}};
+    check(phase_at(63) == 0., "TR1h settings.transport fields are optional");
+    auto refused = [&](const Json &transport, const char *expected) {
+        patch["settings"]["transport"] = transport;
+        Owner engine(wirescape::document::load_runtime_patch(patch.dump(), nullptr, cfg, error), app_engine_destroy);
+        check(!engine && error == expected, (std::string("TR1h refused: ") + expected + " got " + error).c_str());
+    };
+    refused(Json::array(), "Invalid transport");
+    refused({{"bpm", 19}}, "Invalid transport tempo");
+    refused({{"bpm", 301}}, "Invalid transport tempo");
+    refused({{"bpm", "fast"}}, "Invalid transport tempo");
+    refused({{"playing", 1}}, "Invalid transport state");
+}
+
 int main(int argc,char**argv){try{
  osc_in_label_execution_metadata();
  stored_modulation_duplicates();
  small_block_feedback_default();
+ settings_transport();
  check(argc==2,"demo argument");std::ifstream input(argv[1]);std::string bytes((std::istreambuf_iterator<char>(input)),{});check(!bytes.empty(),"read demo");
  wirescape::engine2::Config cfg{};
     cfg.sample_rate = 48000;

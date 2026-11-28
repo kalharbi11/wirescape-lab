@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <stdexcept>
 #include <string_view>
@@ -366,6 +367,8 @@ Session::Session(Options options, std::unique_ptr<midi::Backend> injected_midi)
     engine_.reset(document::load_runtime_patch(patch_.dump(), catalogue_.get(), config_, error));
     need(bool(engine_), "unavailable", "Cannot create startup graph");
     active_ = engine_.get();
+    transport_ = TransportAnchor{};
+    transport_.rate = config_.sample_rate;
     refresh_devices();
     device_ = options_.device.empty() ? preferences_.value("audioDeviceId", std::string{}) : options_.device;
     if (options_.audio) audio_state_ = "starting";
@@ -588,6 +591,7 @@ Session::StoppedGraph Session::prepare_stopped_graph(const engine2::Config &next
         }
     }
     app_engine_prepare_master_fade_in(next.engine.get());
+    next.transport = carry_transport(next.engine.get(), next_config.sample_rate);
     return next;
 }
 
@@ -595,7 +599,30 @@ void Session::swap_stopped_graph(StoppedGraph &other) noexcept {
     engine_.swap(other.engine);
     telemetry_.swap(other.telemetry);
     osc_out_.swap(other.out);
+    std::swap(transport_, other.transport);
     active_ = engine_.get();
+}
+
+double Session::transport_beat() const noexcept {
+    const auto frame = active_ ? app_engine_native(active_).meter().frame : 0;
+    if (!transport_.playing || frame <= transport_.frame) return transport_.beat;
+    return transport_.beat + double(frame - transport_.frame) * transport_.bpm / (60. * transport_.rate);
+}
+
+Json Session::transport_status() const {
+    return {{"bpm", transport_.bpm}, {"playing", transport_.playing}, {"beat", transport_beat()}};
+}
+
+Session::TransportAnchor Session::carry_transport(AppEngine *next, double rate) const {
+    TransportAnchor anchor = transport_;
+    anchor.beat = transport_beat();
+    anchor.frame = 0;
+    anchor.rate = rate;
+    // A prepared, never-rendered replacement has an empty critical ring.
+    if (app_engine_native(next).transport(anchor.bpm, anchor.playing, anchor.beat) != WS2_OK) {
+        anchor.beat = 0; // it then starts where any fresh engine starts
+    }
+    return anchor;
 }
 
 void Session::open_at_driver_block(int64_t frames, StoppedGraph *rollback, Json *fresh) {
@@ -916,6 +943,15 @@ Json Session::take_config_events() {
 }
 bool Session::commit(Json patch, bool new_namespace, std::optional<uint32_t> retry_id, bool explicit_graph) {
     patch = execution(std::move(patch));
+    // 0008 decision 5: only loadGraph takes the transport from the document.
+    // Every other commit keeps the live transport the session last sent.
+    if (!new_namespace) {
+        const auto settings = patch_.find("settings");
+        if (settings != patch_.end() && settings->contains("transport"))
+            patch["settings"]["transport"] = settings->at("transport");
+        else
+            patch["settings"].erase("transport");
+    }
     // A80: an opted-in full snapshot can carry still-pending authored
     // configs alongside unrelated edits. Execute those nodes at their
     // committed config until their correlated deferral completes.
@@ -1180,6 +1216,17 @@ bool Session::commit(Json patch, bool new_namespace, std::optional<uint32_t> ret
         }
     }
     app_engine_prepare_master_fade_in(candidate.get());
+    // loadGraph starts at beat 0 from its document; any other D5 replacement
+    // is located at the current beat. Adopted only after a successful swap.
+    TransportAnchor next_transport;
+    next_transport.rate = config_.sample_rate;
+    if (new_namespace) {
+        const auto &transport = patch["settings"].value("transport", Json::object());
+        next_transport.bpm = transport.value("bpm", 120.);
+        next_transport.playing = transport.value("playing", true);
+    } else {
+        next_transport = carry_transport(candidate.get(), config_.sample_rate);
+    }
     try {
         stop_midi();
         app_engine_panic(active_);
@@ -1252,6 +1299,7 @@ bool Session::commit(Json patch, bool new_namespace, std::optional<uint32_t> ret
     }
     osc_out_->retire(); // old graph is now irrevocably retired, not merely paused
     osc_out_.swap(next_out); // only after a successful D5 commit; rollback retains the old bus
+    transport_ = next_transport;
     ++generation_;
     ++osc_filter_generation_;
     keyboard_.fill(false);
@@ -1636,6 +1684,30 @@ Json Session::apply(const Json &command) {
         keyboard_[key] = type == "noteOn";
         return nullptr;
     }
+    // TR1h (0008 decisions 2-5): live, one host packet on the critical ring.
+    // Omitted fields keep their value; beat locates, otherwise phase continues.
+    if (type == "setTransport") {
+        const double bpm = command.contains("bpm") ? number(command.at("bpm"), 20., 300.) : transport_.bpm;
+        bool playing = transport_.playing;
+        if (command.contains("playing")) {
+            need(command.at("playing").is_boolean());
+            playing = command.at("playing").get<bool>();
+        }
+        std::optional<double> beat;
+        if (command.contains("beat")) beat = number(command.at("beat"), 0., std::numeric_limits<double>::max());
+        auto &engine = app_engine_native(active_);
+        const auto frame = engine.meter().frame;
+        const auto current = transport_beat();
+        const int result = engine.transport(bpm, playing, beat);
+        need(result != WS2_CAPACITY, "busy", "Event queue full");
+        need(result == WS2_OK, "unavailable", "Transport unavailable");
+        transport_.bpm = bpm;
+        transport_.playing = playing;
+        transport_.beat = beat.value_or(current);
+        transport_.frame = frame;
+        patch_["settings"]["transport"] = {{"bpm", bpm}, {"playing", playing}};
+        return nullptr;
+    }
     if (type == "setParam") {
         auto id = integer(command.at("moduleId"));
         auto &m = node(patch_, id);
@@ -1931,7 +2003,8 @@ Json Session::midi_status() const {
 Json Session::hello() const {
     Json capabilities = Json::array(
         {"midiLearn", "telemetry.playhead", "telemetry.monitor", "setSampleRate", "setBufferFrames", "osc", "osc.out",
-         "applyGraph", "configDeferred", "audio.renderLiveness", "controllerStream", "controllerStream.controlPort"});
+         "applyGraph", "configDeferred", "audio.renderLiveness", "controllerStream", "controllerStream.controlPort",
+         "transport"});
     return {{"v", 0},
             {"session", token_},
             {"type", "hello"},
@@ -2012,6 +2085,7 @@ Json Session::status() const {
     }
     osc_status["out"] = std::move(out_routes);
     value["status"]["osc"] = std::move(osc_status);
+    value["status"]["transport"] = transport_status(); // TR1h, capability "transport"
     return value;
 }
 Json Session::telemetry() {

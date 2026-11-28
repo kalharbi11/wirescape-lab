@@ -557,7 +557,8 @@ with tempfile.TemporaryDirectory() as osc_dir:
                                                     'telemetry.monitor', 'setSampleRate',
                                                     'setBufferFrames', 'osc', 'osc.out',
                                                     'applyGraph', 'configDeferred', 'audio.renderLiveness',
-                                                    'controllerStream', 'controllerStream.controlPort']
+                                                    'controllerStream', 'controllerStream.controlPort',
+                                                    'transport']
         osc_patch = minimal()
         osc_patch['modules'].append(dict(id=9, module='osc.in',
                                          config=dict(port=port, lan=True,
@@ -1730,6 +1731,61 @@ with tempfile.TemporaryDirectory() as midi_dir:
         assert running.process.poll() is None, running.stderr()
     finally:
         running.close()
+
+# TR1h (0008 decisions 1, 2, 5; K4): capability-gated setTransport, status.transport
+# and settings.transport over the production sidecar on the null sink. A synced LFO's
+# render-backed phase witnesses that the engine applied the sent beat.
+with tempfile.TemporaryDirectory() as transport_dir:
+    tr = Engine(Path(transport_dir) / 'settings.json')
+    try:
+        assert 'transport' in tr.hello['capabilities']
+
+        def transport_when(predicate, timeout=8.0):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                message = tr.pushes.pop(0) if tr.pushes else tr.receive()
+                if message.get('type') == 'status':
+                    state = message['status']['transport']
+                    assert set(state) == {'bpm', 'playing', 'beat'}, state
+                    if predicate(state):
+                        return state
+            raise AssertionError(f'no matching transport status: {tr.stderr()}')
+
+        transport_when(lambda t: t['bpm'] == 120 and t['playing'] is True and t['beat'] >= 0)
+        synced = minimal()
+        synced['modules'].append(dict(id=10, module='essentials.lfo',
+                                      parameters=dict(sync=1, beats=4)))
+        synced['settings'] = dict(transport=dict(bpm=90, playing=False))
+        gen = tr.call('loadGraph', patch=synced)['gen']
+        transport_when(lambda t: t == dict(bpm=90, playing=False, beat=0))
+        for bad in (dict(bpm=19), dict(bpm=301), dict(bpm='fast'), dict(playing=1),
+                    dict(beat=-1), dict(beat='1')):
+            refused = tr.call('setTransport', False, **bad)
+            assert refused['code'] == 'invalid' and refused['gen'] == gen, refused
+        located = tr.call('setTransport', beat=2)
+        assert located['gen'] == gen and 'result' not in located, located
+        transport_when(lambda t: t == dict(bpm=90, playing=False, beat=2))
+        # beat 2 of a 4-beat cycle: the stopped synced LFO sits at phase 0.5.
+        telemetry_when(tr, gen, lambda t: abs(t['phase'].get('10', -1) - 0.5) < 1e-3)
+        edited = json.loads(json.dumps(synced))
+        edited['modules'].append(dict(id=11, module='essentials.vco'))
+        edited['settings']['transport'] = dict(bpm=200, playing=True)
+        assert tr.call('applyGraph', patch=edited)['ok']
+        transport_when(lambda t: t == dict(bpm=90, playing=False, beat=2))
+        tr.call('setTransport', bpm=150, playing=True)
+        moving = transport_when(lambda t: t['bpm'] == 150 and t['playing'] and t['beat'] > 2.5)
+        tr.call('setTransport', playing=False)
+        frozen = transport_when(lambda t: not t['playing'])
+        assert frozen['beat'] >= moving['beat'] and frozen['bpm'] == 150, frozen
+        assert transport_when(lambda t: True) == frozen
+        refused = tr.call('loadGraph', False, patch={**minimal(), 'settings': dict(transport=dict(bpm=400))})
+        assert refused['code'] == 'refused', refused
+        assert transport_when(lambda t: True) == frozen
+        restored = tr.call('loadGraph', patch=minimal())['gen']
+        assert restored != gen
+        transport_when(lambda t: t['bpm'] == 120 and t['playing'] is True)
+    finally:
+        tr.close()
 
 # Real, short, device-free end-to-end benchmark ingestion on the production sidecar.
 harness = Path(__file__).resolve().parents[2] / 'tools' / 'sidecar_edit_soak.py'

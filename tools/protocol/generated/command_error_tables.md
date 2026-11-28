@@ -29,6 +29,7 @@ Source: `docs/specs/protocol.schema.json`; regenerate with `python tools/protoco
 | `app.restartEngine` | — |
 | `hello` | `capabilities` |
 | `controllerStream` | `kinds` |
+| `setTransport` | — |
 
 | Refusal error code |
 | --- |

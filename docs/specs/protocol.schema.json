@@ -575,6 +575,28 @@
         },
         "controller": {
           "$ref": "#/$defs/controllerStatus"
+        },
+        "transport": {
+          "type": "object",
+          "required": [
+            "bpm",
+            "playing",
+            "beat"
+          ],
+          "properties": {
+            "bpm": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 300
+            },
+            "playing": {
+              "type": "boolean"
+            },
+            "beat": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -1380,6 +1402,37 @@
             },
             "oscUnmatched": {
               "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "v",
+            "id",
+            "type"
+          ],
+          "properties": {
+            "v": {
+              "const": 0
+            },
+            "id": {
+              "$ref": "#/$defs/requestId"
+            },
+            "type": {
+              "const": "setTransport"
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 300
+            },
+            "playing": {
+              "type": "boolean"
+            },
+            "beat": {
+              "type": "number",
+              "minimum": 0
             }
           }
         }

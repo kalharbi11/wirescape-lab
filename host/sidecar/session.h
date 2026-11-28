@@ -132,10 +132,24 @@ class Session {
     std::optional<std::chrono::steady_clock::time_point> cold_enumeration_;
     std::chrono::milliseconds audio_backoff_{100};
     // Resources travel with the stopped engine; destroy the graph before its host buses.
+    // TR1h (0008): the control side's record of the last transport it sent to
+    // the active engine. Render owns the real bpm/playing/beat (K2); status
+    // estimates the beat from this anchor and the engine's rendered frame count.
+    struct TransportAnchor {
+        double bpm = 120, beat = 0, rate = 48000;
+        bool playing = true;
+        uint64_t frame = 0; // active engine frame at which the anchor was sent
+    };
+    TransportAnchor transport_;
+    double transport_beat() const noexcept;
+    Json transport_status() const;
+    // Locates a prepared replacement at the current beat (0008 decision 5).
+    TransportAnchor carry_transport(AppEngine *next, double rate) const;
     struct StoppedGraph {
         document::telemetry::Sampler telemetry;
         std::unique_ptr<osc::OutHost> out;
         audio::EngineOwner engine{nullptr, app_engine_destroy};
+        TransportAnchor transport;
     };
     StoppedGraph prepare_stopped_graph(const engine2::Config &, Json *fresh);
     void swap_stopped_graph(StoppedGraph &) noexcept;
