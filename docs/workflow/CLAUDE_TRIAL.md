@@ -46,14 +46,17 @@ Tunables in force: <only those changed from the defaults below>
 coordinator wakes the Architect for a batch. The Architect clears it at the end of the run.
 
 ## Loop
-0. **First start only.** Make no Architect wake while every wave-1 bundle's first task is released. The
-   first wake is the first review batch; it also files the next "To file" tasks. The coordinator's first
-   docs PR sets CURRENT's "Active lead" to `claude-lead (trial, board #N)`; the End step restores it.
+0. **First start.** Wave 1's first tasks are already released, so the coordinator fills the slots at once and does
+   not wake the Architect to start. The first wake is the first review batch, a free slot with nothing released
+   (step 2), or a blocker. The coordinator's first docs PR sets CURRENT's "Active lead" to
+   `claude-lead (trial, board #N)`; the End step restores it.
 1. **Fill slots.** Keep up to 3 builders *working*, at most one per track (TASKS). A slot is free when its builder is idle or ended.
    A builder that is only waiting on review or a long gate does not hold a slot, but no more than
    5 builder sessions may be alive at once. Start the next released bundle in the Waves order of TASKS, then table order, provided
    its gate is met on current `main` and its paths overlap no live bundle's paths (SR16).
-2. **No released bundle left, or a blocker.** Wake an Architect quick run with the reason.
+2. **A free slot with nothing released, or a blocker.** Wake an Architect quick run with the reason. The
+   Architect always prepares work for free slots (see "Every Architect wake" below), so a free slot is never
+   left empty for long.
 3. **Ready reviews.** When a builder reports a review-ready Result, wait up to 45 min for more reviews to
    batch, then wake one Architect quick run for all of them. A `now` row skips the wait.
 4. **Lead merges.** For `merge: lead` tasks with an exact-head green Result, the coordinator merges or
@@ -63,15 +66,32 @@ coordinator wakes the Architect for a batch. The Architect clears it at the end 
    rotate long sessions.
    - **Owner labels (0026 §15).** An `owner-reviews` PR merges as usual and goes on the board's "Owner
      review" list. An `owner-decides` task is not started: the track takes its next task.
-6. **End.** The trial ends when the plan has no released work and nothing is in flight, or when the owner says stop.
-   Then delete the heartbeat and any other scheduled tasks, archive finished sessions, post a final
-   ledger comment (what merged, what is held, problems, suggested tunable changes; and per merged PR:
-   sessions used, rotations, correction rounds, Architect wakes, model) and set the board to `Trial: ended`.
+6. **End. The trial keeps going while any agent has work or waits for something:** a builder working,
+   CI or a review pending, a correction round, or released work for a free slot. A wake that finds no work
+   while agents are busy changes nothing; the trial continues. The trial ends only when (a) the owner says
+   stop, or (b) every slot is free, nothing is in flight, **and** an Architect wake has looked for new work
+   (step 2) and found nothing it can release, file or unblock: everything left waits for the owner
+   (`owner-decides`, owner tests) or is parked. Then delete the heartbeat and any other scheduled tasks,
+   archive finished sessions, post a final ledger comment (what merged, what is held, problems, suggested
+   tunable changes; and per merged PR: sessions used, rotations, correction rounds, Architect wakes,
+   model) and set the board to `Trial: ended`.
+
+## Every Architect wake
+Whatever the reason for the wake, the Architect quick run also:
+1. **Checks progress** of every slot on the board: PR head, exact-head CI, latest Result or handoff. A stalled
+   or stuck task gets a specific next step on its PR.
+2. **Unlocks:** releases any task whose gate is now met on current `main` (dependency merged, ruling given).
+3. **Prepares the next work:** for each free slot, and for each slot whose bundle is near its last task, it
+   files the next "To file" tasks as self-contained issues (0026 §11 item 2) or the next bundle from the
+   plan, so a builder always has something to claim. If the plan has nothing left in a track, it files the
+   next item from the fillers or parked lists that 0026 already rules eligible, or a design row. It does not
+   invent work outside the accepted plans.
+4. Updates TASKS and the board's "Architect" line in its one docs PR, then messages the coordinator.
 
 ## Messages (send_message, one line each)
 - Builder → coordinator: `<slot> <task> #<PR> <event> <sha7> <note>`. Events: `started`, `result-ready`,
   `blocked: <why>`, `merged`, `rotate`, `done`.
-- Architect → coordinator: `architect done: approved/merged <list>; held <list>; TASKS changed <yes/no>`.
+- Architect → coordinator: `architect done: approved/merged <list>; released/filed <list>; held <list>; TASKS changed <yes/no>`.
 - Coordinator → anyone: a short instruction. Details stay on GitHub, not in the message.
 
 ## Rotating long sessions
@@ -119,16 +139,16 @@ It may **not**:
 | Max live builder sessions | 5 |
 | Heartbeat | 120 min |
 | Review batch wait | 45 min |
-| Architect wakes | at most 1 every 60 min, unless a row is `now`. A wake that finds no work happens once; then the trial ends |
+| Architect wakes | at most 1 every 60 min, unless a row is `now` or a slot is free with nothing released. A wake that finds no work does not end the trial while agents are busy (Loop step 6) |
 | Rotation | 1 compaction, or 3 correction rounds, or a task boundary |
 | Models | coordinator: as the owner starts it; builders: the TASKS "Model" column (one failed correction round on Sonnet moves the task to Opus); Architect: Opus; helpers: Sonnet |
-| Effort | unset (the session default) unless the owner sets one here |
+| Effort | coordinator: medium; builders and Architect: unset (the session default) unless the owner sets one here |
 
 ## Prompts
 The coordinator pastes these as the `prompt` of `create_session` with `source_url`
 `https://github.com/kalharbi11/wirescape-lab` and the task's `model`, and fills in the `<…>` parts.
 For builders it also sets `outcome_branch` to the task branch.
-For a **W** bundle, `source_url` is `https://github.com/kalharbi11/wirescape-test`: the builder follows that
+The coordinator session needs both `kalharbi11/wirescape-lab` and `kalharbi11/wirescape-test` attached (W1 runs there). For a **W** bundle, `source_url` is `https://github.com/kalharbi11/wirescape-test`: the builder follows that
 repo's AGENTS.md and TASKS.md, and the coordinator gives the `Reviewed <sha7>: ok` review and merges. W counts as a track. The child reads this file for everything else.
 
 **Coordinator** (the owner types it in a new session):
@@ -151,7 +171,8 @@ Post the signed Result and message the coordinator at each event. Rotate per the
 architect:run — Claude trial quick run, woken by claude-lead (session <id>) for: <reasons, PRs, rows>.
 Follow the Architect run protocol in CLAUDE.md, starting low, but skip its B1–B5 queue refresh (the board
 replaces it). Read the "Claude trial board" issue, the inbox Open rows and the named PRs. Do the pinned reviews and merge what you approve or what can be merged.
-Release, unblock or reorder bundles in TASKS when needed. One docs PR with auto-merge, then message
+Then do the "Every Architect wake" steps: check every slot's progress, release what is unlocked, and file
+the next tasks so every free slot has work. One docs PR with auto-merge, then message
 the coordinator one line and stop.
 ```
 
@@ -159,3 +180,6 @@ Signed: claude (owner's setup session), 2026-11-28
 
 Reviewed and approved with the changes of [0026](../../proposals/0026-post-ob1-replan.md) §11 and §15 applied.
 Signed: claude-planner, 2026-11-28
+
+Revised (owner, 2026-11-28): the trial continues while agents have work or wait; every Architect wake checks progress, unlocks and prepares the next tasks.
+Signed: claude-architect, 2026-11-28
