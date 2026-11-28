@@ -78,3 +78,31 @@ Per-route "sent": route 1: 902–903 (stopped runs), 1,800 (60 s run); routes 10
 - Hosted-runner timings are diagnostics (AGENTS).
 
 Signed: claude-builder7, 2026-11-28
+
+## After the first fault in `config-edits-apply`: 1,000 ms observation and gate-edge witness (Q2-c, #825)
+
+Neutral facts. No fix proposal.
+
+- **Commit:** `48019deffb8b0f332eabe69a8001334b206b35e0` (PR #829 head; the soak change is in `bench/io/soak.py` only). Run [46173964517](https://github.com/kalharbi11/wirescape-lab/actions/runs/46173964517), attempts 1, 2 and 3 (the whole matrix re-run twice), 2026-11-28, hosted `ubuntu-24.04`, devices off, localhost only, L0 (60 s tier).
+- **What changed in the soak:** in `config-edits-apply` only, when the first fault falls inside an edit window or within 1 s after it, the verdict stays as before and status is read for 1,000 ms more. Status only: no new sends, so the sentinel and OSC load senders have stopped by then. Reported as `post_fault_observation` and `gate_edge_witness` in the report and the `SUMMARY` line.
+- **How read:** `SUMMARY` lines copied from the job logs.
+
+| Run | Job | Fault | Edge value | Edge, ms after `applyGraph` start | Edge, ms after its reply | `replaced` | `osc.out` (module 2) in `replaced` | Observed after fault | Status samples | Dropped, kept routes 10-17 | Dropped, replaced route 2 | Dropped, route 1 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| osc-heavy, attempt 1 | 141068372635 | `unexpected_gate_edge` | 0 | 16.95 | 0.61 | `[2]` | yes | 1,000.7 ms | 9 | 0 | 0 | 0 |
+| osc-heavy, attempt 2 | 141070969500 | `unexpected_gate_edge` | 0 | 16.26 | 1.27 | `[2]` | yes | 1,001.5 ms | 10 | 0 | 0 | 0 |
+| osc-heavy, attempt 3 | 141073016983 | `unexpected_gate_edge` | 0 | 16.99 | 0.94 | `[2]` | yes | 1,001.9 ms | 10 | 0 | 0 | 0 |
+| mixed, attempt 1 | 141068372893 | `unexpected_gate_edge` | 1 | 26.80 | 1.00 | `[2]` | yes | 1,000.1 ms | 10 | 0 | 0 | 0 |
+| mixed, attempt 2 | 141070969450 | `unexpected_gate_edge` | 0 | 16.81 | 0.71 | `[2]` | yes | 1,001.2 ms | 10 | 0 | 0 | 0 |
+| mixed, attempt 3 | 141073016958 | `unexpected_gate_edge` | 0 | 16.59 | 0.64 | `[2]` | yes | 1,001.2 ms | 10 | 0 | 0 | 0 |
+
+In every run: one `applyGraph` edit, `path: live`, `unapplied: 0`; elapsed 31.07-31.08 s; per-route `budget_dropped`, `enqueue_dropped` and total `dropped` 0 on routes 1 and 10-17 at the end of the observation (no unattributed drops); `active_high_at_edit: false`; one sentinel edge pinned at edit start (value 1, sent 0.25-1.36 ms before the edit began) and one pending sequence; sent per route 902-903 (route 1) and 48,016 (routes 10-17).
+
+### What the data does and does not show
+
+- **Kept routes after `applyGraph`:** in all six runs, routes 10-17 (not in `replaced`) show no drop, budget or enqueue, in the 1,000 ms after the fault (9-10 status samples each; the fault is 16-27 ms after the edit began). `post_edit_observed_ms` in these runs was 0.92-1.00 s, so a status sample now follows the edit, which the earlier apply runs lacked.
+- **Gate edge:** in all six runs the first fault is a gate edge that no sent edge accounts for, arriving 16-27 ms after the `applyGraph` start and under 1.3 ms after its reply. Five of the six have value 0, one (mixed, attempt 1) has value 1. `replaced` is `[2]` every time, so module 2 (`osc.out`, per `bench/io/soak.py`) is replaced in every run in which the edge appears. This does not show that the replacement causes the edge; the edit is the only config change in the window, and the edge is not seen without it in `still`.
+- **Limits:** the observation is status only, so after the fault no sentinel or OSC load is sent; it shows that no drop was counted on any route in that second (the counters already cover the load sent up to the fault), not drops under continued load. Each run has one edit. The `loadGraph` drops in the earlier section appeared 46-102 ms after the edit in some runs and not in others, and this section does not repeat those runs.
+- Hosted-runner timings are diagnostics (AGENTS). Advisory jobs outside the six rows (`config-edits` runs, `osc-gates` and `midi-m8` apply runs, Windows `still`) are not tabulated here.
+
+Signed: claude-builder13, 2026-11-28
