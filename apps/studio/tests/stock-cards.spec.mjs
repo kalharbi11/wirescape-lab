@@ -40,6 +40,12 @@ for (const theme of ['light', 'dark']) {
       await settle(page, 4);
       // Raster anti-aliasing at rounded corners can flicker by one level between captures:
       // keep capturing until two consecutive captures are byte-identical.
+      // The OSC card shows a live FakeEngine counter that differs base-vs-base: pin it.
+      await page.getByTestId('module-1').evaluate(card => {
+        for (const e of card.querySelectorAll('*')) {
+          if (!e.children.length && /^Received: \d+$/.test(e.textContent)) e.textContent = 'Received: 0';
+        }
+      });
       const box = await page.getByTestId('module-1').boundingBox();
       const clip = { x: Math.floor(box.x) - 4, y: Math.floor(box.y) - 4,
         width: Math.ceil(box.width) + 8, height: Math.ceil(box.height) + 8 };
@@ -60,7 +66,7 @@ for (const theme of ['light', 'dark']) {
           const style = {};
           for (const k of [...cs].filter(k => !k.startsWith('--')).sort()) style[k] = cs.getPropertyValue(k);
           return { tag: e.tagName, cls: e.getAttribute('class'), id: e.getAttribute('data-testid'),
-            text: e.children.length ? '' : e.textContent.replace(/^Received: \d+$/, 'Received: N'), // live OSC counter
+            text: e.children.length ? '' : e.textContent,
             rect: [r.x - o.x, r.y - o.y, r.width, r.height].map(n => Math.round(n * 100) / 100), style };
         });
       });
