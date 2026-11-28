@@ -114,3 +114,36 @@
 /* Hero-role number (tempo): large mono value, same dotted underline. */
 .control-number.big { flex-direction: column; align-items: flex-start; gap: 2px; }
 .control-number.big .control-readout { font-size: 20px; letter-spacing: -.01em; padding-bottom: 2px; }
+
+/* ---- horizontal slider ------------------------------------------------ */
+/* A row made only of sliders stacks them in columns (PanelSection.columns, default 1). */
+.panel-row.slider-stack { display: grid; gap: 7px 18px; justify-content: center; }
+.control-slider {
+  display: grid; grid-template-columns: 64px 1fr 56px; align-items: center; gap: 8px;
+  width: 236px; user-select: none; touch-action: none;
+}
+.control-slider .slider-label { margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slider-track { position: relative; height: var(--port-hit); cursor: ew-resize; } /* hit height = rail port pitch */
+.slider-track::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--hair);
+}
+.slider-fill { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--ink); }
+.slider-thumb {
+  position: absolute; top: 50%; width: 8px; height: 12px; margin: -6px 0 0 -4px; box-sizing: border-box;
+  background: var(--card); border: .5px solid var(--ink); border-radius: 1px; outline: none;
+}
+.slider-thumb::after {
+  content: ''; position: absolute; top: 2px; bottom: 2px; left: 3.25px; width: .5px; background: var(--mute);
+}
+.slider-thumb:focus-visible { border-color: var(--rust); }
+.control-slider.dragging .slider-thumb { border-color: var(--rust); }
+.slider-live {
+  position: absolute; top: 50%; margin-top: -7px; width: 1px; height: 14px; background: var(--rust); opacity: 0; pointer-events: none;
+}
+.control-slider.modded .slider-live { opacity: 1; }
+.slider-value {
+  font: 10.5px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap;
+  cursor: text; border-bottom: 1px dotted transparent; justify-self: start;
+}
+.slider-value:hover { border-bottom-color: var(--graph); }
+.control-slider .readout-input { width: 56px; }

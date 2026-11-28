@@ -45,6 +45,12 @@ export interface RailOptions {
   priority?: string[];
   /** `cc`: each port carries an editable MIDI CC number in its label. */
   assign?: 'cc';
+  /**
+   * Input side only: more modulatable parameters that can get a node. A + / − under the
+   * parameter nodes reveals them one at a time, in this order (patch `ui.paramsShown`;
+   * none at first). A parameter something modulates keeps its node whatever the count.
+   */
+  params?: string[];
 }
 
 /** Short module code for the header: `VCF`, `LFO`, `MO` (DESIGN §7 header A). */
@@ -390,8 +396,23 @@ export class ModuleCard {
     const id = this.o.moduleId;
     const modulated = new Set(this.o.host.doc.connections
       .filter(c => c.kind === 'modulation' && c.to.module === id).map(c => c.to.port));
-    const essential = new Set(this.essentialParams());
+    const essential = new Set([...this.essentialParams(), ...this.extraParams().slice(0, this.paramsShown())]);
     return d.parameters.filter(p => p.modulatable && (essential.has(p.id) || modulated.has(p.id)));
+  }
+
+  /** The override's extra parameter nodes (`ports.input.params`): modulatable, not already essential. */
+  private extraParams(): string[] {
+    const d = this.o.descriptor;
+    if (!d) return [];
+    const essential = new Set(this.essentialParams());
+    const ids = [...new Set(this.railOpt('input').params ?? [])];
+    return ids.filter(id => !essential.has(id) && d.parameters.some(p => p.id === id && p.modulatable));
+  }
+
+  /** How many extra parameter nodes the + has revealed (patch `ui.paramsShown`, default 0). */
+  private paramsShown(): number {
+    const n = this.uiMap<number>('paramsShown').input ?? 0;
+    return Math.max(0, Math.min(this.extraParams().length, n));
   }
 
   private essentialParams(): string[] {
@@ -422,6 +443,8 @@ export class ModuleCard {
       for (const p of shown) next[dir].push({ dir, id: p.id, node: this.portNode(dir, p) });
       if (dir === 'input') {
         for (const p of this.paramNodes()) next.input.push({ dir, id: p.id, param: true, node: this.paramNode(p) });
+        const extra = this.extraParams().length;
+        if (extra) next.input.push({ dir, id: '__pctl', ctl: true, node: this.paramCtl(this.paramsShown(), extra) });
       }
       if (collapsible) next[dir].push({ dir, id: '__ctl', ctl: true, node: this.railCtl(dir, shown.length, list.length) });
     }
@@ -514,6 +537,34 @@ export class ModuleCard {
       this.nodePool.set(k, node);
     }
     node.querySelector('.pc-count')!.textContent = `${shown}/${total}`;
+    return node;
+  }
+
+  /** + / − under the parameter nodes: reveal or hide the override's extra parameter nodes. */
+  private paramCtl(shown: number, total: number): HTMLElement {
+    const k = 'ctl:params';
+    let node = this.nodePool.get(k);
+    if (!node) {
+      node = el('div', 'port-ctl input params');
+      const less = el('button', 'pc-btn', '−');
+      const more = el('button', 'pc-btn', '+');
+      less.dataset.testid = `params-less-${this.o.moduleId}`;
+      more.dataset.testid = `params-more-${this.o.moduleId}`;
+      less.title = 'Hide a parameter input'; more.title = 'Show another parameter input';
+      less.setAttribute('aria-label', less.title); more.setAttribute('aria-label', more.title);
+      const count = el('span', 'pc-count');
+      node.append(less, count, more);
+      const step = (d: number) => {
+        this.setUi('paramsShown', 'input', Math.max(0, Math.min(this.extraParams().length, this.paramsShown() + d)));
+        this.syncPorts();
+      };
+      less.addEventListener('pointerdown', e => { e.stopPropagation(); step(-1); });
+      more.addEventListener('pointerdown', e => { e.stopPropagation(); step(1); });
+      this.nodePool.set(k, node);
+    }
+    node.querySelector('.pc-count')!.textContent = `${shown}/${total}`;
+    (node.firstElementChild as HTMLButtonElement).disabled = shown === 0;
+    (node.lastElementChild as HTMLButtonElement).disabled = shown === total;
     return node;
   }
 

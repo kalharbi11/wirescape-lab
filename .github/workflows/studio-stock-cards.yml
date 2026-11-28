@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Studio stock cards (same-job base/head byte gate)
+
+# UI-1 (#784, 0026 M4): every catalogue module card, light and dark, zoom 1, FakeEngine,
+# rendered on the PR base and on the PR head in this one job. PNG and DOM/style snapshot
+# bytes must match exactly. Base is rendered twice first, so a noisy runner fails loudly
+# as "base vs base" and not as a false head difference.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "apps/studio/**"
+      - ".github/workflows/studio-stock-cards.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-stock-cards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stock-cards:
+    name: stock cards base vs head
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout head (PR merge ref)
+        uses: actions/checkout@v4
+        with:
+          path: head
+          persist-credentials: false
+      - name: Checkout base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: head/apps/studio/package-lock.json
+      - name: Install both trees and Chromium
+        run: |
+          npm ci --prefix head/apps/studio
+          npm ci --prefix base/apps/studio
+          cd head/apps/studio
+          npx playwright install --with-deps chromium
+          echo "WIRESCAPE_CHROMIUM=$(node -e "console.log(require('playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Render base twice and head once
+        run: |
+          # The spec and compare script are test-only; base may predate them.
+          mkdir -p base/apps/studio/tests base/apps/studio/tests-node
+          cp head/apps/studio/tests/stock-cards.spec.mjs base/apps/studio/tests/
+          cp head/apps/studio/tests-node/compare-cards.mjs base/apps/studio/tests-node/
+          out="$RUNNER_TEMP/cards"
+          (cd base/apps/studio && WS_CARD_OUT="$out/base1" npx playwright test tests/stock-cards.spec.mjs --workers=1 --trace off)
+          (cd base/apps/studio && WS_CARD_OUT="$out/base2" npx playwright test tests/stock-cards.spec.mjs --workers=1 --trace off)
+          (cd head/apps/studio && WS_CARD_OUT="$out/head" npx playwright test tests/stock-cards.spec.mjs --workers=1 --trace off)
+          echo "CARDS=$out" >> "$GITHUB_ENV"
+      - name: Base vs base must be byte-identical (runner is deterministic)
+        run: node head/apps/studio/tests-node/compare-cards.mjs "$CARDS/base1" "$CARDS/base2"
+      - name: Head vs base must be byte-identical (stock panels unchanged)
+        run: node head/apps/studio/tests-node/compare-cards.mjs "$CARDS/base1" "$CARDS/head"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-cards
+          path: ${{ runner.temp }}/cards
+          if-no-files-found: ignore

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { test } from '@playwright/test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { boot, settle } from './helpers.ts';
+
+// UI-1 (#784): evidence that stock panels are pixel-identical. Renders every catalogue
+// module card (FakeEngine, zoom 1, light and dark) and writes the PNGs to WS_CARD_OUT.
+// Run on the PR base and the head in the same job, then
+// `node tests-node/compare-cards.mjs <base-dir> <head-dir>` must report zero differences.
+const OUT = process.env.WS_CARD_OUT;
+// Deterministic software rasterisation, so only layout and style can change a card.
+test.use({ launchOptions: {
+  executablePath: process.env.WIRESCAPE_CHROMIUM ?? '/opt/pw-browsers/chromium',
+  args: ['--no-sandbox', '--disable-gpu', '--disable-gpu-rasterization', '--num-raster-threads=1',
+    '--force-color-profile=srgb', '--disable-lcd-text', '--disable-font-subpixel-positioning',
+    '--font-render-hinting=none', '--disable-partial-raster', '--disable-skia-runtime-opts',
+    ...(process.env.WS_CHROMIUM_ARGS ? process.env.WS_CHROMIUM_ARGS.split(' ') : [])],
+} });
+const catalogue = JSON.parse(readFileSync(new URL('../public/wirescape_modules.json', import.meta.url), 'utf8'));
+
+for (const theme of ['light', 'dark']) {
+  test(`stock cards, ${theme}`, async ({ page }) => {
+    test.skip(!OUT, 'set WS_CARD_OUT to a directory to record cards');
+    test.setTimeout(240_000);
+    const dir = join(OUT, theme);
+    mkdirSync(dir, { recursive: true });
+    await boot(page);
+    // Freeze live telemetry drawing so a card shows only its static layout.
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; window.__wirescapeTest.ticker.stop(); }, theme);
+    await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+    await settle(page, 10);
+    const only = process.env.WS_CARD_ONLY?.split(',');
+    for (const m of catalogue.modules.filter(c => !only || only.includes(c.id))) {
+      await page.evaluate(id => window.__wirescapeTest.load({
+        format: 'wirescape.native.patch', version: 2,
+        modules: [{ id: 1, module: id }], connections: [],
+        ui: { positions: { 1: [60, 60] }, view: { x: 0, y: 0, zoom: 1 } },
+      }), m.id);
+      await settle(page, 4);
+      // Raster anti-aliasing at rounded corners can flicker by one level between captures:
+      // keep capturing until two consecutive captures are byte-identical.
+      // The OSC card shows a live FakeEngine counter that differs base-vs-base: pin it.
+      await page.getByTestId('module-1').evaluate(card => {
+        for (const e of card.querySelectorAll('*')) {
+          if (!e.children.length && /^Received: \d+$/.test(e.textContent)) e.textContent = 'Received: 0';
+        }
+      });
+      const box = await page.getByTestId('module-1').boundingBox();
+      const clip = { x: Math.floor(box.x) - 4, y: Math.floor(box.y) - 4,
+        width: Math.ceil(box.width) + 8, height: Math.ceil(box.height) + 8 };
+      const shot = () => page.screenshot({ clip, animations: 'disabled' });
+      let png = await shot();
+      for (let i = 0; i < 6; i++) {
+        const again = await shot();
+        if (again.equals(png)) break;
+        png = again;
+      }
+      writeFileSync(join(dir, `${m.id}.png`), png);
+      // Exact structural record: card DOM, every element's rect and computed style.
+      const snap = await page.getByTestId('module-1').evaluate(card => {
+        const o = card.getBoundingClientRect();
+        const els = [card, ...card.querySelectorAll('*')];
+        return els.map(e => {
+          const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          const style = {};
+          for (const k of [...cs].filter(k => !k.startsWith('--')).sort()) style[k] = cs.getPropertyValue(k);
+          return { tag: e.tagName, cls: e.getAttribute('class'), id: e.getAttribute('data-testid'),
+            text: e.children.length ? '' : e.textContent,
+            rect: [r.x - o.x, r.y - o.y, r.width, r.height].map(n => Math.round(n * 100) / 100), style };
+        });
+      });
+      writeFileSync(join(dir, `${m.id}.json`), JSON.stringify(snap));
+    }
+  });
+}

@@ -240,6 +240,24 @@ button { cursor: pointer; }
 .panel-core.shape-wide > .panel-controls { flex: 1; }
 .panel-core.graph-mode > .panel-controls { display: none; }
 .panel-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px 10px; margin: 0 auto; }
+/* Grid sections (PanelSection.cells): cells side by side with hairlines between them.
+   Each cell is a column: its label at the top, its rows centred in the space below. */
+.panel-cells { display: flex; align-self: stretch; align-items: stretch; border-top: 0.5px solid var(--hair2); padding-top: 7px; }
+.panel-cell { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 11px; }
+.panel-cell + .panel-cell { border-left: 0.5px solid var(--hair2); }
+.panel-cell > .section-label { border-top: 0; padding-top: 0; }
+.panel-cell > .section-label + * { margin-top: auto; }
+.panel-cell > :last-child { margin-bottom: auto; }
+.panel-cell > .panel-row + .panel-row { margin-top: -2px; }
+/* A cell inside a cell splits its parent without another frame. */
+.panel-cell .panel-cells { border-top: 0; padding-top: 0; }
+.panel-cell .panel-cell + .panel-cell { border-left: 0; }
+/* A grid's own label names the whole group (e.g. VOICE), so it is set in ink. */
+.section-label.group-label { color: var(--ink); font-weight: 600; letter-spacing: 0.16em; border-top: 0; padding-top: 0; margin-bottom: -2px; }
+/* tone: band. An inset surface that sets a group apart (e.g. what acts after the voice). */
+.panel-band { align-self: stretch; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 10px 12px 12px;
+  background: var(--surface-sunken); border: 0.5px solid var(--hair2); border-radius: 4px; }
+.panel-band > .panel-cells { border-top: 0; padding-top: 0; }
 .section-label {
   align-self: stretch; font: 500 8.5px var(--mono); letter-spacing: 0.09em; text-transform: uppercase;
   color: var(--mute); border-top: 0.5px solid var(--hair2); padding-top: 6px;
@@ -290,6 +308,10 @@ body.hide-port-labels .port-label { display: none; }
   font: 500 10px/12px var(--mono); color: var(--ink); padding: 0; cursor: pointer;
 }
 .pc-btn:hover { background: var(--ink); color: var(--card); }
+.pc-btn:disabled { opacity: .35; cursor: default; background: var(--card); color: var(--ink); }
+/* The parameter-node + / − sits among the rust parameter nodes. */
+.port-ctl.params .pc-btn { border-color: var(--rust); color: var(--rust); }
+.port-ctl.params .pc-btn:hover:not(:disabled) { background: var(--rust); color: var(--card); }
 .pc-count { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
 .cc-label { pointer-events: auto; cursor: text; border-bottom: 1px dotted var(--mute); }
 .cc-input { width: 34px; font: 500 8px var(--mono); border: 0; border-bottom: 1px solid var(--ink); background: transparent; padding: 0; color: var(--ink); }
