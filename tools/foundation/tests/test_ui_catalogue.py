@@ -204,8 +204,9 @@ FROZEN_STOCK_IDS = (
 )
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
-PROMOTED_PRESENTATION = ['macro']
-PROMOTED_PANELS = []
+PROMOTED_PRESENTATION = ['guttr', 'macro']
+PROMOTED_PANELS = ['guttr']
+PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
 GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
              'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
              'host/sidecar/testdata/s0_catalogue.ndjson')
@@ -293,12 +294,15 @@ class FolderPresentationTests(unittest.TestCase):
         native = generator.source_descriptor_index(self.root)
         self.assertEqual(generator.generate(self.root, native).encode('utf-8'),
                          (ROOT / 'apps/studio/public/wirescape_modules.json').read_bytes())
+        panels = 'apps/studio/public/panels/'
         self.assertEqual(generator.panel_outputs(self.root, native),
-                         {'apps/studio/public/panels/index.json':
-                          (ROOT / 'apps/studio/public/panels/index.json').read_bytes()})
+                         {panels + 'index.json': (ROOT / panels / 'index.json').read_bytes(),
+                          **{f'{panels}{i}.json': (ROOT / f'{panels}{i}.json').read_bytes()
+                             for i in PROMOTED_PANEL_IDS}})
         written = generator.write_outputs(self.root, native)
-        self.assertEqual(set(written) | {'host/sidecar/testdata/s0_catalogue.ndjson'}, set(GENERATED))
-        for name in GENERATED:
+        promoted = {f'apps/studio/public/panels/{i}.json' for i in PROMOTED_PANEL_IDS}
+        self.assertEqual(set(written) | {'host/sidecar/testdata/s0_catalogue.ndjson'}, set(GENERATED) | promoted)
+        for name in (*GENERATED, *sorted(promoted)):
             self.assertEqual((self.root / name).read_bytes(), (ROOT / name).read_bytes(), name)
 
     def test_folder_entries_follow_stock_sorted_by_id_without_spdx(self):
@@ -378,7 +382,7 @@ class FolderPresentationTests(unittest.TestCase):
         self.assertEqual(outputs['apps/studio/public/panels/osc.out.json'], raw)
         self.assertEqual(outputs['apps/studio/public/panels/monitor.json'], b'{"code":"MON"}')
         index = json.loads(outputs['apps/studio/public/panels/index.json'])
-        self.assertEqual(index, list(generator.STOCK_PANELS) + ['monitor', 'osc.out'])
+        self.assertEqual(index, list(generator.STOCK_PANELS) + sorted(['monitor', 'osc.out', *PROMOTED_PANEL_IDS]))
 
     def test_generate_writes_panels_and_check_then_passes(self):
         self.move_to_folder('monitor', 'monitor')
