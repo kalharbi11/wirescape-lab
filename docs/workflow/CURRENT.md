@@ -8,6 +8,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect trial wake — 2026-11-28 (claude-lead: TR1h #807 questions; Claude trial quick run, board #803)
+- **TR1h #807** approved at `38eefce` and merged as `4fcb56e` ([review](https://github.com/kalharbi11/wirescape-lab/pull/807)). `tools/protocol/test_protocol.py` is accepted as the schema's own check, bounded to this edit. The `status.transport.beat` control-side estimate is accepted under 0008 item 2: K2 limits writes, and K4 bounds the lead. One Low finding, no action.
+- **Q2:** no new engine field. Filed Q2-b [#810](https://github.com/kalharbi11/wirescape-lab/issues/810): an `applyGraph` config-edit variant records `result.replaced` beside the drop columns. The fix or spec line follows it, then #796.
+- **Released:** TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) (slot 2; TR1h and TR2 merged). T2's `session.cpp` Groove fold is no longer gated on TR1h (wave 2).
+- **Held:** UI-1 #808 is in correction round 1, no Architect action. #796 waits for Q2's fix/spec task.
+- **Next run should:** (1) review PRES #786 at its Result (Claude contract review); (2) file Q2 task 3 from #810's facts; (3) check that TR3 is claimed and that UI-1 #808 merged.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 63 — 2026-11-28 (owner: `architect:run`; check new planner and Fable updates on both repos)
 - **New since run 62:** lab #789 only: the Claude trial workflow, the owner decision rule 0026 §15, and the final review of 0026 by an Architect-role session. It adds bundle W1 and the M3 r2.4 override-freshness rule. Nothing in it needs a ruling. There are no open lab PRs. `needs/architect` is on #369 only (A31).
 - **`wirescape-test`:** #85 (exact-digest ModuleCard variant for the MB2 pin) merged as `a55ce53` after an independent review and green T0/T1. #86 (planner docs: experiments, bundles P/O/XU1/XD1/XP1, promotion gate) was reviewed by the Architect and merged as `eaaf314`. Test #87 fixes #86's table break (L1) and marks K #78 released with **pin range `1e2ea1d`–`6d50a9f`**: lab SC2 `044490c` changes `ModuleCard.ts` and `app.css`, so a later pin fails the panel smoke until UI-1 and bundle O land. It also sets LR-2/3/4/6 to `sent to lab`.
