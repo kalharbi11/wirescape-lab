@@ -227,6 +227,39 @@ class SoakTests(unittest.TestCase):
             self.assertEqual(json.loads((target / "report.json").read_text())["first_failure"]["check"],
                              "engine_missing")
 
+    def test_osc_drop_attribution_columns_and_timing(self):
+        routes = lambda d, b, e: {"osc": {"routes": [
+            {"module": 14, "port": 9000, "dropped": d, "budget_dropped": b, "enqueue_dropped": e},
+            {"module": 1, "port": 9000, "dropped": 0}]}}
+        edits = [{"serial": 1, "started_at": 30.0, "completed_at": 30.2}]
+        samples = [(10.0, routes(0, 0, 0)), (29.9, routes(0, 0, 0)),
+                   (30.1, routes(3, 1, 1)),    # inside edit 1: +3 (1 budget, 1 enqueue, 1 unattributed)
+                   (31.0, routes(3, 1, 1)),
+                   (45.0, routes(4, 2, 1))]    # +1 budget, 14.8 s after edit 1 ended
+        report = soak.osc_drop_attribution(samples, edits)
+        row = report["routes"]["14"]
+        self.assertEqual((row["dropped"], row["budget_dropped"], row["enqueue_dropped"],
+                          row["unattributed"]), (4, 2, 1, 1))
+        self.assertEqual(report["routes"]["1"]["dropped"], 0)
+        first, second = report["events"]
+        self.assertEqual((first["route"], first["delta"], first["window"], first["edit"]),
+                         ("14", 3, "inside", 1))
+        self.assertEqual(second["window"], "after")
+        self.assertAlmostEqual(second["offset_ms"], 14800, places=0)
+        self.assertEqual(second["budget_delta"], 1)
+
+    def test_osc_drop_attribution_without_split_is_unobserved(self):
+        status = {"osc": {"routes": [{"module": 5, "dropped": 2}]}}
+        report = soak.osc_drop_attribution([(1.0, status)], [])
+        row = report["routes"]["5"]
+        self.assertIsNone(row["budget_dropped"])
+        self.assertIsNone(row["unattributed"])
+        self.assertEqual(row["dropped"], 2)
+
+    def test_attribution_does_not_change_stop_counters(self):
+        status = {"osc": {"routes": [{"module": 5, "dropped": 2, "budget_dropped": 2}]}}
+        self.assertEqual(soak.counters({"status": status}), {"osc.routes.5.dropped": 2})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -230,6 +230,52 @@ def osc_drop_diagnostics(status):
     return {"routes": routes, "listeners": listeners}
 
 
+def osc_drop_attribution(samples, edits):
+    """Diagnostic only: per-route drop split and each drop's time vs edit windows.
+
+    `samples` is [(monotonic_s, status)] in order; `edits` carries
+    started_at/completed_at. Event time is the status sample that first showed
+    the rise, so it is an upper bound at the status cadence. Fields the engine
+    does not expose stay None. Never read by a stop gate or classification.
+    """
+    def window(now):
+        best = None
+        for edit in edits:
+            start, end = edit["started_at"], edit.get("completed_at")
+            end = start if end is None else end
+            if start <= now <= end:
+                return "inside", edit["serial"], 0.0
+            off = (now - start) if now < start else (now - end)
+            if best is None or abs(off) < abs(best[2]):
+                best = ("before" if now < start else "after", edit["serial"], off)
+        return best or ("none", None, None)
+    routes, events, last = {}, [], {}
+    for now, status in samples:
+        for i, route in enumerate(status.get("osc", {}).get("routes", [])):
+            key = str(route.get("module", i))
+            if type(route.get("dropped")) is not int:
+                continue
+            cur = {n: route[n] if type(route.get(n)) is int else None
+                   for n in ("dropped", "budget_dropped", "enqueue_dropped")}
+            prev = last.get(key, {"dropped": 0, "budget_dropped": 0, "enqueue_dropped": 0})
+            if cur["dropped"] > prev["dropped"]:
+                where, serial, off = window(now)
+                events.append({
+                    "route": key, "at_s": now, "delta": cur["dropped"] - prev["dropped"],
+                    "budget_delta": None if cur["budget_dropped"] is None else
+                        cur["budget_dropped"] - (prev["budget_dropped"] or 0),
+                    "enqueue_delta": None if cur["enqueue_dropped"] is None else
+                        cur["enqueue_dropped"] - (prev["enqueue_dropped"] or 0),
+                    "window": where, "edit": serial,
+                    "offset_ms": None if off is None else off * 1000})
+            last[key] = {n: (v if v is not None else prev.get(n)) for n, v in cur.items()}
+            routes[key] = dict(cur)
+    for row in routes.values():
+        split = (row["budget_dropped"], row["enqueue_dropped"])
+        row["unattributed"] = None if None in split else row["dropped"] - sum(split)
+    return {"routes": routes, "events": events}
+
+
 def midi_received(status):
     details = status.get("midi", {}).get("counters")
     if not isinstance(details, dict) or any(
@@ -323,6 +369,7 @@ class Watch:
         self.fall_at = None
         self.high_edge = None
         self.edit = None
+        self.edit_windows = []
         self.events = deque(maxlen=20000)
 
     def note(self, now, event):
@@ -336,6 +383,7 @@ class Watch:
             "edges": tuple(self.expected_edges),
             "active_high": self.high_edge if self.last_gate == 1 else None,
         }
+        self.edit_windows.append(self.edit)
         self.note(now, f"loadGraph start id={serial} seq={len(self.edit['sequences'])} "
                   f"edges={len(self.edit['edges'])} high={self.edit['active_high'] is not None}")
 
@@ -531,6 +579,8 @@ def reports(dest, result):
              f"- Counters before: {json.dumps(result['counters_before'], sort_keys=True)}",
              f"- Counters after: {json.dumps(result['counters_after'], sort_keys=True)}",
              f"- OSC drop diagnostics (latest status; absent means unobserved): {json.dumps(result.get('osc_drop_diagnostics', {}), sort_keys=True)}",
+             f"- OSC drop attribution (per route; events timed vs loadGraph windows; diagnostic only): {json.dumps(result.get('osc_drop_attribution', {}), sort_keys=True)}",
+             f"- Messages sent per route (module ids): {json.dumps(result.get('messages_sent_by_route', {}), sort_keys=True)}; received (echo/edge, all): {result['messages_received']}",
              f"- RTT p99 ms: {result['p99_ms']}; L0 baseline ms: {result['l0_p99_ms']}",
              f"- RSS peak bytes: {result['rss_peak_bytes']}; bench: {result['bench']}",
              f"- Counter coverage: {result['counter_visibility']}",
@@ -546,12 +596,15 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
     started = time.monotonic()
     watch = Watch()
     child = None
+    status_samples = []
     result = {"schema_version": 1, "profile": profile, "edit_mode": mode, "tier": tier,
               "duration_s": TIERS[tier], "platform": platform.platform(), "source_sha": source,
               "engine_sha": "unknown", "advisory": True, "status": "blocked",
               "first_failure": None, "counters_before": {}, "counters_after": {},
               "counter_visibility": {}, "bench": None, "p99_ms": None, "l0_p99_ms": None,
               "osc_drop_diagnostics": {"routes": {}, "listeners": {}},
+              "osc_drop_attribution": {"routes": {}, "events": []},
+              "messages_sent_by_route": {},
               "rss_peak_bytes": None, "events_last_5s": [], "elapsed_s": 0.0,
               "load_edits": 0, "messages_sent": 0, "messages_received": 0,
               "scripted_midi": profile in MIDI_PROFILES,
@@ -599,6 +652,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
             load_count = 0
             last_rate = 10
             midi_last_progress = start
+            sent_by_route = result["messages_sent_by_route"]
             while time.monotonic() - start < TIERS[tier]:
                 now = time.monotonic()
                 if child.proc.poll() is not None:
@@ -607,6 +661,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
                     for addr, val in (watch.send_seq(now), watch.send_gate(now, True)):
                         tx.sendto(encode(addr, val), (HOST, in_port))
                         result["messages_sent"] += 1
+                        sent_by_route["1"] = sent_by_route.get("1", 0) + 1
                     next_fall = now + .020
                     next_seq += .100
                     if now - next_seq > .100:
@@ -615,6 +670,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
                     addr, val = watch.send_gate(now, False)
                     tx.sendto(encode(addr, val), (HOST, in_port))
                     result["messages_sent"] += 1
+                    sent_by_route["1"] = sent_by_route.get("1", 0) + 1
                     next_fall = None
                 if profile in OSC_LOAD_PROFILES and now >= next_load:
                     rate = min(1600, 200 * (2 ** int((now - start) // 15))) \
@@ -625,6 +681,9 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
                             if i % 2 == 0 else float((load_count + i) % 2)
                         tx.sendto(encode(f"/io/load/{i:02d}", value), (HOST, in_port))
                     result["messages_sent"] += 64
+                    for i in range(64):
+                        group = str(10 + i // 8)
+                        sent_by_route[group] = sent_by_route.get(group, 0) + 1
                     load_count += 1
                     next_load += 1 / rate
                     if now - next_load > .250:
@@ -652,6 +711,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
                     if msg.get("type") == "status":
                         status = msg.get("status", {})
                         result["osc_drop_diagnostics"] = osc_drop_diagnostics(status)
+                        status_samples.append((now, status))
                         osc = status.get("osc", {})
                         if osc.get("lan") is True or osc.get("bind") not in (None, HOST):
                             raise Stop("lan_forbidden", str(osc.get("bind")))
@@ -730,6 +790,8 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
             exit_code, stderr = child.close()
             apply_shutdown_checks(result, exit_code, stderr)
         result["elapsed_s"] = time.monotonic() - started
+        result["osc_drop_attribution"] = osc_drop_attribution(
+            status_samples, watch.edit_windows)
         result["p99_ms"] = percentile(watch.latencies_ms, 99)
         cutoff = time.monotonic() - 5
         result["events_last_5s"] = [f"{t:.6f} {event}" for t, event in watch.events if t >= cutoff]

@@ -86,3 +86,14 @@ touched, and #275 stays parked until S6 merges.
 Run --self-test to fault-inject engine exit, dropped echo and stuck gate.
 L0 Linux result is separate from unit tests; neither mocked results nor
 runner setup failures count as a 60-second engine pass.
+
+## OSC drop attribution column (Q2, diagnostic only)
+
+`report.json` and `report.md` carry `osc_drop_attribution`: per route `dropped`,
+`budget_dropped`, `enqueue_dropped` and `unattributed` (`dropped` minus the two;
+`null` when the engine does not expose the split), plus one event per status
+sample that showed a rise, with the route, deltas, the nearest `loadGraph`
+window (`inside`, `before` or `after`) and the signed offset in ms from that
+window. Event time is the status sample that first showed the rise (an upper
+bound at the status cadence). `messages_sent_by_route` counts sends by OSC In
+module id. The column is never read by a stop gate, threshold or classification.
