@@ -38,6 +38,7 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Cleared (last run only)
 | ID | Date ET | Ask | Answer |
 |---|---|---|---|
-| PRES #812 | 2026-11-28 | Claude contract review + stock-ID override question | **Approved `b626359`, merged `bd95437`** ([review](https://github.com/kalharbi11/wirescape-lab/pull/812#issuecomment-7242489555)). A125: a promotion may migrate a stock ID into its folder; A126: sweep green needs ≥1 pass, 0 fail |
-| UI-1 #808 CI file | 2026-11-28 | confirm lead ruling | **Confirmed** ([comment](https://github.com/kalharbi11/wirescape-lab/pull/808#issuecomment-7242517596)). Base-vs-base noise on `dark/osc.in` found on #815 → UI-1b [#817](https://github.com/kalharbi11/wirescape-lab/issues/817); A129 meanwhile |
-| TR3 #814 | 2026-11-28 | decision 8 Groove half; owner-reviews screenshots | **Merged `00c8d8a`.** A127: Groove half split to TR3b [#818](https://github.com/kalharbi11/wirescape-lab/issues/818); A128: Result names the Playwright test + run, no image upload needed; filler DR-art [#819](https://github.com/kalharbi11/wirescape-lab/issues/819) |
+| Q2 observation | 2026-11-28 | apply runs stop before a post-edit sample | **A131:** Q2-c [#825](https://github.com/kalharbi11/wirescape-lab/issues/825) filed (measurement only); #796 waits |
+| Q2-b #820 matrix | 2026-11-28 | confirm lead path ruling | **Confirmed** (one advisory matrix value) |
+| MM2 I7 | 2026-11-28 | `addMacroPage` makes no undo step | **A132:** MM2-u [#826](https://github.com/kalharbi11/wirescape-lab/issues/826) |
+| PROMO Macro / W1 P | 2026-11-28 | confirm start; P file or park | **Confirmed**; LR-7 open; **A133:** P parked |
