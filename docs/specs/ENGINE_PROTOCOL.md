@@ -43,6 +43,8 @@ Native File menu commands are **main-owned intent notifications**, not engine me
 
 On every new engine `hello`, the UI invalidates old-session pending edits/replies, calls `loadGraph` using its **own current editable document**, then resumes incremental commands only after that load is acknowledged. Engine settings survive restarts separately; the engine does not store or overwrite the UI patch. The app must show an engine-disconnected state between exit and successful `hello`/`loadGraph`. The first `hello` precedes other engine pushes.
 
+`loadGraph` is the restart path, not an edit path: during its commit window OSC In messages may be dropped, and every such drop is counted in the route's `dropped` (with the A61 `budget_dropped`/`enqueue_dropped` split, §7). Edits that must not disturb running OSC input use `applyGraph`, whose kept instances showed zero drops, budget or enqueue, in all six `config-edits-apply` runs ([`facts/io/osc_config_edit_drops.md`](../../facts/io/osc_config_edit_drops.md), section "After the first fault in `config-edits-apply`", Q2-c #825; hosted-runner diagnostics, one edit per run). The earlier `loadGraph` runs in that file dropped 46–102 ms after the edit. OSC In load measurement for `P1-h-osc` (#796) runs on `applyGraph`.
+
 ### Electron preload bridge (P1F, non-engine IPC)
 
 The **entire** exposed `contextBridge` object is the following five-member API. The renderer never receives Node primitives or an arbitrary filesystem path. Native File menu actions emit app-owned intents to the renderer (defined below), which invokes these bridge methods. File operations are **not** v0 engine commands; only menu **intents** use `app.*` notifications.
