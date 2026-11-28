@@ -11,6 +11,7 @@
 #include "../../modules/osc_out/data_validation.h"
 #include "session.h"
 #include "wirescape_sdk.h"
+#include <cmath>
 #include <cstring>
 #include <algorithm>
 #include <cerrno>
@@ -1663,6 +1664,91 @@ struct P0aStallSource {
 };
 // P0b: fail a MIDI start on the actual audio reconnect path. The stream
 // must continue rendering, and MIDI must recover without graph or audio restart.
+// TR1h (0008 decisions 1, 2, 5; K2, K4): setTransport is a live command on
+// the existing critical ring. A full ring is busy and changes nothing; the
+// status estimate follows the render clock that applies the packet.
+void test_tr1h_transport(const std::filesystem::path &root) {
+    Options options;
+    options.audio = true;
+    options.block = 1024;
+    options.settings = (root / "tr1h-transport.json").string();
+    fake::outputs = {output("TR1h stereo", 0, true)};
+    fake::render = true;
+    Session s(options);
+    s.start();
+    auto call = [&](const char *type, const Json &payload) {
+        Json command = {{"v", 0}, {"id", "tr1h"}, {"type", type}};
+        command.update(payload);
+        return s.reply({command, {}, {}});
+    };
+    auto transport = [&] { return s.status()["status"]["transport"]; };
+    const auto capabilities = s.hello()["capabilities"];
+    check(std::find(capabilities.begin(), capabilities.end(), Json("transport")) != capabilities.end(),
+          "TR1h hello advertises transport");
+    check(transport()["bpm"] == 120 && transport()["playing"] == true && transport()["beat"].is_number(),
+          "TR1h default status transport is 120 BPM, playing");
+    Json patch = {{"format", "wirescape.native.patch"}, {"version", 2},
+        {"modules", Json::array({{{"id", 1}, {"module", "essentials.output"}}})},
+        {"connections", Json::array()},
+        {"settings", {{"transport", {{"bpm", 90}, {"playing", false}}}}}};
+    const auto loaded = call("loadGraph", {{"patch", patch}});
+    check(loaded["ok"] == true, "TR1h loadGraph with settings.transport");
+    check(transport() == Json{{"bpm", 90.}, {"playing", false}, {"beat", 0.}},
+          "TR1h loadGraph takes the document transport and starts at beat 0");
+    for (const auto &bad : {Json{{"bpm", 19}}, Json{{"bpm", 301}}, Json{{"bpm", "fast"}},
+                            Json{{"playing", 1}}, Json{{"beat", -1}}, Json{{"beat", "1"}}}) {
+        const auto refused = call("setTransport", bad);
+        check(refused["ok"] == false && refused["code"] == "invalid" && refused["gen"] == loaded["gen"] &&
+                  transport() == Json{{"bpm", 90.}, {"playing", false}, {"beat", 0.}},
+              "TR1h invalid setTransport changes nothing");
+    }
+    const auto located = call("setTransport", {{"beat", 7}});
+    check(located["ok"] == true && located["gen"] == loaded["gen"] && located["result"].is_null(),
+          "TR1h setTransport is live: ok without a generation change");
+    check(transport() == Json{{"bpm", 90.}, {"playing", false}, {"beat", 7.}}, "TR1h stopped locate");
+    // 0008 decision 5: applyGraph keeps bpm, playing and beat; the incoming
+    // document's transport does not override the live transport.
+    auto edited = patch;
+    edited["modules"].push_back({{"id", 2}, {"module", "essentials.vco"}});
+    edited["settings"]["transport"] = {{"bpm", 200}, {"playing", true}};
+    const auto applied = call("applyGraph", {{"patch", edited}});
+    check(applied["ok"] == true, "TR1h applyGraph succeeds");
+    check(transport() == Json{{"bpm", 90.}, {"playing", false}, {"beat", 7.}},
+          "TR1h applyGraph keeps the transport");
+    check(bool(fake::freeze_render), "TR1h fake callback available");
+    fake::freeze_render();
+    fake::render = false;
+    auto *const live = fake::engine;
+    auto &graph = app_engine_native(live);
+    std::array<float, 1024> samples{};
+    const auto started = call("setTransport", {{"bpm", 120}, {"playing", true}, {"beat", 4}});
+    check(started["ok"] == true && started["gen"] == applied["gen"], "TR1h play and locate accepted");
+    check(transport() == Json{{"bpm", 120.}, {"playing", true}, {"beat", 4.}},
+          "TR1h status reports the sent transport before the next block");
+    check(app_engine_render(live, samples.data(), uint32_t(samples.size())) == WS2_OK, "TR1h render one block");
+    const double after_block = 4. + 1024. * 120. / (60. * 48000.);
+    check(std::abs(transport()["beat"].get<double>() - after_block) < 1e-9 && transport()["playing"] == true,
+          "TR1h status beat advances with the rendered block");
+    // The existing control critical ring: a full ring is busy, never dropped.
+    int full = WS2_OK;
+    for (unsigned i = 0; i < 65536 && full == WS2_OK; ++i) full = graph.transport(120, true);
+    check(full == WS2_CAPACITY, "TR1h real critical ring is full");
+    const auto before_busy = transport();
+    const auto busy = call("setTransport", {{"bpm", 100}, {"playing", false}});
+    check(busy["ok"] == false && busy["code"] == "busy" && busy["gen"] == applied["gen"] &&
+              transport() == before_busy,
+          "TR1h full ring reports busy and keeps the transport");
+    for (unsigned i = 0; i < 16; ++i)
+        check(app_engine_render(live, samples.data(), uint32_t(samples.size())) == WS2_OK, "TR1h drain ring");
+    const auto stopped = call("setTransport", {{"bpm", 100}, {"playing", false}});
+    check(stopped["ok"] == true, "TR1h setTransport accepted after the ring drains");
+    const auto frozen = transport()["beat"].get<double>();
+    for (unsigned i = 0; i < 4; ++i)
+        check(app_engine_render(live, samples.data(), uint32_t(samples.size())) == WS2_OK, "TR1h stopped render");
+    check(transport() == Json{{"bpm", 100.}, {"playing", false}, {"beat", frozen}},
+          "TR1h stop freezes the beat");
+}
+
 void test_p0b_midi_start_failure(const std::filesystem::path &root) {
     Options options;
     options.audio = true;
@@ -2556,6 +2642,7 @@ int main() {
         test_a81_synthetic_slot();
         test_a82_osc_in_slot(root);
         test_e3c_accepted_routes(root);
+        test_tr1h_transport(root);
         test_p0b_midi_start_failure(root);
         test_p0a_status(root);
         test_p0a_null_sink(root);
