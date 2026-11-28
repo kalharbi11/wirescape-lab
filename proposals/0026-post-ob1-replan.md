@@ -216,16 +216,18 @@ Cross-track rules, complete list:
 What stands between now and a stable Player on the lab side: Q2 (OSC drops, P1-h-osc), the Macro
 promotion (M1), TR1h (T1), and the owner's H-f numbers. Everything else is Studio authoring comfort.
 
-## 8. Owner decisions asked (none blocks wave 1)
-0. **D2 reorders your 0025 phase list** (runner → editor → auto-sync becomes runner → auto-sync by link
-   and "Sync now" → editor, with sync-on-save arriving with the editor). Default: proceed as D2.
-1. **Promotion gate (D5, §13.2):** this replaces "T2 green" in 0024 §2.7, which was my ruling and which
-   you answered in 0024 §2.8 ("T2 never runs on its own"). Default: proceed as §13.2. Say so if you want
-   the full T2 kept as a hard gate.
-2. **Lock toggle and Player preview (S3):** still wanted for Studio? Default: keep, design row first,
-   after S1 and S2.
-3. **Lane table:** confirm `BUILDERS.md` becomes history under the new Claude workflow. Default: yes
-   (this run marks it so; the owner's workflow doc replaces it).
+## 8. Owner decisions: settled (owner, 2026-11-28)
+The owner answered all of them with one rule: **the Planner and the Architect decide technical questions;
+the owner decides or reviews anything a user sees, hears or does** (§15). So:
+1. **D2** (auto-sync before the editor): technical order. Proceed.
+2. **Promotion gate** (§13.2): technical. Proceed. A full T2 run stays available to the owner.
+3. **Lock toggle and Player preview** (S3): user-facing. The Architect writes a one-page design row; the
+   **owner decides** before any build.
+4. **`BUILDERS.md`** is history. Done.
+5. **Ledger rows** LR-2, LR-3, LR-4 and LR-6 are filed in the lab as `limitation found` issues (filing is
+   not building). LR-3 presets and LR-4 accent colour are user-facing: their experiment XU1 ends in an
+   owner review.
+6. **Experiment order:** XU1 (UI flexibility), XD1 (Daisy build), XP1 (patch compiler), then XC1.
 
 ## 9. What would overturn this
 - **D1:** a shipped configuration where Studio talks to an engine without the controller-stream
@@ -403,5 +405,28 @@ The owner flashes hardware; an unflashed build is "build only, unmeasured (owner
   sandbox (P3) and the custom panels that need it.
 - **Suggested experiment order:** XU1 (the owner sees it at once), XD1, XP1, then XC1. One experiment
   bundle at a time, beside the lab tracks, when a slot is free. They are good Sonnet tasks except XP1.
+
+## 15. Who decides what (owner, 2026-11-28; ruling R10)
+**Technical: the Planner and the Architect decide, and do not ask.** Module DSP and correctness, OSC and
+MIDI stability, engine, host and protocol code, tests, CI, pins, promotion mechanics, task order.
+
+**User-facing: the owner decides or reviews.** User experience, looks and layout, how other people will
+use the app, musical workflow, and any creative choice. Two labels carry this, so automation never stalls:
+
+| Label | Use it when | What happens |
+|---|---|---|
+| `owner-decides` | there is a real choice with no written answer (a new control's behaviour, a layout, a musical rule) | The Architect writes a short design row with the options and a recommendation. **Nothing is built until the owner answers.** The bundle moves on to its next task or the track takes its next bundle |
+| `owner-reviews` | the design is already written (0024, 0025) or the change is small, but a user will see or hear it | **Build and merge as usual.** The PR carries screenshots (light, dark, Pi size) or a rendered WAV link and three lines on what changed for the user. The coordinator adds it to the board's "Owner review" list. The owner's notes become follow-up tasks at the front of that track |
+
+**Current tags.**
+- `owner-decides`: S3 (lock toggle, Player preview); #771 parts 2–3 (what a soft stop means, the armed
+  state, the mappable stop); LR-3 module presets (where they appear); any new module's panel layout beyond
+  the generic panel; XU1's accent colours.
+- `owner-reviews`: MM2 Mappings panel; MM3b map mode; TR3 transport controls; #771 part 1; the OB-h2 Host
+  field; RL; UI-1 (stock panels identical, so the review is GUTTR's panel in the lab); SC6 and SC7; each
+  promoted module's sound and panel (GUTTR and Macro first).
+- No tag (technical): TR1h, MM3a, PRES, Q1, Q2, `P1-h-osc`, X2, I1, the `session.cpp` fold, the flag
+  batches, pin work, XD1, XP1, XC1 (their findings notes go to the owner as reading, not as a gate).
+The owner may move any task between the three groups at any time.
 
 Signed: claude-planner, 2026-11-28

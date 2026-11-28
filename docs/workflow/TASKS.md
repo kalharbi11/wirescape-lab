@@ -65,6 +65,12 @@ slot once PRES is ruled). 2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3, M3, M4.
    Until PRES merges, one intake PR is open at a time; after it, intake PRs may be open in parallel and
    merge serially.
 
+**Who decides (0026 §15).** Technical questions: the Planner and the Architect, without asking the owner.
+User-facing ones carry a label. `owner-decides`: a design row first, nothing built until the owner
+answers (S3; #771 parts 2–3). `owner-reviews`: build and merge, attach screenshots or a WAV link, and add
+the PR to the board's "Owner review" list (MM2, MM3b, TR3, #771 part 1, S2, UI-1 with GUTTR's panel, SC6,
+SC7, each promoted module).
+
 **Module work starts in `wirescape-test`** when it fits one `modules/<name>/` folder (0026 §13.1).
 **Experiments** (UI flexibility, Daisy build, patch compiler) run there too, as bounded bundles XU1, XD1,
 XP1 and XC1 (0026 §14). They never gate a lab track.

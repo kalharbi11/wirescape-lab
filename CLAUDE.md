@@ -11,6 +11,9 @@ Claude here runs under the name the first message gives:
   skip the Architect run protocol below. It signs `Signed: claude-planner, <date>`. Its rulings in the
   two runs are final (authority in that folder); the Claude Architect transcribes them into contracts
   without reopening them. The owner granted claude-planner the same git authority as the Claude Architect (2026-11-26): it may open, review and merge PRs within the contracts, gates and SR rules. "Fixed" items in CONSTRAINTS still need the owner.
+- `claude lead: run — Claude trial` → **claude-lead** as the trial coordinator, and `claude-builder<N> — Claude trial builder`
+  → a trial builder (owner, 2026-11-28): follow [`docs/workflow/CLAUDE_TRIAL.md`](docs/workflow/CLAUDE_TRIAL.md). It is a trial
+  and changes no other workflow. An `architect:run` that says "Claude trial quick run" is a normal Architect run that also reads the trial board.
 Anything after the trigger is the specific ask. If nothing matches, ask the owner; never guess a name.
 (Retired 2026-11-24: the standing Fable seat, fable-deputy and Claude builder lanes CB1–CB3. A bare
 `fable: run` still starts the Architect protocol.)
