@@ -25,6 +25,7 @@ export class MappingsPanel {
   private budget = el('div', 'mappings-budget');
   private filter = el('input', 'mappings-filter') as HTMLInputElement;
   private open = false;
+  private selected: string | null = null;
 
   constructor(private readonly h: MappingsPanelHost) {
     this.root.dataset.testid = 'mappings-panel';
@@ -57,6 +58,13 @@ export class MappingsPanel {
     document.body.classList.toggle('mappings-open', on);
     if (on) this.render();
     return on;
+  }
+
+  /** Map mode: clicking an owned parameter selects its row (0024 §3.7). */
+  selectRow(key: string): void {
+    this.selected = key;
+    this.render();
+    this.list.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
   private render(): void {
@@ -115,6 +123,7 @@ export class MappingsPanel {
     rm.addEventListener('click', () => void this.h.removeMapping(m.connection).catch(e => this.h.fail(e)));
     row.append(src, tgt, end('min'), end('max'), invert, rm);
     row.dataset.key = connKey(m.connection);
+    if (row.dataset.key === this.selected) row.setAttribute('aria-selected', 'true');
     return row;
   }
 
