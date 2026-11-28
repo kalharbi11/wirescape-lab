@@ -44,4 +44,9 @@ JSON/NDJSON files deliberately have no embedded license comment because
 adding one would corrupt the original protocol bytes; this provenance file
 carries their GPL-3.0-only SPDX statement.
 
+**Reviewed byte changes since capture:**
+- TR1h (#740, 0008 decision 2): `s0_status.ndjson` gains exactly one key,
+  `status.transport = {"beat":0.0,"bpm":120.0,"playing":true}` (the default
+  host transport, sorted after `osc`). No other byte changes.
+
 Signed: gpt-builder4, 2026-11-16

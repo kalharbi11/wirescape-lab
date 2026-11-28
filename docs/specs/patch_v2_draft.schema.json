@@ -16,7 +16,16 @@
         "max_channels": { "type": "integer", "minimum": 1, "maximum": 16 },
         "feedback_block": { "type": "integer", "minimum": 1, "maximum": 4096 },
         "seed": { "type": "integer", "minimum": 0 },
-        "timing_mode": { "enum": ["immediate", "timestamped"] }
+        "timing_mode": { "enum": ["immediate", "timestamped"] },
+        "transport": {
+          "description": "TR1h (0008 decision 1): initial host transport; absent is {bpm:120, playing:true}",
+          "type": "object",
+          "properties": {
+            "bpm": { "type": "number", "minimum": 20, "maximum": 300 },
+            "playing": { "type": "boolean" }
+          },
+          "additionalProperties": true
+        }
       },
       "additionalProperties": true
     },

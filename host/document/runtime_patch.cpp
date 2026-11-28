@@ -92,6 +92,10 @@ AppEngine* load_runtime_patch(const std::string&bytes,AppEngine*catalog,const en
    if(settings.contains("max_channels")){native.max_channels=id(settings.at("max_channels"));need(native.max_channels<=16,"Invalid channel limit");}
    if(settings.contains("feedback_block")){native.feedback_block=id(settings.at("feedback_block"));need(native.feedback_block<=config.max_block,"Invalid feedback block");}
    if(settings.contains("seed")){need(settings.at("seed").is_number_unsigned(),"Invalid seed");native.seed=settings.at("seed").get<uint64_t>();}
+   // TR1h (0008 decision 1): the initial host transport; absent is {120, true}.
+   if(settings.contains("transport")){const auto&transport=settings.at("transport");need(transport.is_object(),"Invalid transport");
+    if(transport.contains("bpm")){const auto&bpm=transport.at("bpm");need(bpm.is_number()&&std::isfinite(bpm.get<double>())&&bpm.get<double>()>=20.&&bpm.get<double>()<=300.,"Invalid transport tempo");native.bpm=bpm.get<double>();}
+    if(transport.contains("playing")){need(transport.at("playing").is_boolean(),"Invalid transport state");native.playing=transport.at("playing").get<bool>();}}
   }
   std::unique_ptr<AppEngine,decltype(&app_engine_destroy)>engine(app_engine_create_config(&config,&native),app_engine_destroy);need(bool(engine),"Cannot create engine2");
   // Each AppEngine owns the same built-in native catalogue; no ABI1 copying.

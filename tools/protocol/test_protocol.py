@@ -23,7 +23,7 @@ class ProtocolV0Tests(unittest.TestCase):
     def test_schema_uses_restricted_keywords(self):
         check_schema_subset(self.schema)
         self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
-        self.assertEqual(len(self.schema["$defs"]["command"]["oneOf"]), 24)
+        self.assertEqual(len(self.schema["$defs"]["command"]["oneOf"]), 25)
         self.assertEqual(self.schema["$defs"]["requestId"], {
             "type": "string", "minLength": 1, "maxLength": 64,
             "pattern": PRINTABLE_ASCII_PATTERN,
@@ -300,6 +300,26 @@ class ProtocolV0Tests(unittest.TestCase):
         bad = copy.deepcopy(command)
         bad["patch"]["modules"][0]["id"] = 0
         self.assertFalse(validate(bad, self.schema))
+
+    def test_set_transport_and_status_transport(self):
+        # TR1h (0008 decision 2): every field optional; bpm 20..300, beat >= 0.
+        for extra in [{}, {"bpm": 20}, {"bpm": 300, "playing": False}, {"beat": 0},
+                      {"bpm": 90.5, "playing": True, "beat": 12.25}]:
+            command = {"v": 0, "id": "x", "type": "setTransport", **extra}
+            self.assertTrue(validate(command, self.schema), command)
+        for extra in [{"bpm": 19.9}, {"bpm": 301}, {"bpm": "fast"}, {"playing": 1},
+                      {"beat": -1}]:
+            command = {"v": 0, "id": "x", "type": "setTransport", **extra}
+            self.assertFalse(validate(command, self.schema), command)
+        status = {"v": 0, "session": "s1", "type": "status", "gen": "0",
+                  "status": {"audio": {"state": "running", "deviceId": "Out", "deviceName": "Out",
+                                       "sampleRate": 48000, "bufferFrames": 256, "latencyMs": 10.6667,
+                                       "cpuPercent": 2.1, "dropouts": 0},
+                             "midi": {"devices": [], "activity": {}},
+                             "transport": {"bpm": 120, "playing": True, "beat": 3.5}}}
+        self.assertTrue(validate(status, self.schema), status)
+        status["status"]["transport"] = {"bpm": 120, "playing": True}
+        self.assertFalse(validate(status, self.schema), status)
 
     def test_strict_ndjson_duplicate_and_bounds(self):
         valid = '{"v":0,"id":"one","type":"panic"}'
