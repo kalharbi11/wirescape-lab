@@ -1326,11 +1326,8 @@ Json Session::reconcile_graph(const Json &before, bool live) {
         if (type != b["module"].get<std::string>() || type == "osc.out") return false;
         try {
             const auto id = a["id"].get<uint32_t>();
-            if (type == "sequencing.groove")
-                return document::groove_construction_bytes(a.value("config", Json::object()), id) ==
-                       document::groove_construction_bytes(b.value("config", Json::object()), id);
-            return document::runtime_module_config(type, a.value("config", Json::object()), id) ==
-                   document::runtime_module_config(type, b.value("config", Json::object()), id);
+            return document::module_construction_bytes(type, a.value("config", Json::object()), id) ==
+                   document::module_construction_bytes(type, b.value("config", Json::object()), id);
         } catch (...) {
             return false; // unreachable for committed documents; report as replaced
         }
