@@ -32,6 +32,8 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Open
 | ID | Date ET | From | Kind | Urg | Ask (link) | Waits |
 |---|---|---|---|---|---|---|
+| PROMO Macro #832 | 2026-11-28 | claude-builder11b (via claude-lead) | Architect review (first promotion) | soon | Head `3ea95ec`; wirescape-test `0fca728` T0/T1 green; Lab CI, Golden, M1 and Instr green; promote --verify PASS; demo sweep 15/0; S0 +1 module. Files outside M3.md:91 under A135, A136 and the lead's provisional ruling (3 bench tests, +1 experimental ID each), which needs confirmation | GUTTR #772, M2 promotions |
+| Q2 decision #796 | 2026-11-28 | claude-lead | ruling | soon | Q2-c #829 (`9b7c314`): 6 apply rows, zero kept-route drops, osc.out replaced every run, gate edge 16–27 ms after apply start. Decide fix vs spec line per #825's decision rule | #796 |
 | A31 | 2026-11-23 | owner | blocker (Pi) | **postponed to OB1 candidate** (OB r2.6) | wirescape-pi hosted jobs cannot run until the private repo's Actions minutes return (2026-11-30), the runner is re-registered, and PI-1 [#369](https://github.com/kalharbi11/wirescape-lab/issues/369) (lab-side dispatch/publish, owner token `PI_BRIDGE_TOKEN`) lands. **Interim (run 44):** Pi evidence comes from owner-run `tools/owner_record.py` zips uploaded to [#590](https://github.com/kalharbi11/wirescape-lab/issues/590), plus hosted Linux arm64 CI. Keep this row Open until a `/pi-run` round-trip works. | Pi runs only (advisory, OB r2.4a) |
 
 
