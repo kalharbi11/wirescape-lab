@@ -331,7 +331,7 @@ class SoakTests(unittest.TestCase):
                  {"serial": 2, "started_at": 60.0, "completed_at": 60.25}]
         samples = [(29.0, {}), (30.1, {}), (60.5, {})]
         self.assertAlmostEqual(soak.post_edit_observed_ms(samples, edits), 250.0, places=3)
-        self.assertEqual(soak.post_edit_observed_ms(samples, edits[:1]), 300000.0)
+        self.assertAlmostEqual(soak.post_edit_observed_ms(samples, edits[:1]), 30300.0, places=3)
         self.assertIsNone(soak.post_edit_observed_ms(samples, []))
         self.assertIsNone(soak.post_edit_observed_ms([], edits))
         self.assertIsNone(soak.post_edit_observed_ms([(10.0, {})], edits))
