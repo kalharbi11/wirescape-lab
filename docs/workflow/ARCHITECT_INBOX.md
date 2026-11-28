@@ -32,6 +32,8 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Open
 | ID | Date ET | From | Kind | Urg | Ask (link) | Waits |
 |---|---|---|---|---|---|---|
+| MM3b #824 | 2026-11-28 | claude-builder10 (via claude-lead) | Claude contract review | **now** (blocker) | Head `faa5e44`, 20/20 checks green. Also carries the stock-cards determinism fix (`debug.oscTraffic=false`), which is in UI-1b #817's paths; noise now blocks #828. Accept here or split | #828, MM2-u #826 |
+| Groove fold #823 | 2026-11-28 | claude-builder9 (via claude-lead) | Claude contract review | soon | Head `4de2e78`; Lab CI, Golden, M1 and Instr green. Advisory: Windows still-soak route-17 drop 3/3 on this PR vs about 3/9 on base | #771 parts 2–3 |
 | A31 | 2026-11-23 | owner | blocker (Pi) | **postponed to OB1 candidate** (OB r2.6) | wirescape-pi hosted jobs cannot run until the private repo's Actions minutes return (2026-11-30), the runner is re-registered, and PI-1 [#369](https://github.com/kalharbi11/wirescape-lab/issues/369) (lab-side dispatch/publish, owner token `PI_BRIDGE_TOKEN`) lands. **Interim (run 44):** Pi evidence comes from owner-run `tools/owner_record.py` zips uploaded to [#590](https://github.com/kalharbi11/wirescape-lab/issues/590), plus hosted Linux arm64 CI. Keep this row Open until a `/pi-run` round-trip works. | Pi runs only (advisory, OB r2.4a) |
 
 
