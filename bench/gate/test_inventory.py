@@ -14,9 +14,9 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(len(golden_ids()), 34)
         self.assertEqual(EXPERIMENTAL, {
             "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
-            "essentials.gate_delay", "essentials.macro",
+            "essentials.gate_delay", "essentials.macro", "guttr",
         })
-        self.assertEqual(len(catalogue), 39)
+        self.assertEqual(len(catalogue), 40)
         self.assertIn("osc.out", catalogue)
 
     def test_missing_osc_out_rows_fail_coverage(self):
