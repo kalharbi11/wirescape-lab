@@ -9,6 +9,9 @@ Only a few PRs are open at a time. The owner can stop after any bundle and re-pl
 Started lane work finishes as it is: SC1 #685 stays with its session. The [BUILDERS](BUILDERS.md) hold still
 covers lane queues that are not listed here. Contracts, reviews, CI gates and SR rules are unchanged.
 
+**Claude trial (owner, 2026-11-28):** while the [Claude trial](CLAUDE_TRIAL.md) runs, `claude-builder1..3` sessions claim
+bundles from this table under the rules below. The order is still set here by the Architect or planner.
+
 ## Rules
 1. **Claim.** Comment `Claimed: <session>; <date>; branch: <branch>` on the bundle's next open task issue.
    Do not claim a second bundle while yours has an open PR. A claim is not permission to skip a dependency.

@@ -23,6 +23,7 @@ chat sessions** working five long-running lanes (owner, 2026-11-24). "Fixed" ite
 | `architect:run` | `docs/workflow/ARCHITECT_INBOX.md` → Architect rows of `docs/workflow/CURRENT.md` → its "Next run should" list; protocol in `CLAUDE.md` |
 | `planner: run 2a` / `2b` (or `2`) | [Planner brief](docs/context/planner/README.md) (`claude-planner` on Opus, owner 2026-11-26: two bounded planning runs; rulings final) |
 | `lead:run` | [Lead brief](docs/context/CODEX_LEAD.md) → [BUILDERS](docs/workflow/BUILDERS.md) → [ROADMAP](docs/workflow/ROADMAP.md) → [CURRENT](docs/workflow/CURRENT.md) |
+| `claude lead: run — Claude trial` / `claude-builder<N> — Claude trial builder` | [Claude trial](docs/workflow/CLAUDE_TRIAL.md) (owner, 2026-11-28; Claude-only trial, other workflows unchanged) |
 | `1:run` through `5:run` (builder chats) | your row in [BUILDERS](docs/workflow/BUILDERS.md) → your task issue → [DEV_RUN](docs/workflow/DEV_RUN.md) → the contract row |
 
 A trigger never grants authority beyond the accepted contract.
