@@ -26,8 +26,14 @@ for (const theme of ['light', 'dark']) {
     const dir = join(OUT, theme);
     mkdirSync(dir, { recursive: true });
     await boot(page);
-    // Freeze live telemetry drawing so a card shows only its static layout.
-    await page.evaluate(t => { document.documentElement.dataset.theme = t; window.__wirescapeTest.ticker.stop(); }, theme);
+    // Freeze live telemetry drawing so a card shows only its static layout. Also stop the
+    // FakeEngine's simulated OSC traffic: each received message starts a 400 ms WAAPI pulse on
+    // the OSC card's dot (not stopped by the CSS below), which made osc.in differ base-vs-base.
+    await page.evaluate(t => {
+      document.documentElement.dataset.theme = t;
+      window.__wirescapeTest.ticker.stop();
+      window.__wirescapeTest.engine.debug.oscTraffic = false;
+    }, theme);
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
     await settle(page, 10);
     const only = process.env.WS_CARD_ONLY?.split(',');
