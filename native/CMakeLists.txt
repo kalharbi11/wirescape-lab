@@ -122,6 +122,10 @@ set_tests_properties(abi2_sidecar_protocol_tests PROPERTIES TIMEOUT 90)
 add_test(NAME abi2_sidecar_apply_graph_tests COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../host/sidecar/apply_graph_tests.py
   $<TARGET_FILE:wirescape_engine_sidecar>)
 set_tests_properties(abi2_sidecar_apply_graph_tests PROPERTIES TIMEOUT 120)
+# Q2-e (#842): no OSC gate edge across applyGraph that the sender did not send (localhost only).
+add_test(NAME abi2_sidecar_apply_gate_edge_tests COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../host/net/apply_gate_edge_tests.py
+  $<TARGET_FILE:wirescape_engine_sidecar>)
+set_tests_properties(abi2_sidecar_apply_gate_edge_tests PROPERTIES TIMEOUT 120)
 # OB-a3 pin 7: actual null-audio sidecar v1 loadGraph/applyGraph refusal,
 # followed by a valid v2 control, without any source-file write.
 add_test(NAME abi2_ob_a3_sidecar_no_write COMMAND ${Python3_EXECUTABLE}
