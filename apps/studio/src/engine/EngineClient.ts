@@ -48,6 +48,16 @@ export interface MidiLearn {
   value?: number;
 }
 
+/** `controllerStream` kinds (0025 §3.1). Push events name noteOn/noteOff under the `note` kind. */
+export type ControllerKind = 'cc' | 'pc' | 'note' | 'osc';
+export interface ControllerStreamSetting { kinds: ControllerKind[]; oscUnmatched?: boolean }
+/** One `controller` push entry (0025 §3.2). Clients ignore kinds they do not know. */
+export type ControllerEvent =
+  | { kind: 'cc'; t: number; deviceId: string; channel: number; controller: number; value: number }
+  | { kind: 'pc'; t: number; deviceId: string; channel: number; program: number }
+  | { kind: 'noteOn' | 'noteOff'; t: number; deviceId: string; channel: number; note: number; velocity: number }
+  | { kind: 'osc'; t: number; port: number; address: string; args: number[]; more?: boolean; matched: boolean };
+
 export interface SystemStatus {
   audio: {
     state: AudioState;
@@ -76,6 +86,9 @@ export interface SystemStatus {
   transport?: TransportStatus;
   /** Optional OSC host routes. Real route counters come from the sidecar, not the UI. */
   osc?: OscStatus;
+  /** Present only while the controller stream is on (0025 §3.4). */
+  controller?: { kinds: ControllerKind[]; oscUnmatched: boolean; events: number;
+    dropped: { fifo: number; latest: number; oversize: number } };
 }
 
 export interface TransportStatus { bpm: number; playing: boolean; beat: number }
@@ -221,6 +234,14 @@ export interface EngineClient {
   setMidiEnabled(id: string, on: boolean): void;
   /** Capability-gated. Single engine-side armed observation, no DSP/document state. */
   midiLearn?(armed: boolean): void;
+
+  /**
+   * Capability-gated (`controllerStream`). Sets the session's stream; `kinds: []` stops it.
+   * The client keeps the last setting and re-sends it after every `hello`.
+   * Set `oscUnmatched` only while OSC learn is armed.
+   */
+  controllerStream?(setting: ControllerStreamSetting): void;
+  onController?(cb: (events: ControllerEvent[]) => void): () => void;
 
   // ---- optional (phase 5): engines may omit these; the UI hides what's missing
   /** Capability-gated (`transport`). Resolves when the engine accepted (queued) the change. */
