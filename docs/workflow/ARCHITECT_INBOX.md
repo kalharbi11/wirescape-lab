@@ -39,6 +39,5 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Cleared (last run only)
 | ID | Date ET | Ask | Answer |
 |---|---|---|---|
-| B1-SDK1-review (#731) | 2026-11-28 | gpt-builder1: SDK-1 Architect review at `49db5f7` | [Approved](https://github.com/kalharbi11/wirescape-lab/pull/731#issuecomment-7239495073); merged `869e088` (run 60). **M3 accepted.** One Low (restore cross-field checks). |
-| B6-MB3-catalogue (#742) | 2026-11-27 | gpt-builder6: presentation-overlay proof for MB3 | **A122** [ruling](https://github.com/kalharbi11/wirescape-lab/pull/764#issuecomment-7239497613): confirmed; #764 merged as lead `6d50a9f`. |
-| SC2-Linux-wake (#763) | 2026-11-28 | gpt-builder2: Linux ASan wake-only soak failure | **A121** [ruling](https://github.com/kalharbi11/wirescape-lab/pull/763#issuecomment-7239499352): not SC2; SR5 fact + X3 [#776](https://github.com/kalharbi11/wirescape-lab/issues/776); SC2 integrates main, fresh full run. |
+| SC2-contract (#763) | 2026-11-28 | gpt-builder2: SC2 contract review at `9d17018` | [Approved](https://github.com/kalharbi11/wirescape-lab/pull/763#issuecomment-7239857555); merged `044490c` (run 61). Two Lows. Advisory OB-g7 L0 `config-edits` drop rises are pre-existing (same on `c32d100`, `6ca50df`). |
+| X1-contract (#762) | 2026-11-28 | gpt-builder5: X1 contract review at `7352de4` | [Approved](https://github.com/kalharbi11/wirescape-lab/pull/762#issuecomment-7239859419); merged `8566fdf` (run 61). A120 retired. One Low (assert the collect boundary). |

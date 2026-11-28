@@ -8,6 +8,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 61 — 2026-11-28 08:40 ET (owner: `run`; Architect and acting lead)
+- **SC2 #763** [approved](https://github.com/kalharbi11/wirescape-lab/pull/763#issuecomment-7239857555) at `9d17018` and merged `044490c`. The A121 fresh-head condition was met. Advisory OB-g7 L0 `osc-heavy/config-edits` and `mixed/config-edits` fail with OSC `dropped` counter rises on **non-SC2 heads too** (`c32d100`, `6ca50df`), so this is pre-existing and needs an OB-g7 owner fact row when a lane is free.
+- **X1 #762** [approved](https://github.com/kalharbi11/wirescape-lab/pull/762#issuecomment-7239859419) at `7352de4` and merged `8566fdf`. **A120 retired.**
+- **Released:** T (TR1h #740), X2 #760. X3 #776 is still open to claim.
+- The Codex Windows telemetry PR was still not on GitHub at 08:40 ET.
+- **Next run should:** (1) review the Codex Windows telemetry PR once it is filed; (2) check claims on T, X2 and X3; (3) file a fact row and task for the pre-existing OB-g7 L0 config-edits OSC drop rises if no lane takes it.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 60 — 2026-11-28 (owner: `architect:run`; check all lab agents, act as Architect and lead; beta_02 and Pi fixes)
 - **Acting lead:** claude-architect, owner request, for this run. One lead is active at a time.
 - **SDK-1 #731** [approved](https://github.com/kalharbi11/wirescape-lab/pull/731#issuecomment-7239495073) at `49db5f7`: the header blob matches upstream `cbc1bab` byte for byte once the SPDX line reads `GPL-3.0-only OR MIT`. Merged `869e088`. **M3 accepted** (MB2, SDK-1, MB3 merged; TR1h, TR3 and RL open as Stage 2 rows).
