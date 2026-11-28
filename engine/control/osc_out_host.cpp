@@ -164,6 +164,35 @@ void OutHost::stop() noexcept {
     running_.store(false, std::memory_order_release);
     if (worker_.joinable()) worker_.join();
 }
+void OutHost::hand_over_gates(OutHost &next) noexcept {
+    stop(); // no sender may mutate the delivered-level cursors after this join
+    next.stop();
+    for (auto &item : routes_) {
+        auto &route = *item;
+        if (route.lan_refused) continue;
+        for (auto &other : next.routes_) {
+            auto &successor = *other;
+            if (successor.node != route.node || successor.lan_refused ||
+                successor.config.port != route.config.port ||
+                successor.destination != route.destination) continue;
+            for (size_t i = 0; i < route.cursors.size(); ++i) {
+                auto &cursor = route.cursors[i];
+                const auto &cfg = route.config.rows[i];
+                const auto &next_cfg = successor.config.rows[i];
+                if (!cfg.enabled || cfg.kind != 1 || !cursor.initialized || cursor.wait_for_table ||
+                    route.release_gates.test(i) || !next_cfg.enabled || next_cfg.kind != 1 ||
+                    std::strcmp(cfg.address, next_cfg.address) != 0) continue;
+                auto &carried = successor.cursors[i];
+                carried.initialized = true;
+                carried.inherited = true;
+                carried.gate_high = cursor.gate_high;
+                carried.sent_high = cursor.sent_high;
+                cursor.sent_high = false; // the successor owns this delivered level now
+            }
+            break;
+        }
+    }
+}
 void OutHost::retire() noexcept {
     stop(); // no sender may mutate the delivered-level cursors after this join
     bool pending = false;
@@ -306,6 +335,13 @@ void OutHost::loop() noexcept {
                 cursor.seen_serial = row.serial;
                 if (!cfg.enabled || !row.blocks) continue;
                 if (cfg.kind == 1) {
+                    if (cursor.inherited) {
+                        // A fresh instance counts from a low baseline, so a held
+                        // input publishes a leading rise the predecessor already
+                        // delivered. Absorb exactly that one rise.
+                        if (cursor.gate_high && row.rises != cursor.rises) ++cursor.rises;
+                        cursor.inherited = false;
+                    }
                     const auto rises = row.rises;
                     const auto falls = row.falls;
                     // Unsigned deltas remain correct across a 32-bit counter wrap.

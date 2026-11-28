@@ -1110,6 +1110,8 @@ bool Session::commit(Json patch, bool new_namespace, std::optional<uint32_t> ret
         for (unsigned attempt = 0; attempt < 4; ++attempt) {
             if (midi_->replan(candidate.get(), patch_bytes, timeout_ns, error,
                     [](void *ctx) noexcept { (*static_cast<decltype(pause_osc) *>(ctx))(); }, &pause_osc)) {
+                // Q2-e: unchanged gate rows keep their delivered level across the swap.
+                osc_out_->hand_over_gates(*next_out);
                 osc_out_->retire(); // successful commit only, before new sender starts
                 osc_out_.swap(next_out); // rendered graph now owns the new bus
                 patch_.swap(patch);
