@@ -119,3 +119,29 @@ for (const [name, theme, size] of [['light', 'light', { width: 1280, height: 800
     await testInfo.attach(`OSC Out host (${name})`, { path, contentType: 'image/png' });
   });
 }
+
+test('OB-h2 screenshots: valid host, invalid host with reason, lan-refused status', async ({ page }, testInfo) => {
+  await boot(page);
+  await page.evaluate(p => window.__wirescapeTest.load(p), patch({ port: 9011 }));
+  await settle(page);
+  await page.getByTestId('osc-out-edit-1').click();
+  const shot = async (name: string) => {
+    const path = testInfo.outputPath(`${name}.png`);
+    await page.screenshot({ path });
+    await testInfo.attach(name, { path, contentType: 'image/png' });
+  };
+  await page.getByTestId('osc-out-host').fill('192.168.1.20');
+  await shot('osc-out-host-valid');
+  await page.getByTestId('osc-out-host').fill('example.com');
+  await page.getByTestId('osc-out-save').click();
+  await expect(page.getByTestId('osc-out-errors')).toContainText('IPv4');
+  await shot('osc-out-host-invalid');
+  await page.getByTestId('osc-out-host').fill('192.168.1.20');
+  await page.getByTestId('osc-out-save').click();
+  await expect(page.getByTestId('osc-out-save')).toBeHidden();
+  await page.evaluate(() => window.__wirescapeTest.engine.setOscOutStatus(1, 0, 0, 'lan-refused'));
+  await expect(page.getByTestId('osc-out-status-1')).toContainText('LAN refused');
+  const card = testInfo.outputPath('osc-out-lan-refused.png');
+  await page.getByTestId('module-1').screenshot({ path: card });
+  await testInfo.attach('osc-out-lan-refused', { path: card, contentType: 'image/png' });
+});
