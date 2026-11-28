@@ -101,3 +101,21 @@ test('an authored v2 host is shown, and lan-refused is the card status', async (
   await page.getByTestId('osc-out-edit-1').click();
   await expect(page.getByTestId('osc-out-host')).toHaveValue('192.168.1.20');
 });
+
+for (const [name, theme, size] of [['light', 'light', { width: 1280, height: 800 }],
+  ['dark', 'dark', { width: 1280, height: 800 }], ['pi', 'dark', { width: 800, height: 480 }]] as const) {
+  test(`OB-h2 editor screenshot (${name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize(size);
+    await boot(page);
+    await page.evaluate(([p, t]) => {
+      document.documentElement.dataset.theme = t as string;
+      return window.__wirescapeTest.load(p as never);
+    }, [patch({ version: 2, host: '192.168.1.20', port: 9011 }), theme] as const);
+    await settle(page);
+    await page.getByTestId('osc-out-edit-1').click();
+    await expect(page.getByTestId('osc-out-host')).toHaveValue('192.168.1.20');
+    const path = testInfo.outputPath(`osc-out-host-${name}.png`);
+    await page.screenshot({ path });
+    await testInfo.attach(`OSC Out host (${name})`, { path, contentType: 'image/png' });
+  });
+}

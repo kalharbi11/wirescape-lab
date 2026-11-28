@@ -297,7 +297,7 @@ export class FakeEngine implements EngineClient {
   }
 
   /** Deterministic, device-free OSC Out status injection for Playwright. */
-  setOscOutStatus(moduleId: number, sent: number, dropped: number, state: 'sending' | 'disabled' | 'error' = 'sending'): void {
+  setOscOutStatus(moduleId: number, sent: number, dropped: number, state: 'sending' | 'disabled' | 'error' | 'lan-refused' = 'sending'): void {
     const route = this.osc.out?.find(r => r.module === String(moduleId));
     if (!route) return;
     Object.assign(route, { sent, dropped, state });

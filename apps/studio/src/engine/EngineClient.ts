@@ -97,7 +97,7 @@ export interface TransportCommand { bpm?: number; playing?: boolean; beat?: numb
 
 export interface OscStatus {
   /** Optional OSC Out sender routes; absent until the native sender is installed. */
-  out?: { module: string; port: number; state: 'sending' | 'disabled' | 'error';
+  out?: { module: string; port: number; state: 'sending' | 'disabled' | 'error' | 'lan-refused';
     sent: number; dropped: number; last_error?: string }[];
   enabled: boolean;
   port: number;
