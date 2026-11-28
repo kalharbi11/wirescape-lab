@@ -60,6 +60,10 @@ export const sameCond = (a: Cond | null | undefined, b: Cond | null | undefined)
 const emptyTrack = (length = 16): Track => ({ length, steps: [{ kind: 'rest' }] });
 export const defaultConfig = (): GrooveConfig => ({ version: 2, bpm: 120, tracks: [emptyTrack(), emptyTrack()] });
 
+/** Initial config of a new Groove (0008 decision 8): v2 with the tempo source; `internal` keeps today's absent config. */
+export const newGrooveConfig = (source: 'host' | 'internal'): GrooveConfig | undefined =>
+  source === 'host' ? { ...defaultConfig(), tempo_source: source } : undefined;
+
 /** The editable copy, or null for a version this editor does not understand (shown read-only). */
 export function readConfig(raw: unknown): GrooveConfig | null {
   if (raw === undefined || (isObj(raw) && !Object.keys(raw).length)) return defaultConfig();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test, expect } from '@playwright/test';
-import { boot, settle } from './helpers';
+import { boot, settle, state } from './helpers';
 
 // TR3 (0008 decisions 8 and 9): one host transport control in the status bar.
 
@@ -66,4 +66,29 @@ test('new Clock modules default to host sync; existing documents are not migrate
   });
   expect(r.old ?? 0).toBe(0);
   expect(r.constant).toBe('host');
+});
+
+test('new Groove modules default to tempo_source host in a v2 config; old documents are not migrated (0008 decision 8)', async ({ page }, testInfo) => {
+  await boot(page);
+  await page.evaluate(() => window.__wirescapeTest.addModule('sequencing.groove'));
+  await settle(page);
+  await page.screenshot({ path: testInfo.outputPath('new-groove-host-default.png') });
+  const saved = await state(page);
+  const groove = saved.modules.find((m: any) => m.module === 'sequencing.groove');
+  expect(groove.config.version).toBe(2);
+  expect(groove.config.tempo_source).toBe('host');
+  expect(groove.config.bpm).toBe(120);
+  expect(groove.config.tracks.length).toBeGreaterThanOrEqual(1);
+  expect(Object.keys(groove.config).sort()).toEqual(['bpm', 'tempo_source', 'tracks', 'version']);
+
+  // A loaded document without tempo_source is unchanged on save.
+  const old = { format: 'wirescape.native.patch', version: 2, connections: [],
+    modules: [{ id: 1, module: 'sequencing.groove', parameters: {} }] };
+  const after = await page.evaluate(async (p) => {
+    const t = window.__wirescapeTest as any;
+    await t.load(p);
+    return t.save();
+  }, old);
+  const g = after.modules.find((m: any) => m.module === 'sequencing.groove');
+  expect(g.config).toBeUndefined();
 });

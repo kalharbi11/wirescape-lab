@@ -4,6 +4,9 @@ import { boot, settle, state } from './helpers';
 
 /** Groove G2a (#498), FakeEngine: Pads gestures, inspector, step counts, Apply, history, save/reload. */
 const cfg = async (page: Page) => (await state(page)).modules.find((m: any) => m.module === 'sequencing.groove')?.config;
+/** 0008 decision 8: a new Groove carries the default v2 config (host tempo); a click that only selects leaves it as created. */
+const CREATED = { version: 2, bpm: 120, tempo_source: 'host',
+  tracks: [{ length: 16, steps: [{ kind: 'rest' }] }, { length: 16, steps: [{ kind: 'rest' }] }] };
 const pad = (page: Page, i: number) => page.getByTestId(`groove-pad-1-${i}`);
 
 async function addGroove(page: Page): Promise<void> {
@@ -38,10 +41,10 @@ async function flush(page: Page) { await page.evaluate(() => window.__wirescapeT
 test.beforeEach(async ({ page }) => { await boot(page); await addGroove(page); });
 
 test('initial highlight on step 1 does not count as a first selection click', async ({ page }) => {
-  expect(await cfg(page)).toBeUndefined();
+  expect(await cfg(page)).toEqual(CREATED);
   await expect(pad(page, 1)).toHaveClass('g-pad rest sel');
   await pad(page, 1).click();
-  expect(await cfg(page)).toBeUndefined();
+  expect(await cfg(page)).toEqual(CREATED);
   await expect(page.getByTestId('groove-draft-1')).toBeHidden();
   await pad(page, 1).click();
   await expect(pad(page, 1)).toHaveAttribute('data-kind', 'note');
@@ -49,10 +52,10 @@ test('initial highlight on step 1 does not count as a first selection click', as
 });
 
 test('first click selects, second click toggles a note; v2 is written on first edit', async ({ page }) => {
-  expect(await cfg(page)).toBeUndefined();
+  expect(await cfg(page)).toEqual(CREATED);
   await pad(page, 3).click();
   await expect(pad(page, 3)).toHaveClass(/sel/);
-  expect(await cfg(page)).toBeUndefined();
+  expect(await cfg(page)).toEqual(CREATED);
   await pad(page, 3).click();
   await expect(pad(page, 3)).toHaveAttribute('data-kind', 'note');
   const c = await cfg(page);

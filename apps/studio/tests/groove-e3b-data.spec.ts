@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test, expect } from '@playwright/test';
 import { grooveExecution, grooveEditorConfig, mergeGroovePattern, classifyGrooveApply } from '../src/groove/livePattern';
-import { stepFor, upgrade } from '../src/groove/pattern';
+import { stepFor, upgrade, newGrooveConfig } from '../src/groove/pattern';
 import { GrooveSession } from '../src/groove/GrooveSession';
 import type { PatchDoc } from '../src/patch/PatchDoc';
 import type { PatchModule, PatchV2 } from '../src/patch/types';
@@ -254,4 +254,12 @@ test('Groove E3b construction staging refreshes canonical data and restores on r
   undo();
   expect(session.project(patch()).modules[0]?.data).toEqual(original.data);
   expect(session.isDraft(1)).toBe(true);
+});
+
+test('newGrooveConfig: host is a v2 config; internal is today\'s absent config byte for byte (0008 decision 8)', () => {
+  expect(newGrooveConfig('internal')).toBeUndefined();
+  const host = newGrooveConfig('host')!;
+  expect(host.version).toBe(2);
+  expect(host.tempo_source).toBe('host');
+  expect(grooveExecution(host)!.pattern.tempo_source).toBe('host');
 });

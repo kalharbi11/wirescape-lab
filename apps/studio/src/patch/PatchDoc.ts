@@ -140,9 +140,10 @@ export class PatchDoc {
     return n;
   }
 
-  addModule(type: string, params: Record<string, number>, x: number, y: number, id = this.nextId()): number {
+  addModule(type: string, params: Record<string, number>, x: number, y: number, id = this.nextId(), config?: unknown): number {
     const version = descriptors.get(type)?.version;
-    this.modules.set(id, { id, module: type, ...(version !== undefined ? { version } : {}), parameters: { ...params } });
+    this.modules.set(id, { id, module: type, ...(version !== undefined ? { version } : {}), parameters: { ...params },
+      ...(config !== undefined ? { config: structuredClone(config) as PatchModule['config'] } : {}) });
     if (type === 'essentials.output') {
       if (Array.isArray(this.extras.outputs)) this.extras.outputs.push(...outputRoutes(id));
     }

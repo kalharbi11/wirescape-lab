@@ -36,6 +36,7 @@ import { loadPrefs, savePrefs, applyPrefs, detectSlowDevice, type Preferences } 
 import { el } from './dom';
 import { GrooveSession } from '../groove/GrooveSession';
 import type { GrooveConfig } from '../groove/pattern';
+import { GROOVE, newGrooveConfig } from '../groove/pattern';
 import { MidiLearn } from './MidiLearn';
 import { MODULE_PRESETS } from './modulePresets';
 import { commitLearn, forgetLearn, learnedCables, type LearnCapture, type LearnServices, type LearnTarget } from './ccLearn';
@@ -2004,7 +2005,8 @@ export class App {
     // Rough centring: the real size is known once the card exists.
     const x = centre ? world.x - 300 : world.x - 40;
     const y = centre ? world.y - 180 : world.y - 30;
-    this.doc.addModule(type, params, x, y, id);
+    // 0008 decision 8 (Groove half): new Grooves follow the host transport. Loaded documents are not migrated.
+    this.doc.addModule(type, params, x, y, id, type === GROOVE ? newGrooveConfig(NEW_MODULE_TEMPO_DEFAULT) : undefined);
     this.trackRollback(() => this.doc.removeModule(id));
     if (centre) {
       const card = this.canvas.cardFor(id);
