@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Offline self-tests. No engine, hardware, LAN, audio or external packages."""
 import json
+import queue
 from pathlib import Path
 import tempfile
 import unittest
@@ -340,6 +341,133 @@ class SoakTests(unittest.TestCase):
         doc = json.loads(line[len("SUMMARY "):])
         self.assertEqual((doc["post_edit_observed_ms"], doc["first_failure"]["check"]),
                          (250.0, "unexpected_gate_edge"))
+
+    def test_fault_window_applies_inside_or_within_one_second_after_edit(self):
+        edits = [{"serial": 1, "started_at": 30.0, "completed_at": 30.2}]
+        self.assertEqual(soak.fault_window(edits, 30.1)["serial"], 1)
+        self.assertEqual(soak.fault_window(edits, 31.2)["serial"], 1)
+        self.assertIsNone(soak.fault_window(edits, 31.2001))
+        self.assertIsNone(soak.fault_window(edits, 29.9))
+        self.assertIsNone(soak.fault_window([], 30.1))
+        # an edit still in flight (no completion yet) counts as inside
+        self.assertEqual(soak.fault_window([{"serial": 2, "started_at": 5.0,
+                                             "completed_at": None}], 5.5)["serial"], 2)
+        self.assertEqual(soak.POST_FAULT_MS, 1000)
+
+    def test_post_fault_observation_deltas_tagged_replaced_or_kept(self):
+        def status(**drops):
+            return {"osc": {"routes": [
+                {"module": int(m), "dropped": d[0], "budget_dropped": d[1], "enqueue_dropped": d[2]}
+                for m, d in drops.items()]}}
+        before = [(30.0, status(**{"2": (0, 0, 0), "10": (1, 0, 1), "11": (0, 0, 0)}))]
+        after = [(30.1, status(**{"2": (3, 1, 2), "10": (1, 0, 1), "11": (4, 0, 4)})),
+                 (30.9, status(**{"2": (3, 1, 2), "10": (1, 0, 1), "11": (6, 0, 6)}))]
+        obs = soak.post_fault_observation(before, after, [2], 1000.4)
+        self.assertEqual(obs["observed_ms"], 1000.4)
+        self.assertEqual(obs["samples"], 2)
+        self.assertEqual(obs["routes"]["2"], {"dropped": 3, "budget": 1, "enqueue": 2, "replaced": True})
+        self.assertEqual(obs["routes"]["11"], {"dropped": 6, "budget": 0, "enqueue": 6, "replaced": False})
+        self.assertEqual(obs["routes"]["10"]["dropped"], 0)
+        self.assertEqual((obs["dropped_on_replaced"], obs["dropped_on_kept"]), (3, 6))
+
+    def test_post_fault_observation_unknown_replacement_and_no_samples(self):
+        before = [(1.0, {"osc": {"routes": [{"module": 10, "dropped": 0}]}})]
+        after = [(1.1, {"osc": {"routes": [{"module": 10, "dropped": 2}]}})]
+        obs = soak.post_fault_observation(before, after, None, 900.0)
+        self.assertIsNone(obs["routes"]["10"]["replaced"])
+        self.assertIsNone(obs["routes"]["10"]["budget"])
+        self.assertIsNone(obs["dropped_on_kept"])
+        self.assertIsNone(obs["dropped_on_replaced"])
+        empty = soak.post_fault_observation(before, [], [2], 1000.0)
+        self.assertEqual((empty["samples"], empty["routes"]), (0, {}))
+
+    def test_gate_edge_witness_record(self):
+        watch = soak.Watch()
+        watch.send_gate(10.0, True)
+        watch.begin_edit(1, 10.001, "applyGraph")
+        watch.end_edit(10.201)
+        watch.receive(10.3, "/io/edge", 1)
+        with self.assertRaises(soak.Stop) as caught:
+            watch.send_gate(10.31, False)
+            watch.receive(10.35, "/io/edge", 0)
+            watch.receive(10.36, "/io/edge", 1)
+        self.assertEqual(caught.exception.check, "unexpected_gate_edge")
+        self.assertEqual(watch.last_edge, {"value": 1, "at": 10.36})
+        window = watch.edit_windows[0]
+        for replaced, expected in (([2, 5], True), ([5], False), (None, None)):
+            wit = soak.gate_edge_witness(watch.last_edge, window, replaced)
+            self.assertEqual(wit["edge_value"], 1)
+            self.assertAlmostEqual(wit["ms_after_apply_start"], 359.0, places=3)
+            self.assertAlmostEqual(wit["ms_after_apply_reply"], 159.0, places=3)
+            self.assertEqual(len(wit["pinned_edges"]), 1)
+            self.assertEqual(wit["pinned_edges"][0][0], 1)
+            self.assertAlmostEqual(wit["pinned_edges"][0][1], -1.0, places=3)
+            self.assertEqual(wit["pending_sequences"], 0)
+            self.assertEqual(wit["replaced"], replaced)
+            self.assertIs(wit["osc_out_replaced"], expected)
+            self.assertEqual(wit["osc_out_module"], soak.OSC_OUT_MODULE)
+        self.assertEqual(soak.OSC_OUT_MODULE, 2)
+        self.assertIsNone(soak.gate_edge_witness(None, window, [2]))
+
+    def test_post_fault_fields_reach_summary_and_default_to_none(self):
+        doc = json.loads(soak.summary_line({})[len("SUMMARY "):])
+        self.assertNotIn("post_fault_observation", doc)
+        self.assertNotIn("gate_edge_witness", doc)
+        obs = {"observed_ms": 1000.1, "samples": 4, "routes": {}}
+        wit = {"edge_value": 0}
+        doc = json.loads(soak.summary_line({"post_fault_observation": obs,
+                                            "gate_edge_witness": wit})[len("SUMMARY "):])
+        self.assertEqual((doc["post_fault_observation"], doc["gate_edge_witness"]), (obs, wit))
+
+    def test_still_and_config_edits_reports_have_no_post_fault_fields(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            for mode, present in (("still", False), ("config-edits", False),
+                                  ("config-edits-apply", True)):
+                result = soak.run_tier(path / "missing-engine", "osc-gates", mode, "L0",
+                                       path, 9000, 9001, None, None, False)
+                target = path / "osc-gates" / mode / "L0"
+                doc = json.loads((target / "report.json").read_text())
+                text = (target / "report.md").read_text()
+                for key in ("post_fault_observation", "gate_edge_witness"):
+                    self.assertEqual(key in doc, present, (mode, key))
+                    self.assertEqual(key in result, present)
+                self.assertEqual("Post-fault observation" in text, present)
+                self.assertEqual(doc["first_failure"]["check"], "engine_missing")
+                self.assertEqual(result["status"], "blocked")
+
+    def test_observation_only_in_apply_mode_and_classification_unchanged(self):
+        self.assertTrue(soak.observes_after_fault("config-edits-apply"))
+        self.assertFalse(soak.observes_after_fault("config-edits"))
+        self.assertFalse(soak.observes_after_fault("still"))
+        failure = {"check": "unexpected_gate_edge", "detail": "0"}
+        for mode in ("config-edits-apply", "config-edits", "still"):
+            self.assertEqual(soak.classify(mode, False, failure), ("failed", failure))
+            self.assertEqual(soak.classify(mode, True, failure), ("failed", failure))
+
+    def test_observe_after_fault_reads_status_for_window_and_never_raises(self):
+        class Child:
+            def __init__(self, items):
+                self.messages = queue.Queue()
+                for item in items:
+                    self.messages.put(item)
+                class P:
+                    def poll(self_inner):
+                        return None
+                self.proc = P()
+        clock = iter([100.0, 100.0, 100.4, 100.8, 101.0, 101.0, 101.1])
+        status = {"type": "status", "status": {"osc": {"routes": []}}}
+        child = Child([status, {"type": "invalid_stdout"}, status])
+        samples = []
+        ms = soak.observe_after_fault(child, samples, soak.POST_FAULT_MS,
+                                      now=lambda: next(clock), wait=lambda s: None)
+        self.assertEqual(len(samples), 2)
+        self.assertGreaterEqual(ms, 1000.0)
+        dead = Child([])
+        dead.proc.poll = lambda: 137
+        out = []
+        self.assertLess(soak.observe_after_fault(dead, out, 1000), 1000.0)
+        self.assertEqual(out, [])
 
 
 if __name__ == "__main__":

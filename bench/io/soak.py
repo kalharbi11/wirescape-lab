@@ -26,6 +26,8 @@ PROFILES = ("osc-gates", "osc-heavy", "osc-stress", "midi-m8", "mixed")
 MIDI_PROFILES = frozenset(("midi-m8", "mixed"))
 OSC_LOAD_PROFILES = frozenset(("osc-heavy", "osc-stress", "mixed"))
 EDIT_MODES = {"config-edits": "loadGraph", "config-edits-apply": "applyGraph"}
+POST_FAULT_MS = 1000
+OSC_OUT_MODULE = 2
 MIDI_STOP_FIELDS = ("dropped", "ring_full", "malformed", "send_fail", "release_panics")
 A2_FAILURES = ("missing_echo", "missing_gate_edge", "stuck_gate",
                "gate_edge_order", "unexpected_gate_edge")
@@ -435,6 +437,7 @@ class Watch:
         self.high_edge = None
         self.edit = None
         self.edit_windows = []
+        self.last_edge = None
         self.events = deque(maxlen=20000)
 
     def note(self, now, event):
@@ -527,6 +530,7 @@ class Watch:
             if level == self.last_gate:
                 return
             self.last_gate = level
+            self.last_edge = {"value": level, "at": now}
             if not self.expected_edges:
                 raise Stop("unexpected_gate_edge", str(level))
             expected, _ = self.expected_edges.popleft()
@@ -617,6 +621,98 @@ def load_baseline(path, source, profile, mode):
     return float(doc["p99_ms"])
 
 
+def observes_after_fault(mode):
+    """Only the applyGraph edit mode keeps observing after its first fault."""
+    return mode == "config-edits-apply"
+
+
+def fault_window(edits, now, after_s=POST_FAULT_MS / 1000):
+    """The edit window a fault at `now` falls inside or within `after_s` after, else None."""
+    for edit in reversed(edits):
+        end = edit.get("completed_at")
+        end = edit["started_at"] if end is None else end
+        if edit["started_at"] <= now <= end + after_s:
+            return edit
+    return None
+
+
+def observe_after_fault(child, samples, duration_ms, now=time.monotonic, wait=time.sleep):
+    """Read status for `duration_ms` more; append (time, status) to `samples`.
+
+    Observation only: nothing here feeds a stop rule or classification, and it
+    never raises. Returns the milliseconds actually spent observing.
+    """
+    start = now()
+    deadline = start + duration_ms / 1000
+    try:
+        while now() < deadline:
+            if child.proc.poll() is not None:
+                break
+            while True:
+                try:
+                    msg = child.messages.get_nowait()
+                except queue.Empty:
+                    break
+                if msg.get("type") == "status":
+                    samples.append((now(), msg.get("status", {})))
+            wait(.002)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return (now() - start) * 1000
+
+
+def post_fault_observation(before, after, replaced, observed_ms):
+    """Per-route drop deltas (budget/enqueue split) seen after the fault, tagged replaced/kept.
+
+    `before` are the samples up to the fault, `after` those read in the window.
+    A route's delta is its last post-fault value minus its last pre-fault value
+    (0 if never seen). Split or replacement unknown stays None.
+    """
+    base = {}
+    for _, status in before:
+        for i, route in enumerate(status.get("osc", {}).get("routes", [])):
+            base[str(route.get("module", i))] = route
+    last = {}
+    for _, status in after:
+        for i, route in enumerate(status.get("osc", {}).get("routes", [])):
+            if type(route.get("dropped")) is int:
+                last[str(route.get("module", i))] = route
+    routes = {}
+    for key, cur in last.items():
+        old = base.get(key, {})
+        def delta(name, cur=cur, old=old):
+            if type(cur.get(name)) is not int:
+                return None
+            return cur[name] - (old.get(name) if type(old.get(name)) is int else 0)
+        routes[key] = {"dropped": delta("dropped"), "budget": delta("budget_dropped"),
+                       "enqueue": delta("enqueue_dropped"),
+                       "replaced": None if replaced is None else
+                           (key.isdigit() and int(key) in replaced)}
+    known = replaced is not None
+    return {"observed_ms": observed_ms, "samples": len(after), "routes": routes,
+            "dropped_on_replaced": sum(r["dropped"] for r in routes.values() if r["replaced"]) if known else None,
+            "dropped_on_kept": sum(r["dropped"] for r in routes.values() if not r["replaced"]) if known else None}
+
+
+def gate_edge_witness(edge, window, replaced):
+    """The last gate edge seen vs the applyGraph window and the pinned sentinels."""
+    if edge is None or window is None:
+        return None
+    start, end = window["started_at"], window.get("completed_at")
+    return {
+        "edge_value": edge["value"],
+        "ms_after_apply_start": (edge["at"] - start) * 1000,
+        "ms_after_apply_reply": None if end is None else (edge["at"] - end) * 1000,
+        "edit": window["serial"],
+        "pinned_edges": [[value, (sent - start) * 1000] for value, sent in window["edges"]],
+        "pending_sequences": len(window["sequences"]),
+        "active_high_at_edit": window["active_high"] is not None,
+        "replaced": replaced,
+        "osc_out_module": OSC_OUT_MODULE,
+        "osc_out_replaced": None if replaced is None else OSC_OUT_MODULE in replaced,
+    }
+
+
 def classify(edit_mode, e5, failure, a2_observation=None):
     if not is_edit_mode(edit_mode) or e5:
         return ("failed", failure) if failure else ("passed", None)
@@ -642,18 +738,25 @@ def post_edit_observed_ms(samples, edits):
 
 def summary_line(result):
     """One stdout line with the per-edit and per-route facts, so CI logs carry them."""
-    return "SUMMARY " + json.dumps({
+    doc = {
         "edits": result.get("edit_replaced_vs_kept", []),
         "routes": result.get("osc_drop_attribution", {}).get("routes", {}),
         "events": result.get("osc_drop_attribution", {}).get("events", []),
         "sent": result.get("messages_sent_by_route", {}),
         "post_edit_observed_ms": result.get("post_edit_observed_ms"),
         "elapsed_s": result.get("elapsed_s"),
-        "first_failure": result.get("first_failure")}, sort_keys=True, separators=(",", ":"))
+        "first_failure": result.get("first_failure")}
+    for key in ("post_fault_observation", "gate_edge_witness"):
+        if key in result:  # present only in config-edits-apply runs
+            doc[key] = result[key]
+    return "SUMMARY " + json.dumps(doc, sort_keys=True, separators=(",", ":"))
 
 
 def reports(dest, result):
     dest.mkdir(parents=True, exist_ok=True)
+    apply_lines = [] if "post_fault_observation" not in result else [
+        f"- Post-fault observation (applyGraph only; diagnostic, after the verdict is fixed): {json.dumps(result['post_fault_observation'], sort_keys=True)}",
+        f"- Gate-edge witness (applyGraph only): {json.dumps(result['gate_edge_witness'], sort_keys=True)}"]
     (dest / "report.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     failure = result.get("first_failure") or {}
     lines = ["<!-- SPDX-License-Identifier: GPL-3.0-only -->", "# I/O endurance — OB-g1/g2", "",
@@ -667,6 +770,7 @@ def reports(dest, result):
              f"- OSC drop diagnostics (latest status; absent means unobserved): {json.dumps(result.get('osc_drop_diagnostics', {}), sort_keys=True)}",
              f"- OSC drop attribution (per route; events timed vs loadGraph windows; diagnostic only): {json.dumps(result.get('osc_drop_attribution', {}), sort_keys=True)}",
              f"- Edit replaced vs kept (applyGraph variant; per edit; diagnostic only): {json.dumps(result.get('edit_replaced_vs_kept', []), sort_keys=True)}",
+             *apply_lines,
              f"- Messages sent per route (module ids): {json.dumps(result.get('messages_sent_by_route', {}), sort_keys=True)}; received (echo/edge, all): {result['messages_received']}",
              f"- RTT p99 ms: {result['p99_ms']}; L0 baseline ms: {result['l0_p99_ms']}",
              f"- RSS peak bytes: {result['rss_peak_bytes']}; bench: {result['bench']}",
@@ -699,6 +803,8 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
               "scripted_midi": profile in MIDI_PROFILES,
               "midi_received_before": None, "midi_received_after": None,
               "a2_observation": None}
+    if observes_after_fault(mode):
+        result["post_fault_observation"] = result["gate_edge_witness"] = None
     try:
         if not engine.is_file() or not os.access(engine, os.X_OK):
             raise Stop("engine_missing", f"executable unavailable: {engine}")
@@ -876,6 +982,22 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
             mode, e5, failure, observation)
         if check in ("engine_missing", "source_unpinned", "L0_baseline", "tier_prerequisite"):
             result["status"] = "blocked"
+        # Observation only, after the verdict above is fixed; never changes it.
+        if child and observes_after_fault(mode):
+            fault_at = time.monotonic()
+            window = fault_window(watch.edit_windows, fault_at)
+            if window is not None:
+                n_before = len(status_samples)
+                after = []
+                observed_ms = observe_after_fault(child, after, POST_FAULT_MS)
+                status_samples.extend(after)
+                record = next((r for r in edit_records if r["edit"] == window["serial"]), None)
+                replaced = record["replaced"] if record else None
+                result["post_fault_observation"] = post_fault_observation(
+                    status_samples[:n_before], after, replaced, observed_ms)
+                if check in ("unexpected_gate_edge", *A2_FAILURES):
+                    result["gate_edge_witness"] = gate_edge_witness(
+                        watch.last_edge, window, replaced)
     finally:
         if child:
             exit_code, stderr = child.close()
