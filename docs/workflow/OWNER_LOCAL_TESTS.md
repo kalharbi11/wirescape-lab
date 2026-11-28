@@ -6,6 +6,24 @@ work. A lane waits on a result only when the Architect names that lane in CURREN
 2026-11-20 no CI runner stays on the laptop (wirescape-pi PR #18), so laptop checks run only
 from this page and only when the owner chooses.
 
+## Open owner items (0026 R1.4; Architect run 63, 2026-11-28)
+The one list of everything that waits for the owner. Trackers and contracts link here instead of
+repeating it. None of these gates lab work (0026 R1). Contracts accept with these rows marked
+"unmeasured (owner)" and record them when they arrive. They are never waived.
+
+| Item | What the owner does | Source | Recorded for |
+|---|---|---|---|
+| OB-d listening | Listen to the bundled patches whose sound changed after M7 batch 2 | `facts/sound/ob_d_patches.md`; [OB](milestones/OB.md) OB-d | OB1 tag `owner-build-1`; M7 acceptance |
+| OB-a2 folder check | Run `tools/patch_roundtrip.py --dir` over the real patch folder: zero differences not explained by OB-d | OB acceptance 3 | OB1 tag |
+| Pi 6a/6b | The Pi rows of the OB1 candidate (P1, P2 below) | [ROADMAP](ROADMAP.md) OB1 row | OB1 tag |
+| OB-f1 smoothness | Studio smoothness recheck on the owner's machine | [#578](https://github.com/kalharbi11/wirescape-lab/issues/578) | OB1 tag |
+| M4 item 4 | The owner part of M4 acceptance | [M4](milestones/M4.md) | M4 acceptance |
+| MM-f Pi rows | Pi numbers for 64 vs 128 nodes with idle mapping nodes (`owner_record.py`, P1) | [MM](milestones/MM.md) MM-f r2 | MM acceptance (hosted rows suffice) |
+| H-f1, H-f2 | Owner-hardware facts rows | 0025 §6.3 | facts index ("unmeasured (owner)") |
+| GUTTR Pi benchmark | The `guttur_benchmark` row on the Pi | M3 r2.4 (PROMO GUTTR) | facts index |
+| OB-h overnight run | Overnight Pi run with the owner's own patches (P3) | OB.md "overnight run" | recorded, not required |
+| **Pi bridge and soaks** (0026 §5.7) | Set the `PI_BRIDGE_TOKEN` for PI-1, re-register the runner once private minutes return (2026-11-30), then the Pi soaks: OB-g4 tiers, acceptance item 7, H-f3, and the P4 100-edit session (OB acceptance 4) | [#369](https://github.com/kalharbi11/wirescape-lab/issues/369), inbox A31, [wirescape-pi #20](https://github.com/kalharbi11/wirescape-pi/pull/20), OB r2.4 | OB1 candidate (advisory, OB r2.4a) |
+
 ## Rules for the local agent (read first)
 - **Work only in your eval checkout** (`C:\src\wirescape-eval` on Windows, `~/src/wirescape-eval`
   on the Pi). Do not read other folders, browser data, SSH keys or credential stores, and do not
