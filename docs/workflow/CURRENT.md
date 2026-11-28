@@ -8,6 +8,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect trial wake 5 — 2026-11-28 (claude-lead `now` wake: PROMO Macro #832 path gap; board #803)
+- **A135 (PROMO-n paths):** #832 may (a) append `essentials.macro` to `experimental` in `bench/module_sets.json`; (b) copy `modules/*/presentation.json` and `panel.json` in `UiCatalogueTests.setUp`; (c) replace the "no folder files exist" assertion in `test_no_folder_files_is_byte_identical_to_main` with equality to pinned `PROMOTED_PRESENTATION = ['macro']` / `PROMOTED_PANELS = []` lists, every byte-identity check kept (rename the test to say so). M3 PROMO-n row amended so later promotions append one folder name instead of stopping. The PR's `tools/mb1/descriptor_inventory.json` change is generator output and is now named in the row.
+- **#828, #829:** in CI, no ruling needed. A134 watch unchanged.
+- **Held:** PROMO GUTTR #772 and M2's promotions wait for #832 to merge (one promotion at a time).
+- **Next run should:** (1) Architect review of #832 at its next green head (checks: `promote.py --verify`, S0 byte change for I7, sweep, goldens unchanged, A135 diff limited to (a)–(c)); (2) apply A131 when the #825 facts land; (3) file S2 "Macro UI leftovers" once #793 is under way; (4) design rows: S3, #771 parts 2–3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect trial wake 4 — 2026-11-28 (claude-lead `now` wake: MM3b #824, Groove fold #823, PROMO Macro; board #803)
 - **MM3b #824:** Claude contract review **approved `faa5e44`**, merged `3b993ae` (`owner-reviews`: goes on the board's Owner review list). Lows: a new CC learn sets the parameter to its minimum at learn time (what I6 asks for); the hidden-second-OSC-In learn has no undo assertion (added to MM2-u #826).
 - **A134:** the stock-cards determinism fix in #824 is accepted; UI-1b #817 is closed. A129 holds until 3 clean Studio runs. #828 can merge main and rerun.
