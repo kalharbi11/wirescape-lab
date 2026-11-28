@@ -40,6 +40,8 @@ export interface LearnServices {
   allocateId(): number;
   /** The engine's current MIDI input list (`status.midi.devices`). */
   devices(): Device[];
+  /** I6 (0024 §3.3): a new learn's base, the parameter minimum, so the CC sweeps the full range. */
+  fullRangeBase?(target: LearnTarget): number | undefined;
 }
 
 /** Take this change back out of the document, leaving any later edit in place. */
@@ -127,6 +129,16 @@ class Edit implements Revertible {
       else delete restoredLabels[key];
       if (Object.keys(restoredLabels).length || hadMap) u.ccMap = restoredLabels;
       else delete u.ccMap;
+    });
+  }
+  param(id: number, param: string, value: number): void {
+    const before = this.doc.param(id, param);
+    this.doc.setParam(id, param, value);
+    this.undo.push(() => {
+      const m = this.doc.modules.get(id);
+      if (!m || m.parameters?.[param] !== value) return; // keep a newer edit
+      if (before === undefined) delete m.parameters[param];
+      else this.doc.setParam(id, param, before);
     });
   }
   revert(): void { for (const u of this.undo.splice(0).reverse()) u(); }
@@ -238,6 +250,9 @@ export function commitLearn(svc: LearnServices, target: LearnTarget, capture: Le
     }
     if (feedOf(doc, slot.module, ep) === 'none') feed(svc, edit, slot.module, ep, notes);
 
+    // I6: only a new learn takes the full range; a re-learn keeps its base and amount.
+    const base = existing ? undefined : svc.fullRangeBase?.(target);
+    if (base !== undefined) edit.param(target.module, target.param, base);
     writeRow(doc, edit, slot.module, slot.row, { channel: anyChannel ? 0 : capture.channel, controller: capture.controller });
     edit.connect({ kind: 'modulation', from: { module: slot.module, port: outPort(slot.row) },
       to: { module: target.module, port: target.param }, amount: existing?.amount ?? 1 });
