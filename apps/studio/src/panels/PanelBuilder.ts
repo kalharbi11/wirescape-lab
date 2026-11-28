@@ -6,7 +6,7 @@ import type { PatchDoc } from '../patch/PatchDoc';
 import type { Ticker } from '../runtime/Ticker';
 import type { ModuleRegistry } from '../modules/registry';
 import { findParam, formatValue } from '../modules/registry';
-import { resolveLayout, type PanelOverride, type ResolvedLayout } from './layouts';
+import { resolveLayout, sectionParams, sectionRows, isSliderRun, SLIDER_W, type PanelOverride, type PanelSection, type ResolvedLayout } from './layouts';
 import { el } from '../app/dom';
 import { MODULE_PRESETS, matchingPreset, resolvePreset } from '../app/modulePresets';
 import { Knob } from './widgets/Knob';
@@ -15,6 +15,7 @@ import { Selector } from './widgets/Selector';
 import { Toggle } from './widgets/Toggle';
 import { NumberBox } from './widgets/NumberBox';
 import { Fader } from './widgets/Fader';
+import { Slider } from './widgets/Slider';
 import { buildPane, type Pane } from './panes';
 import type { GrooveHost } from './widgets/GroovePane';
 
@@ -83,20 +84,7 @@ export class Panel {
     if (this.panes.length) this.root.append(displays);
 
     const controls = el('div', 'panel-controls');
-    for (const s of this.layout.sections) {
-      const label = s.label ? el('div', 'section-label', s.label) : undefined;
-      if (label) controls.append(label);
-      const row = el('div', 'panel-row');
-      if (s.columns) row.style.maxWidth = `${s.columns * 92}px`;
-      for (const id of s.params) {
-        const p = findParam(d, id);
-        if (!p) continue;
-        const w = this.buildWidget(p, !!s.hero);
-        if (w) { this.widgets.set(id, w); row.append(w.root); }
-      }
-      controls.append(row);
-      this.sections.push({ row, label, params: s.params });
-    }
+    for (const s of this.layout.sections) this.buildSection(s, controls);
     if (d.id === 'midi.in') {
       const row = el('div', 'control-row select-row');
       const sel = el('select', 'input-select') as HTMLSelectElement;
@@ -190,6 +178,50 @@ export class Panel {
     this.refreshVisibility();
   }
 
+  /**
+   * One section into `into`: a label, then either its rows of controls or, for a grid
+   * section, its cells side by side (each built the same way). A `band` section is wrapped
+   * in an inset surface. Every row and grid registers for visibility like a flat section.
+   */
+  private buildSection(s: PanelSection, into: HTMLElement): void {
+    if (s.tone === 'band') {
+      const band = el('div', 'panel-band');
+      into.append(band);
+      into = band;
+    }
+    const grid = !!s.cells?.length;
+    const label = s.label ? el('div', grid ? 'section-label group-label' : 'section-label', s.label) : undefined;
+    if (label) into.append(label);
+    if (grid) {
+      const cells = el('div', 'panel-cells');
+      const total = s.cells!.reduce((n, c) => n + (c.grow ?? 1), 0);
+      for (const c of s.cells!) {
+        const cell = el('div', 'panel-cell');
+        cell.style.flex = `0 0 ${((c.grow ?? 1) / total) * 100}%`;
+        this.buildSection(c, cell);
+        cells.append(cell);
+      }
+      into.append(cells);
+      this.sections.push({ row: cells, label, params: sectionParams(s) });
+      return;
+    }
+    sectionRows(s).forEach((ids, i) => {
+      const row = el('div', 'panel-row');
+      if (isSliderRun(ids, this.layout.widgets)) {
+        row.classList.add('slider-stack');
+        row.style.gridTemplateColumns = `repeat(${Math.min(s.columns ?? 1, ids.length)}, ${SLIDER_W}px)`;
+      } else if (s.columns) row.style.maxWidth = `${s.columns * 92}px`;
+      for (const id of ids) {
+        const p = findParam(this.d, id);
+        if (!p) continue;
+        const w = this.buildWidget(p, !!s.hero);
+        if (w) { this.widgets.set(id, w); row.append(w.root); }
+      }
+      into.append(row);
+      this.sections.push({ row, label: i === 0 ? label : undefined, params: ids });
+    });
+  }
+
   /** Re-read every value from the document (after undo, load, or refusal). */
   refresh(): void {
     for (const w of this.widgets.values()) w.refresh();
@@ -261,6 +293,7 @@ export class Panel {
         if (L.roles[p.id] === 'hero') nb.root.classList.add('big');
         return nb;
       }
+      case 'slider': return new Slider({ param: named, moduleId, getValue: get, setValue: set, ticker: this.host.ticker });
       case 'fader': return new Fader({ param: named, moduleId, getValue: get, setValue: set, ticker: this.host.ticker });
       case 'readout': {
         const root = el('div', 'control-number static');

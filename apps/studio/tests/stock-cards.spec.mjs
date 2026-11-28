@@ -9,6 +9,12 @@ import { boot, settle } from './helpers.ts';
 // Run on the PR base and the head in the same job, then
 // `node tests-node/compare-cards.mjs <base-dir> <head-dir>` must report zero differences.
 const OUT = process.env.WS_CARD_OUT;
+// Deterministic software rasterisation, so only layout and style can change a card.
+test.use({ launchOptions: {
+  executablePath: process.env.WIRESCAPE_CHROMIUM ?? '/opt/pw-browsers/chromium',
+  args: ['--no-sandbox', '--disable-gpu', '--disable-gpu-rasterization', '--num-raster-threads=1',
+    '--force-color-profile=srgb', '--disable-lcd-text', '--disable-font-subpixel-positioning'],
+} });
 const catalogue = JSON.parse(readFileSync(new URL('../public/wirescape_modules.json', import.meta.url), 'utf8'));
 
 for (const theme of ['light', 'dark']) {
@@ -18,7 +24,10 @@ for (const theme of ['light', 'dark']) {
     const dir = join(OUT, theme);
     mkdirSync(dir, { recursive: true });
     await boot(page);
-    await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+    // Freeze live telemetry drawing so a card shows only its static layout.
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; window.__wirescapeTest.ticker.stop(); }, theme);
+    await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+    await settle(page, 10);
     for (const m of catalogue.modules) {
       await page.evaluate(id => window.__wirescapeTest.load({
         format: 'wirescape.native.patch', version: 2,
@@ -26,7 +35,33 @@ for (const theme of ['light', 'dark']) {
         ui: { positions: { 1: [60, 60] }, view: { x: 0, y: 0, zoom: 1 } },
       }), m.id);
       await settle(page, 4);
-      writeFileSync(join(dir, `${m.id}.png`), await page.getByTestId('module-1').screenshot({ animations: 'disabled' }));
+      // Raster anti-aliasing at rounded corners can flicker by one level between captures:
+      // keep capturing until two consecutive captures are byte-identical.
+      const box = await page.getByTestId('module-1').boundingBox();
+      const clip = { x: Math.floor(box.x) - 4, y: Math.floor(box.y) - 4,
+        width: Math.ceil(box.width) + 8, height: Math.ceil(box.height) + 8 };
+      const shot = () => page.screenshot({ clip, animations: 'disabled' });
+      let png = await shot();
+      for (let i = 0; i < 6; i++) {
+        const again = await shot();
+        if (again.equals(png)) break;
+        png = again;
+      }
+      writeFileSync(join(dir, `${m.id}.png`), png);
+      // Exact structural record: card DOM, every element's rect and computed style.
+      const snap = await page.getByTestId('module-1').evaluate(card => {
+        const o = card.getBoundingClientRect();
+        const els = [card, ...card.querySelectorAll('*')];
+        return els.map(e => {
+          const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          const style = {};
+          for (const k of [...cs].filter(k => !k.startsWith('--')).sort()) style[k] = cs.getPropertyValue(k);
+          return { tag: e.tagName, cls: e.getAttribute('class'), id: e.getAttribute('data-testid'),
+            text: e.children.length ? '' : e.textContent.replace(/^Received: \d+$/, 'Received: N'), // live OSC counter
+            rect: [r.x - o.x, r.y - o.y, r.width, r.height].map(n => Math.round(n * 100) / 100), style };
+        });
+      });
+      writeFileSync(join(dir, `${m.id}.json`), JSON.stringify(snap));
     }
   });
 }

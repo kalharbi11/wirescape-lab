@@ -9,9 +9,9 @@ import { inputs, outputs, isChoice, isToggle, hasChoices, SEGMENT_LIMIT } from '
  */
 export type Role =
   | 'hero' | 'primary' | 'secondary' | 'trim'
-  | 'mode' | 'toggle' | 'fader' | 'number' | 'readout' | 'select';
+  | 'mode' | 'toggle' | 'fader' | 'slider' | 'number' | 'readout' | 'select';
 
-export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'number';
+export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'slider' | 'number';
 export type KnobTier = 'L' | 'M' | 'S';
 export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove';
 /** Card proportion (DESIGN §7): `tall` stacks displays above controls, `wide` puts them side by side. */
@@ -21,9 +21,29 @@ export interface PanelSection {
   label?: string;
   /** Legacy flag: secondary knobs in a hero section are drawn one tier up (M). */
   hero?: boolean;
-  /** Controls per row. Defaults to as many as fit. */
+  /** Controls per row. Defaults to as many as fit. For a run of sliders: slider columns (default 1). */
   columns?: number;
-  params: string[];
+  /** Controls in one flowing group. Optional when `rows` or `cells` place them instead. */
+  params?: string[];
+  /** Explicit rows, each centred under the one above (e.g. a hero, then its satellites). Drawn before `params`. */
+  rows?: string[][];
+  /** Child sections side by side, split by hairlines: an irregular grid. A child may have cells of its own. */
+  cells?: PanelSection[];
+  /** This cell's share of its parent's width (default 1). Cells with equal shares line up across rows. */
+  grow?: number;
+  /** `band`: draw this section on an inset surface, set apart from the rest of the card. */
+  tone?: 'band';
+}
+
+/** Every parameter a section places, at any depth (params, rows and cells). */
+export function sectionParams(s: PanelSection): string[] {
+  return [...(s.rows ?? []).flat(), ...(s.params ?? []), ...(s.cells ?? []).flatMap(sectionParams)];
+}
+
+/** The rows a leaf section draws: its explicit rows, then `params` as one more row. */
+export function sectionRows(s: PanelSection): string[][] {
+  const rows = (s.rows ?? []).filter(r => r.length);
+  return s.params?.length ? [...rows, s.params] : rows;
 }
 
 /**
@@ -73,6 +93,12 @@ export const HEADER_H = 36;
 const CORE_PAD_X = 12;
 const CORE_MIN_W = 150;
 const ITEM_GAP = 10;
+/** Horizontal slider footprint (label, track, value) and the gap between slider columns. */
+export const SLIDER_W = 236;
+const SLIDER_GAP = 18;
+/** Horizontal padding each grid cell keeps on both sides of its hairline. */
+const CELL_PAD = 11;
+const BAND_PAD = 12;
 /** Footprint of each control, in px. Heights are measured; widths decide the card width. */
 const W_TIER: Record<KnobTier, number> = { L: 150, M: 84, S: 58 };
 const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060 };
@@ -112,7 +138,7 @@ export function inferRoles(params: ModuleParam[]): Record<string, Role> {
 
 const ROLE_WIDGET: Record<Role, WidgetKind> = {
   hero: 'knob', primary: 'knob', secondary: 'knob', trim: 'knob',
-  mode: 'segmented', toggle: 'toggle', fader: 'fader', number: 'number', readout: 'readout', select: 'select',
+  mode: 'segmented', toggle: 'toggle', fader: 'fader', slider: 'slider', number: 'number', readout: 'readout', select: 'select',
 };
 const ROLE_TIER: Partial<Record<Role, KnobTier>> = { hero: 'L', primary: 'M', secondary: 'M', trim: 'S' };
 
@@ -125,6 +151,7 @@ function itemWidth(p: ModuleParam, w: WidgetKind, tier: KnobTier | undefined, la
     case 'number': return Math.max(96, 30 + label.length * 6);
     case 'select': return 150;
     case 'fader': return 46;
+    case 'slider': return SLIDER_W;
     default: return Math.max(90, 20 + label.length * 6);
   }
 }
@@ -158,13 +185,13 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
   }
 
   let sections: PanelSection[] = ov?.sections
-    ? ov.sections.map(s => ({ ...s, params: s.params.filter(id => !hidden.has(id) && visible.some(p => p.id === id)) }))
-        .filter(s => s.params.length)
+    ? ov.sections.map(s => keepVisible(s, id => !hidden.has(id) && visible.some(p => p.id === id)))
+        .filter(s => sectionParams(s).length)
     : autoSections(visible.map(p => p.id), roles);
 
   // Any parameter the override forgot still gets a home, so the panel can
   // never silently drop a control.
-  const placed = new Set(sections.flatMap(s => s.params));
+  const placed = new Set(sections.flatMap(sectionParams));
   const orphans = visible.filter(p => !placed.has(p.id)).map(p => p.id);
   if (orphans.length) sections = [...sections, { label: 'MORE', params: orphans }];
 
@@ -175,18 +202,32 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
   const gutterOut = gutter(outputs(d).map(p => p.name));
 
   // Width: the widest row of controls, or the widest pane.
-  let controlsW = CORE_MIN_W;
-  for (const s of sections) {
-    const ws = s.params.map(id => {
+  const rowW = (ids: string[], columns: number | undefined): number => {
+    if (isSliderRun(ids, widgets)) {
+      const n = Math.min(columns ?? 1, ids.length);
+      return n * SLIDER_W + SLIDER_GAP * (n - 1);
+    }
+    const ws = ids.map(id => {
       const p = visible.find(q => q.id === id)!;
       return itemWidth(p, widgets[id], tiers[id], short[id] ?? p.name);
     });
-    const per = s.columns ?? ws.length;
+    const per = columns ?? ws.length;
+    let w = 0;
     for (let i = 0; i < ws.length; i += per) {
       const row = ws.slice(i, i + per);
-      controlsW = Math.max(controlsW, row.reduce((a, b) => a + b, 0) + ITEM_GAP * (row.length - 1));
+      w = Math.max(w, row.reduce((a, b) => a + b, 0) + ITEM_GAP * (row.length - 1));
     }
-  }
+    return w;
+  };
+  // A grid row is as wide as its most demanding cell needs, given each cell's share.
+  const sectionW = (s: PanelSection): number => {
+    const pad = s.tone === 'band' ? 2 * BAND_PAD : 0;
+    if (!s.cells?.length) return pad + sectionRows(s).reduce((n, r) => Math.max(n, rowW(r, s.columns)), 0);
+    const total = s.cells.reduce((n, c) => n + (c.grow ?? 1), 0);
+    return pad + s.cells.reduce((n, c) => Math.max(n, (sectionW(c) + 2 * CELL_PAD) * total / (c.grow ?? 1)), 0);
+  };
+  let controlsW = CORE_MIN_W;
+  for (const s of sections) controlsW = Math.max(controlsW, sectionW(s));
   const panesW = panes.reduce((n, p) => Math.max(n, PANE_MIN_W[p]), 0);
   const coreW = shape === 'wide' && panes.length
     ? panesW + 18 + controlsW
@@ -203,6 +244,19 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
     width, minHeight, shape, gutterIn, gutterOut, sections, short, roles, widgets, tiers,
     panes, paneOptions: ov?.paneOptions ?? {},
   };
+}
+
+/** A row made only of sliders stacks them in `columns` (default 1) instead of flowing left to right. */
+export function isSliderRun(ids: string[], widgets: Record<string, WidgetKind>): boolean {
+  return ids.length > 0 && ids.every(id => widgets[id] === 'slider');
+}
+
+/** Drop hidden or unknown parameters at any depth, and any row or cell left empty. */
+function keepVisible(s: PanelSection, ok: (id: string) => boolean): PanelSection {
+  const out: PanelSection = { ...s, params: (s.params ?? []).filter(ok) };
+  if (s.rows) out.rows = s.rows.map(r => r.filter(ok)).filter(r => r.length);
+  if (s.cells) out.cells = s.cells.map(c => keepVisible(c, ok)).filter(c => sectionParams(c).length);
+  return out;
 }
 
 /**

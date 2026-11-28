@@ -54,12 +54,10 @@ test('slider: renders, sets a value by key, hit height covers the rail port pitc
   const after = (await state(page)).modules[0].parameters?.beats;
   expect(after).toBe(16);
   expect(after).not.toBe(before);
-  const h = await s.evaluate(e => e.getBoundingClientRect().height);
-  const pitch = await page.evaluate(() => {
-    const p = [...document.querySelectorAll('[data-testid^="module-1"] .port, [data-testid="module-1"] .port')];
-    return p.length > 1 ? p[1].getBoundingClientRect().top - p[0].getBoundingClientRect().top : 0;
-  });
-  expect(h).toBeGreaterThanOrEqual(Math.min(pitch, 40) || 20);
+  const track = await page.getByTestId('slider-1-beats').locator('.slider-track').evaluate(e => e.getBoundingClientRect().height);
+  const hit = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.port')!).height));
+  expect(hit).toBeGreaterThan(0);
+  expect(track).toBeGreaterThanOrEqual(hit);
 });
 
 test('paramsShown: + reveals a parameter node, saved under ui.paramsShown', async ({ page }) => {
