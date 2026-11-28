@@ -18,6 +18,8 @@ Open a Claude Code session on Opus with `kalharbi11/wirescape-lab`, `kalharbi11/
   the headless Player, Gate P1 (e) shapes, OSC and scripts, order, guide list, tool-host boundaries;
   `wirescape-headless` rules PR open for review);
 - `planner: run 2` — fallback: all of run 2 in one session (max effort).
+- **Run 3 (owner request, 2026-11-28)** — **done**: the lab plan after OB1, track bundles, the promotion
+  gate and the Claude trial review ([`proposals/0026`](../../../proposals/0026-post-ob1-replan.md)).
 
 Run 2 does not redo setup: read "Run 2 prep" in [02_PLANNER_RUNS.md](02_PLANNER_RUNS.md) first.
 

@@ -6,8 +6,7 @@ The owner moved new lab work from fixed lanes to a small pool of short, lettered
 Each bundle has one session and no more than three tasks. Each task gets one issue, one branch and one PR.
 Only a few PRs are open at a time. The owner can stop after any bundle and re-plan.
 
-Started lane work finishes as it is: SC1 #685 stays with its session. The [BUILDERS](BUILDERS.md) hold still
-covers lane queues that are not listed here. Contracts, reviews, CI gates and SR rules are unchanged.
+The lane queues in [BUILDERS](BUILDERS.md) are history (0026 §5): every remaining task is in the table below. Contracts, reviews, CI gates and SR rules are unchanged.
 
 ## Rules
 1. **Claim.** Comment `Claimed: <session>; <date>; branch: <branch>` on the bundle's next open task issue.
@@ -26,35 +25,54 @@ covers lane queues that are not listed here. Contracts, reviews, CI gates and SR
    becomes a follow-up task (SR21).
 6. **Stopping:** leave `Status: handoff-ready | blocked` and remove your claim.
 
-## Lead check — 2026-11-27 17:32 EST
+## Bundles by track (claude-planner run 3, 2026-11-28; [0026](../../proposals/0026-post-ob1-replan.md) §3)
 
-#752 merged as b5cc475: V1 complete, V2 #748 released from current main to the existing V session.
-#755 merged as 137e0b0: N complete. W #753 still awaits ready-state gates.
-Owner assigned #725 to the Architect; preserve that task and branch. S, T and B dependencies unchanged.
+**One live bundle per track.** A track owns its paths, so bundles in different tracks run at the same
+time with no merge order between them. Order exists only inside a track. Claims live on the task issues.
+"To file" means the Architect files the issue when it transcribes 0026 (0026 §10); the bundle is released
+when its issue exists and its gate is met on current `main`.
 
-## Bundles (Architect run 61, 2026-11-28: SC2 and X1 merged; T and X2 released)
+| Track / bundle | Tasks, in order | State / gate | Paths (summary) | Merge | Model |
+|---|---|---|---|---|---|
+| **S1** Studio mapping | MM2 Mappings panel → MM3a controller-stream client (no UI) → MM3b map mode | To file. MM2 has no gate (`FakeEngine` path). MM3a may run as a draft beside MM2 | `apps/studio/src/**` mapping and learn files, Studio tests | MM2, MM3a: lead · MM3b: **Claude contract review** | Opus (MM3b); Sonnet may take MM2 |
+| **S2** Studio small | OB-h2 Studio Host field → Macro UI leftovers → RL "Reload engine" | To file; after S1's first merge | `OscOutEditor.ts`, Studio, `apps/desktop/` (RL) | lead | Sonnet |
+| **S3** | "Lock structure" toggle → Player preview | **Design row first** (Architect). Do not claim | — | — | — |
+| **T1** transport | TR1h [#740](https://github.com/kalharbi11/wirescape-lab/issues/740) → TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) | **Released.** Every listed gate is met (0026 D6) | `host/sidecar/session.cpp`, protocol, spec, schema, fixtures, `engine/control/app_engine.*`, Studio status bar | lead, M3 | Opus (TR1h); Sonnet (TR3) |
+| **T2** Groove | [#771](https://github.com/kalharbi11/wirescape-lab/issues/771) part 1 (Studio stop lag) → `session.cpp` Groove fold → #771 parts 2–3 | Part 1 released (may run beside T1). The fold waits for TR1h. Parts 2–3 need the design note, and go to `wirescape-test` if they fit the module folder | Studio Groove panel; `host/sidecar/session.cpp`, `host/document/groove_data_migration.h`, `runtime_module_config.h` | lead; the fold: **Claude contract review** | Sonnet (part 1); Opus (fold) |
+| **M1** module intake | PROMO GUTTR [#772](https://github.com/kalharbi11/wirescape-lab/issues/772) (re-scoped to a promotion) → PRES per-module `presentation.json` and `tools/promote.py` → PROMO Macro | Gate: the `wirescape-test` pin at or after `027db95`. PRES needs the Architect's ruling against A122. Promotion gate: 0026 §13.2 | `modules/<name>/**`, generated catalogue files, `tools/gen_ui_catalogue.py`, `tools/` | **Architect review** (one review may cover the bundle) | Sonnet (promotions); Opus (PRES) |
+| **M2** | PROMO envelopes (MOD-1, MOD-2) and Random (MOD-3), one PR each | After M1 | as M1 | Architect review | Sonnet |
+| **Q2** OSC drops | OB-g7 L0 `config-edits` `dropped` rises: fact row (0026 §3.4 says what to measure) → fix or spec line → `P1-h-osc` | To file. The fact row has no gate. A fix in the engine queue or `session.cpp` waits for TR1h | `bench/io/`, `facts/`; then `host/net/**`, `engine/control/osc_host.*` and tests | fact row: lead · fix: **Claude contract review** | Sonnet (fact row); Opus (fix) |
+| **Q1** timing flakes | X3 [#776](https://github.com/kalharbi11/wirescape-lab/issues/776) → [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) → one conclusion | **Released.** Facts first; no harness change without a ruling; never a wider tolerance | `facts/tests/` | lead | Sonnet |
+| **Q3** | X2 [#760](https://github.com/kalharbi11/wirescape-lab/issues/760) → MM-f numbers with the real Macro → fillers (M12 P0, M10 S1/S5/S6) | X2 **released**. MM-f after PROMO Macro | `engine/tests/module_cpu_probe.cpp`; new `facts/` files | lead | Sonnet |
+| **I1** setup | T-SHARED [#767](https://github.com/kalharbi11/wirescape-lab/issues/767) Pi PR → Windows PR → [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) | #767 **released**. #734 needs the Architect's pin scope | `tools/pi/`, `tools/windows/`, dependency pins | lead | Sonnet |
+| **C1** scripts | SC3 → SC6 (link and "Sync now") → SC7 | Gate: headless H-10 merged. To file | `apps/desktop/scripting/`, `main.ts`, `preload.ts`, Studio OSC In editor | lead | Sonnet; Opus for SC6 |
 
-**MB2 #725 merged as `027db95`** (contract review; A116, A118 and A119; bounded A120). The lab module freeze is over.
-Claims live on the task issues. Check the gate column on current `main` before claiming.
+**Waves.** 1: S1, T1, M1, Q2 (with three slots: S1, T1, M1; the Q2 fact row takes the first free slot).
+2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3.
 
-| Bundle | Next task | State / gate | Paths (summary) | Merge |
-|---|---|---|---|---|
-| **X: CPU probe** | X2 [#760](https://github.com/kalharbi11/wirescape-lab/issues/760) notes mode (test LR-5) | **Released** (X1 merged `8566fdf`; A120 retired) | `engine/tests/module_cpu_probe.cpp` and its tests (+ a `bench/gate/instructions.py` flag only if needed) | lead |
-| **X3: soak flake** (new, A121) | X3 [#776](https://github.com/kalharbi11/wirescape-lab/issues/776) Linux ASan wake-only overruns in the edit soak | **Released.** Fact row first, then main-only `/dev-run … repeat=10` | `facts/tests/` only; no harness change without a ruling | lead |
-| **T: transport** | TR1h [#740](https://github.com/kalharbi11/wirescape-lab/issues/740) → TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) | **Released** (SC2 merged `044490c`). Claim TR1h first; TR3 also needs TR2 | sidecar transport, `engine/control/`, Studio | lead, M3 |
+**Cross-track rules (complete list, 0026 §3.7).**
+1. Shared Studio files (`App.ts`, `EngineClient.ts`, `RealEngine.ts`, `FakeEngine.ts`,
+   `tests/mock-bridge/bridge.ts`, `apps/desktop/main.ts`): each PR adds its own small hunk; the second to
+   merge rebases (SR21).
+2. While TR1h is open, T owns `host/sidecar/session.cpp` and `engine/control/app_engine.*`; Q owns
+   `host/net/**` and `engine/control/osc_host.*`.
+3. PROMO Macro releases MM2's `RealEngine` follow-up and MM-f's real rows. Nothing else in S waits for it.
+4. Track C waits for headless H-10.
+5. A PR that changes a module's parameters or the S0 catalogue takes track M's intake slot for its merge.
+   Until PRES merges, one intake PR is open at a time; after it, intake PRs may be open in parallel and
+   merge serially.
 
-**Done:** U (`3d3db7a`), R (`bbe07ff`, `74f4a3a`), N (`137e0b0`), SC1 (`23f3fe2`), SC4 (`99f7c7f`), MB2 (`027db95`), V (`b5cc475`, `1e2ea1d`), W P1-h (`e8a1ffc`), M SDK-1 (`869e088`), B MB3 (`6d50a9f`), S SC2 (`044490c`), X1 (`8566fdf`).
+**Module work starts in `wirescape-test`** when it fits one `modules/<name>/` folder (0026 §13.1).
 
-**Overlap rules.**
-- T owns `host/sidecar/` transport and `engine/control/` while TR1h is open (SR16).
-- X owns `engine/tests/module_cpu_probe.cpp`.
-- B writes no MB2 evidence files and no `bench/m1/` verdict logic.
+**Claude trial settings (0026 §11; the coordinator may tune them).** The Model column above; builders read
+`AGENTS.md`, the builder part of the trial file and their issue only; a builder acts only on finished
+exact-head checks, a review or correction comment, or a coordinator message; heartbeat 120 min; Architect
+batch wait 45 min and at most one wake per 60 min unless a row is `now`. A task that fails one correction
+round on Sonnet moves to Opus.
 
-**Later (filed when their gate opens):**
-- the P1-h OSC-worker half (SC2 has merged: file it when a lane is free);
-- PROMO of `wirescape-test` modules (B4, M3 r2.2 and 0024 §2.7): open now that MB2 has merged, but each promotion needs the module's T2 run, which the owner requests;
-- #734 (VS18/libremidi pin) now has its post-M slot, but still needs an Architect dependency-pin scope before anyone claims it.
+**Done:** U (`3d3db7a`), R (`bbe07ff`, `74f4a3a`), N (`137e0b0`), SC1 (`23f3fe2`), SC4 (`99f7c7f`), MB2 (`027db95`), V (`b5cc475`, `1e2ea1d`), W P1-h audio half (`e8a1ffc`), M SDK-1 (`869e088`), B MB3 (`6d50a9f`), S SC2 (`044490c`), X1 (`8566fdf`).
 
-Rules 1–6 above still apply. SR16/SR21 serialize overlapping writers. These packets do not change contracts.
+Rules 1–6 above still apply. These packets change no contract; the contract edits of 0026 are the
+Architect's to transcribe (0026 §10).
 
-Signed: claude-architect, 2026-11-27
+Signed: claude-planner, 2026-11-28
