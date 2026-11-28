@@ -34,21 +34,24 @@ when its issue exists and its gate is met on current `main`.
 
 | Track / bundle | Tasks, in order | State / gate | Paths (summary) | Merge | Model |
 |---|---|---|---|---|---|
+| **S0** panel layout | **UI-1:** promote the workshop panel overlay (LR-1; `wirescape-test` `tools/studio/lab.patch`) | To file. No gate. Stock panels pixel-identical | `apps/studio/src/panels/**`, widgets, rail options, Studio tests | lead | Sonnet |
 | **S1** Studio mapping | MM2 Mappings panel → MM3a controller-stream client (no UI) → MM3b map mode | To file. MM2 has no gate (`FakeEngine` path). MM3a may run as a draft beside MM2 | `apps/studio/src/**` mapping and learn files, Studio tests | MM2, MM3a: lead · MM3b: **Claude contract review** | Opus (MM3b); Sonnet may take MM2 |
 | **S2** Studio small | OB-h2 Studio Host field → Macro UI leftovers → RL "Reload engine" | To file; after S1's first merge | `OscOutEditor.ts`, Studio, `apps/desktop/` (RL) | lead | Sonnet |
 | **S3** | "Lock structure" toggle → Player preview | **Design row first** (Architect). Do not claim | — | — | — |
 | **T1** transport | TR1h [#740](https://github.com/kalharbi11/wirescape-lab/issues/740) → TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) | **Released.** Every listed gate is met (0026 D6) | `host/sidecar/session.cpp`, protocol, spec, schema, fixtures, `engine/control/app_engine.*`, Studio status bar | lead, M3 | Opus (TR1h); Sonnet (TR3) |
 | **T2** Groove | [#771](https://github.com/kalharbi11/wirescape-lab/issues/771) part 1 (Studio stop lag) → `session.cpp` Groove fold → #771 parts 2–3 | Part 1 released (may run beside T1). The fold waits for TR1h. Parts 2–3 need the design note, and go to `wirescape-test` if they fit the module folder | Studio Groove panel; `host/sidecar/session.cpp`, `host/document/groove_data_migration.h`, `runtime_module_config.h` | lead; the fold: **Claude contract review** | Sonnet (part 1); Opus (fold) |
-| **M1** module intake | PROMO GUTTR [#772](https://github.com/kalharbi11/wirescape-lab/issues/772) (re-scoped to a promotion) → PRES per-module `presentation.json` and `tools/promote.py` → PROMO Macro | Gate: the `wirescape-test` pin at or after `027db95`. PRES needs the Architect's ruling against A122. Promotion gate: 0026 §13.2 | `modules/<name>/**`, generated catalogue files, `tools/gen_ui_catalogue.py`, `tools/` | **Architect review** (one review may cover the bundle) | Sonnet (promotions); Opus (PRES) |
-| **M2** | PROMO envelopes (MOD-1, MOD-2) and Random (MOD-3), one PR each | After M1 | as M1 | Architect review | Sonnet |
+| **M1** module intake | PRES (per-module `presentation.json` and `panel.json`; `tools/promote.py`) → PROMO Macro → PROMO GUTTR [#772](https://github.com/kalharbi11/wirescape-lab/issues/772) (re-scoped to a promotion) | PRES needs the Architect's ruling against A122. Promotions need the `wirescape-test` pin at or after `027db95`; GUTTR also needs UI-1. Promotion gate: 0026 §13.2 | `tools/gen_ui_catalogue.py`, `tools/`; `modules/<name>/**`, generated catalogue files | PRES: **Claude contract review** · promotions: **Architect review** (one review may cover the bundle) | Opus (PRES); Sonnet (promotions) |
+| **M2** | PROMO Random → Clock Div/Mult → Rhythm Lanes | After M1 | as M1 | Architect review | Sonnet |
+| **M3** | PROMO Function Envelope, ADSR → LFO | After M2 | as M1 | Architect review | Sonnet |
+| **M4** | Flag-only batches A (eight modules) and B (five), one PR per batch (0026 R8) | After M3 | as M1 | Architect review | Sonnet |
 | **Q2** OSC drops | OB-g7 L0 `config-edits` `dropped` rises: fact row (0026 §3.4 says what to measure) → fix or spec line → `P1-h-osc` | To file. The fact row has no gate. A fix in the engine queue or `session.cpp` waits for TR1h | `bench/io/`, `facts/`; then `host/net/**`, `engine/control/osc_host.*` and tests | fact row: lead · fix: **Claude contract review** | Sonnet (fact row); Opus (fix) |
 | **Q1** timing flakes | X3 [#776](https://github.com/kalharbi11/wirescape-lab/issues/776) → [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) → one conclusion | **Released.** Facts first; no harness change without a ruling; never a wider tolerance | `facts/tests/` | lead | Sonnet |
 | **Q3** | X2 [#760](https://github.com/kalharbi11/wirescape-lab/issues/760) → MM-f numbers with the real Macro → fillers (M12 P0, M10 S1/S5/S6) | X2 **released**. MM-f after PROMO Macro | `engine/tests/module_cpu_probe.cpp`; new `facts/` files | lead | Sonnet |
 | **I1** setup | T-SHARED [#767](https://github.com/kalharbi11/wirescape-lab/issues/767) Pi PR → Windows PR → [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) | #767 **released**. #734 needs the Architect's pin scope | `tools/pi/`, `tools/windows/`, dependency pins | lead | Sonnet |
 | **C1** scripts | SC3 → SC6 (link and "Sync now") → SC7 | Gate: headless H-10 merged. To file | `apps/desktop/scripting/`, `main.ts`, `preload.ts`, Studio OSC In editor | lead | Sonnet; Opus for SC6 |
 
-**Waves.** 1: S1, T1, M1, Q2 (with three slots: S1, T1, M1; the Q2 fact row takes the first free slot).
-2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3.
+**Waves.** 1: S0 then S1, T1, M1, Q2 (with three slots: S0, T1 and the Q2 fact row; M1 takes the first free
+slot once PRES is ruled). 2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3, M3, M4.
 
 **Cross-track rules (complete list, 0026 §3.7).**
 1. Shared Studio files (`App.ts`, `EngineClient.ts`, `RealEngine.ts`, `FakeEngine.ts`,
@@ -63,6 +66,8 @@ when its issue exists and its gate is met on current `main`.
    merge serially.
 
 **Module work starts in `wirescape-test`** when it fits one `modules/<name>/` folder (0026 §13.1).
+**Experiments** (UI flexibility, Daisy build, patch compiler) run there too, as bounded bundles XU1, XD1,
+XP1 and XC1 (0026 §14). They never gate a lab track.
 
 **Claude trial settings (0026 §11; the coordinator may tune them).** The Model column above; builders read
 `AGENTS.md`, the builder part of the trial file and their issue only; a builder acts only on finished

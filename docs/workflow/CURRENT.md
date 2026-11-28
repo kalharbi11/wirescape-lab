@@ -8,6 +8,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Planner run 3, addendum — 2026-11-28 (owner: use `wirescape-test` for experiments)
+- **0026 §14 added** (checked at `wirescape-test` `dd605cc`). Experiments answer a question and never ship as they are (R9): one module source, no design authority, never in T0 or T1.
+- **UI-1** (new bundle S0, first in track S): promote the workshop panel overlay (LR-1). GUTTR's `panel.json` uses its keys, so **PROMO GUTTR follows UI-1**. M1's order is now PRES → PROMO Macro → PROMO GUTTR.
+- **21 modules wait at T1** in `wirescape-test`. Track M gains M2–M4; flag-only override batches A and B promote as one PR per batch (R8, amends M3 "one module per PR" for those two batches).
+- **PRES also reads `modules/<name>/panel.json`.** With UI-1 this is the useful core of M12 P1.
+- **Experiments proposed for `wirescape-test`:** XU1 (accent colour, module presets, panel gallery), XD1 (Daisy build only), XP1 (patch compiler prototype), XC1 (CLAP). M10 S1 facts feed XP1.
+- **Next Architect run should also:** file UI-1; transcribe R8 into M3; file the `wirescape-test` bundles U1–U7 and XU1/XD1/XP1 if the owner agrees.
+
+Signed: claude-planner, 2026-11-28
+
 ## Planner run 3 — 2026-11-28 (owner: review everything left beyond OB1; lab only)
 - **[`proposals/0026`](../../proposals/0026-post-ob1-replan.md)** replans the remaining lab work as five path-owning tracks (S Studio mapping, T transport and Groove, M module intake, Q robustness and facts, I setup; C scripts later). One live bundle per track; [TASKS](TASKS.md), [ROADMAP](ROADMAP.md) and [PRIORITY](PRIORITY.md) r5 are rewritten to match. An Architect-role session reviewed the draft against the code; its findings are applied (0026 §12).
 - **Rulings:** owner tests never gate (R1); MM4 folds into MM3, split as MM3a client and MM3b map mode (D1, §4.1); SC6 no longer waits for SC5 (D2); MM acceptance takes hosted MM-f rows (D3); GUTTR #772 becomes a promotion from `wirescape-test`; the promotion gate no longer needs an owner-requested T2 run (§13.2); M6 retired; only M11 K1 moves to `wirescape-test`.

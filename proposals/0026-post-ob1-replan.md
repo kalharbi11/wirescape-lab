@@ -28,6 +28,9 @@ and five Medium findings are applied below (§12 lists them).
 7. **More work goes through `wirescape-test`** (§13): GUTTR arrives by promotion, module-folder work
    starts there by rule, and a promotion no longer waits for an owner-requested T2 run. Six upgrades are
    proposed for that repo, the first being an automatic pin bump.
+8. **Experiments run in `wirescape-test`** (§14): the proven panel-layout overlay is promoted now (UI-1);
+   UI flexibility, a Daisy build and a patch-compiler prototype run there as bounded experiments that
+   feed the parked milestones with evidence.
 
 ## 1. What is left (verified state, `8e18968`)
 | Area | Left | Not left (merged; docs still say otherwise) |
@@ -66,6 +69,7 @@ open PR at a time (TASKS rules 1–6 stand). Tracks never wait on each other exc
 ### 3.1 Track S — Studio mapping (`apps/studio/src/**` mapping, learn and OSC editors)
 | Bundle | Tasks | Notes |
 |---|---|---|
+| **S0** | **UI-1:** promote the workshop panel overlay (LR-1; §14.2) | One task, first in the track. The patch exists (`wirescape-test` `tools/studio/lab.patch`, 610 lines). GUTTR's `panel.json` needs it |
 | **S1** | MM2 Mappings panel → **MM3a** controller-stream client (no UI; lead) → **MM3b** map mode (Claude contract review). MM3 absorbs MM4 (§4 D1) | MM2 merges on the `FakeEngine` path; the `RealEngine` check is a short follow-up after the Macro promotion. MM3a may start as a draft beside MM2 |
 | **S2** | OB-h2 Studio Host field → Macro UI (names, pages) if 0024 §3 leaves anything after MM2 → RL "Reload engine" | small; any order after S1's first merge. RL also writes `apps/desktop/` |
 | **S3** | "Lock structure" toggle → Player preview | **design row first** (one page from the Architect; neither has a spec). Filed only after that |
@@ -79,14 +83,20 @@ open PR at a time (TASKS rules 1–6 stand). Tracks never wait on each other exc
 ### 3.3 Track M — module intake (`modules/**`, catalogue files)
 | Bundle | Tasks | Notes |
 |---|---|---|
-| **M1** | **PROMO GUTTR** (#772, re-scoped: §13.1) → **PRES** per-module `presentation.json` (below) → **PROMO Macro** (MOD-5) | GUTTR is already built, reviewed and merged in `wirescape-test` (`3cc1b4b`), and the owner played it on 2026-11-28. So #772 is a promotion, not a second port. It is the module half of M11 C1 only. Macro is the promotion every other repo waits for (MM2 `RealEngine`, MM-f, #711 H-14). Both use the promotion gate of §13.2, and both need the `wirescape-test` pin at or after `027db95` first (after MB2 a module folder has no `module.json`) |
-| **M2** | PROMO batch A: the envelopes (MOD-1, MOD-2) and Random (MOD-3), one PR each | each needs a green T2 at a named commit (§4 D5) |
-| **M3…** | Later promotions, three per bundle | as modules reach T2 |
+| **M1** | **PRES** per-module `presentation.json` and `panel.json`, with `tools/promote.py` (below) → **PROMO Macro** (MOD-5) → **PROMO GUTTR** (#772, re-scoped: §13.1) | Macro is the promotion every other repo waits for (MM2 `RealEngine`, MM-f, #711 H-14). GUTTR is built, merged (`3cc1b4b`) and owner-played in `wirescape-test`, so #772 is a promotion, not a second port; it is the module half of M11 C1 only. **Its `panel.json` uses overlay keys (`cells`, `rows`, `grow`, `band`, `slider`), so it follows UI-1.** All need the `wirescape-test` pin at or after `027db95` (test bundle K, #78) and the promotion gate of §13.2 |
+| **M2** | New modules: Random → Clock Div/Mult → Rhythm Lanes | their private `beat_clock.h` copies are dropped at the pin bump (SDK-1 merged) |
+| **M3** | Behaviour overrides: Function Envelope, ADSR → LFO | `wstest identical` at defaults is the evidence |
+| **M4** | Flag-only override batches A and B (§13.2 R8): one PR per batch | 13 modules in two PRs |
+`wirescape-test` holds **21 modules at T1** (its `modules/README.md`), none promoted. Track M is therefore
+the longest queue in the plan, and PRES is what keeps it cheap.
+
 **PRES (new task; needs an Architect ruling because it touches A122's overlay proof).** Today a promotion
 rewrites five committed files. One is hand-edited: `apps/studio/public/catalogue-presentation.json`, an
 unsorted array appended at the tail, so two open promotion PRs always conflict. PRES is one `tools/` PR that
 makes the generator read `modules/<name>/presentation.json`, which `wirescape-test` modules already carry
-(M3 r2.2). A promotion then is a pure byte copy and the r2.2 exception goes. The other four files
+(M3 r2.2), and the optional `modules/<name>/panel.json` beside it (today the lab keeps panels in
+`apps/studio/public/panels/<id>.json`). Stock panels must stay pixel-identical (M12 Z4). This is the
+useful core of M12 P1, done as tooling. A promotion then is a pure byte copy and the r2.2 exception goes. The other four files
 (`wirescape_modules.json`, `known_module_ids.txt`, `descriptor_inventory.json`, `s0_catalogue.ndjson`) are
 deterministic generator output.
 **Intake rule after PRES:** promotion PRs may be open in parallel; merges are serial; the later one rebases
@@ -122,8 +132,8 @@ waits for TR1h.
 | **C2** | SC5: design note, then build | waits for M12 P0 facts and the panel sandbox decision (§6) |
 
 ### 3.7 First wave and the only cross-track rules
-**Wave 1:** S1, T1, M1, Q2. With three slots, start S1, T1 and M1; Q2's fact row takes the first free
-slot. **Wave 2:** S2, T2, M2, Q1 or I1. **Then:** S3, C1, Q3, later M bundles.
+**Wave 1:** S0 then S1, T1, M1, Q2. With three slots, start S0, T1 and the Q2 fact row; M1 takes the
+first free slot once PRES is ruled. **Wave 2:** S2, T2, M2, Q1 or I1. **Then:** S3, C1, Q3, later M bundles.
 
 Cross-track rules, complete list:
 1. **Shared Studio files.** `apps/studio/src/app/App.ts`, the engine client files (`EngineClient.ts`,
@@ -260,7 +270,7 @@ tunables or wording, which the coordinator may change itself; they are also reco
 | 7 | **Lead tasks merge by auto-merge at release** (already an owner rule). The coordinator reads the Result and the path list, not the diff | diff reading belongs to review tasks |
 | 8 | **The trial records its own cost.** The final ledger comment gives, per merged PR: sessions used, rotations, correction rounds, Architect wakes, model. The owner adds the `/usage` reading at start and end | this is the number the trial exists to find |
 
-**Start of the trial (three slots):** S1 (MM2), T1 (TR1h) and M1 (PROMO GUTTR #772). The first free slot takes
+**Start of the trial (three slots):** S0 (UI-1) then S1, T1 (TR1h), and the Q2 fact row; M1 starts when the Architect has ruled on PRES. The first free slot takes
 the Q2 fact row. These three share no product file in their first tasks.
 **Unchanged and kept:** test first; exact-head evidence; contract reviews by a separate session; never
 loosen to pass; devices off; builders never merge.
@@ -320,20 +330,78 @@ evidence and the owner can ask for one at any time; it is no longer a preconditi
 the failing check is added to T1 (0024 §2.9, unchanged).
 **Review:** one Architect review may cover all promotions of one bundle (up to three), each at its own
 pinned head.
+**R8 Flag-only batches.** An override whose only change is modulatable flags (0024 §4.6, MOD-7 and MOD-9)
+is promoted with the rest of its batch in **one PR per batch** (A: eight modules; B: five). The evidence is
+`wstest identical` per module and the S0 byte change listed per module. This amends M3's "one module per
+PR" for these two batches only. A behaviour change or a new module stays one PR each.
 
 ### 13.3 Proposed `wirescape-test` upgrades (one bundle there; not rulings)
 | # | Upgrade | Why |
 |---|---|---|
-| U1 | **Automatic pin bump.** A scheduled workflow (daily) compares `LAB_PIN` with lab `main` for changes under `modules/`, `sdk/`, `engine/`, `tools/module/` and the catalogue generators. On a change it runs T0 and T1 for every module at the new commit and, when green, lands the bump. When red it opens one issue with the failing module. (A PR opened by the default workflow token does not start PR workflows, so the bump workflow calls the tier workflows directly.) | CURRENT has carried "a test pin bump is due" in three runs. The pin is now behind MB2 (`027db95`), which blocks every promotion |
+| U1 | **Automatic pin bump.** A scheduled workflow (daily) compares `LAB_PIN` with lab `main` for changes under `modules/`, `sdk/`, `engine/`, `tools/module/` and the catalogue generators. On a change it runs T0 and T1 for every module at the new commit and, when green, lands the bump. When red it opens one issue with the failing module. (A PR opened by the default workflow token does not start PR workflows, so the bump workflow calls the tier workflows directly.) | CURRENT has carried "a test pin bump is due" in three runs. The pin is `74f4a3a`, behind MB2 (`027db95`); test bundle K (#78) is that bump and gates every promotion. A bump that changes an overlay base file still stops and names the file (`BASE.json`), as today |
 | U2 | **Drop the pre-MB2 registration path** from `wstest build` (the three inserted lines and `module.json`) once the pin is at or after `027db95` | half the harness's registration code is for a lab that no longer exists |
 | U3 | **Automatic demo sweep on `main`** for each changed module (T2 part (b) only), with the result in the module index | makes §13.2 item 3 a link instead of a run, and keeps the owner's "T2 never runs on its own" true for the expensive part |
-| U4 | **A generated module index** (`modules/INDEX.md` or JSON): per module, state (in progress, merged, sweep green, promoted as lab #PR), the named commit and the pin it was tested at | the lab coordinator reads one file to know what is promotable |
-| U5 | **`presentation.json` required in T0** for every module (it is already the convention) | PRES in the lab relies on it |
+| U4 | **`modules/README.md` gains a "promotable at" column** (the named commit and pin with T1 and the sweep green) | the lab coordinator reads one file to know what is promotable; today every row says only `T1` |
+| U5 | **Send the open ledger rows to the lab once** (LR-2, LR-3, LR-4, LR-6), with the owner's standing yes | `LAB_REQUESTS.md` files nothing unless the owner asks. These rows are the real inputs for M8 and M12 (§14.4) |
 | U6 | **An override freshness check:** T0 fails an override whose lab base folder changed at the current pin, with the diff | 0024 §2.7 item 3 is a manual step today |
 
 A lab-side helper completes this: **`tools/promote.py --module <name> --commit <sha>`** (part of PRES) copies
 the folder, runs the generator and writes the PR body with the file hashes. A small CI check on promotion
 PRs verifies that the folder's bytes equal the named commit. A promotion then is a mechanical task for
 a Sonnet session.
+
+## 14. Experiments in `wirescape-test` (owner, 2026-11-28)
+The owner asked to use `wirescape-test` for work that is too experimental for the lab: module
+development, UI experiments and more UI flexibility, compiling and Daisy. Checked at `wirescape-test`
+`dd605cc`: it already has three prototype loops (offline render, the real app, UI only with the fake
+engine) and a **workshop Studio overlay** (`tools/studio/`) that adds panel layout features on top of the
+pinned lab without touching it.
+
+### 14.1 The rule (ruling R9)
+**An experiment answers a question; it does not ship.** It runs in `wirescape-test`, under that repo's
+loose rules, against the pinned lab. It reaches the lab only as (a) a module promotion, (b) one lab task
+that carries its patch, or (c) a findings note that a lab design row cites. Four guards keep the long
+goals safe:
+1. **One module source.** An experiment compiles `modules/<name>/` unmodified. A change it needs in a
+   module, the SDK or the engine is a `LAB_REQUESTS.md` row, never a private fork.
+2. **No design authority.** 0013 (portability) and 0015 (panels) stay the designs. An experiment may
+   show that a design is wrong; the Architect then changes the design.
+3. **Never in the module tiers.** Experiments have their own path-filtered check and never gate T0 or T1.
+4. **Kept rules:** devices off, no hardware flashing by agents or CI, third-party code pinned by commit and
+   SHA-256 with a licence entry, renderer isolation never weakened.
+Each experiment is one bundle of at most three tasks and ends with a short `FINDINGS.md`: what worked,
+numbers, and the lab rows it needs. The owner then says continue, promote or stop.
+
+### 14.2 UI flexibility: promote what is proven, experiment on the rest
+| Item | Where | State and next step |
+|---|---|---|
+| **UI-1** panel layout: `cells`, `rows`, `grow`, `tone: "band"`, the `slider` widget, extra rail parameters (LR-1) | lab, track S, bundle S0 | **Proven in the workshop; promote now.** All additions are optional, so stock panels stay pixel-identical (the test for the PR). GUTTR's panel needs it |
+| **UI-2** per-module accent colour (LR-4) and module-shipped presets (LR-3) | `wirescape-test` overlay, then one lab task each | experiment bundle XU1. Presets need a short design row first: where they live in the module folder and how Studio lists them |
+| **UI-3** a panel gallery: `wstest ui --all` shows every module's card, light and dark, at the Pi screen size, and `shot --all` writes one contact sheet | `wirescape-test` tools | XU1 task. Makes every later panel experiment a one-look review |
+| **UI-4** live readouts from a module (LR-2) | needs an engine telemetry path (M8 H3b) | **not an overlay experiment.** Stays a lab design question; the Monitor module is the workaround |
+| **Custom HTML panels and the sandbox** (M12 P3) | lab only | stays in the lab: it is a security boundary (CONSTRAINTS, Fixed) |
+**Overlay upkeep (proposal U7):** split `tools/studio/` into one folder and one patch per feature, each
+with its own `BASE.json`, so features are promoted one at a time and a pin bump breaks only the feature
+whose base file changed.
+
+### 14.3 Compiling and Daisy: three experiments that need no lab change
+The lab parks M10's build rows behind M8. As experiments they can start now, because they only read the
+pinned module sources and SDK.
+| Bundle | Tasks | Answers | Lab rows it feeds |
+|---|---|---|---|
+| **XD1** Daisy, build only | (1) one module (VCA) built for Cortex-M7 with libDaisy pinned; (2) VCO → VCF → VCA firmware with a hand-written schedule; (3) `FINDINGS.md`: flash and RAM per module, double and soft-float symbols, heap or OS calls found | can today's module source build for Daisy unchanged, and what stops it | M10 A2, M8 H8, M10 S5 |
+| **XP1** patch compiler prototype | (1) a script turns three bundled patches into a static C++ schedule over the same module sources; (2) built for the desktop, its render equals `wirescape_render` byte for byte; (3) the refusal list: what a patch may contain that the compiler cannot place | is the deterministic patch-to-firmware path real, and which engine behaviour it must copy | M10 PL1, CP1, CP2 |
+| **XC1** CLAP, build only (later) | the VCA as an effect plugin against pinned CLAP headers | the plugin half of "one module source" | M10 A1 |
+**Lab filler that helps them:** M10 S1 (dump the execution order of the bundled patches on three platforms)
+is what XP1 compares against. It moves from "filler" to Q3's first filler.
+The owner flashes hardware; an unflashed build is "build only, unmeasured (owner)".
+
+### 14.4 What this changes in the lab plan
+- **M8, M10 and M12 reopen from evidence, not from a schedule.** Their inputs are the ledger rows (LR-2,
+  LR-3, LR-4, LR-6), the limitation issues of §6 and the XD1 and XP1 findings.
+- **M12 P1 is mostly done** by PRES (per-module panel files) and UI-1 (layout). What stays parked is the
+  sandbox (P3) and the custom panels that need it.
+- **Suggested experiment order:** XU1 (the owner sees it at once), XD1, XP1, then XC1. One experiment
+  bundle at a time, beside the lab tracks, when a slot is free. They are good Sonnet tasks except XP1.
 
 Signed: claude-planner, 2026-11-28

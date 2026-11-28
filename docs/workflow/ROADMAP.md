@@ -36,14 +36,15 @@ as written, but it gates no new work.
 One live bundle per track. Tracks do not wait on each other, except by the five rules in 0026 §3.7.
 | Track | Owns | Bundles in order | Completes |
 |---|---|---|---|
-| **S** Studio mapping | `apps/studio/src/**` mapping, learn and OSC editors | S1: MM2 → MM3a → MM3b · S2: OB-h2 Host field, Macro UI, RL · S3: lock toggle, Player preview (design first) | [MM](milestones/MM.md) |
+| **S** Studio mapping | `apps/studio/src/**` mapping, learn and OSC editors | S0: UI-1 panel layout · S1: MM2 → MM3a → MM3b · S2: OB-h2 Host field, Macro UI, RL · S3: lock toggle, Player preview (design first) | [MM](milestones/MM.md) |
 | **T** transport and Groove | `host/sidecar/session.cpp`, protocol, `engine/control/app_engine.*`, Groove, status bar | T1: TR1h #740 → TR3 #741 · T2: #771 part 1, `session.cpp` Groove fold, #771 parts 2–3 | M3 open rows; Gate P1 (i) |
-| **M** module intake | `modules/**`, catalogue files, promotion tools | M1: PROMO GUTTR #772 → PRES → PROMO Macro · M2: PROMO envelopes and Random · later promotions | first promotions; unblocks MM2's `RealEngine` path, MM-f and #711 |
+| **M** module intake | `modules/**`, catalogue files, promotion tools | M1: PRES → PROMO Macro → PROMO GUTTR #772 · M2: Random, Clock Div/Mult, Rhythm Lanes · M3: envelopes, LFO · M4: flag batches A and B (21 modules wait at T1) | first promotions; unblocks MM2's `RealEngine` path, MM-f and #711 |
 | **Q** robustness and facts | `host/net/**`, `engine/control/osc_host.*`, `bench/io/`, `facts/`, test harnesses | Q2: OB-g7 L0 OSC drops → `P1-h-osc` · Q1: X3 #776, #775 · Q3: X2 #760, MM-f numbers, fillers | Gate P1 (h); the Player's "zero OSC drops" |
 | **I** setup | `tools/pi/`, `tools/windows/`, dependency pins | I1: T-SHARED #767 (Pi, then Windows) → #734 | disposable version folders |
 | **C** scripts (opens when headless H-10 has merged) | `apps/desktop/scripting/`, script links | C1: SC3 → SC6 → SC7 · C2: SC5 design, then build | [SC](milestones/SC.md) |
 
-**Other repos:** `wirescape-test` (modules; work that fits one module folder starts there, 0026 §13) and
+**Other repos:** `wirescape-test` (modules; work that fits one module folder starts there, 0026 §13;
+experiments XU1 UI flexibility, XD1 Daisy build, XP1 patch compiler, XC1 CLAP, 0026 §14) and
 `wirescape-headless` (Player v1: gates PG1–PG10, [0025](../../proposals/0025-player-osc-scripts-tools.md) §2.10)
 run from their own task pools.
 
@@ -54,9 +55,9 @@ run from their own task pools.
 | [M6](milestones/M6.md) MT2–MT5 | **Retired in the lab** | — (`wirescape-test` owns the harness) |
 | [M8](milestones/M8.md) module format and SDK | Parked, need-driven. H5 done by MB2 and MB3 | 3 promotions and their limitation issues; a row starts only for a named limitation |
 | [M9](milestones/M9.md) | Parked | After M8 |
-| [M10](milestones/M10.md) build rows | Parked. Facts S1, S5, S6 are fillers | After M8 |
+| [M10](milestones/M10.md) build rows | Parked in the lab; prototyped as experiments XD1, XP1, XC1 in `wirescape-test`. Facts S1, S5, S6 are fillers | After M8, with the experiment findings |
 | [M11](milestones/M11.md) | Parked, except C1's module half (#772) and K1 (to `wirescape-test`) | After M8 (host services) |
-| [M12](milestones/M12.md) module panels | Parked. P0 facts are a filler | SC5's design needs the P3 sandbox |
+| [M12](milestones/M12.md) module panels | P1's core arrives through PRES and UI-1. The sandbox (P3) and custom panels stay parked. P0 facts are a filler | SC5's design needs the P3 sandbox |
 | M3 V1 (native v1 removal) | Parked | The owner decides (saved patches keep loading) |
 | M3 T1.5 residue sweep | Cut | — |
 
