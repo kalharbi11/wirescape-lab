@@ -93,6 +93,12 @@ Status: **live** (binds a current contract) · **spent** (its task merged or clo
 | A122 | 2026-11-28 | MB3 #742: under 0009 decision 7 the Studio-catalogue proof is stock presentation refuses the new ID, plus the unmodified generator with a disposable overlay outside the checkout lists it, plus no source edit outside `modules/<folder>/`. Overturned when 0003 moves presentation into the module folder | PR #764 comment 7239497613 | superseded by A123 when PRES #786 merges (its own overturn condition); live until then |
 | A123 | 2026-11-28 | PRES moves presentation into module folders; A122 proof updated, overlay removed | milestones/M3.md r2.4; [#786](https://github.com/kalharbi11/wirescape-lab/issues/786) | live |
 | A124 | 2026-11-28 | Promotion evidence: matrix.py sweep, promote.py --verify, module.json sole exclusion | milestones/M3.md r2.4; [#786](https://github.com/kalharbi11/wirescape-lab/issues/786) | live |
+| A125 | 2026-11-28 | A promotion may migrate a stock ID's presentation/panel into its folder | [#812 review](https://github.com/kalharbi11/wirescape-lab/pull/812#issuecomment-7242489555); milestones/M3.md r2.4 | live |
+| A126 | 2026-11-28 | Promotion sweep green only with ≥1 pass row and 0 fail rows | [#812 review](https://github.com/kalharbi11/wirescape-lab/pull/812#issuecomment-7242489555); milestones/M3.md r2.4 | live |
+| A127 | 2026-11-28 | TR3 merges Clock half of 0008 decision 8; Groove half is TR3b #818 | [#814 ruling](https://github.com/kalharbi11/wirescape-lab/pull/814); TASKS T2 | live |
+| A128 | 2026-11-28 | owner-reviews evidence: name Playwright test and run; images not required | [#814 ruling](https://github.com/kalharbi11/wirescape-lab/pull/814); TASKS "Who decides" | live |
+| A129 | 2026-11-28 | Stock-cards base-vs-base failure is not head evidence; one rerun allowed | [#817](https://github.com/kalharbi11/wirescape-lab/issues/817) | live until #817 merges |
+| A130 | 2026-11-28 | T2 Groove fold #816 may run beside #771 part 1 (disjoint paths) | [#816](https://github.com/kalharbi11/wirescape-lab/issues/816); TASKS T2 | live |
 
 Not found: A7, A8, A9, A24, A25, A29, A30, A33, A34, A36, A38, A43, A47, A48, A49, A65, A66, A72, A73, A74.
 Ambiguous, left out: A1-A4 of 0006 are assumptions (M1.md:49) and A2 is also a KNOWN_ISSUES row; A5 and A11 are
