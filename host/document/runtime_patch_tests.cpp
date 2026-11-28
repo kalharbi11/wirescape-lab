@@ -172,7 +172,7 @@ static void small_block_feedback_default() {
 // transport a new engine starts from; absent means today's {120, true}.
 static void settings_transport() {
     Json patch = Json::parse(R"({"format":"wirescape.native.patch","version":2,"settings":{},
-      "modules":[{"id":1,"module":"essentials.lfo","parameters":{"sync":1,"beats":4}}],
+      "modules":[{"id":1,"module":"essentials.lfo","version":1,"parameters":{"sync":1,"beats":4}}],
       "connections":[],"outputs":[{"module":1,"port":"control","bus_channel":0}]})");
     wirescape::engine2::Config cfg{};
     cfg.max_block = 64;

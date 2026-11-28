@@ -1763,7 +1763,7 @@ with tempfile.TemporaryDirectory() as transport_dir:
             refused = tr.call('setTransport', False, **bad)
             assert refused['code'] == 'invalid' and refused['gen'] == gen, refused
         located = tr.call('setTransport', beat=2)
-        assert located['gen'] == gen and located.get('result') is None, located
+        assert located['gen'] == gen and 'result' not in located, located
         transport_when(lambda t: t == dict(bpm=90, playing=False, beat=2))
         # beat 2 of a 4-beat cycle: the stopped synced LFO sits at phase 0.5.
         telemetry_when(tr, gen, lambda t: abs(t['phase'].get('10', -1) - 0.5) < 1e-3)

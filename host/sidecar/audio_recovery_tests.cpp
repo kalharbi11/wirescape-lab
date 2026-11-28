@@ -1703,7 +1703,7 @@ void test_tr1h_transport(const std::filesystem::path &root) {
               "TR1h invalid setTransport changes nothing");
     }
     const auto located = call("setTransport", {{"beat", 7}});
-    check(located["ok"] == true && located["gen"] == loaded["gen"] && located["result"].is_null(),
+    check(located["ok"] == true && located["gen"] == loaded["gen"] && !located.contains("result"),
           "TR1h setTransport is live: ok without a generation change");
     check(transport() == Json{{"bpm", 90.}, {"playing", false}, {"beat", 7.}}, "TR1h stopped locate");
     // 0008 decision 5: applyGraph keeps bpm, playing and beat; the incoming
@@ -2127,7 +2127,8 @@ int main() {
             auto hello = s.hello();
             const auto caps = Json::array({"midiLearn", "telemetry.playhead", "telemetry.monitor", "setSampleRate",
                                            "setBufferFrames", "osc", "osc.out", "applyGraph", "configDeferred",
-                                           "audio.renderLiveness", "controllerStream", "controllerStream.controlPort"});
+                                           "audio.renderLiveness", "controllerStream", "controllerStream.controlPort",
+                                           "transport"});
             check(hello["audioDevices"].size() == 2 && hello["capabilities"] == caps,
                   "hello must expose the supported device catalogue and methods");
             auto listed = call("list", "listAudioDevices")["result"]["devices"];
