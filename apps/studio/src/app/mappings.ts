@@ -7,6 +7,8 @@ import { connKey } from '../patch/types';
 import { ioObject, ioRows } from '../patch/ioProjection';
 import { ccEffectiveRows } from './ioData';
 
+/** The one list of module types that can be a mapping source. */
+export const MAPPING_SOURCE_MODULES: readonly string[] = ['essentials.macro', 'midi.cc_to_cv', 'osc.in'];
 export type MappingSourceKind = 'macro' | 'cc' | 'osc';
 export interface MappingSource { kind: MappingSourceKind; label: string; row: number }
 export interface Mapping {

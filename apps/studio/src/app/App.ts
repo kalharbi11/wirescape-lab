@@ -5,7 +5,7 @@ import { PanelOverrides } from '../panels/layouts';
 import { PatchDoc } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
 import type { Connection, Endpoint, PatchV2 } from '../patch/types';
-import { deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, targetState, type MappingGraphEdit } from './mappings';
+import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, targetState, type MappingGraphEdit } from './mappings';
 import { MappingsPanel } from './MappingsPanel';
 import { FakeEngine } from '../engine/FakeEngine';
 import { RealEngine, sameConfig, type DeferredCompletion } from '../engine/RealEngine';
@@ -229,7 +229,7 @@ export class App {
       connectMapping: c => {
         if (c.kind !== 'modulation') return false;
         const type = this.doc.modules.get(c.from.module)?.module;
-        if (!['essentials.macro', 'midi.cc_to_cv', 'osc.in'].includes(type ?? '')) return false;
+        if (!MAPPING_SOURCE_MODULES.includes(type ?? '')) return false;
         void this.addMapping(c.from, c.to).catch(err => {
           this.toasts.show(err instanceof Error ? err.message : 'Mapping refused.', 'error');
           this.canvas.shake(c.to.module);
@@ -1827,7 +1827,7 @@ export class App {
     // Idle fast path: no mapping source cabled, panel closed, nothing marked. Stock documents pay nothing.
     if (!open && !this.canvas.root.querySelector('[data-mapped],[data-map-dim]') &&
       !this.doc.connections.some(c => c.kind === 'modulation' &&
-        ['essentials.macro', 'midi.cc_to_cv', 'osc.in'].includes(this.doc.modules.get(c.from.module)?.module ?? ''))) return;
+        MAPPING_SOURCE_MODULES.includes(this.doc.modules.get(c.from.module)?.module ?? ''))) return;
     const patch = this.doc.toJSON();
     for (const k of this.canvas.root.querySelectorAll<HTMLElement>('.module[data-id] .knob-unit[data-param]')) {
       const id = Number(k.closest<HTMLElement>('.module')!.dataset.id);
