@@ -200,6 +200,27 @@ test('MM3b OSC learn: arms the controller stream, an unmatched message maps as o
   expect(await state(page)).toEqual(before);
 });
 
+test('MM2-u I7: OSC learn on a full OSC In adds a hidden second OSC In; one undo returns the identical document', async ({ page }) => {
+  const p = withOscIn();
+  p.modules.push({ id: 5, module: 'essentials.lfo' });
+  p.ui!.positions!['5'] = [700, 300];
+  for (let i = 1; i <= 8; i++)
+    p.connections.push({ kind: 'modulation', from: { module: 1, port: 'row' + i }, to: { module: 5, port: 'rate' }, amount: .1 });
+  await setup(page, p);
+  const before = await state(page);
+  await mapMode(page).click();
+  await knob(page, 2, 'cutoff').click();
+  await spy(page);
+  await emitOsc(page, '/fader/a');
+  await expect.poll(() => calls(page)).toEqual(['applyGraph']);
+  const s = await state(page);
+  expect(s.modules.filter((m: any) => m.module === 'osc.in')).toHaveLength(2);
+  expect(s.ui.mappingNodes).toHaveLength(1);
+  await page.evaluate(() => window.__wirescapeTest.undo());
+  await settle(page);
+  expect(JSON.stringify(await state(page))).toBe(JSON.stringify(before));
+});
+
 test('MM3b OSC learn: Esc sends kinds [] and leaves the patch untouched', async ({ page }) => {
   await setup(page, withOscIn());
   const before = await state(page);

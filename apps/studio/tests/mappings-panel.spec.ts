@@ -116,6 +116,39 @@ test('MM2 panel: Add Macro page adds one hidden node (one applyGraph)', async ({
   expect((await page.evaluate(() => window.__wirescapeTest.state())).ui.mappingNodes).toEqual([1, 4]);
 });
 
+test('MM2-u I7: Add Macro page is one applyGraph and one undo step; undo is byte-identical, redo restores', async ({ page }) => {
+  await setup(page);
+  await openPanel(page);
+  await spy(page);
+  // Deep equality: history snapshots exclude ui.view, so undo re-appends it (key order only, as for every undo).
+  const doc = () => page.evaluate(() => window.__wirescapeTest.state());
+  const depth = () => page.evaluate(() => window.__wirescapeTest.historyDepth());
+  const before = await doc(), d0 = await depth();
+  await page.getByTestId('mappings-add-page').click();
+  await expect(page.getByTestId('mappings-budget')).toHaveText('nodes 4/64');
+  expect(await calls(page)).toEqual(['applyGraph']);
+  const added = await doc();
+  expect(await depth()).toMatchObject({ past: d0.past + 1 });
+  await page.evaluate(() => window.__wirescapeTest.undo());
+  await settle(page);
+  expect(await doc()).toEqual(before);
+  await page.evaluate(() => window.__wirescapeTest.redo());
+  await settle(page);
+  expect(await doc()).toEqual(added);
+});
+
+test('MM2-u I7: a refused Add Macro page leaves the undo stack unchanged', async ({ page }) => {
+  const p = fixture();
+  while (p.modules.length < 64) p.modules.push({ id: 100 + p.modules.length, module: 'essentials.lfo' });
+  await setup(page, p);
+  await openPanel(page);
+  const depth = () => page.evaluate(() => window.__wirescapeTest.historyDepth());
+  const d0 = await depth();
+  await page.getByTestId('mappings-add-page').click();
+  await expect(page.getByTestId('toast').filter({ hasText: /65th node/ }).first()).toBeVisible();
+  expect(await depth()).toEqual(d0);
+});
+
 test('MM2 I2/I4: an owned target is greyed and cannot be dragged; the panel row selects its module', async ({ page }) => {
   await setup(page);
   await openPanel(page);
