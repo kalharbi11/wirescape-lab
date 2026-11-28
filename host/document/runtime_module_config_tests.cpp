@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "runtime_module_config.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstddef>
 #include <cstdint>
@@ -272,7 +273,9 @@ static void session_reconcile_has_no_groove_id() {
     CHECK(in.good());
     std::stringstream text;
     text << in.rdbuf();
-    const std::string source = text.str();
+    std::string source = text.str();
+    // A Windows checkout may use CRLF; compare logical lines.
+    source.erase(std::remove(source.begin(), source.end(), '\r'), source.end());
     const auto begin = source.find("Json Session::reconcile_graph(");
     CHECK(begin != std::string::npos);
     const auto end = source.find("\n}\n", begin);
