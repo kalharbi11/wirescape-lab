@@ -15,7 +15,6 @@ DROP_ID = "example.mb3_drop_in"
 DROP_NAME = "MB3 Scratch Gain"
 FOLDER = "mb3_drop_in"
 ROOT = Path(__file__).resolve().parents[2]
-PRESENTATION = Path("apps/studio/public/catalogue-presentation.json")
 
 def run(args, cwd, capture=False):
     args = [str(a) for a in args]
@@ -79,43 +78,45 @@ def describe(source, build):
     run(["cmake", "--build", build, "--target", "wire-describe"], source)
     return json.loads(run([build / "wire-describe"], source, True))
 
-def catalogue(source, build, overlay, report):
-    # 0009 decision 7: presentation is still a separate input. The original
-    # source is never edited, even in the scratch worktree. Generate in memory
-    # using the production generator and a disposable presentation overlay.
-    sys.dont_write_bytecode = True
-    sys.path.insert(0, str(source / "tools"))
-    import gen_ui_catalogue as generator
-    descriptors = generator.descriptor_index(build / "wire-describe")
-    try:
-        generator.generate(root=source, descriptors=descriptors)
-    except ValueError as error:
-        if "module ID mismatch" not in str(error):
-            raise
-        print("Expected presentation-sidecar mismatch (0009 decision 7):", error)
-    else:
-        raise ValueError("unmodified presentation unexpectedly accepted new ID")
-    presentation = json.loads((source / PRESENTATION).read_text(encoding="utf-8"))
-    presentation["modules"].append({
-        "id": DROP_ID, "name": DROP_NAME, "category": "Utility",
-        "ports": [{"id": "audio", "name": "Audio", "direction": direction,
-                   "kind": "signal", "hint": "audio", "poly": "poly", "stereo_pair": None}
-                  for direction in ("input", "output")],
-        "parameters": [{"id": "gain", "name": "Gain", "minimum": 0,
-                        "maximum": 2, "default": 1, "unit": "", "taper": "linear",
-                        "step": 0, "decimals": 3, "modulatable": True}],
-    })
-    overlay_file = overlay / PRESENTATION
-    overlay_file.parent.mkdir(parents=True)
-    write_json(overlay_file, presentation)
-    result = json.loads(generator.generate(root=overlay, descriptors=descriptors))
+GENERATED = ("apps/studio/public/wirescape_modules.json", "tools/foundation/fixtures/known_module_ids.txt",
+             "tools/mb1/descriptor_inventory.json")
+
+def catalogue(source, build, module, report):
+    # A123 (supersedes A122's overlay): presentation lives in the module folder. The unmodified
+    # generator refuses the new ID without modules/<folder>/presentation.json and lists it with one.
+    def generate():
+        return subprocess.run([sys.executable, "-B", source / "tools/gen_ui_catalogue.py",
+                               "--describe", build / "wire-describe"], cwd=source, text=True,
+                              capture_output=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    refused = generate()
+    print(refused.stdout + refused.stderr, end="")
+    if refused.returncode == 0 or "no presentation for ['" + DROP_ID + "']" not in refused.stderr:
+        raise ValueError("generator without presentation.json did not refuse the new ID")
+    remove_empty_configure_reports(source)
+    if status(source).splitlines() != ["?? modules/" + FOLDER + "/" + name
+                                       for name in sorted(p.relative_to(module).as_posix() for p in module.rglob("*") if p.is_file())]:
+        raise ValueError("refused generator run changed files")
+    print("Expected negative: no presentation for the new ID")
+    presentation = (source / "sdk/template/presentation.json").read_text(encoding="utf-8")
+    identity = '"id": "example.gain2",\n "name": "Example Gain",'
+    if presentation.count(identity) != 1:
+        raise ValueError("SDK template presentation identity drift; review scratch rename")
+    (module / "presentation.json").write_text(presentation.replace(
+        identity, '"id": "' + DROP_ID + '",\n "name": "' + DROP_NAME + '",'), encoding="utf-8")
+    listed = generate()
+    print(listed.stdout + listed.stderr, end="")
+    if listed.returncode:
+        raise ValueError("generator refused the template with its presentation.json")
+    result = json.loads((source / GENERATED[0]).read_text(encoding="utf-8"))
     row = index(result).get(DROP_ID)
     if row is None or row.get("legacy_parameters") != {"gain": 0} or row.get("name") != DROP_NAME:
         raise ValueError("template not discovered in generated Studio catalogue")
+    if [m["id"] for m in result["modules"]][-1] != DROP_ID:
+        raise ValueError("folder presentation not after the stock entries")
     write_json(report / "studio-catalogue.json", result)
-    print("Generated Studio catalogue contains template using disposable presentation overlay")
+    print("Generated Studio catalogue lists the template from modules/" + FOLDER + "/presentation.json")
 
-def trial(source, build, overlay, report):
+def trial(source, build, report):
     require_clean(source, "scratch worktree is not clean")
     module = source / "modules" / FOLDER
     if module.exists():
@@ -139,7 +140,9 @@ def trial(source, build, overlay, report):
     require_clean(source, "baseline build changed scratch source")
     # MB2 uses the descriptor only; the standalone SDK still ships a legacy
     # manifest. Do not stage that manifest as part of the native drop-in.
-    shutil.copytree(source / "sdk/template", module, ignore=shutil.ignore_patterns("module.json"))
+    # The negative stages the template without presentation.json; catalogue() adds it.
+    shutil.copytree(source / "sdk/template", module,
+                    ignore=shutil.ignore_patterns("module.json", "presentation.json"))
     cpp = module / "module.cpp"
     original = cpp.read_text(encoding="utf-8")
     identity = '"example.gain2","Example Gain"'
@@ -165,17 +168,22 @@ def trial(source, build, overlay, report):
          "abi2_" + FOLDER + "_tests"], source)
     run(["ctest", "--test-dir", build, "--output-on-failure", "--no-tests=error", "-R",
          "^abi2_" + FOLDER + "_tests$"], source)
-    catalogue(source, build, overlay, report)
+    catalogue(source, build, module, report)
     remove_empty_configure_reports(source)
     changes = status(source)
     (report / "scratch-source-status.txt").write_text(changes, encoding="utf-8")
     print(changes, end="")
-    if not changes or any(not line.startswith("?? modules/" + FOLDER + "/")
+    allowed = tuple(" M " + name for name in GENERATED)
+    if not changes or any(not (line.startswith("?? modules/" + FOLDER + "/") or line in allowed)
                           for line in changes.splitlines()):
-        raise ValueError("source changes outside the template folder")
+        raise ValueError("source changes outside the template folder and the generated files")
+    if not any(line.startswith("?? modules/" + FOLDER + "/presentation.json") for line in changes.splitlines()):
+        raise ValueError("presentation.json not staged in the template folder")
     shutil.rmtree(module)
+    run(["git", "checkout", "--", *GENERATED], source)
     require_clean(source, "scratch source not clean after cleanup")
-    print("PASS: native discovery and generated catalogue; existing descriptors unchanged; scratch cleaned")
+    print("PASS: native discovery and generated catalogue from the module folder; existing descriptors "
+          "unchanged; no change outside modules/" + FOLDER + "/ and the generated files; scratch cleaned")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -191,7 +199,7 @@ def main():
         source = temp / "source"
         run(["git", "worktree", "add", "--detach", source, "HEAD"], ROOT)
         try:
-            trial(source, temp / "build", temp / "overlay", report)
+            trial(source, temp / "build", report)
         finally:
             run(["git", "worktree", "remove", "--force", source], ROOT)
             if status(ROOT) != initial:
