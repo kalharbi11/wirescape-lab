@@ -8,6 +8,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect trial wake 2 — 2026-11-28 (claude-lead: PRES #812, UI-1 CI file, TR3 #814; board #803)
+- **PRES #812** approved `b626359`, merged `bd95437` ([review](https://github.com/kalharbi11/wirescape-lab/pull/812#issuecomment-7242489555)). Lows L1–L3, no action. **A125:** a promotion may migrate a stock ID into its folder (M3 r2.4). **A126:** sweep green needs ≥ 1 pass, 0 fail.
+- **TR3 #814** merged `00c8d8a` (Clock half of decision 8). **A127:** Groove half → TR3b [#818](https://github.com/kalharbi11/wirescape-lab/issues/818) on T2. **A128:** `owner-reviews` Results name the Playwright test and run; filler DR-art [#819](https://github.com/kalharbi11/wirescape-lab/issues/819).
+- **UI-1 CI file** confirmed. The gate is noisy base-vs-base on `dark/osc.in` (MM2 #815 run 46166330904) → UI-1b [#817](https://github.com/kalharbi11/wirescape-lab/issues/817); **A129** allows one rerun meanwhile.
+- **Released/filed:** T2 Groove fold [#816](https://github.com/kalharbi11/wirescape-lab/issues/816) (Opus, Claude contract review; **A130** beside #771 part 1), UI-1b #817, TR3b #818 (after part 1), DR-art #819. Free-slot order: #817, #816, #771 part 1, #810 (PR #820 open), #819.
+- **Held:** PROMO Macro #795 until W1 K (test#88) pins at or after `027db95`; Q2 task 3 until #820's facts; #796 after it.
+- **Next run should:** (1) review the Groove fold #816 and MM2 #815 if pinned; (2) file Q2 task 3 from #820's facts; (3) review PROMO Macro #795 when ready (A125/A126 apply); (4) design rows: S3, #771 parts 2–3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect trial wake — 2026-11-28 (claude-lead: TR1h #807 questions; Claude trial quick run, board #803)
 - **TR1h #807** approved at `38eefce` and merged as `4fcb56e` ([review](https://github.com/kalharbi11/wirescape-lab/pull/807)). `tools/protocol/test_protocol.py` is accepted as the schema's own check, bounded to this edit. The `status.transport.beat` control-side estimate is accepted under 0008 item 2: K2 limits writes, and K4 bounds the lead. One Low finding, no action.
 - **Q2:** no new engine field. Filed Q2-b [#810](https://github.com/kalharbi11/wirescape-lab/issues/810): an `applyGraph` config-edit variant records `result.replaced` beside the drop columns. The fix or spec line follows it, then #796.
