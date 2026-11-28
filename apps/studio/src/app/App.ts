@@ -1478,14 +1478,34 @@ export class App {
 
   /** Rising-edge transport request: a high then low value on the engine only, never in the document. */
   /** Transport request as a 1 → 0 pulse; the engine acts on the rising edge, so 60 ms spans many blocks. */
-  private grooveCommand(id: number, param: string): void {
-    if (this.documentBusy || this.draftVisible) return;
-    try {
-      this.engine.setParam(id, param, 1);
-      setTimeout(() => { try { this.engine.setParam(id, param, 0); } catch { /* engine gone */ } }, 60);
-    } catch (e) {
-      this.toasts.show(e instanceof Error ? e.message : 'The engine refused that request.', 'error');
-    }
+  /** Rising-edge pulses in flight per `module:param`; a repeat press queues behind the falling edge, never merges into it. */
+  private groovePulses = new Map<string, number>();
+  /**
+   * Sends one rising edge (`1`, then `0` after 60 ms). Presses of the same command queue: each reaches the
+   * engine as its own low→high edge, in order, so a quick second press is neither dropped nor replayed.
+   * Returns false when the press was refused (the pane must then not show a state change).
+   */
+  private grooveCommand(id: number, param: string): boolean {
+    if (this.documentBusy || this.draftVisible) return false;
+    const key = `${id}:${param}`;
+    const fire = (): void => {
+      try {
+        this.engine.setParam(id, param, 1);
+        setTimeout(() => {
+          try { this.engine.setParam(id, param, 0); } catch { /* engine gone */ }
+          const left = (this.groovePulses.get(key) ?? 1) - 1;
+          if (left > 0) { this.groovePulses.set(key, left); fire(); } else this.groovePulses.delete(key);
+        }, 60);
+      } catch (e) {
+        this.groovePulses.delete(key);
+        this.toasts.show(e instanceof Error ? e.message : 'The engine refused that request.', 'error');
+      }
+    };
+    const inFlight = this.groovePulses.get(key);
+    if (inFlight !== undefined) { this.groovePulses.set(key, inFlight + 1); return true; }
+    this.groovePulses.set(key, 1);
+    fire();
+    return this.groovePulses.has(key);
   }
 
   private learnLabel(t: LearnTarget): string {

@@ -30,7 +30,7 @@ export interface GrooveHost {
   apply(id: number): Promise<boolean>;
   revert(id: number): void;
   /** Rising-edge transport request (`run`, `stop`, `reset`, `t1_run`, …); never touches the document. */
-  command(id: number, param: string): void;
+  command(id: number, param: string): boolean;
   undo(): void; redo(): void; canUndo(): boolean; canRedo(): boolean;
   onChange(cb: () => void): () => void;
   /** Scale helper saved in the patch `ui.groove` (UI-only; one undo step per change). */
@@ -76,6 +76,8 @@ export class GroovePane {
   private stopRequested = false;
   private pendingApply = false;
   private startedBlind = false;
+  /** Start sent but not yet seen in telemetry: the press already answered, so the next press means Stop. */
+  private runSentAt = 0;
   private applying = false;
   private pop: HTMLElement | null = null;
   private wheelAcc = 0;
@@ -234,20 +236,35 @@ export class GroovePane {
     const ph = this.measured();
     return ph ? ph[0] >= 0 || ph[1] >= 0 : this.startedBlind;
   }
-  private requestStop(): void {
+  /** Telemetry lags a press by a block or more; a Start it has not shown yet still counts (2 s at most). */
+  private runPending(): boolean {
+    if (this.runSentAt && Date.now() - this.runSentAt > 2000) this.runSentAt = 0;
+    return this.runSentAt !== 0;
+  }
+  private requestStop(): boolean {
+    if (!this.host.command(this.id, 'stop')) return false;
     this.stopRequested = true;
-    this.host.command(this.id, 'stop');
+    this.runSentAt = 0;
     this.startedBlind = false;
     this.paintLive();
+    return true;
   }
+  /**
+   * One press, one decision from the press-time intent (never from lagging telemetry):
+   * running and no stop queued → STOP; stop queued → nothing (the engine already owns it; STOP outranks START);
+   * stopped → START. Every accepted press sends exactly one edge.
+   */
   private async togglePlay(): Promise<void> {
     if (this.applying) return;
-    if (this.running()) { this.requestStop(); return; }
+    if (this.runPending() || (this.running() && !this.stopRequested)) { this.requestStop(); return; }
+    if (this.running()) return;
     // Play applies a dirty draft first; a refused draft is kept and never started.
     if (this.host.isDraft(this.id) && !(await this.doApply())) return;
+    if (this.runPending() || this.running()) return; // a press during the apply already started it
+    if (!this.host.command(this.id, 'run')) return;
     this.stopRequested = false;
     this.startedBlind = !this.measured();
-    this.host.command(this.id, 'run');
+    this.runSentAt = Date.now();
     this.paintLive();
   }
   private async doApply(): Promise<boolean> {
@@ -1054,7 +1071,8 @@ export class GroovePane {
     this.bpm.disabled = !this.cfg || ext;
     this.bpm.title = ext ? 'Following the clock input; unplug to edit BPM' : '';
     const ph = this.measured(), obs = this.last?.groove?.[this.id];
-    const running = this.running(), canApply = this.host.canApply(this.id), draft = this.host.isDraft(this.id);
+    if (this.runSentAt && this.running()) this.runSentAt = 0;
+    const running = this.running() || this.runPending(), canApply = this.host.canApply(this.id), draft = this.host.isDraft(this.id);
     if (!running) this.stopRequested = false;
     if (this.pendingApply && canApply && !this.applying) void this.doApply();
     this.play.innerHTML = running ? ICON_STOP : ICON_PLAY;
