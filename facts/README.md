@@ -53,3 +53,4 @@ Each stays **unmeasured** until an owner device run records it in `perf/` with c
 | H-f1 | Player hardware-knob added latency (controller stream → `setParam`), 8 controllers, Pi 5 | p99 ≤ 10 ms (§2.8) | unmeasured |
 | H-f2 | Reference UI cost on the Pi, Play page at 30 Hz for 30 min | dropouts = UI-off baseline; UI tree ≤ 25 % of one core; RSS ≤ 350 MB (§2.9) | unmeasured |
 | H-f3 | Player v1 soak (PG10), 4–12 h | flat RSS and silent CPU for Player and engine; zero OSC drops (§2.10) | unmeasured |
+| GUTTR Pi benchmark | `guttur_benchmark` (1 and 16 active throats, 48 kHz, 128 frames) on the Pi 5 for the promoted `guttr` module (PROMO GUTTR, #772; M3 r2.4); no Pi number is recorded here | none set | unmeasured (owner) |
