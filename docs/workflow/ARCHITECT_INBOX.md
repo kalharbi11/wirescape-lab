@@ -32,6 +32,8 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Open
 | ID | Date ET | From | Kind | Urg | Ask (link) | Waits |
 |---|---|---|---|---|---|---|
+| PROMO GUTTR #846 | 2026-11-28 | claude-builder19 (via claude-lead) | Architect review | soon | Head `eaaad20`; Lab CI, Golden, M1 and Instr green; verify and sweep pass; S0 +5975 B; screenshots in run 46186411861. Rule on: `test_ui_catalogue.py` panel assertions (beyond A135); the lead's provisional `sdk_drop_in.py` ordering ruling; `CODEX_RUNBOOK.md` still building the Pi benchmark from the deleted package folder | PROMO Random #844 |
+| Q2-e #848 | 2026-11-28 | claude-builder21 (via claude-lead) | Claude contract review | soon | Gate-edge defect reproduced device-free (`applyGraph` emitted 0 then 1 on a held gate) and fixed; A139 governs the xpass rows | — |
 | A31 | 2026-11-23 | owner | blocker (Pi) | **postponed to OB1 candidate** (OB r2.6) | wirescape-pi hosted jobs cannot run until the private repo's Actions minutes return (2026-11-30), the runner is re-registered, and PI-1 [#369](https://github.com/kalharbi11/wirescape-lab/issues/369) (lab-side dispatch/publish, owner token `PI_BRIDGE_TOKEN`) lands. **Interim (run 44):** Pi evidence comes from owner-run `tools/owner_record.py` zips uploaded to [#590](https://github.com/kalharbi11/wirescape-lab/issues/590), plus hosted Linux arm64 CI. Keep this row Open until a `/pi-run` round-trip works. | Pi runs only (advisory, OB r2.4a) |
 
 
