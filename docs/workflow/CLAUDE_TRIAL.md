@@ -14,7 +14,7 @@ and does not invent bundles.
 | Role | Name / signs | Session | Lives | Authority |
 |---|---|---|---|---|
 | Coordinator | `claude-lead` | one cloud session, started by the owner | the whole trial | Same as `gpt-lead` ([lead brief](../context/CODEX_LEAD.md)). Starts and rotates builders, wakes the Architect, merges `lead` tasks, watches the trial and tunes it (see Liberty) |
-| Builder slot 1–3 | `claude-builder1` … `claude-builder3` | a new cloud session per bundle, started by the coordinator with the model in the TASKS "Model" column | one bundle, or until rotated | The builder rules in [AGENTS](../../AGENTS.md) and TASKS rules 1–6. Builders do not merge |
+| Builder slot 1–3 | `claude-builder1` … `claude-builder3` | a new cloud session per bundle, started by the coordinator with the model in the TASKS "Model" column (when the next task's model differs, rotate at the task boundary) | one bundle, or until rotated | The builder rules in [AGENTS](../../AGENTS.md) and TASKS rules 1–6 as quoted in the issue. Builders do not merge |
 | Architect quick run | `claude-architect` | a new cloud session per wake, started by the coordinator or the owner | one run | All Architect authority in [CLAUDE.md](../../CLAUDE.md). It merges what it approved and anything else it can merge within the contracts |
 
 `gpt-lead` keeps its role. Only one lead is *active* at a time, and during the trial that lead is `claude-lead`.
@@ -46,12 +46,12 @@ Tunables in force: <only those changed from the defaults below>
 coordinator wakes the Architect for a batch. The Architect clears it at the end of the run.
 
 ## Loop
-0. **First start only.** If TASKS has "To file" rows or CURRENT's "Next Architect run should" list is
-   open, wake one Architect quick run to transcribe them before filling slots that need them. Released
-   bundles start at once.
+0. **First start only.** Make no Architect wake while every wave-1 bundle's first task is released. The
+   first wake is the first review batch; it also files the next "To file" tasks. The coordinator's first
+   docs PR sets CURRENT's "Active lead" to `claude-lead (trial, board #N)`; the End step restores it.
 1. **Fill slots.** Keep up to 3 builders *working*, at most one per track (TASKS). A slot is free when its builder is idle or ended.
    A builder that is only waiting on review or a long gate does not hold a slot, but no more than
-   5 builder sessions may be alive at once. Start the next released bundle in TASKS order, provided
+   5 builder sessions may be alive at once. Start the next released bundle in the Waves order of TASKS, then table order, provided
    its gate is met on current `main` and its paths overlap no live bundle's paths (SR16).
 2. **No released bundle left, or a blocker.** Wake an Architect quick run with the reason.
 3. **Ready reviews.** When a builder reports a review-ready Result, wait up to 45 min for more reviews to
@@ -127,7 +127,9 @@ It may **not**:
 ## Prompts
 The coordinator pastes these as the `prompt` of `create_session` with `source_url`
 `https://github.com/kalharbi11/wirescape-lab` and the task's `model`, and fills in the `<…>` parts.
-For builders it also sets `outcome_branch` to the task branch. The child reads this file for everything else.
+For builders it also sets `outcome_branch` to the task branch.
+For a **W** bundle, `source_url` is `https://github.com/kalharbi11/wirescape-test`: the builder follows that
+repo's AGENTS.md and TASKS.md, and the coordinator gives the `Reviewed <sha7>: ok` review and merges. W counts as a track. The child reads this file for everything else.
 
 **Coordinator** (the owner types it in a new session):
 ```
