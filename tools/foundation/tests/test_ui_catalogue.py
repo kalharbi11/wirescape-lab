@@ -387,6 +387,14 @@ class FolderPresentationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('panels/monitor.json', result.stderr)
 
+    def test_check_ignores_checkout_line_endings_only(self):
+        index = self.root / 'apps/studio/public/panels/index.json'
+        index.write_bytes(index.read_bytes().replace(b'\n', b'\r\n'))
+        result = self.run_tool('--check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        index.write_bytes(index.read_bytes().replace(b'"fx.delay",', b''))
+        self.assertNotEqual(self.run_tool('--check').returncode, 0)
+
     def test_folder_panel_for_a_stock_panel_is_refused(self):
         self.move_to_folder('essentials.adsr', 'adsr')
         (self.root / 'modules/adsr/panel.json').write_text('{"code": "ENV"}', encoding='utf-8')

@@ -178,6 +178,10 @@ def panel_outputs(root, descriptors):
     return outputs
 
 
+def same_text(data):
+    return data.replace(b'\r\n', b'\n')
+
+
 def write_outputs(root, descriptors):
     """Write every generated file (used by main and promote.py)."""
     fixture = root / 'tools/foundation/fixtures/known_module_ids.txt'
@@ -232,7 +236,8 @@ def main():
             parser.exit(1, 'descriptor inventory drift; regenerate with wire-describe\n')
         for name, data in panels.items():
             path = ROOT / name
-            if not path.is_file() or path.read_bytes() != data:
+            # Like the text checks above, ignore checkout line endings (Windows autocrlf).
+            if not path.is_file() or same_text(path.read_bytes()) != same_text(data):
                 parser.exit(1, f'{name} drift; run python tools/gen_ui_catalogue.py\n')
         print('UI catalogue, native projection, known IDs and panels match ' +
               ('live descriptors' if describe is not None else 'discovered source identities') +
