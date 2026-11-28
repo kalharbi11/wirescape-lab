@@ -8,6 +8,11 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
+- **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
+- **Held:** Q2-e #848. No Result yet at head `883498f`, so no review.
+- **Next run should:** (1) review #848 at its Result (A139 checklist, run 64); (2) the open follow-ups in [TASKS](TASKS.md) (#796, #844 to release, #843, bench sets, runbook P5, drop-in equality). Nothing was released or filed in this run (wind-down).
+
 ## Architect run 64 — 2026-11-28 (scheduled `architect:run`; Sonnet scout over labels, PRs and comments)
 - **#841 / PR #847 approved** `90effc5` (docs-only spec line; facts quoted checked at source). Lead merges; that releases #796.
 - **A139 (#848):** keep soak classification unchanged in the PR; after merge the lead passes `--e5-merged` so the apply rows become strict.
