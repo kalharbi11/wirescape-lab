@@ -13,7 +13,8 @@ const OUT = process.env.WS_CARD_OUT;
 test.use({ launchOptions: {
   executablePath: process.env.WIRESCAPE_CHROMIUM ?? '/opt/pw-browsers/chromium',
   args: ['--no-sandbox', '--disable-gpu', '--disable-gpu-rasterization', '--num-raster-threads=1',
-    '--force-color-profile=srgb', '--disable-lcd-text', '--disable-font-subpixel-positioning'],
+    '--force-color-profile=srgb', '--disable-lcd-text', '--disable-font-subpixel-positioning',
+    ...(process.env.WS_CHROMIUM_ARGS ? process.env.WS_CHROMIUM_ARGS.split(' ') : [])],
 } });
 const catalogue = JSON.parse(readFileSync(new URL('../public/wirescape_modules.json', import.meta.url), 'utf8'));
 
@@ -28,7 +29,8 @@ for (const theme of ['light', 'dark']) {
     await page.evaluate(t => { document.documentElement.dataset.theme = t; window.__wirescapeTest.ticker.stop(); }, theme);
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
     await settle(page, 10);
-    for (const m of catalogue.modules) {
+    const only = process.env.WS_CARD_ONLY?.split(',');
+    for (const m of catalogue.modules.filter(c => !only || only.includes(c.id))) {
       await page.evaluate(id => window.__wirescapeTest.load({
         format: 'wirescape.native.patch', version: 2,
         modules: [{ id: 1, module: id }], connections: [],
