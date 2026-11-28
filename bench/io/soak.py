@@ -631,6 +631,15 @@ def classify(edit_mode, e5, failure, a2_observation=None):
     return "failed", failure
 
 
+def summary_line(result):
+    """One stdout line with the per-edit and per-route facts, so CI logs carry them."""
+    return "SUMMARY " + json.dumps({
+        "edits": result.get("edit_replaced_vs_kept", []),
+        "routes": result.get("osc_drop_attribution", {}).get("routes", {}),
+        "events": result.get("osc_drop_attribution", {}).get("events", []),
+        "sent": result.get("messages_sent_by_route", {})}, sort_keys=True, separators=(",", ":"))
+
+
 def reports(dest, result):
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "report.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
@@ -939,6 +948,7 @@ def main(argv=None):
                           previous, args.e5_merged)
         path = args.report_dir / args.profile / args.edit_mode / tier / "report.json"
         print(f"{tier} {result['status']}: {result['first_failure']} ({path})", flush=True)
+        print(summary_line(result), flush=True)
         if result["status"] != "passed":
             return 0 if result["status"] == "xfail" else 1
         if tier == "L0":

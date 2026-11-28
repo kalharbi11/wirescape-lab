@@ -310,6 +310,22 @@ class SoakTests(unittest.TestCase):
         # classification treats both edit modes alike
         self.assertEqual(soak.classify("config-edits-apply", False, None)[0], "xpass")
 
+    def test_summary_line_carries_edit_facts_and_route_drops(self):
+        result = {"edit_replaced_vs_kept": [{"edit": 1, "path": "live", "replaced": [10],
+                                             "routes": {}, "dropped_on_kept": 0,
+                                             "dropped_on_replaced": 0, "unapplied": 0}],
+                  "osc_drop_attribution": {"routes": {"10": {"dropped": 2, "budget_dropped": 0,
+                                                             "enqueue_dropped": 2, "unattributed": 0}},
+                                           "events": []},
+                  "messages_sent_by_route": {"10": 5}}
+        line = soak.summary_line(result)
+        self.assertTrue(line.startswith("SUMMARY "))
+        doc = json.loads(line[len("SUMMARY "):])
+        self.assertEqual(doc["edits"][0]["replaced"], [10])
+        self.assertEqual(doc["routes"]["10"]["enqueue_dropped"], 2)
+        self.assertEqual(doc["sent"], {"10": 5})
+        self.assertNotIn("\n", line)
+
 
 if __name__ == "__main__":
     unittest.main()
