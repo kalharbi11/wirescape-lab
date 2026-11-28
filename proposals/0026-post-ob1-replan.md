@@ -421,8 +421,9 @@ use the app, musical workflow, and any creative choice. Two labels carry this, s
 
 **Current tags.**
 - `owner-decides`: S3 (lock toggle, Player preview); #771 parts 2–3 (what a soft stop means, the armed
-  state, the mappable stop); LR-3 module presets (where they appear); any new module's panel layout beyond
-  the generic panel; XU1's accent colours.
+  state, the mappable stop); LR-3 module presets (where they appear); a new panel layout designed in
+  `wirescape-test` beyond the generic panel (decided there, before promotion; promoting an existing
+  panel is `owner-reviews`); XU1's accent colours.
 - `owner-reviews`: MM2 Mappings panel; MM3b map mode; TR3 transport controls; #771 part 1; the OB-h2 Host
   field; Macro UI leftovers; RL; UI-1 (stock panels identical, so the review is GUTTR's panel in the lab);
   SC6 and SC7; each promoted module's sound and panel (GUTTR and Macro first), except the R8 flag
