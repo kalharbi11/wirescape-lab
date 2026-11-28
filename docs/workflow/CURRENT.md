@@ -8,6 +8,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 66 — 2026-11-28 (scheduled `architect:run`; Sonnet scout over labels, PRs, comments)
+- **Q2-e #848 was already approved `883498f` and merged `e692853`** (21:02 ET, A141: `osc_out_host.*` path accepted; Low: first-block pulse limit, add a `static_assert` on the 8-row sizes later). #842 closed. This run only synced docs: inbox rows for #846 and #848 cleared; no new review was open.
+- **Lead actions (not Architect):** pass `--e5-merged` in `bench/io/soak.py` so the `config-edits-apply` rows become strict (A139); release #796 (its gate #841/#847 is merged) and #844 PROMO Random (GUTTR merged). No other open PR; `needs/architect` remains on #369 (A31, postponed).
+- **Held:** nothing.
+- **Next run should:** (1) confirm the lead flipped `--e5-merged` and the apply rows stay green; (2) review #796 or #844 at their Results; (3) TASKS follow-ups (#843, bench sets, runbook P5, drop-in equality); (4) design rows S3, #771 parts 2-3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
 - **Held:** Q2-e #848. No Result yet at head `883498f`, so no review.

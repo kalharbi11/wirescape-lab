@@ -90,7 +90,7 @@ round on Sonnet moves to Opus.
 - Bench tests (`bench/gate/test_inventory.py`, `bench/golden/tests/test_coverage.py`, `bench/portability/tests/test_probe.py`) hard-code the experimental set and counts. Make them read `bench/module_sets.json` so a promotion edits one list (A140 Low). Lead-merge.
 - `bench/device/CODEX_RUNBOOK.md` P5 builds `guttur_benchmark` from the deleted `docs/context/future_modules/guttur/package/`. Point it at `modules/guttr` with a benchmark target (A140 Low). Until then the owner skips P5.
 - `tools/ci/sdk_drop_in.py` `verify_folder_order`: add the ruled exact `==` against the scratch tree's folder IDs, plus a duplicate-ID case (A140 Low).
-- Q2-e [#848](https://github.com/kalharbi11/wirescape-lab/pull/848): Claude contract review at its Result (A139 checklist in CURRENT run 64). After merge, the lead passes `--e5-merged`.
+- Q2-e [#848](https://github.com/kalharbi11/wirescape-lab/pull/848): merged `e692853` (approved, run 66). After merge, the lead passes `--e5-merged`.
 
 **Done:** U (`3d3db7a`), R (`bbe07ff`, `74f4a3a`), N (`137e0b0`), SC1 (`23f3fe2`), SC4 (`99f7c7f`), MB2 (`027db95`), V (`b5cc475`, `1e2ea1d`), W P1-h audio half (`e8a1ffc`), M SDK-1 (`869e088`), B MB3 (`6d50a9f`), S SC2 (`044490c`), X1 (`8566fdf`).
 
