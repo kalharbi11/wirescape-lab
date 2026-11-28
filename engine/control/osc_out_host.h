@@ -33,6 +33,9 @@ class OutHost {
         uint32_t seen_serial = 0;
         float previous = 0;
         bool initialized = false, gate_high = false, sent_high = false, retry = false;
+        // Set by hand_over_gates: the delivered level came from the predecessor.
+        // Cleared on this row's first fresh block.
+        bool inherited = false;
         std::chrono::steady_clock::time_point last_send{};
     };
     struct Route {
@@ -93,6 +96,12 @@ class OutHost {
     void start() noexcept;
     // Pause/join preserves delivered levels for same-graph resume or rollback.
     void stop() noexcept;
+    // Live applyGraph commit only, both hosts stopped, before retire(): give each
+    // gate row whose wire identity (node, port, destination, address, kind, enabled)
+    // is unchanged in `next` this host's delivered level. retire() then does not
+    // release it and `next` does not re-send it, so the receiver sees no edge the
+    // patch did not produce. Changed or removed rows keep today's release.
+    void hand_over_gates(OutHost &next) noexcept;
     // Terminal only: release delivered high gates once, before graph destruction.
     // Uses the existing bounded release set and sender; does not poll fresh data.
     void retire() noexcept;

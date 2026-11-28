@@ -29,10 +29,10 @@ from pathlib import Path
 
 BINARY = sys.argv[1]
 HOST = "127.0.0.1"
-# Strict expected failure until the fix lands (#842 step 1). Site: host/sidecar/session.cpp,
-# applyGraph live commit, `osc_out_->retire()` releases the held gate (0) on the old
-# sender and the new OutHost (engine/control/osc_out_host.cpp) then sends its first level (1).
-EXPECTED_FAILURE = {"a_apply_replaces_osc_out"}
+# Was a strict expected failure until the fix (#842): session.cpp's live commit retired the
+# old sender (release 0) before the new OutHost sent its first level (1). Now
+# OutHost::hand_over_gates carries the delivered level across the swap.
+EXPECTED_FAILURE = set()
 
 
 def osc_string(value):
