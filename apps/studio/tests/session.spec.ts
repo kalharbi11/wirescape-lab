@@ -686,7 +686,7 @@ test('invalid address, port, rate and deadband never touch the authored document
 });
 
 test('unsupported version is read-only; all-disabled graph reports disabled', async ({ page }) => {
-  const future = oscOutPatch({ version: 2, host: 'example.org', port: 9001 });
+  const future = oscOutPatch({ version: 3, host: 'example.org', port: 9001 });
   await page.evaluate(p => window.__wirescapeTest.load(p), future);
   await settle(page);
   await openOscOut(page);
@@ -702,15 +702,15 @@ test('unsupported version is read-only; all-disabled graph reports disabled', as
   await expect(page.getByTestId('osc-out-status-1')).toHaveText('OSC Out disabled');
 });
 
-  test('v1 reserved host and lan fields refuse saving without altering the patch', async ({ page }) => {
+  test('v1 host and any lan fields refuse saving without altering the patch', async ({ page }) => {
     for (const forbidden of ['host', 'lan'] as const) {
       const original = oscOutPatch({ version: 1, port: 9001, [forbidden]: 'example.org', futureOption: { keep: true } });
       await page.evaluate(p => window.__wirescapeTest.load(p), original);
       await settle(page);
       await openOscOut(page);
-      await expect(page.getByTestId('osc-editor')).toContainText('does not support host or lan');
+      await expect(page.getByTestId('osc-editor')).toContainText('host needs version 2');
       await page.getByTestId('osc-out-save').click();
-      await expect(page.getByTestId('osc-out-errors')).toContainText('does not support host or lan');
+      await expect(page.getByTestId('osc-out-errors')).toContainText('host needs version 2');
       expect((await state(page)).modules[0].config).toEqual(original.modules[0].config);
       await page.getByTestId('osc-editor').getByRole('button', { name: 'Cancel' }).click();
     }

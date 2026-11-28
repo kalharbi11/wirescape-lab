@@ -27,6 +27,29 @@ const defaultRow = (n: number): OscOutRow =>
 const addressOK = (s: string): boolean =>
   s.length >= 2 && s.length <= 63 && /^\/[\x21-\x7e]+$/.test(s) && !/[#*,?\[\]{}]/.test(s);
 
+/** Strict dotted IPv4 literal, no DNS (OSC_OUT.md section 2; mirrors the engine parser). */
+const ipv4OK = (s: string): boolean => {
+  const parts = s.split('.');
+  return parts.length === 4 && parts.every(p => /^(0|[1-9][0-9]{0,2})$/.test(p) && Number(p) <= 255);
+};
+
+/** OB-h2: empty or 127.0.0.1 is the v1 default (no host key, version kept off v2);
+ * any other strict IPv4 literal is written as version 2 with `host`. */
+export function applyOscOutHost(config: OscOutConfig, text: string):
+  { ok: true; config: OscOutConfig } | { ok: false; reason: string } {
+  const host = text.trim();
+  const next: OscOutConfig = { ...config };
+  if (host === '' || host === '127.0.0.1') {
+    delete next.host;
+    if (next.version === 2) delete next.version;
+    return { ok: true, config: next };
+  }
+  if (!ipv4OK(host)) {
+    return { ok: false, reason: 'Host must be a dotted IPv4 address such as 192.168.1.20 (no names). Leave it empty for this computer.' };
+  }
+  return { ok: true, config: { ...next, version: 2, host } };
+}
+
 /** Defaults are for display only. Opening the editor never alters the document. */
 export function readOscOutConfig(raw: unknown): OscOutConfig {
   const source = record(raw);
@@ -52,17 +75,20 @@ export const genericOscOutDefaults = (): OscOutConfig => ({ ...readOscOutConfig(
 export function showOscOutEditor(modal: Modal, raw: unknown,
   save: (value: OscOutConfig) => Promise<boolean>): void {
   const config = readOscOutConfig(raw);
-  const unsupportedVersion = record(raw).version !== undefined && record(raw).version !== 1;
-  const forbiddenDestination = ['host', 'lan'].some(key =>
-    Object.prototype.hasOwnProperty.call(record(raw), key));
+  const rawVersion = record(raw).version;
+  const unsupportedVersion = rawVersion !== undefined && rawVersion !== 1 && rawVersion !== 2;
+  const hostWithoutV2 = Object.prototype.hasOwnProperty.call(record(raw), 'host') &&
+    (rawVersion !== 2 || typeof record(raw).host !== 'string');
+  const forbiddenDestination = hostWithoutV2 ||
+    Object.prototype.hasOwnProperty.call(record(raw), 'lan');
   const body = modal.body;
   body.replaceChildren();
-  const intro = el('p', 'osc-help', 'Sends to this computer (127.0.0.1) only. Each CV/gate row reads channel 0 (FIRST).');
+  const intro = el('p', 'osc-help', 'Sends to the Host below (empty: this computer, 127.0.0.1). Each CV/gate row reads channel 0 (FIRST).');
   const hint = el('p', 'osc-help', 'Unknown config properties are preserved when saved.');
   const warning = el('p', 'osc-warning', unsupportedVersion
     ? 'Unsupported OSC Out version; editing is disabled until the patch is migrated.'
     : forbiddenDestination
-      ? 'OSC Out v1 does not support host or lan fields; saving is disabled without migration.' : '');
+      ? 'OSC Out host needs version 2 and a string value, and lan is not supported; saving is disabled without migration.' : '');
   warning.hidden = !unsupportedVersion && !forbiddenDestination;
 
   const number = (value: number, min: string, max: string, id: string, step = '1'): HTMLInputElement => {
@@ -86,6 +112,8 @@ export function showOscOutEditor(modal: Modal, raw: unknown,
     input.type = 'checkbox'; input.checked = enabled; input.dataset.testid = id;
     return input;
   };
+  const host = text(typeof config.host === 'string' ? config.host : '', 'osc-out-host');
+  host.placeholder = '127.0.0.1'; host.autocomplete = 'off'; host.spellcheck = false;
   const port = number(config.port, '1', '65535', 'osc-out-port');
   const rate = number(config.rate_hz, '1', '500', 'osc-out-rate');
   const fields: { address: HTMLInputElement; kind: HTMLSelectElement;
@@ -129,7 +157,7 @@ export function showOscOutEditor(modal: Modal, raw: unknown,
     errors.textContent = '';
     if (unsupportedVersion) { errors.textContent = 'Unsupported OSC Out config version.'; return; }
     if (forbiddenDestination) {
-      errors.textContent = 'OSC Out v1 does not support host or lan configuration fields; the patch is unchanged.';
+      errors.textContent = 'OSC Out host needs version 2 and a string value, and lan is not supported; the patch is unchanged.';
       return;
     }
     const integer = (input: HTMLInputElement, min: number, max: number): number | null => {
@@ -162,7 +190,9 @@ export function showOscOutEditor(modal: Modal, raw: unknown,
     const notes = { ...config.notes, address: notesAddress.value };
     delete notes.enabled;
     if (notesEnabled.checked) notes.enabled = true;
-    const next: OscOutConfig = { ...config, port: p, rate_hz: hz, rows: nextRows, notes };
+    const hosted = applyOscOutHost({ ...config, port: p, rate_hz: hz, rows: nextRows, notes }, host.value);
+    if (!hosted.ok) { errors.textContent = hosted.reason; return; }
+    const next = hosted.config;
     applying = true;
     submit.disabled = true;
     try {
@@ -189,7 +219,7 @@ export function showOscOutEditor(modal: Modal, raw: unknown,
     notesAddress.value = next.notes.address; notesEnabled.checked = next.notes.enabled === true;
   }, errors, () => applying);
   actions.append(cancel, submit);
-  body.append(intro, hint, warning, field('Destination UDP port', port),
+  body.append(intro, hint, warning, field('Host (IPv4, empty = this computer)', host), field('Destination UDP port', port),
     field('Send rate per CV row (Hz)', rate), presets, rows, noteGroup, errors, actions);
-  modal.open('OSC Out · loopback sender');
+  modal.open('OSC Out · sender');
 }

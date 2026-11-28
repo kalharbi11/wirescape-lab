@@ -24,7 +24,8 @@ export function oscConstructionChanged(m: PatchModule, draft: OscConfig | OscOut
   const out = m.module === 'osc.out';
   const version = prior.version ?? 1;
   if (version !== (draft.version ?? 1) || (prior.port ?? (out ? 9001 : 9000)) !== draft.port) return true;
-  return out ? (prior.rate_hz ?? 100) !== (draft as OscOutConfig).rate_hz
+  return out ? (prior.rate_hz ?? 100) !== (draft as OscOutConfig).rate_hz ||
+      (prior.host ?? '') !== ((draft as OscOutConfig).host ?? '')
     : (prior.lan ?? false) !== (draft as OscConfig).lan;
 }
 

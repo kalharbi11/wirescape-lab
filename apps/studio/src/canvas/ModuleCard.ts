@@ -736,8 +736,9 @@ export class ModuleCard {
     if (this.o.savedType === 'osc.out') {
       const route = osc?.out?.find(r => r.module === String(this.o.moduleId));
       this.oscLabel.textContent = !route ? 'OSC Out sender unavailable' :
-        route.state === 'sending' ? `Sending to 127.0.0.1:${route.port}` :
+        route.state === 'sending' ? `Sending to ${this.oscOutHost()}:${route.port}` :
         route.state === 'disabled' ? 'OSC Out disabled' :
+        route.state === 'lan-refused' ? `LAN refused · ${this.oscOutHost()}:${route.port}` :
         `OSC Out error: ${route.last_error ?? 'unknown'}`;
       this.oscCount.textContent = `Sent: ${route?.sent ?? 0} · Dropped: ${route?.dropped ?? 0}`;
       this.oscDot.classList.toggle('listening', route?.state === 'sending');
@@ -763,6 +764,12 @@ export class ModuleCard {
     this.oscDot.classList.toggle('listening', route?.state === 'listening');
     this.oscLastReceived = route?.received;
     this.refreshOscIndicators(route);
+  }
+
+  /** Authored OSC Out destination, shown only when valid (v2 host); else loopback. */
+  private oscOutHost(): string {
+    const cfg = this.o.host.doc.modules.get(this.o.moduleId)?.config as Record<string, unknown> | undefined;
+    return cfg?.version === 2 && typeof cfg.host === 'string' ? cfg.host : '127.0.0.1';
   }
 
   /** Poly badge shows the voice count when the module is polyphonic. */
