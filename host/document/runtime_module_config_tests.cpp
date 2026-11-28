@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 using namespace wirescape::document;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"CHECK failed at line %d: %s\n",__LINE__,#x);std::abort();}}while(0)
 static void instance_config_union() {
@@ -260,7 +263,29 @@ static void canonical_bytes() {
     ScopedOutBuses scope(buses);
     CHECK(encode_dirty(0x11, "osc.out", cases[4].second, 21) == encode_dirty(0xEE, "osc.out", cases[4].second, 21));
 }
+// T2 (#816, 0026 section 3.2): core reconcile compares one generic construction-bytes
+// function for every type. No Groove module ID or Groove-only helper may return to
+// session.cpp. Fails closed when the source cannot be read.
+static void session_reconcile_has_no_groove_id() {
+    const auto path = std::filesystem::path(__FILE__).parent_path() / ".." / "sidecar" / "session.cpp";
+    std::ifstream in(path, std::ios::binary);
+    CHECK(in.good());
+    std::stringstream text;
+    text << in.rdbuf();
+    const std::string source = text.str();
+    const auto begin = source.find("Json Session::reconcile_graph(");
+    CHECK(begin != std::string::npos);
+    const auto end = source.find("\n}\n", begin);
+    CHECK(end != std::string::npos);
+    const std::string reconcile = source.substr(begin, end - begin);
+    CHECK(reconcile.find("module_construction_bytes(") != std::string::npos);
+    for (const char *forbidden : {"sequencing.groove", "groove_construction_bytes"}) {
+        CHECK(reconcile.find(forbidden) == std::string::npos);
+        CHECK(source.find(forbidden) == std::string::npos);
+    }
+}
 int main() try {
+ session_reconcile_has_no_groove_id();
  canonical_bytes();
  auto encode=[](const char*s){return runtime_module_config("midi.cc_to_cv",nlohmann::json::parse(s));};
  auto bytes=encode(R"({"rows":[{"channel":16,"controller":31,"fourteen_bit":true,"bipolar":true,"smoothing_ms":0}]})");
