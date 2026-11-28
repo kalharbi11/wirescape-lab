@@ -5,7 +5,8 @@ import { el } from '../app/dom';
 export interface StatusBarHooks {
   onPanic(): void;
   onOpenSettings(): void;
-  onClockToggle(running: boolean): void;
+  /** TR3: host transport (0008 decision 9). Resolves when the engine accepted the change. */
+  onTransport?(change: { bpm?: number; playing?: boolean }): Promise<void>;
   /** #769: clicking a MIDI chip switches that input on or off. */
   onMidiToggle?(deviceId: string, on: boolean): void;
 }
@@ -27,8 +28,8 @@ export class StatusBar {
   private drop: HTMLElement;
   private midi: HTMLElement;
   private osc: HTMLElement;
-  private clock: HTMLElement;
-  private clockBtn: HTMLButtonElement;
+  private tempo: HTMLInputElement;
+  private play: HTMLButtonElement;
   private last: SystemStatus | null = null;
 
   constructor(private readonly hooks: StatusBarHooks) {
@@ -54,15 +55,30 @@ export class StatusBar {
     this.osc.style.display = 'none';
     this.midi = el('span', 'status-midi');
     this.midi.dataset.testid = 'status-midi';
-    this.clock = el('span', 'status-detail');
-    this.clock.dataset.testid = 'status-clock';
-    this.clockBtn = el('button', 'status-btn', 'STOP') as HTMLButtonElement;
-    this.clockBtn.type = 'button';
-    this.clockBtn.dataset.testid = 'clock-toggle';
-    this.clockBtn.style.display = 'none';
-    this.clockBtn.addEventListener('click', () => {
-      this.hooks.onClockToggle(!(this.last?.clock?.running ?? false));
+    // TR3: one host transport. Shown only while the engine reports `status.transport`
+    // (capability `transport`); the values are the engine's, never an optimistic guess.
+    this.tempo = el('input', 'status-tempo') as HTMLInputElement;
+    this.tempo.type = 'number'; this.tempo.min = '20'; this.tempo.max = '300'; this.tempo.step = '1';
+    this.tempo.title = 'Host tempo (BPM)';
+    this.tempo.setAttribute('aria-label', 'Host tempo in BPM');
+    this.tempo.dataset.testid = 'transport-bpm';
+    this.tempo.style.display = 'none';
+    const commitTempo = () => {
+      const bpm = Number(this.tempo.value);
+      if (this.tempo.value !== '' && Number.isFinite(bpm) && bpm >= 20 && bpm <= 300 && bpm !== this.last?.transport?.bpm)
+        this.send({ bpm });
+      else this.showTransport();
+    };
+    this.tempo.addEventListener('change', commitTempo);
+    this.tempo.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); commitTempo(); this.tempo.blur(); }
+      if (e.key === 'Escape') { this.showTransport(); this.tempo.blur(); }
     });
+    this.play = el('button', 'status-btn', 'STOP') as HTMLButtonElement;
+    this.play.type = 'button';
+    this.play.dataset.testid = 'transport-play';
+    this.play.style.display = 'none';
+    this.play.addEventListener('click', () => this.send({ playing: !(this.last?.transport?.playing ?? true) }));
     const panic = el('button', 'status-btn danger', 'PANIC') as HTMLButtonElement;
     panic.type = 'button';
     panic.title = 'Stop all notes';
@@ -72,7 +88,7 @@ export class StatusBar {
     settings.type = 'button';
     settings.dataset.testid = 'open-settings';
     settings.addEventListener('click', () => hooks.onOpenSettings());
-    right.append(this.clock, this.clockBtn, this.osc, this.midi, panic, settings);
+    right.append(this.tempo, this.play, this.osc, this.midi, panic, settings);
 
     this.root.append(left, right);
     // Non-modal, passive banner above the status bar. It never captures focus
@@ -118,10 +134,29 @@ export class StatusBar {
       this.cpu.textContent = 'CPU not available';
       this.drop.textContent = 'dropouts not available';
       this.midi.replaceChildren();
-      this.clock.textContent = '';
-      this.clockBtn.style.display = 'none';
+      this.showTransport();
       this.osc.style.display = 'none';
     }
+  }
+
+  private sending = false;
+  private send(change: { bpm?: number; playing?: boolean }): void {
+    if (this.sending) return; // Enter then blur must not send one tempo twice
+    this.sending = true;
+    const done = () => { this.sending = false; this.showTransport(); };
+    // A refusal reaches the user through the engine's refusal channel; the display stays on the host value.
+    void (this.hooks.onTransport?.(change) ?? Promise.resolve()).then(done, done);
+  }
+
+  private showTransport(): void {
+    const t = this.last?.transport;
+    const on = !!t && !!this.hooks.onTransport;
+    this.tempo.style.display = on ? '' : 'none';
+    this.play.style.display = on ? '' : 'none';
+    if (!t) return;
+    if (document.activeElement !== this.tempo) this.tempo.value = String(Math.round(t.bpm * 100) / 100);
+    this.play.textContent = t.playing ? 'STOP' : 'PLAY';
+    this.play.setAttribute('aria-pressed', String(t.playing));
   }
 
   update(s: SystemStatus): void {
@@ -165,13 +200,6 @@ export class StatusBar {
       this.osc.style.display = 'none';
     }
 
-    if (s.clock) {
-      this.clock.textContent = `${Math.round(s.clock.bpm)} BPM`;
-      this.clockBtn.style.display = '';
-      this.clockBtn.textContent = s.clock.running ? 'STOP' : 'RUN';
-    } else {
-      this.clock.textContent = '';
-      this.clockBtn.style.display = 'none';
-    }
+    this.showTransport();
   }
 }

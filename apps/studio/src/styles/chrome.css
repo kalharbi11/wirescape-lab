@@ -226,3 +226,4 @@ body { font: 13px/1.45 var(--sans); }
 .osc-line.muted { color: var(--mute); }
 .status-osc.warn { color: var(--rust); }
 .about .action { margin-top: 8px; }
+.status-tempo { width: 56px; height: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line, currentColor); border-radius: 3px; padding: 0 4px; text-align: right; font: inherit; }

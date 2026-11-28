@@ -72,9 +72,15 @@ export interface SystemStatus {
   };
   /** Present only while a Clock module exists in the graph. */
   clock?: { bpm: number; running: boolean };
+  /** TR1h host transport; present only when the engine advertises `transport` (0008). */
+  transport?: TransportStatus;
   /** Optional OSC host routes. Real route counters come from the sidecar, not the UI. */
   osc?: OscStatus;
 }
+
+export interface TransportStatus { bpm: number; playing: boolean; beat: number }
+/** `setTransport` fields (0008 decision 2): bpm 20..300, `beat` is a locate. */
+export interface TransportCommand { bpm?: number; playing?: boolean; beat?: number }
 
 export interface OscStatus {
   /** Optional OSC Out sender routes; absent until the native sender is installed. */
@@ -217,6 +223,8 @@ export interface EngineClient {
   midiLearn?(armed: boolean): void;
 
   // ---- optional (phase 5): engines may omit these; the UI hides what's missing
+  /** Capability-gated (`transport`). Resolves when the engine accepted (queued) the change. */
+  setTransport?(t: TransportCommand): Promise<void>;
   setSampleRate?(hz: number): void;
   setBufferFrames?(frames: number): void;
   setOsc?(cfg: Partial<Pick<OscStatus, 'enabled' | 'port' | 'allowNetwork'>>): void;

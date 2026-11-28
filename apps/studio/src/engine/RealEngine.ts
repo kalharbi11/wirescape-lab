@@ -5,7 +5,7 @@ import { connKey } from '../patch/types';
 import { ioObject, mergeSlotValue } from '../patch/ioProjection';
 import type { ModuleDescriptor } from '../modules/types';
 import type { ModuleRegistry } from '../modules/registry';
-import { EngineRefusal, type EngineClient, type DataAuthoring, type EngineError, type Device, type SystemStatus, type Telemetry, type UnappliedParameter } from './EngineClient';
+import { EngineRefusal, type EngineClient, type DataAuthoring, type EngineError, type Device, type SystemStatus, type Telemetry, type TransportCommand, type UnappliedParameter } from './EngineClient';
 
 /** The complete five-member Electron preload surface; never expose Node to the renderer. */
 export interface WirescapeBridge {
@@ -109,6 +109,8 @@ export class RealEngine implements EngineClient {
   setSampleRate?: (hz: number) => void;
   setBufferFrames?: (frames: number) => void;
   midiLearn?: (armed: boolean) => void;
+  /** Present only when hello advertises `transport`; old engines never see the command. */
+  setTransport?: (t: TransportCommand) => Promise<void>;
 
   constructor(
     private readonly bridge: WirescapeBridge,
@@ -422,6 +424,8 @@ export class RealEngine implements EngineClient {
         ? hz => this.control('setSampleRate', { hz }) : undefined;
       this.setBufferFrames = capabilities.includes('setBufferFrames')
         ? frames => this.control('setBufferFrames', { frames }) : undefined;
+      this.setTransport = capabilities.includes('transport')
+        ? t => this.request('setTransport', { ...t }).then(() => undefined) : undefined;
       this.midiLearn = capabilities.includes('midiLearn')
         ? armed => this.control('midiLearn', { armed }) : undefined;
       if (isRecord(message.catalogue) && Array.isArray(message.catalogue.modules)) {

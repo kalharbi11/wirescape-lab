@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 
 /** Electron's five-member bridge, injected before any Studio module runs. */
-export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; dataSlots?: Record<string, string[]> } = {}): Promise<void> {
+export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; statusAfterHello?: boolean; dataSlots?: Record<string, string[]> } = {}): Promise<void> {
   await page.addInitScript((options) => {
     type Message = Record<string, any>;
     const listeners = new Set<(m: Message) => void>();
@@ -44,9 +44,10 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
     const midiStatus = () => ({ devices: copy(midi), activity: {},
       ...(learnArmed ? { learn: { armed: true, ...(learnPacket ?? {}) } } : {}) });
     // TR1h: the sidecar's default host transport (0008 decision 1).
-    const transportStatus = () => ({ bpm: 120, playing: true, beat: 0 });
+    let transport = { bpm: 120, playing: true, beat: 0 };
+    const transportStatus = () => ({ ...transport });
     const emitStatus = (overrides: Message = {}) => emit({ v: 0, type: 'status', session: session(), gen: String(gen),
-      status: { audio: { ...copy(audioStatus), ...overrides }, midi: midiStatus(), transport: transportStatus() } });
+      status: { audio: { ...copy(audioStatus), ...overrides }, midi: midiStatus(), ...(options.noTransport ? {} : { transport: transportStatus() }) } });
     const reply = (cmd: Message, ok: boolean, response: Message = {}, s = session(), g = String(gen)) => {
       emit({ v: 0, session: s, re: cmd.id, ok, gen: g, ...response });
     };
@@ -59,9 +60,11 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
         }
       }
       emit({ v: 0, type: 'hello', session: session(), protocol: 0,
-        engine: { version: 'test', sha: 'abc1234' }, capabilities: ['midiLearn', 'telemetry.playhead', ...(options.applyGraph ? ['applyGraph'] : []), ...(options.configDeferred ? ['configDeferred'] : []), 'transport'],
+        engine: { version: 'test', sha: 'abc1234' }, capabilities: ['midiLearn', 'telemetry.playhead', ...(options.applyGraph ? ['applyGraph'] : []), ...(options.configDeferred ? ['configDeferred'] : []), ...(options.noTransport ? [] : ['transport'])],
         catalogue, audio: audioStatus,
         midi: midiStatus() });
+      // The real sidecar pushes status continuously after hello; opt in so older tests keep their exact sequences.
+      if (options.statusAfterHello) setTimeout(() => emitStatus(), 0);
     };
     const canonical = (value: any): string => JSON.stringify((function ordered(v: any): any {
       if (Array.isArray(v)) return v.map(ordered);
@@ -204,6 +207,14 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
           reply(cmd, true, { result: { armed: learnArmed } }, s);
           emitStatus();
           break;
+        case 'setTransport':
+          if (options.transportBusy) { reply(cmd, false, { code: 'busy', message: 'Event queue full' }, s); break; }
+          if (cmd.bpm !== undefined) transport.bpm = cmd.bpm;
+          if (cmd.playing !== undefined) transport.playing = cmd.playing;
+          if (cmd.beat !== undefined) transport.beat = cmd.beat;
+          reply(cmd, true, {}, s);
+          emitStatus();
+          break;
         case 'setMidiEnabled':
           for (const d of midi) if (d.id === cmd.deviceId) d.enabled = cmd.on;
           reply(cmd, true, {}, s); break;
@@ -298,7 +309,7 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
         audioDevices: copy(audio), midiDevices: copy(midi) }),
       status: emitStatus,
       oscStatus: (osc: Message) => emit({ v: 0, type: 'status', session: session(), gen: String(gen),
-        status: { audio: copy(audioStatus), midi: midiStatus(), osc, transport: transportStatus() } }),
+        status: { audio: copy(audioStatus), midi: midiStatus(), osc, ...(options.noTransport ? {} : { transport: transportStatus() }) } }),
       captureCc: (deviceId: string, channel: number, controller: number, value: number) => {
         if (!learnArmed || !midi.some(d => d.id === deviceId && d.enabled) ||
             !Number.isInteger(channel) || channel < 1 || channel > 16 ||

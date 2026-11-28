@@ -57,6 +57,9 @@ type PlayingDocument = {
 /** A101 has already restored either the prior patch or the actual acknowledged graph. */
 class MappingAckRefusal extends Error {}
 
+/** 0008 decision 8: tempo source of newly created Clock modules (Groove: see the Result). One constant; the owner may overrule it. */
+const NEW_MODULE_TEMPO_DEFAULT: 'host' | 'internal' = 'host';
+
 export class App {
   readonly root: HTMLElement;
   private doc = new PatchDoc();
@@ -283,7 +286,7 @@ export class App {
     this.statusBar = new StatusBar({
       onPanic: () => { this.keyboard.releaseAll(); this.engine.panic(); this.toasts.show('All notes stopped.'); },
       onOpenSettings: () => this.openSettings(),
-      onClockToggle: running => this.toggleClock(running),
+      onTransport: change => this.setTransport(change),
       onMidiToggle: (deviceId, on) => this.engine.setMidiEnabled(deviceId, on),
     });
 
@@ -1882,6 +1885,8 @@ export class App {
     const world = this.canvas.viewport.toWorld(clientX, clientY);
     const params: Record<string, number> = {};
     for (const p of d.parameters) params[p.id] = p.default;
+    // 0008 decision 8: new Clocks follow the host transport. Existing documents are not migrated.
+    if (type === 'essentials.clock' && 'sync' in params) params.sync = NEW_MODULE_TEMPO_DEFAULT === 'host' ? 1 : 0;
 
     const id = this.allocateId();
     try {
@@ -2073,13 +2078,18 @@ export class App {
     this.autosave(true);
   }
 
-  private toggleClock(running: boolean): void {
-    if (this.documentBusy) return;
-    for (const [id, m] of this.doc.modules) {
-      if (m.module !== 'essentials.clock') continue;
-      this.commitParam(id, 'run', running ? 1 : 0, true);
-      this.canvas.cardFor(id)?.panel?.refreshParam('run');
+  /** TR3 (0008 decision 9). Live engine state, not an edit: never enters undo history. */
+  private async setTransport(change: { bpm?: number; playing?: boolean }): Promise<void> {
+    const send = this.engine.setTransport?.bind(this.engine);
+    if (!send) return; // old engine: no capability, no command
+    try { await send(change); }
+    catch (err) {
+      this.toasts.show(err instanceof EngineRefusal ? err.message : 'The engine refused the transport change.', 'error');
+      return;
     }
+    // The patch carries one transport (decision 1); persist what the engine accepted.
+    const prev = this.lastStatus?.transport;
+    this.doc.setTransportSetting({ bpm: change.bpm ?? prev?.bpm ?? 120, playing: change.playing ?? prev?.playing ?? true });
   }
 
   // ---- shortcuts --------------------------------------------------------
@@ -2621,6 +2631,7 @@ export class App {
       doc: this.doc,
       canEdit: () => !this.documentBusy,
       engine: this.engine,
+      newModuleTempoDefault: NEW_MODULE_TEMPO_DEFAULT,
       commitParam: (m: number, p: string, v: number, commit = true) => this.commitParam(m, p, v, commit),
       mappings: () => deriveMappings(this.doc.toJSON(), this.registry),
       editMappingRange: (c: Connection, end: 'min' | 'max', n: number) => this.editMappingRange(c, end, n),
