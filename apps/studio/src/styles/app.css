@@ -715,5 +715,20 @@ body.motion-off .tring { transition: none !important; }
 .mappings-budget { font-size: 11px; opacity: .8; }
 .knob-unit[data-mapped="true"] { opacity: .55; }
 .knob-unit[data-mapped="true"] .dial-wrap { pointer-events: none; }
-.knob-unit[data-map-dim="true"] { opacity: .35; }
+.knob-unit[data-map-dim="true"], .map-mode [data-map-dim="true"] { opacity: .35; }
 .cable.mapping { stroke-dasharray: 6 4; }
+/* MM3b map mode (0024 §3.7): mappable highlighted, owned badged, setParam-only dimmed. */
+.map-bar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 390;
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); flex-wrap: wrap;
+  padding: 8px 12px; background: var(--card); border: .5px solid var(--rust); border-radius: var(--radius-sm); font-size: 12px; }
+.map-bar[hidden] { display: none; }
+.map-title { color: var(--rust); text-transform: uppercase; }
+[data-testid="map-mode-btn"][aria-pressed="true"] { background: var(--rust); color: var(--card); }
+.map-mode [data-map-free="true"] { cursor: pointer; outline: 1px dashed var(--rust); outline-offset: 2px; }
+.map-mode .knob-unit[data-map-free="true"] { outline: 0; }
+.map-mode .knob-unit[data-map-free="true"] .dial-wrap { box-shadow: 0 0 0 2px var(--rust); border-radius: 50%; }
+.map-mode [data-map-source] { position: relative; cursor: pointer; }
+.map-mode [data-map-source]::after { content: attr(data-map-source); position: absolute; left: 50%; top: 0;
+  transform: translateX(-50%); padding: 1px 4px; font-size: 9px; white-space: nowrap; background: var(--card);
+  border: .5px solid var(--rust); border-radius: var(--radius-sm); color: var(--rust); }
+.mapping-row[aria-selected="true"] { outline: 1px solid var(--rust); }

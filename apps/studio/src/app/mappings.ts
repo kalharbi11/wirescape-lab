@@ -4,8 +4,10 @@ import { findParam, normToValue, valueToNorm } from '../modules/registry';
 import type { ModuleParam } from '../modules/types';
 import type { Connection, Endpoint, PatchModule, PatchV2 } from '../patch/types';
 import { connKey } from '../patch/types';
-import { ioObject, ioRows } from '../patch/ioProjection';
-import { ccEffectiveRows } from './ioData';
+import { ioObject, ioRows, oscProjection } from '../patch/ioProjection';
+import { ccEffectiveRows, splitOscEditorSave } from './ioData';
+import { matchOscAddress } from './oscCapture';
+import type { OscConfig } from './OscEditor';
 
 /** The one list of module types that can be a mapping source. */
 export const MAPPING_SOURCE_MODULES: readonly string[] = ['essentials.macro', 'midi.cc_to_cv', 'osc.in'];
@@ -205,4 +207,72 @@ export function targetState(patch: PatchV2, registry: ModuleRegistry, target: En
   if (!p.modulatable) return { state: 'setparam-only', reason: SETPARAM_ONLY_REASON };
   const owner = mappingOwner(patch, registry, target);
   return owner ? { state: 'owned', owner } : { state: 'free' };
+}
+
+/** The receiving port and address of a controller-stream OSC event (0025 §3.2). */
+export interface OscLearnEvent { port: number; address: string }
+export const oscLearnNoInput = (port: number) =>
+  'OSC learn needs an OSC In listening on port ' + port + '; add one first.';
+const OSC_ROW_DEFAULT = { argument: 0, kind: 'cv', input_min: 0, input_max: 1, output_min: 0, output_max: 1,
+  smoothing_ms: 5, timeout_ms: 0, stale: 'hold' };
+/** Effective rows: authored fields over the engine's indexed fallback (OscEditor's picoDefaults). */
+function oscEffectiveRows(m: PatchModule): Record<string, unknown>[] {
+  const rows = ioRows(m, 'routes');
+  return Array.from({ length: 8 }, (_, i) => ({ ...OSC_ROW_DEFAULT, pattern: '/pico1/knob/' + (i + 1),
+    timeout_ms: 1000, ...ioObject(rows[i]) }));
+}
+const oscPort = (m: PatchModule) => { const p = oscProjection(m).port; return typeof p === 'number' ? p : 9000; };
+const isDefaultPattern = (pattern: unknown, i: number) =>
+  pattern === '/ws/knob/' + (i + 1) || pattern === '/pico1/knob/' + (i + 1);
+
+/**
+ * Map mode's OSC learn (0024 §3.5, §3.7): the learned address takes a row of an OSC In on the receiving
+ * port. An enabled row that already matches is reused; otherwise the lowest unwired row still on its
+ * default pattern is rewritten as cv 0..1; a full OSC In gets a second, hidden one on the same port.
+ * One applyGraph; the target takes the full range like every new mapping.
+ */
+export function planOscLearn(patch: PatchV2, registry: ModuleRegistry, target: Endpoint, ev: OscLearnEvent,
+  newId: number, currentTarget?: number): MappingGraphEdit {
+  const owner = mappingOwner(patch, registry, target);
+  if (owner) throw ownerRefusal(owner);
+  if (!targetParameter(patch, registry, target)) throw new Error(SETPARAM_ONLY_REASON);
+  const inputs = patch.modules.filter(m => m.module === 'osc.in' && oscPort(m) === ev.port).sort((a, b) => a.id - b.id);
+  if (!inputs.length) throw new Error(oscLearnNoInput(ev.port));
+  const wired = (id: number, row: number) => patch.connections.some(c => c.from.module === id && c.from.port === 'row' + (row + 1));
+  for (const m of inputs) {
+    const row = oscEffectiveRows(m).findIndex(r => r.enabled !== false && typeof r.pattern === 'string' &&
+      matchOscAddress(r.pattern, ev.address));
+    if (row >= 0) return planAddMapping(patch, registry, { module: m.id, port: 'row' + (row + 1) }, target, currentTarget);
+  }
+  const next = structuredClone(patch);
+  let source: Endpoint | undefined;
+  for (const m of inputs) {
+    const rows = oscEffectiveRows(m);
+    const row = rows.findIndex((r, i) => !wired(m.id, i) && isDefaultPattern(r.pattern, i));
+    if (row < 0) continue;
+    writeOscRow(next, m.id, rows, row, ev.address);
+    source = { module: m.id, port: 'row' + (row + 1) };
+    break;
+  }
+  if (!source) {
+    requireNodes(patch, 1);
+    const lan = oscProjection(inputs[0]).lan === true;
+    next.modules.push({ id: newId, module: 'osc.in' });
+    const rows = Array.from({ length: 8 }, (_, i) => ({ ...OSC_ROW_DEFAULT, pattern: '/ws/knob/' + (i + 1) }));
+    writeOscRow(next, newId, rows, 0, ev.address, { port: ev.port, lan });
+    next.ui = { ...next.ui, mappingNodes: [...mappingNodeIds(patch), newId] };
+    source = { module: newId, port: 'row1' };
+  }
+  return planAddMapping(next, registry, source, target, currentTarget);
+}
+
+function writeOscRow(patch: PatchV2, id: number, rows: Record<string, unknown>[], row: number, address: string,
+  construction?: { port: number; lan: boolean }): void {
+  const i = patch.modules.findIndex(m => m.id === id);
+  const m = patch.modules[i];
+  const cfg = oscProjection(m);
+  const draft = { ...(construction ?? { port: oscPort(m), lan: cfg.lan === true }),
+    ...(cfg.version === 1 ? { version: 1 } : {}),
+    rows: rows.map((r, n) => n === row ? { ...r, ...OSC_ROW_DEFAULT, pattern: address, enabled: true } : r) };
+  patch.modules[i] = splitOscEditorSave(m, draft as unknown as OscConfig).authored;
 }

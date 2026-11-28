@@ -5,8 +5,9 @@ import { PanelOverrides } from '../panels/layouts';
 import { PatchDoc } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
 import type { Connection, Endpoint, PatchV2 } from '../patch/types';
-import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, targetState, type MappingGraphEdit } from './mappings';
+import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, planOscLearn, targetState, type MappingGraphEdit, type OscLearnEvent } from './mappings';
 import { MappingsPanel } from './MappingsPanel';
+import { MapMode, PARAM_CONTROL } from './MapMode';
 import { FakeEngine } from '../engine/FakeEngine';
 import { RealEngine, sameConfig, type DeferredCompletion } from '../engine/RealEngine';
 import { EngineRefusal, type SystemStatus, type EngineClient, type Device } from '../engine/EngineClient';
@@ -71,6 +72,7 @@ export class App {
   private maxModuleId = 0;
   private canvas!: PatchCanvas;
   private mappingsPanel!: MappingsPanel;
+  private mapMode!: MapMode;
   private library!: Library;
   private libraryScrim!: HTMLButtonElement;
   private menuBtn!: HTMLButtonElement;
@@ -191,14 +193,9 @@ export class App {
 
     this.learn = new MidiLearn({
       engine: this.engine,
-      label: t => {
-        const m = this.doc.modules.get(t.module);
-        const d = m && this.registry.get(m.module);
-        const p = d && findParam(d, t.param);
-        return `${this.doc.label(t.module) ?? d?.name ?? '#' + t.module} · ${p?.name ?? t.param}`;
-      },
+      label: t => this.learnLabel(t),
       deviceName: id => this.lastStatus?.midi.devices.find(d => d.id === id)?.name ?? id.split('|')[0] ?? id,
-      commit: (t, c, any) => this.commitLearn(t, c, any),
+      commit: (t, c, any) => { this.mapMode.learnDone(); this.commitLearn(t, c, any); },
       toast: (m, tone) => this.toasts.show(m, tone),
     });
 
@@ -306,6 +303,20 @@ export class App {
       setShowMappings: on => { this.canvas.setShowMappings(on); this.markMappedTargets(); },
       fail: err => this.toasts.show(err instanceof Error ? err.message : 'Mapping edit refused.', 'error'),
     });
+    this.mapMode = new MapMode({
+      engine: () => this.editEngine(),
+      targetState: t => targetState(this.doc.toJSON(), this.registry, t),
+      label: t => this.learnLabel({ module: t.module, param: t.port }),
+      oscPorts: () => (this.lastStatus?.osc?.routes ?? []).filter(r => r.state === 'listening' &&
+        this.doc.modules.get(Number(r.module))?.module === 'osc.in').map(r => r.port),
+      ccLearnAvailable: () => this.learn.available(),
+      beginCcLearn: t => { this.learnEpoch = this.viewEpoch; this.learn.begin(t.module, t.port); },
+      cancelCcLearn: () => this.learn.cancel(),
+      commitOsc: (t, ev) => void this.commitOscLearn(t, ev).catch(err =>
+        this.toasts.show(err instanceof Error ? err.message : 'OSC learn refused.', 'error')),
+      selectOwned: owner => { this.mappingsPanel.toggle(true); this.mappingsPanel.selectRow(connKey(owner.connection)); },
+      changed: () => this.markMappedTargets(),
+    }, this.action('MAP', () => this.mapMode.toggle(), 'map-mode-btn'));
     this.doc.on(() => queueMicrotask(() => this.markMappedTargets()));
 
     const main = el('div', 'main');
@@ -327,7 +338,7 @@ export class App {
 
     this.root.append(
       this.library.root, main, this.libraryScrim, this.toasts.root, this.quick.root,
-      this.devPanel.root, this.mappingsPanel.root, this.learn.root, this.settings.root, this.oscEditor.root, this.shortcuts.root, this.patchBrowser.root, this.bundleExport.root, this.recovery.root, this.fileInput,
+      this.devPanel.root, this.mappingsPanel.root, this.mapMode.root, this.learn.root, this.settings.root, this.oscEditor.root, this.shortcuts.root, this.patchBrowser.root, this.bundleExport.root, this.recovery.root, this.fileInput,
     );
 
     this.attachDropTarget();
@@ -420,6 +431,7 @@ export class App {
       this.action('OPEN', () => void this.openPatchFile(), 'open-patch'),
       this.action('PATCHES', () => void this.openPatchBrowser(), 'open-patch-browser'),
       this.action('MAPPINGS', () => { this.mappingsPanel.toggle(); this.markMappedTargets(); }, 'mappings-btn'),
+      this.mapMode.button,
       this.action('SAVE', () => void this.savePatchFile(), 'save-patch'),
       this.action('?', () => this.shortcuts.open('Keyboard shortcuts'), 'shortcuts-btn'),
     );
@@ -1496,8 +1508,20 @@ export class App {
     return this.groovePulses.has(key);
   }
 
+  private learnLabel(t: LearnTarget): string {
+    const m = this.doc.modules.get(t.module);
+    const d = m && this.registry.get(m.module);
+    const p = d && findParam(d, t.param);
+    return `${this.doc.label(t.module) ?? d?.name ?? '#' + t.module} · ${p?.name ?? t.param}`;
+  }
+
   private learnServices(): LearnServices {
-    return { doc: this.doc, allocateId: () => this.allocateId(), devices: () => this.lastStatus?.midi.devices ?? [] };
+    return { doc: this.doc, allocateId: () => this.allocateId(), devices: () => this.lastStatus?.midi.devices ?? [],
+      fullRangeBase: t => { // I6: modulatable targets only; the engine's minimum is the 0 % end
+        const m = this.doc.modules.get(t.module), p = m && this.registry.get(m.module);
+        const d = p && findParam(p, t.param);
+        return d?.modulatable ? d.minimum : undefined;
+      } };
   }
 
   /** MIDI Learn confirmed (#287): write the CC row, feed and cable onto the knob, one undo step. */
@@ -1846,21 +1870,41 @@ export class App {
 
   /** I2/I4: owned targets are greyed (not draggable); setParam-only ones dim while the panel is open. */
   private markMappedTargets(): void {
-    const open = this.mappingsPanel.isOpen();
+    const open = this.mappingsPanel.isOpen() || this.mapMode.active, mapping = this.mapMode.active;
     // Idle fast path: no mapping source cabled, panel closed, nothing marked. Stock documents pay nothing.
-    if (!open && !this.canvas.root.querySelector('[data-mapped],[data-map-dim]') &&
+    if (!open && !this.canvas.root.querySelector('[data-mapped],[data-map-dim],[data-map-free]') &&
       !this.doc.connections.some(c => c.kind === 'modulation' &&
         MAPPING_SOURCE_MODULES.includes(this.doc.modules.get(c.from.module)?.module ?? ''))) return;
     const patch = this.doc.toJSON();
-    for (const k of this.canvas.root.querySelectorAll<HTMLElement>('.module[data-id] .knob-unit[data-param]')) {
+    for (const k of this.canvas.root.querySelectorAll<HTMLElement>(PARAM_CONTROL)) {
       const id = Number(k.closest<HTMLElement>('.module')!.dataset.id);
       const st = targetState(patch, this.registry, { module: id, port: k.dataset.param! });
       const owned = st.state === 'owned';
       if (owned) { k.dataset.mapped = 'true'; k.title = 'Mapped to ' + st.owner.source.label; }
       else { delete k.dataset.mapped; if (k.title.startsWith('Mapped to ')) k.removeAttribute('title'); }
+      if (mapping && st.state === 'free') k.dataset.mapFree = 'true'; else delete k.dataset.mapFree;
+      if (mapping && owned) k.dataset.mapSource = st.owner.source.label; else delete k.dataset.mapSource;
       if (open && st.state === 'setparam-only') { k.dataset.mapDim = 'true'; k.title = st.reason; }
       else { delete k.dataset.mapDim; if (k.title === 'sets voices or structure; map it in the Player') k.removeAttribute('title'); }
     }
+  }
+
+  /** Map mode's OSC learn: the learned row and its mapping commit as one applyGraph (I1, I7). */
+  private commitOscLearn(to: Endpoint, ev: OscLearnEvent): Promise<void> {
+    return this.mutateMappingGraph(patch => {
+      const plan = planOscLearn(patch, this.registry, to, ev, this.allocateId(), this.ticker.last?.effective[to.module]?.[to.port]);
+      // Ordinary document edits (not replace), so the learn is one undo step (I7).
+      for (const m of plan.patch.modules.filter(x => x.module === 'osc.in')) {
+        const old = this.doc.modules.get(m.id);
+        if (!old) {
+          const [x, y] = this.doc.position(plan.connection.to.module);
+          this.doc.addModule(m.module, {}, x - 380, y, m.id);
+          this.doc.ui.mappingNodes = plan.patch.ui?.mappingNodes;
+        } else if (JSON.stringify([old.config, old.data]) === JSON.stringify([m.config, m.data])) continue;
+        this.doc.setIoFields(m.id, m.config, m.data);
+      }
+      this.authorMapping(plan, true);
+    });
   }
 
   private addMapping(from: Endpoint, to: Endpoint): Promise<void> {
