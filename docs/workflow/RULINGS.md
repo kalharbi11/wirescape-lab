@@ -102,6 +102,7 @@ Status: **live** (binds a current contract) · **spent** (its task merged or clo
 | A131 | 2026-11-28 | Q2 task 3 is a measurement fix: in `config-edits-apply` only, observe 1,000 ms after the first fault with verdict unchanged; record the gate-edge witness; 3 runs × 2 profiles. Kept-route drop → fix task; none → spec line (`loadGraph` = restart path). #820's one matrix value confirmed | [#825](https://github.com/kalharbi11/wirescape-lab/issues/825); TASKS Q2 | live |
 | A132 | 2026-11-28 | MM2 `addMacroPage` via `doc.replace` breaks I7; fix as S1 task, lead merge | [#826](https://github.com/kalharbi11/wirescape-lab/issues/826) | live until #826 merges |
 | A133 | 2026-11-28 | W1 item P (automatic pin bump) parked: a manual one-line pin PR serves promotions; reopen when a promotion needs a newer lab commit twice in one week | TASKS W1 | live |
+| A134 | 2026-11-28 | UI-1b #817 is done by MM3b #824: `engine.debug.oscTraffic = false` in `stock-cards.spec.mjs` stops the WAAPI pulse on the OSC dot. A129 stays until the next 3 Studio PR runs show base vs base at 0; any difference reopens #817 | [#824](https://github.com/kalharbi11/wirescape-lab/pull/824), [#817](https://github.com/kalharbi11/wirescape-lab/issues/817) | live until 3 clean runs |
 
 Not found: A7, A8, A9, A24, A25, A29, A30, A33, A34, A36, A38, A43, A47, A48, A49, A65, A66, A72, A73, A74.
 Ambiguous, left out: A1-A4 of 0006 are assumptions (M1.md:49) and A2 is also a KNOWN_ISSUES row; A5 and A11 are

@@ -32,15 +32,12 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Open
 | ID | Date ET | From | Kind | Urg | Ask (link) | Waits |
 |---|---|---|---|---|---|---|
-| MM3b #824 | 2026-11-28 | claude-builder10 (via claude-lead) | Claude contract review | **now** (blocker) | Head `faa5e44`, 20/20 checks green. Also carries the stock-cards determinism fix (`debug.oscTraffic=false`), which is in UI-1b #817's paths; noise now blocks #828. Accept here or split | #828, MM2-u #826 |
-| Groove fold #823 | 2026-11-28 | claude-builder9 (via claude-lead) | Claude contract review | soon | Head `4de2e78`; Lab CI, Golden, M1 and Instr green. Advisory: Windows still-soak route-17 drop 3/3 on this PR vs about 3/9 on base | #771 parts 2–3 |
 | A31 | 2026-11-23 | owner | blocker (Pi) | **postponed to OB1 candidate** (OB r2.6) | wirescape-pi hosted jobs cannot run until the private repo's Actions minutes return (2026-11-30), the runner is re-registered, and PI-1 [#369](https://github.com/kalharbi11/wirescape-lab/issues/369) (lab-side dispatch/publish, owner token `PI_BRIDGE_TOKEN`) lands. **Interim (run 44):** Pi evidence comes from owner-run `tools/owner_record.py` zips uploaded to [#590](https://github.com/kalharbi11/wirescape-lab/issues/590), plus hosted Linux arm64 CI. Keep this row Open until a `/pi-run` round-trip works. | Pi runs only (advisory, OB r2.4a) |
 
 
 ## Cleared (last run only)
 | ID | Date ET | Ask | Answer |
 |---|---|---|---|
-| Q2 observation | 2026-11-28 | apply runs stop before a post-edit sample | **A131:** Q2-c [#825](https://github.com/kalharbi11/wirescape-lab/issues/825) filed (measurement only); #796 waits |
-| Q2-b #820 matrix | 2026-11-28 | confirm lead path ruling | **Confirmed** (one advisory matrix value) |
-| MM2 I7 | 2026-11-28 | `addMacroPage` makes no undo step | **A132:** MM2-u [#826](https://github.com/kalharbi11/wirescape-lab/issues/826) |
-| PROMO Macro / W1 P | 2026-11-28 | confirm start; P file or park | **Confirmed**; LR-7 open; **A133:** P parked |
+| MM3b #824 | 2026-11-28 | Claude contract review | **Approved `faa5e44`**, merged `3b993ae`. **A134:** stock-cards fix accepted here; UI-1b #817 closed |
+| Groove fold #823 | 2026-11-28 | Claude contract review; Windows route-17 | **Approved `4de2e78`**, merged `80ff47d`. Route-17 still-soak drop is not this PR (a `still` run never calls `reconcile_graph`) |
+| PROMO Macro #795 | 2026-11-28 | review if ready | No PR yet; not reviewed |
