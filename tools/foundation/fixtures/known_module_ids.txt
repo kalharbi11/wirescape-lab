@@ -9,6 +9,7 @@ essentials.function_envelope
 essentials.gate_delay
 essentials.ladder
 essentials.lfo
+essentials.macro
 essentials.mixer
 essentials.noise
 essentials.notes_to_cv

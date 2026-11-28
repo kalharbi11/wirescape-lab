@@ -37,7 +37,10 @@ for (const theme of ['light', 'dark']) {
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
     await settle(page, 10);
     const only = process.env.WS_CARD_ONLY?.split(',');
-    for (const m of catalogue.modules.filter(c => !only || only.includes(c.id))) {
+    const rendered = catalogue.modules.filter(c => !only || only.includes(c.id));
+    // A136: the sorted IDs this run renders, so compare-cards.mjs can tell a newly promoted module from a stray file.
+    writeFileSync(join(OUT, 'catalogue-ids.txt'), rendered.map(c => c.id).sort().join('\n') + '\n');
+    for (const m of rendered) {
       await page.evaluate(id => window.__wirescapeTest.load({
         format: 'wirescape.native.patch', version: 2,
         modules: [{ id: 1, module: id }], connections: [],

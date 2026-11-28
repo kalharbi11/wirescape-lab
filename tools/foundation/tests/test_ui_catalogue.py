@@ -19,7 +19,8 @@ class UiCatalogueTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h',
+        for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h', 'modules/*/presentation.json',
+                        'modules/*/panel.json',
                         'sdk/examples/*/module.cpp', 'sdk/examples/*/dsp.h',
                         'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/*.json',
                         'apps/studio/public/*catalogue*.json', 'apps/studio/public/wirescape_modules.json',
@@ -202,6 +203,9 @@ FROZEN_STOCK_IDS = (
     'essentials.poly_split', 'essentials.gate_delay',
 )
 
+# Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
+PROMOTED_PRESENTATION = ['macro']
+PROMOTED_PANELS = []
 GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
              'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
              'host/sidecar/testdata/s0_catalogue.ndjson')
@@ -279,9 +283,11 @@ class FolderPresentationTests(unittest.TestCase):
             json.dumps(body, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
         return entry
 
-    def test_no_folder_files_is_byte_identical_to_main(self):
-        self.assertEqual(sorted((ROOT / 'modules').glob('*/presentation.json')), [])
-        self.assertEqual(sorted((ROOT / 'modules').glob('*/panel.json')), [])
+    def test_promoted_folder_files_match_pinned_list_and_main_bytes(self):
+        self.assertEqual(sorted(p.parent.name for p in (ROOT / 'modules').glob('*/presentation.json')),
+                         PROMOTED_PRESENTATION)
+        self.assertEqual(sorted(p.parent.name for p in (ROOT / 'modules').glob('*/panel.json')),
+                         PROMOTED_PANELS)
         result = self.run_tool('--check')
         self.assertEqual(result.returncode, 0, result.stderr)
         native = generator.source_descriptor_index(self.root)
