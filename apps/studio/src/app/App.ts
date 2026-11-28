@@ -1865,7 +1865,12 @@ export class App {
 
   /** A Macro page is one more hidden node: one applyGraph, one undo step (I1, I5, I7). */
   private addMacroPage(): Promise<void> {
-    return this.mutateMappingGraph(previous => this.doc.replace(planAddMacroPage(previous, this.registry).patch));
+    return this.mutateMappingGraph(previous => {
+      const plan = planAddMacroPage(previous, this.registry); // refuses at the 65th node before any edit (A101)
+      // Ordinary document edits (not replace, which resets history), so the page is one undo step (I7).
+      this.doc.addModule('essentials.macro', {}, 20, 20, plan.id);
+      this.doc.ui.mappingNodes = plan.patch.ui?.mappingNodes;
+    });
   }
 
   /** I2/I4: owned targets are greyed (not draggable); setParam-only ones dim while the panel is open. */
