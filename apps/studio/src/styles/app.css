@@ -702,3 +702,18 @@ body.motion-off .tring { transition: none !important; }
   .status-right { flex: none; gap: 5px; }
   .status-btn { height: 32px; padding: 0 8px; min-width: 56px; }
 }
+
+/* MM2: Mappings panel, greyed and dimmed targets, dashed mapping cables (0024 3.5-3.6) */
+.mappings-panel { position: fixed; top: 64px; right: 12px; bottom: 48px; width: 340px; z-index: 450; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow: auto; background: var(--surface); color: var(--ink-strong); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--module-shadow); }
+.mappings-panel[hidden] { display: none; }
+.mappings-head { display: flex; justify-content: space-between; align-items: center; }
+.mappings-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.mapping-row { display: grid; grid-template-columns: 1fr auto auto auto auto auto; gap: 4px; align-items: center; }
+.mapping-source { grid-column: 1 / -1; font-size: 11px; opacity: .8; }
+.mapping-target { text-align: left; grid-column: 1 / 2; background: none; border: 0; color: inherit; cursor: pointer; }
+.mapping-min, .mapping-max { width: 48px; }
+.mappings-budget { font-size: 11px; opacity: .8; }
+.knob-unit[data-mapped="true"] { opacity: .55; }
+.knob-unit[data-mapped="true"] .dial-wrap { pointer-events: none; }
+.knob-unit[data-map-dim="true"] { opacity: .35; }
+.cable.mapping { stroke-dasharray: 6 4; }

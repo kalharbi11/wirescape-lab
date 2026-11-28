@@ -12,6 +12,8 @@ export interface CableStyle {
   feedback: boolean;
   /** Set when this cable is one half of a stereo pair. */
   stereo: boolean;
+  /** A mapping cable drawn by "Show mappings" (dashed). */
+  mapping?: boolean;
 }
 
 export interface Resolved { from: Point; to: Point; style: CableStyle }
@@ -281,7 +283,7 @@ export function route(a: Point, b: Point): string { return quad(a, sagPoint(a, b
 
 function cableClass(s: CableStyle, feedback: boolean, selected: boolean, active: boolean): string {
   return [
-    'cable', `kind-${s.kind}`, s.stereo ? 'stereo' : '',
+    'cable', `kind-${s.kind}`, s.stereo ? 'stereo' : '', s.mapping ? 'mapping' : '',
     feedback ? 'feedback' : '', selected ? 'selected' : '', active ? 'active' : '',
   ].filter(Boolean).join(' ');
 }

@@ -141,9 +141,15 @@ export class PatchCanvas {
     this.updateVisibility();
   }
 
+  /** "Show mappings" (0024 3.5): hidden mapping nodes and their dashed cables are drawn. */
+  private showMappings = false;
+  setShowMappings(on: boolean): void { if (this.showMappings !== on) { this.showMappings = on; this.rebuild(); } }
+  isShowingMappings(): boolean { return this.showMappings; }
+
   private addCard(id: number, single = true): void {
     const m = this.s.doc.modules.get(id);
     if (!m) return;
+    if (!this.showMappings && this.s.doc.mappingNodes().includes(id)) return;
     const d = this.s.registry.get(m.module) ?? null;
     const card = new ModuleCard({
       host: this.s,
@@ -352,7 +358,8 @@ export class PatchCanvas {
     const port = d && findPort(d, 'output', c.from.port);
     return {
       from, to,
-      style: { color: this.s.cableColor(c), kind: c.kind, feedback: false, stereo: !!port?.stereo_pair },
+      style: { color: this.s.cableColor(c), kind: c.kind, feedback: false, stereo: !!port?.stereo_pair,
+        mapping: this.showMappings && c.kind === 'modulation' && this.s.doc.mappingNodes().includes(c.from.module) },
     };
   }
 

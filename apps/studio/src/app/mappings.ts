@@ -131,7 +131,8 @@ function requireUnipolar(m: PatchModule, source: MappingSource): void {
 
 /** Pure graph plans: one applyGraph transaction, no mutation before acceptance. */
 export function planAddMapping(patch: PatchV2, registry: ModuleRegistry, from: Endpoint, to: Endpoint,
-  currentTarget?: number): MappingGraphEdit {
+  currentTarget?: number, newNodes = 0): MappingGraphEdit {
+  requireNodes(patch, newNodes);
   const owner = mappingOwner(patch, registry, to);
   if (owner) throw ownerRefusal(owner);
   const source = mappingSource(patch, from);
@@ -164,4 +165,42 @@ export function planRemoveMapping(patch: PatchV2, registry: ModuleRegistry, c: C
   write(next, writes, m.connection.to.module, m.connection.to.port, value);
   next.connections = next.connections.filter(x => connKey(x) !== connKey(c));
   return { patch: next, connection: m.connection, writes };
+}
+
+/** I5: mapping nodes and Macro pages are graph nodes; the sidecar holds 64 per patch. */
+export const MAPPING_NODE_CAP = 64;
+export const nodeBudget = (patch: PatchV2) => ({ used: patch.modules.length, cap: MAPPING_NODE_CAP });
+function requireNodes(patch: PatchV2, extra: number): void {
+  if (extra > 0 && patch.modules.length + extra > MAPPING_NODE_CAP)
+    throw new Error('This needs a ' + (patch.modules.length + extra) + 'th node, past the ' + MAPPING_NODE_CAP +
+      '-node limit (nodes ' + patch.modules.length + '/' + MAPPING_NODE_CAP +
+      '). Mapping nodes and Macro pages count against it; remove a module first.');
+}
+
+/** Studio-only `ui.mappingNodes` (0024 3.5): modules the canvas does not draw. */
+export const mappingNodeIds = (patch: PatchV2): number[] =>
+  Array.isArray(patch.ui?.mappingNodes) ? (patch.ui.mappingNodes as unknown[]).filter((n): n is number => typeof n === 'number') : [];
+
+/** A new Macro page: one more node, hidden from the canvas, shown in the Mappings panel. */
+export function planAddMacroPage(patch: PatchV2, _registry: ModuleRegistry): { patch: PatchV2; id: number } {
+  requireNodes(patch, 1);
+  const next = structuredClone(patch);
+  const id = Math.max(0, ...next.modules.map(m => m.id)) + 1;
+  next.modules.push({ id, module: 'essentials.macro' });
+  next.ui = { ...next.ui, mappingNodes: [...mappingNodeIds(patch), id] };
+  return { patch: next, id };
+}
+
+export type TargetState = { state: 'free' } | { state: 'owned'; owner: Mapping } |
+  { state: 'setparam-only'; reason: string };
+export const SETPARAM_ONLY_REASON = 'sets voices or structure; map it in the Player';
+/** I2/I4: who owns a parameter, or why it cannot be mapped. */
+export function targetState(patch: PatchV2, registry: ModuleRegistry, target: Endpoint): TargetState {
+  const m = node(patch, target.module);
+  const d = m && registry.get(m.module);
+  const p = d && findParam(d, target.port);
+  if (!p) return { state: 'free' };
+  if (!p.modulatable) return { state: 'setparam-only', reason: SETPARAM_ONLY_REASON };
+  const owner = mappingOwner(patch, registry, target);
+  return owner ? { state: 'owned', owner } : { state: 'free' };
 }
