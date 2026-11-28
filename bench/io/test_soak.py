@@ -326,6 +326,21 @@ class SoakTests(unittest.TestCase):
         self.assertEqual(doc["sent"], {"10": 5})
         self.assertNotIn("\n", line)
 
+    def test_post_edit_observation_window(self):
+        edits = [{"serial": 1, "started_at": 30.0, "completed_at": 30.2},
+                 {"serial": 2, "started_at": 60.0, "completed_at": 60.25}]
+        samples = [(29.0, {}), (30.1, {}), (60.5, {})]
+        self.assertAlmostEqual(soak.post_edit_observed_ms(samples, edits), 250.0, places=3)
+        self.assertEqual(soak.post_edit_observed_ms(samples, edits[:1]), 300000.0)
+        self.assertIsNone(soak.post_edit_observed_ms(samples, []))
+        self.assertIsNone(soak.post_edit_observed_ms([], edits))
+        self.assertIsNone(soak.post_edit_observed_ms([(10.0, {})], edits))
+        line = soak.summary_line({"post_edit_observed_ms": 250.0, "elapsed_s": 30.4,
+                                  "first_failure": {"check": "unexpected_gate_edge", "detail": "0"}})
+        doc = json.loads(line[len("SUMMARY "):])
+        self.assertEqual((doc["post_edit_observed_ms"], doc["first_failure"]["check"]),
+                         (250.0, "unexpected_gate_edge"))
+
 
 if __name__ == "__main__":
     unittest.main()

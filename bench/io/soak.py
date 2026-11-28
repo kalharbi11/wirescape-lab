@@ -631,13 +631,25 @@ def classify(edit_mode, e5, failure, a2_observation=None):
     return "failed", failure
 
 
+def post_edit_observed_ms(samples, edits):
+    """Milliseconds of status samples seen after the last edit completed (None if unobserved)."""
+    ends = [e["completed_at"] for e in edits if e.get("completed_at") is not None]
+    if not ends or not samples:
+        return None
+    gap = samples[-1][0] - max(ends)
+    return gap * 1000 if gap >= 0 else None
+
+
 def summary_line(result):
     """One stdout line with the per-edit and per-route facts, so CI logs carry them."""
     return "SUMMARY " + json.dumps({
         "edits": result.get("edit_replaced_vs_kept", []),
         "routes": result.get("osc_drop_attribution", {}).get("routes", {}),
         "events": result.get("osc_drop_attribution", {}).get("events", []),
-        "sent": result.get("messages_sent_by_route", {})}, sort_keys=True, separators=(",", ":"))
+        "sent": result.get("messages_sent_by_route", {}),
+        "post_edit_observed_ms": result.get("post_edit_observed_ms"),
+        "elapsed_s": result.get("elapsed_s"),
+        "first_failure": result.get("first_failure")}, sort_keys=True, separators=(",", ":"))
 
 
 def reports(dest, result):
@@ -680,7 +692,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
               "counter_visibility": {}, "bench": None, "p99_ms": None, "l0_p99_ms": None,
               "osc_drop_diagnostics": {"routes": {}, "listeners": {}},
               "osc_drop_attribution": {"routes": {}, "events": []},
-              "edit_replaced_vs_kept": [],
+              "edit_replaced_vs_kept": [], "post_edit_observed_ms": None,
               "messages_sent_by_route": {},
               "rss_peak_bytes": None, "events_last_5s": [], "elapsed_s": 0.0,
               "load_edits": 0, "messages_sent": 0, "messages_received": 0,
@@ -871,6 +883,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
         result["elapsed_s"] = time.monotonic() - started
         result["osc_drop_attribution"] = osc_drop_attribution(
             status_samples, watch.edit_windows)
+        result["post_edit_observed_ms"] = post_edit_observed_ms(status_samples, watch.edit_windows)
         result["edit_replaced_vs_kept"] = edit_replaced_vs_kept(
             result["osc_drop_attribution"], edit_records)
         result["p99_ms"] = percentile(watch.latencies_ms, 99)
