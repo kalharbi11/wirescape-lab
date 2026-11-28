@@ -8,6 +8,17 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Planner run 3 — 2026-11-28 (owner: review everything left beyond OB1; lab only)
+- **[`proposals/0026`](../../proposals/0026-post-ob1-replan.md)** replans the remaining lab work as five path-owning tracks (S Studio mapping, T transport and Groove, M module intake, Q robustness and facts, I setup; C scripts later). One live bundle per track; [TASKS](TASKS.md), [ROADMAP](ROADMAP.md) and [PRIORITY](PRIORITY.md) r5 are rewritten to match. An Architect-role session reviewed the draft against the code; its findings are applied (0026 §12).
+- **Rulings:** owner tests never gate (R1); MM4 folds into MM3, split as MM3a client and MM3b map mode (D1, §4.1); SC6 no longer waits for SC5 (D2); MM acceptance takes hosted MM-f rows (D3); GUTTR #772 becomes a promotion from `wirescape-test`; the promotion gate no longer needs an owner-requested T2 run (§13.2); M6 retired; only M11 K1 moves to `wirescape-test`.
+- **Released now:** T1 (TR1h #740), Q1 (X3 #776, #775), Q3's X2 #760, I1 (#767), #771 part 1.
+- **Held:** S1, M1 and Q2 until the Architect files their issues (0026 §10); PROMO GUTTR and Macro until the `wirescape-test` pin is at or after `027db95`; PRES until the Architect rules on it against A122; S3 and #771 parts 2–3 until their design notes.
+- **Claude trial (#781):** approved with eight usage changes (0026 §11); settings are in TASKS.
+- **Next Architect run should:** (1) transcribe 0026 §10: amend MM, SC and M3 r2.2, file the issues, rule on PRES; (2) re-scope #772; (3) close #200–#202 and inbox A3, decide #223 and #451; (4) add the open-owner-items table to `OWNER_LOCAL_TESTS.md`; (5) the run-61 list (Codex Windows telemetry PR).
+- **Owner decisions asked (0026 §8), none blocking:** the D2 phase order; the promotion gate; lock toggle and Player preview; BUILDERS as history.
+
+Signed: claude-planner, 2026-11-28
+
 ## Architect run 61 — 2026-11-28 08:40 ET (owner: `run`; Architect and acting lead)
 - **SC2 #763** [approved](https://github.com/kalharbi11/wirescape-lab/pull/763#issuecomment-7239857555) at `9d17018` and merged `044490c`. The A121 fresh-head condition was met. Advisory OB-g7 L0 `osc-heavy/config-edits` and `mixed/config-edits` fail with OSC `dropped` counter rises on **non-SC2 heads too** (`c32d100`, `6ca50df`), so this is pre-existing and needs an OB-g7 owner fact row when a lane is free.
 - **X1 #762** [approved](https://github.com/kalharbi11/wirescape-lab/pull/762#issuecomment-7239859419) at `7352de4` and merged `8566fdf`. **A120 retired.**
