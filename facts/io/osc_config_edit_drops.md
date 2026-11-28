@@ -54,7 +54,7 @@ Neutral facts. No fix proposal. This section adds to the "Replaced or kept insta
 
 - **Commit:** `14fb708478a75fe182baee190941f2ad63fb6d35` (PR #820 head; only `bench/io/` and the Linux L0 matrix line in `.github/workflows/ob-g7-hosted-soak.yml` differ from main).
 - **Workflow run:** [46168056041](https://github.com/kalharbi11/wirescape-lab/actions/runs/46168056041), 2026-11-28, hosted `ubuntu-24.04`. Devices off, localhost only, L0 (60 s tier).
-- **How read:** the soak now prints one `SUMMARY` line to stdout, and the figures below are copied from the job logs: `osc-heavy / config-edits-apply` job 141050025452, `mixed / config-edits-apply` job 141050025034, `mixed / config-edits` job 141050025266. (The report artifacts sit on a host this session's proxy does not allow.) `config-edits-apply` is the new `--edit-mode`: the edit is an `applyGraph` of the same graph. `config-edits` is the unchanged `loadGraph` edit.
+- **How read:** the soak now prints one `SUMMARY` line to stdout, and the figures below are copied from the job logs: `osc-heavy / config-edits-apply` job 141050025452, `mixed / config-edits-apply` job 141050025034, `mixed / config-edits` job 141050025266, `osc-heavy / config-edits` job 141050025478. (The report artifacts sit on a host this session's proxy does not allow.) `config-edits-apply` is the new `--edit-mode`: the edit is an `applyGraph` of the same graph. `config-edits` is the unchanged `loadGraph` edit.
 
 ### Per edit
 
@@ -62,9 +62,10 @@ Neutral facts. No fix proposal. This section adds to the "Replaced or kept insta
 |---|---|---|---|---|---|---|---|---|
 | osc-heavy / config-edits-apply | failed `unexpected_gate_edge` (detail `0`) | 1 (`applyGraph`) | `live` | `[2]` | 0 | 30.07 s | **none** (`post_edit_observed_ms: null`) | 0 on routes 1, 10–17; budget 0, enqueue 0 |
 | mixed / config-edits-apply | failed `unexpected_gate_edge` (detail `0`) | 1 (`applyGraph`) | `live` | `[2]` | 0 | 30.07 s | **none** (`null`) | 0 on routes 1, 10–17; budget 0, enqueue 0 |
+| osc-heavy / config-edits (loadGraph) | xpass (`A2_unexpected_pass`), 60.06 s | 1 (`loadGraph`, no `result.replaced` in the reply) | not reported | not reported | not reported | 60.06 s | 29,914 ms | 0 on routes 1, 10–17; budget 0, enqueue 0 |
 | mixed / config-edits (loadGraph) | failed `counter_rise: osc.routes.15.dropped: 0 -> 5` | 1 (`loadGraph`, no `result.replaced` in the reply) | not reported | not reported | not reported | 30.15 s | 66.3 ms | route 15: 5 (enqueue 5, budget 0); routes 16, 17: 8 each (enqueue 8, budget 0); routes 1, 10–14: 0 |
 
-Per-route "sent" in all three runs: route 1: 902–903; routes 10–17: 48,016 (apply runs) and 48,160 (loadGraph run) each.
+Per-route "sent": route 1: 902–903 (stopped runs), 1,800 (60 s run); routes 10–17: 48,016 (apply runs), 48,160 (`mixed` loadGraph) and 96,000 (`osc-heavy` loadGraph) each.
 
 ### What the data does and does not show
 
@@ -72,7 +73,7 @@ Per-route "sent" in all three runs: route 1: 902–903; routes 10–17: 48,016 (
 - **Drops on routes 10–17 after the `loadGraph` edit** were all `enqueue_dropped` (none budget, none unattributed), in the same status sample: 66.3 ms after the edit in the `mixed` run of this head, and (earlier run 46167656751 at `0733c96`, same harness, `SUMMARY` read from its job logs) 46.2 ms on `mixed` and 102.0 ms on `osc-heavy`. This repeats the finding above.
 - **Drops after the `applyGraph` edit: not observed.** Both apply runs stopped at 30.07 s on `unexpected_gate_edge`, before any status sample arrived after the edit. The 0 drops in those rows is the value at the last sample **before** the edit, so it is not evidence for or against drops on kept or replaced instances. The `loadGraph` drops appeared 46–102 ms after the edit (this head: 66.3 ms), so an observation window shorter than that cannot show them.
 - **A second finding in the apply runs:** an unexpected gate edge (value 0) stopped both runs at the edit, with `replaced = [2]`. This row does not say whether the replacement of module 2 caused it.
-- **Run to run variation (`loadGraph`):** 24 drops per route on routes 10–17 in the #805 run, 8 in the earlier `0733c96` run of this PR, 8 on routes 16 and 17 and 5 on route 15 on `mixed` here. One edit per 60 s window.
+- **Run to run variation (`loadGraph`, `osc-heavy`):** 24 drops per route on routes 10–17 in the #805 run, 8 per route in the earlier `0733c96` run of this PR, and **0 on this head** (`xpass`, 29.9 s observed after the edit). `mixed`: 0 in #805, 5 on route 15 and 8 each on routes 16 and 17 here (and the same in the `0733c96` run). One edit per 60 s window, so the drop is not reproduced on every run.
 - **The question is therefore still open:** the data does not yet say whether drops fall only on replaced instances. Answering it needs a run that observes after the `applyGraph` edit. The soak stops on the first fault, and the gate edge is that first fault, so that is not available without changing what the soak stops on. This task does not change a stop rule or the gate.
 - Hosted-runner timings are diagnostics (AGENTS).
 
