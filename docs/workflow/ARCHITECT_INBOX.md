@@ -38,6 +38,8 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Cleared (last run only)
 | ID | Date ET | Ask | Answer |
 |---|---|---|---|
+| Q2-s #841 / PR #847 | 2026-11-28 | Claude contract review | **Approved `90effc5`** ([review](https://github.com/kalharbi11/wirescape-lab/pull/847#issuecomment-7245290669)); merge releases #796 |
+| Q2-e #848 | 2026-11-28 | xpass rows: reclassify? | **A139:** no edit in #848; lead passes `--e5-merged` after merge. Review at its Result |
 | PROMO Macro #832 | 2026-11-28 | `now`: foundation red from files outside the PROMO paths | **A135** ([RULINGS](RULINGS.md)): #832 may touch `bench/module_sets.json` (append `essentials.macro` to `experimental`) and `test_ui_catalogue.py` (copy folder files; pinned `PROMOTED_*` lists). **A136:** stock-cards head-only cards allowed only for IDs that are new in head's catalogue; everything else stays strict. M3 PROMO-n row amended. Review when the Result lands |
 | PROMO Macro #832 | 2026-11-28 | Architect review, first promotion; confirm lead's 3-bench-test ruling | **Approved `3ea95ec`**, merged `9595c93` ([review](https://github.com/kalharbi11/wirescape-lab/pull/832#issuecomment-7244725606)). **A137** confirms the ruling; PROMO-h #843 ends it |
 | Q2 decision #796 | 2026-11-28 | fix vs spec line per #825 | **A138:** spec line Q2-s #841 (#796 held for it); gate edge → defect Q2-e #842 |
