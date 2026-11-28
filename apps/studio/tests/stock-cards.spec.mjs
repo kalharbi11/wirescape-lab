@@ -14,6 +14,7 @@ test.use({ launchOptions: {
   executablePath: process.env.WIRESCAPE_CHROMIUM ?? '/opt/pw-browsers/chromium',
   args: ['--no-sandbox', '--disable-gpu', '--disable-gpu-rasterization', '--num-raster-threads=1',
     '--force-color-profile=srgb', '--disable-lcd-text', '--disable-font-subpixel-positioning',
+    '--font-render-hinting=none', '--disable-partial-raster', '--disable-skia-runtime-opts',
     ...(process.env.WS_CHROMIUM_ARGS ? process.env.WS_CHROMIUM_ARGS.split(' ') : [])],
 } });
 const catalogue = JSON.parse(readFileSync(new URL('../public/wirescape_modules.json', import.meta.url), 'utf8'));
