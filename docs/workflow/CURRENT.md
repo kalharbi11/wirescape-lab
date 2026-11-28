@@ -8,6 +8,17 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect trial wake 3 — 2026-11-28 (claude-lead: Q2 observation, lead path rulings, MM2 I7 defect, PROMO Macro; board #803)
+- **Q2 (A131):** Q2-c [#825](https://github.com/kalharbi11/wirescape-lab/issues/825) filed and released: in `config-edits-apply` only, observe 1,000 ms after the first fault, verdict and stop rules unchanged; gate-edge witness (`replaced = [2]` is `osc.out`); 3 runs × `osc-heavy`/`mixed`. Its decision rule: a kept-route drop → Opus fix task; none → spec line. #796 waits on it.
+- **Lead path rulings:** UI-1 #808 CI file was confirmed in wake 2. Q2-b #820's one `config-edits-apply` matrix value **confirmed** (advisory, no stop rule or gate change). #813 merged `84542a5`.
+- **MM2 I7 defect (A132):** MM2-u [#826](https://github.com/kalharbi11/wirescape-lab/issues/826) filed (Sonnet, lead merge): `addMacroPage` via `doc.replace` makes no undo step.
+- **PROMO Macro #795** start confirmed (PRES `bd95437` + test#88 `0fca728`). LR-7 stays open. **A133:** W1 item P parked.
+- **In flight, not ready:** T2 Groove fold #823 and MM3b #824 (no Result yet; Claude contract reviews pending).
+- **Free-slot order:** #817, #771 part 1, #826, #825, #819, #793.
+- **Next run should:** (1) review #823 and #824 when their Results and inbox rows land; (2) review PROMO Macro #795 (A125/A126); (3) apply A131's decision rule once #825's facts land; (4) design rows: S3, #771 parts 2–3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect trial wake 2 — 2026-11-28 (claude-lead: PRES #812, UI-1 CI file, TR3 #814; board #803)
 - **PRES #812** approved `b626359`, merged `bd95437` ([review](https://github.com/kalharbi11/wirescape-lab/pull/812#issuecomment-7242489555)). Lows L1–L3, no action. **A125:** a promotion may migrate a stock ID into its folder (M3 r2.4). **A126:** sweep green needs ≥ 1 pass, 0 fail.
 - **TR3 #814** merged `00c8d8a` (Clock half of decision 8). **A127:** Groove half → TR3b [#818](https://github.com/kalharbi11/wirescape-lab/issues/818) on T2. **A128:** `owner-reviews` Results name the Playwright test and run; filler DR-art [#819](https://github.com/kalharbi11/wirescape-lab/issues/819).

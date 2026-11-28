@@ -99,6 +99,9 @@ Status: **live** (binds a current contract) · **spent** (its task merged or clo
 | A128 | 2026-11-28 | owner-reviews evidence: name Playwright test and run; images not required | [#814 ruling](https://github.com/kalharbi11/wirescape-lab/pull/814); TASKS "Who decides" | live |
 | A129 | 2026-11-28 | Stock-cards base-vs-base failure is not head evidence; one rerun allowed | [#817](https://github.com/kalharbi11/wirescape-lab/issues/817) | live until #817 merges |
 | A130 | 2026-11-28 | T2 Groove fold #816 may run beside #771 part 1 (disjoint paths) | [#816](https://github.com/kalharbi11/wirescape-lab/issues/816); TASKS T2 | live |
+| A131 | 2026-11-28 | Q2 task 3 is a measurement fix: in `config-edits-apply` only, observe 1,000 ms after the first fault with verdict unchanged; record the gate-edge witness; 3 runs × 2 profiles. Kept-route drop → fix task; none → spec line (`loadGraph` = restart path). #820's one matrix value confirmed | [#825](https://github.com/kalharbi11/wirescape-lab/issues/825); TASKS Q2 | live |
+| A132 | 2026-11-28 | MM2 `addMacroPage` via `doc.replace` breaks I7; fix as S1 task, lead merge | [#826](https://github.com/kalharbi11/wirescape-lab/issues/826) | live until #826 merges |
+| A133 | 2026-11-28 | W1 item P (automatic pin bump) parked: a manual one-line pin PR serves promotions; reopen when a promotion needs a newer lab commit twice in one week | TASKS W1 | live |
 
 Not found: A7, A8, A9, A24, A25, A29, A30, A33, A34, A36, A38, A43, A47, A48, A49, A65, A66, A72, A73, A74.
 Ambiguous, left out: A1-A4 of 0006 are assumptions (M1.md:49) and A2 is also a KNOWN_ISSUES row; A5 and A11 are
