@@ -17,7 +17,7 @@ run**: contracts accept only exact-head Lab CI and their named workflows.
 Post a **PR comment** whose first line is a request. Within a minute it gets a 👀 reaction. In about
 5–25 minutes a comment starting **dev-run** appears. It gives the head SHA tested, a pass/fail row per
 platform, each step's exit code and time, the failed test names, the last 150 log lines, and a
-link to the full logs. You do not need to download artifacts.
+link to the full logs. You do not need to download artifacts. A `studio` run also uploads `apps/studio/test-results/` (up to 50 MB) in the `dev-run-linux-x64` artifact: write screenshots with Playwright's `testInfo.outputPath(...)` to make them linkable.
 
 ```
 /dev-run <profile> [platform=linux-x64|linux-arm64|both] [filter=<ctest regex>]
