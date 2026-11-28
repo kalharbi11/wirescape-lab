@@ -6,7 +6,7 @@ delivery order in [ROADMAP](ROADMAP.md), open asks in the [inbox](ARCHITECT_INBO
 **Older entries** (before Architect run 43, 2026-11-25 04:15 ET) were trimmed in run 44. They stay
 valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://github.com/kalharbi11/wirescape-lab/blob/6ede6f8f009793296b4484d4020377bc8600f6de/docs/workflow/CURRENT.md); earlier trims are linked from there.
 
-**Active lead:** `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
+**Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
 ## Architect run 63 — 2026-11-28 (owner: `architect:run`; check new planner and Fable updates on both repos)
 - **New since run 62:** lab #789 only: the Claude trial workflow, the owner decision rule 0026 §15, and the final review of 0026 by an Architect-role session. It adds bundle W1 and the M3 r2.4 override-freshness rule. Nothing in it needs a ruling. There are no open lab PRs. `needs/architect` is on #369 only (A31).
