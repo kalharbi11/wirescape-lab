@@ -93,7 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         profile: [osc-gates, osc-heavy, midi-m8, mixed]
-        mode: [still, config-edits]
+        mode: [still, config-edits, config-edits-apply]
     steps:
       - uses: actions/checkout@v4
         with:
