@@ -28,6 +28,7 @@ example.random_source
 example.step_sequencer
 fx.delay
 fx.reverb
+guttr
 host.keyboard
 midi.cc_to_cv
 midi.in
