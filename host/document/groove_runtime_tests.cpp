@@ -15,7 +15,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <memory>
+#include <set>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
@@ -1503,6 +1505,101 @@ static void test_tempo_source() {
     }
 }
 
+// T2 (#816, 0026 section 3.2): every stock catalogue type goes through the one
+// generic construction-bytes function and gets the keep/replace decision the
+// pre-fold reconcile code gave (a Groove-only branch, else runtime_module_config).
+static void test_t2_generic_construction_table(AppEngine *cat) {
+    using wirescape::document::groove_construction_bytes;
+    using wirescape::document::module_construction_bytes;
+    using wirescape::document::runtime_module_config;
+    auto legacy_same = [](const std::string &type, const Json &a, const Json &b, uint32_t id) {
+        try {
+            if (type == "sequencing.groove")
+                return groove_construction_bytes(a, id) == groove_construction_bytes(b, id);
+            return runtime_module_config(type, a, id) == runtime_module_config(type, b, id);
+        } catch (...) {
+            return false;
+        }
+    };
+    auto generic_same = [](const std::string &type, const Json &a, const Json &b, uint32_t id) {
+        try {
+            return module_construction_bytes(type, a, id) == module_construction_bytes(type, b, id);
+        } catch (...) {
+            return false;
+        }
+    };
+    const Json groove_v1 = Json::parse(R"({"version":1,"bpm":120,"tracks":[{"steps":[
+        {"kind":"note","key":60,"velocity":1},{"kind":"rest"}]}]})");
+    auto groove_pattern = groove_v1;
+    groove_pattern["tracks"][0]["steps"][0]["key"] = 67;
+    groove_pattern["tracks"][0]["steps"].push_back({{"kind", "tie"}});
+    auto groove_bpm = groove_v1;
+    groove_bpm["bpm"] = 140;
+    auto groove_mute = groove_v1;
+    groove_mute["tracks"][0]["mute"] = true;
+    const Json groove_v2 = Json::parse(R"({"version":2,"bpm":120,"tracks":[{"length":8,"steps":[
+        {"kind":"note","key":60,"velocity":1}]}]})");
+    auto groove_v2_pattern = groove_v2;
+    groove_v2_pattern["tracks"][0]["length"] = 16;
+    groove_v2_pattern["tracks"][0]["steps"][0]["key"] = 62;
+    auto groove_v2_div = groove_v2;
+    groove_v2_div["tracks"][0]["div"] = 2;
+    const Json groove_canonical = Json::parse(R"({"version":1,"bpm":120,"tracks":[{}]})");
+    const std::map<std::string, std::vector<Json>> samples = {
+        {"sequencing.groove", {groove_v1, groove_pattern, groove_bpm, groove_mute, groove_v2, groove_v2_pattern,
+                               groove_v2_div, groove_canonical}},
+        {"osc.in", {Json::parse(R"({"port":9011,"rows":[{"pattern":"/a","kind":"gate"}]})"),
+                    Json::parse(R"({"port":9012,"rows":[{"pattern":"/a","kind":"gate"}]})"),
+                    Json::parse(R"({"port":9011,"rows":[{"pattern":"/b","enabled":false}]})")}},
+        {"osc.out", {Json::parse(R"({"version":1,"port":9100,"rate_hz":50,"rows":[{"address":"/x","kind":"gate"}]})"),
+                     Json::parse(R"({"version":1,"port":9101,"rate_hz":50,"rows":[{"address":"/x","kind":"gate"}]})")}},
+        {"midi.cc_to_cv", {Json::parse(R"({"rows":[{"channel":3,"controller":7}]})"),
+                           Json::parse(R"({"rows":[{"channel":3,"controller":8}]})"),
+                           Json::parse(R"({"rows":[{"channel":3,"controller":7,"min":-2,"max":5}]})")}},
+        {"midi.in", {Json::parse(R"({"endpoint":"Controller","system_name":"system"})"),
+                     Json::parse(R"({"endpoint":"Other","system_name":"other"})")}},
+    };
+    const std::vector<Json> common = {Json::object(), Json{{"unknown_t2", 1}}};
+    std::set<std::string> seen;
+    size_t pairs = 0, kept = 0;
+    for (uint32_t i = 0; i < app_engine_module_count(cat); ++i) {
+        const auto *descriptor = app_engine_module(cat, i);
+        check(descriptor != nullptr && descriptor->id != nullptr, "T2 catalogue descriptor has an ID");
+        const std::string type = descriptor->id;
+        seen.insert(type);
+        auto configs = common;
+        if (const auto it = samples.find(type); it != samples.end())
+            configs.insert(configs.end(), it->second.begin(), it->second.end());
+        for (const auto &a : configs)
+            for (const auto &b : configs)
+                for (uint32_t id : {1u, 17u}) {
+                    const bool before = legacy_same(type, a, b, id);
+                    if (before != generic_same(type, a, b, id)) {
+                        std::fprintf(stderr, "T2 decision differs: %s id=%u\n  a=%s\n  b=%s\n", type.c_str(), id,
+                                     a.dump().c_str(), b.dump().c_str());
+                        check(false, "T2 generic construction bytes give the pre-fold keep/replace decision");
+                    }
+                    ++pairs;
+                    kept += before ? 1 : 0;
+                }
+    }
+    for (const auto &[type, unused] : samples) {
+        (void)unused;
+        check(seen.count(type) == 1, "T2 every sampled configured type is in the stock catalogue");
+    }
+    check(seen.size() >= 30 && pairs > 0 && kept > 0 && kept < pairs, "T2 table covers the stock catalogue");
+    // Groove, as today: a pattern-only edit keeps the instance; a construction change replaces it.
+    check(generic_same("sequencing.groove", groove_v1, groove_pattern, 1) &&
+              generic_same("sequencing.groove", groove_v2, groove_v2_pattern, 1),
+          "T2 Groove pattern-only edit keeps the instance");
+    check(!generic_same("sequencing.groove", groove_v1, groove_bpm, 1) &&
+              !generic_same("sequencing.groove", groove_v1, groove_mute, 1) &&
+              !generic_same("sequencing.groove", groove_v2, groove_v2_div, 1) &&
+              !generic_same("sequencing.groove", groove_v1, groove_v2, 1),
+          "T2 Groove construction change replaces the instance");
+    std::printf("T2 generic construction table: %zu types, %zu pairs, %zu kept\n", seen.size(), pairs, kept);
+}
+
 int main(int argc, char **argv) {
     try {
         // Draft-ahead diagnostic only: exercise the direct borrowed-slot DSP
@@ -1546,6 +1643,7 @@ int main(int argc, char **argv) {
             std::puts("PASS Groove shared loader and live pattern continuity");
             return 0;
         }
+        test_t2_generic_construction_table(cat.get());
         test_refusals(cat.get());
         test_s1_refusals(cat.get());
         test_chord_to_notes_cv();
