@@ -25,6 +25,7 @@ TIERS = {"L0": 60, "L1": 600, "L2": 3600, "L3": 14400, "L4": 43200, "L5": 86400}
 PROFILES = ("osc-gates", "osc-heavy", "osc-stress", "midi-m8", "mixed")
 MIDI_PROFILES = frozenset(("midi-m8", "mixed"))
 OSC_LOAD_PROFILES = frozenset(("osc-heavy", "osc-stress", "mixed"))
+EDIT_MODES = {"config-edits": "loadGraph", "config-edits-apply": "applyGraph"}
 MIDI_STOP_FIELDS = ("dropped", "ring_full", "malformed", "send_fail", "release_panics")
 A2_FAILURES = ("missing_echo", "missing_gate_edge", "stuck_gate",
                "gate_edge_order", "unexpected_gate_edge")
@@ -34,6 +35,68 @@ class Stop(Exception):
     def __init__(self, check, detail, witness=None):
         self.check, self.detail, self.witness = check, detail, witness
         super().__init__(f"{check}: {detail}")
+
+
+def is_edit_mode(mode):
+    return mode in EDIT_MODES
+
+
+def edit_command(mode):
+    return EDIT_MODES[mode]
+
+
+def apply_edit_record(serial, reply):
+    """Facts from an applyGraph reply: path, replaced IDs, unapplied count.
+
+    Anything missing or of the wrong type stays None (unobserved), never guessed.
+    """
+    result = reply.get("result") if isinstance(reply, dict) else None
+    result = result if isinstance(result, dict) else {}
+    path = result.get("path")
+    replaced = result.get("replaced")
+    unapplied = result.get("unapplied")
+    if not (isinstance(replaced, list) and
+            all(type(i) is int and i >= 0 for i in replaced)):
+        replaced = None
+    else:
+        replaced = sorted(set(replaced))
+    if path not in ("live", "restart"):
+        path = None
+    return {"edit": serial, "path": path, "replaced": replaced,
+            "unapplied": len(unapplied) if isinstance(unapplied, list) else None,
+            "observed": path is not None and replaced is not None}
+
+
+def edit_replaced_vs_kept(attribution, edits):
+    """Per edit: replaced IDs, path and per-route drop columns tagged replaced/kept.
+
+    Events come from osc_drop_attribution and are tied to their nearest edit
+    window. Diagnostic only; unobserved replacement leaves the flags None.
+    """
+    rows = []
+    for edit in edits:
+        replaced = edit.get("replaced")
+        routes = {}
+        for event in attribution.get("events", []):
+            if event.get("edit") != edit["edit"]:
+                continue
+            col = routes.setdefault(event["route"], {
+                "dropped": 0, "budget": 0, "enqueue": 0,
+                "replaced": None if replaced is None else
+                    (event["route"].isdigit() and int(event["route"]) in replaced)})
+            col["dropped"] += event["delta"]
+            for name, key in (("budget", "budget_delta"), ("enqueue", "enqueue_delta")):
+                if event.get(key) is None or col[name] is None:
+                    col[name] = None
+                else:
+                    col[name] += event[key]
+        known = replaced is not None
+        rows.append({
+            "edit": edit["edit"], "path": edit.get("path"), "replaced": replaced,
+            "unapplied": edit.get("unapplied"), "routes": routes,
+            "dropped_on_replaced": sum(c["dropped"] for c in routes.values() if c["replaced"]) if known else None,
+            "dropped_on_kept": sum(c["dropped"] for c in routes.values() if not c["replaced"]) if known else None})
+    return rows
 
 
 def osc_string(value):
@@ -148,11 +211,12 @@ class Sidecar:
         for line in self.proc.stderr:
             self.errors.append(line.decode(errors="replace").strip())
 
-    def load(self, graph, serial):
+    def load(self, graph, serial, command="loadGraph"):
         token = f"io-load-{serial}"
+        self.last_reply = None
         try:
             self.proc.stdin.write((json.dumps(
-                {"v": 0, "id": token, "type": "loadGraph", "patch": graph},
+                {"v": 0, "id": token, "type": command, "patch": graph},
                 separators=(",", ":")) + "\n").encode())
             self.proc.stdin.flush()
         except OSError as exc:
@@ -168,10 +232,11 @@ class Sidecar:
                 continue
             if msg.get("re") == token:
                 if msg.get("ok") is not True:
-                    raise Stop("loadGraph", str(msg))
+                    raise Stop(command, str(msg))
+                self.last_reply = msg
                 return pending
             pending.append(msg)
-        raise Stop("loadGraph_timeout", token)
+        raise Stop(f"{command}_timeout", token)
 
     def close(self):
         try:
@@ -375,22 +440,22 @@ class Watch:
     def note(self, now, event):
         self.events.append((now, event))
 
-    def begin_edit(self, serial, now):
-        """Pin only the specific sends/edges already in flight at loadGraph start."""
+    def begin_edit(self, serial, now, command="loadGraph"):
+        """Pin only the specific sends/edges already in flight at edit start."""
         self.edit = {
-            "serial": serial, "started_at": now, "completed_at": None,
+            "serial": serial, "command": command, "started_at": now, "completed_at": None,
             "sequences": tuple(self.expected_seq),
             "edges": tuple(self.expected_edges),
             "active_high": self.high_edge if self.last_gate == 1 else None,
         }
         self.edit_windows.append(self.edit)
-        self.note(now, f"loadGraph start id={serial} seq={len(self.edit['sequences'])} "
+        self.note(now, f"{command} start id={serial} seq={len(self.edit['sequences'])} "
                   f"edges={len(self.edit['edges'])} high={self.edit['active_high'] is not None}")
 
     def end_edit(self, now):
         if self.edit is not None:
             self.edit["completed_at"] = now
-            self.note(now, f"loadGraph end id={self.edit['serial']}")
+            self.note(now, f"{self.edit.get('command', 'loadGraph')} end id={self.edit['serial']}")
 
     def attribute_fault(self, failure, now):
         """Return an A2 witness only for a pre-edit in-flight sentinel.
@@ -553,7 +618,7 @@ def load_baseline(path, source, profile, mode):
 
 
 def classify(edit_mode, e5, failure, a2_observation=None):
-    if edit_mode != "config-edits" or e5:
+    if not is_edit_mode(edit_mode) or e5:
         return ("failed", failure) if failure else ("passed", None)
     if failure is None:
         return "xpass", {"check": "A2_unexpected_pass",
@@ -580,6 +645,7 @@ def reports(dest, result):
              f"- Counters after: {json.dumps(result['counters_after'], sort_keys=True)}",
              f"- OSC drop diagnostics (latest status; absent means unobserved): {json.dumps(result.get('osc_drop_diagnostics', {}), sort_keys=True)}",
              f"- OSC drop attribution (per route; events timed vs loadGraph windows; diagnostic only): {json.dumps(result.get('osc_drop_attribution', {}), sort_keys=True)}",
+             f"- Edit replaced vs kept (applyGraph variant; per edit; diagnostic only): {json.dumps(result.get('edit_replaced_vs_kept', []), sort_keys=True)}",
              f"- Messages sent per route (module ids): {json.dumps(result.get('messages_sent_by_route', {}), sort_keys=True)}; received (echo/edge, all): {result['messages_received']}",
              f"- RTT p99 ms: {result['p99_ms']}; L0 baseline ms: {result['l0_p99_ms']}",
              f"- RSS peak bytes: {result['rss_peak_bytes']}; bench: {result['bench']}",
@@ -597,6 +663,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
     watch = Watch()
     child = None
     status_samples = []
+    edit_records = []
     result = {"schema_version": 1, "profile": profile, "edit_mode": mode, "tier": tier,
               "duration_s": TIERS[tier], "platform": platform.platform(), "source_sha": source,
               "engine_sha": "unknown", "advisory": True, "status": "blocked",
@@ -604,6 +671,7 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
               "counter_visibility": {}, "bench": None, "p99_ms": None, "l0_p99_ms": None,
               "osc_drop_diagnostics": {"routes": {}, "listeners": {}},
               "osc_drop_attribution": {"routes": {}, "events": []},
+              "edit_replaced_vs_kept": [],
               "messages_sent_by_route": {},
               "rss_peak_bytes": None, "events_last_5s": [], "elapsed_s": 0.0,
               "load_edits": 0, "messages_sent": 0, "messages_received": 0,
@@ -748,11 +816,13 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
                         if p99 > 2 * l0:
                             raise Stop("p99_regression", f"{p99:.3f} ms > 2x L0 {l0:.3f}ms")
                 watch.check(now)
-                if mode == "config-edits" and now >= next_edit:
+                if is_edit_mode(mode) and now >= next_edit:
                     result["load_edits"] += 1
-                    watch.begin_edit(result["load_edits"], time.monotonic())
+                    watch.begin_edit(result["load_edits"], time.monotonic(), edit_command(mode))
                     try:
-                        unprocessed.extend(child.load(graph, result["load_edits"]))
+                        unprocessed.extend(child.load(graph, result["load_edits"], edit_command(mode)))
+                        if mode == "config-edits-apply":
+                            edit_records.append(apply_edit_record(result["load_edits"], child.last_reply))
                     finally:
                         watch.end_edit(time.monotonic())
                     next_edit += 30
@@ -792,6 +862,8 @@ def run_tier(engine, profile, mode, tier, output, in_port, out_port, l0_path, pr
         result["elapsed_s"] = time.monotonic() - started
         result["osc_drop_attribution"] = osc_drop_attribution(
             status_samples, watch.edit_windows)
+        result["edit_replaced_vs_kept"] = edit_replaced_vs_kept(
+            result["osc_drop_attribution"], edit_records)
         result["p99_ms"] = percentile(watch.latencies_ms, 99)
         cutoff = time.monotonic() - 5
         result["events_last_5s"] = [f"{t:.6f} {event}" for t, event in watch.events if t >= cutoff]
@@ -840,7 +912,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path)
     parser.add_argument("--profile", choices=PROFILES, default="osc-gates")
-    parser.add_argument("--edit-mode", choices=("still", "config-edits"), default="still")
+    parser.add_argument("--edit-mode", choices=("still", *EDIT_MODES), default="still")
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--tier", choices=TIERS, default="L0")
     choice.add_argument("--ladder", action="store_true")
