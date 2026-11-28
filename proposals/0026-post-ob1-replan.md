@@ -197,7 +197,7 @@ Cross-track rules, complete list:
 | Milestone | Ruling | Reason |
 |---|---|---|
 | **M5** protocol v1 (PV2a–PV5) | Stays parked. PV2a is recorded as done (`facts/code/protocol_dispositions.md`) | v0 grows by capability (0023 R2.1); TR1h and P1-e did what PV3 was wanted for |
-| **M6** module tools MT2–MT5 | **Retired in the lab.** Inbox A3 closes | `tools/module/` already has `matrix.py`, `render.py`, `check.py`; `wirescape-test` owns the harness. MT5's stock sweep becomes one optional facts filler |
+| **M6** module tools MT2–MT5 | **Retired in the lab.** Inbox A3 closes | `tools/module/` has `check.py`; its `matrix.py` and `render.py` are stubs (A124), and PRES builds the one sweep the lab needs; `wirescape-test` owns the harness. MT5's stock sweep becomes one optional facts filler |
 | **M8** module format and SDK | Parked, but **need-driven**: H5 is done by MB2 and MB3; H4a's clock is SDK-1. H1 (header rename) and H2 are not started without a limitation issue that needs them. The reopen trigger (three promotions) stands | a rename with no consumer is churn; promotions will name the real gaps |
 | **M9** rebuild without restart | Stays parked | `wirescape-test` gives the fast loop |
 | **M10** portability | Build rows stay parked. **Facts S1, S5 and S6 are released as fillers** (no dependency) | the portability goal needs the numbers before any design is trusted |
@@ -216,16 +216,18 @@ Cross-track rules, complete list:
 What stands between now and a stable Player on the lab side: Q2 (OSC drops, P1-h-osc), the Macro
 promotion (M1), TR1h (T1), and the owner's H-f numbers. Everything else is Studio authoring comfort.
 
-## 8. Owner decisions asked (none blocks wave 1)
-0. **D2 reorders your 0025 phase list** (runner → editor → auto-sync becomes runner → auto-sync by link
-   and "Sync now" → editor, with sync-on-save arriving with the editor). Default: proceed as D2.
-1. **Promotion gate (D5, §13.2):** this replaces "T2 green" in 0024 §2.7, which was my ruling and which
-   you answered in 0024 §2.8 ("T2 never runs on its own"). Default: proceed as §13.2. Say so if you want
-   the full T2 kept as a hard gate.
-2. **Lock toggle and Player preview (S3):** still wanted for Studio? Default: keep, design row first,
-   after S1 and S2.
-3. **Lane table:** confirm `BUILDERS.md` becomes history under the new Claude workflow. Default: yes
-   (this run marks it so; the owner's workflow doc replaces it).
+## 8. Owner decisions: settled (owner, 2026-11-28)
+The owner answered all of them with one rule: **the Planner and the Architect decide technical questions;
+the owner decides or reviews anything a user sees, hears or does** (§15). So:
+1. **D2** (auto-sync before the editor): technical order. Proceed.
+2. **Promotion gate** (§13.2): technical. Proceed. A full T2 run stays available to the owner.
+3. **Lock toggle and Player preview** (S3): user-facing. The Architect writes a one-page design row; the
+   **owner decides** before any build.
+4. **`BUILDERS.md`** is history. Done.
+5. **Ledger rows** LR-2, LR-3, LR-4 and LR-6 are filed in the lab as `limitation found` issues (filing is
+   not building). LR-3 presets and LR-4 accent colour are user-facing: their experiment XU1 ends in an
+   owner review.
+6. **Experiment order:** XU1 (UI flexibility), XD1 (Daisy build), XP1 (patch compiler), then XC1.
 
 ## 9. What would overturn this
 - **D1:** a shipped configuration where Studio talks to an engine without the controller-stream
@@ -270,7 +272,7 @@ tunables or wording, which the coordinator may change itself; they are also reco
 | 7 | **Lead tasks merge by auto-merge at release** (already an owner rule). The coordinator reads the Result and the path list, not the diff | diff reading belongs to review tasks |
 | 8 | **The trial records its own cost.** The final ledger comment gives, per merged PR: sessions used, rotations, correction rounds, Architect wakes, model. The owner adds the `/usage` reading at start and end | this is the number the trial exists to find |
 
-**Start of the trial (three slots):** S0 (UI-1) then S1, T1 (TR1h), and the Q2 fact row; M1 starts when the Architect has ruled on PRES. The first free slot takes
+**Start of the trial (three slots):** S0 (UI-1 #784), T1 (TR1h #740) and the Q2 fact row (#787). The next free slots take W1 (the `wirescape-test` pin, which gates every promotion) and M1 (PRES #786). The first free slot takes
 the Q2 fact row. These three share no product file in their first tasks.
 **Unchanged and kept:** test first; exact-head evidence; contract reviews by a separate session; never
 loosen to pass; devices off; builders never merge.
@@ -321,8 +323,9 @@ the lab's CI runs it again on the promotion PR.
 **A promotion now needs:**
 1. T0 and T1 green at the named `wirescape-test` commit (already required to merge there);
 2. the lab promotion PR's exact-head CI green (this is part (a), run once);
-3. the demo sweep (b), run on the promotion PR with the lab's module tools (`tools/module/matrix.py`
-   through `/dev-run`; the Architect fixes the exact command in the PROMO issue template);
+3. the demo sweep (b), run on the promotion PR with the lab's module tools (`tools/module/matrix.py`,
+   built in PRES; A124, M3 r2.4). The sweep runs on linux-x64; arm64 and Windows sweep rows are
+   "unmeasured" unless a T2 run exists;
 4. the instruction gate within 1 % on existing rows, and goldens unchanged except new cases (unchanged).
 (c) and (d) stay advisory and are recorded when a T2 run exists. A full T2 run is still welcome
 evidence and the owner can ask for one at any time; it is no longer a precondition.
@@ -377,7 +380,7 @@ numbers, and the lab rows it needs. The owner then says continue, promote or sto
 |---|---|---|
 | **UI-1** panel layout: `cells`, `rows`, `grow`, `tone: "band"`, the `slider` widget, extra rail parameters (LR-1) | lab, track S, bundle S0 | **Proven in the workshop; promote now.** All additions are optional, so stock panels stay pixel-identical (the test for the PR). GUTTR's panel needs it |
 | **UI-2** per-module accent colour (LR-4) and module-shipped presets (LR-3) | `wirescape-test` overlay, then one lab task each | experiment bundle XU1. Presets need a short design row first: where they live in the module folder and how Studio lists them |
-| **UI-3** a panel gallery: `wstest ui --all` shows every module's card, light and dark, at the Pi screen size, and `shot --all` writes one contact sheet | `wirescape-test` tools | XU1 task. Makes every later panel experiment a one-look review |
+| **UI-3** a panel gallery: `wstest ui --all` shows every module's card, light and dark, at the Pi screen size, and `shot --all` writes one contact sheet | `wirescape-test` tools | bundle O task. Makes every later panel experiment a one-look review |
 | **UI-4** live readouts from a module (LR-2) | needs an engine telemetry path (M8 H3b) | **not an overlay experiment.** Stays a lab design question; the Monitor module is the workaround |
 | **Custom HTML panels and the sandbox** (M12 P3) | lab only | stays in the lab: it is a security boundary (CONSTRAINTS, Fixed) |
 **Overlay upkeep (proposal U7):** split `tools/studio/` into one folder and one patch per feature, each
@@ -389,11 +392,11 @@ The lab parks M10's build rows behind M8. As experiments they can start now, bec
 pinned module sources and SDK.
 | Bundle | Tasks | Answers | Lab rows it feeds |
 |---|---|---|---|
-| **XD1** Daisy, build only | (1) one module (VCA) built for Cortex-M7 with libDaisy pinned; (2) VCO → VCF → VCA firmware with a hand-written schedule; (3) `FINDINGS.md`: flash and RAM per module, double and soft-float symbols, heap or OS calls found | can today's module source build for Daisy unchanged, and what stops it | M10 A2, M8 H8, M10 S5 |
-| **XP1** patch compiler prototype | (1) a script turns three bundled patches into a static C++ schedule over the same module sources; (2) built for the desktop, its render equals `wirescape_render` byte for byte; (3) the refusal list: what a patch may contain that the compiler cannot place | is the deterministic patch-to-firmware path real, and which engine behaviour it must copy | M10 PL1, CP1, CP2 |
+| **XD1** Daisy, build only (after the test pin is past MB2) | (1) the VCA **linked** against pinned libDaisy with an arena `ws2_host` (compile facts already exist: `facts/repo/cortex-m7`, 76/76 modules); (2) a VCO → VCF → VCA firmware image with a hand-written schedule; (3) `FINDINGS.md`: linked flash and RAM, the libm and soft-float code pulled in, what `ws2_host` must provide | can today's module source build for Daisy unchanged, and what stops it | M10 A2, M8 H8, M10 S5 |
+| **XP1** patch compiler prototype | (1) a script turns three bundled patches into a static C++ schedule over the same module sources; (2) built for linux-x64 with the lab's own flags, on patches without feedback edges, its render equals `wirescape_render` byte for byte, or the note names the first differing frame and the engine behaviour that causes it (the engine sums modulation in double with ramps and gathers poly voices: `engine/render.cpp`); (3) the refusal list: what a patch may contain that the compiler cannot place | is the deterministic patch-to-firmware path real, and which engine behaviour it must copy | M10 PL1, CP1, CP2 |
 | **XC1** CLAP, build only (later) | the VCA as an effect plugin against pinned CLAP headers | the plugin half of "one module source" | M10 A1 |
 **Lab filler that helps them:** M10 S1 (dump the execution order of the bundled patches on three platforms)
-is what XP1 compares against. It moves from "filler" to Q3's first filler.
+is Q3's first filler. XP1 does not wait for it.
 The owner flashes hardware; an unflashed build is "build only, unmeasured (owner)".
 
 ### 14.4 What this changes in the lab plan
@@ -403,5 +406,44 @@ The owner flashes hardware; an unflashed build is "build only, unmeasured (owner
   sandbox (P3) and the custom panels that need it.
 - **Suggested experiment order:** XU1 (the owner sees it at once), XD1, XP1, then XC1. One experiment
   bundle at a time, beside the lab tracks, when a slot is free. They are good Sonnet tasks except XP1.
+
+## 15. Who decides what (owner, 2026-11-28; ruling R10)
+**Technical: the Planner and the Architect decide, and do not ask.** Module DSP and correctness, OSC and
+MIDI stability, engine, host and protocol code, tests, CI, pins, promotion mechanics, task order.
+
+**User-facing: the owner decides or reviews.** User experience, looks and layout, how other people will
+use the app, musical workflow, and any creative choice. Two labels carry this, so automation never stalls:
+
+| Label | Use it when | What happens |
+|---|---|---|
+| `owner-decides` | there is a real choice with no written answer (a new control's behaviour, a layout, a musical rule) | The Architect writes a short design row with the options and a recommendation. **Nothing is built until the owner answers.** The bundle moves on to its next task or the track takes its next bundle |
+| `owner-reviews` | the design is already written (0024, 0025) or the change is small, but a user will see or hear it | **Build and merge as usual.** The PR carries screenshots (light, dark, Pi size) or a rendered WAV link and three lines on what changed for the user. The coordinator adds it to the board's "Owner review" list. The owner's notes become follow-up tasks at the front of that track |
+
+**Current tags.**
+- `owner-decides`: S3 (lock toggle, Player preview); #771 parts 2–3 (what a soft stop means, the armed
+  state, the mappable stop); LR-3 module presets (where they appear); a new panel layout designed in
+  `wirescape-test` beyond the generic panel (decided there, before promotion; promoting an existing
+  panel is `owner-reviews`); XU1's accent colours.
+- `owner-reviews`: MM2 Mappings panel; MM3b map mode; TR3 transport controls; #771 part 1; the OB-h2 Host
+  field; Macro UI leftovers; RL; UI-1 (stock panels identical, so the review is GUTTR's panel in the lab);
+  SC6 and SC7; each promoted module's sound and panel (GUTTR and Macro first), except the R8 flag
+  batches; the `docs/INSTALL.md` change of I1.
+- No tag (technical): TR1h, MM3a, PRES, Q1, Q2, `P1-h-osc`, X2, I1, the `session.cpp` fold, the flag
+  batches, pin work, XD1, XP1, XC1 (their findings notes go to the owner as reading, not as a gate).
+The owner may move any task between the three groups at any time.
+
+## 16. Final Architect review applied (2026-11-28, both repos)
+Approved with changes; all are applied.
+| Finding | Applied in |
+|---|---|
+| H1 `wirescape-test` had no runner in the trial; track M would deadlock on the pin | lab TASKS row **W1**; trial file prompts; test TASKS (K after #85) |
+| M1 owner tags contradicted each other for GUTTR's panel | §15 |
+| M2 a byte-copy promotion could revert a lab fix | M3 r2.4 item 4; #786 |
+| M3 sweep tool is a stub; sweep is linux-x64 only | §6, §13.2; M3 r2.4 item 3 |
+| M4 UI-1's "pixel-identical" had no test | #784 |
+| M5 S0 paths and shared files | TASKS; §3.7 rule 1 |
+| M6, M7 slot order; first-start Architect wake | trial file; TASKS |
+| M8, M9 XD1 and XP1 re-scoped to what is feasible | §14.3; test TASKS |
+| L1–L8 | trial file, PRIORITY, test AGENTS and TASKS |
 
 Signed: claude-planner, 2026-11-28

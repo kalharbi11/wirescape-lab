@@ -13,7 +13,7 @@ This page loosens no contract, invariant or gate.
 | Order | Work | Rule |
 |---|---|---|
 | **1** | A crash, stuck note, audible defect or data loss found in owner testing | Front of the queue of the track that owns the path (0026 R1.2). Other tracks continue |
-| **2** | The wave order in [TASKS](TASKS.md): S1, T1, M1, Q2 first; then S2, T2, M2, Q1 or I1; then S3, C1, Q3 | One live bundle per track |
+| **2** | The wave order in [TASKS](TASKS.md): S0 then S1, T1, Q2, W1, M1 first; then S2, T2, M2, Q1 or I1; then S3, C1, Q3 | One live bundle per track |
 | **3** | Fillers: M12 P0, M10 S1/S5/S6 facts | Only for a session whose track is empty or waiting |
 | **4** | Parked ([ROADMAP](ROADMAP.md)) | Do not file |
 

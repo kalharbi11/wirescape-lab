@@ -27,15 +27,16 @@ The lane queues in [BUILDERS](BUILDERS.md) are history (0026 §5): every remaini
 
 ## Bundles by track (claude-planner run 3, 2026-11-28; [0026](../../proposals/0026-post-ob1-replan.md) §3)
 
-**One live bundle per track.** A track owns its paths, so bundles in different tracks run at the same
+**One live bundle per track** (only exception: #771 part 1, Studio Groove panel only, may hold a slot beside T1). A track owns its paths, so bundles in different tracks run at the same
 time with no merge order between them. Order exists only inside a track. Claims live on the task issues.
 "To file" means the Architect files the issue when it transcribes 0026 (0026 §10); the bundle is released
 when its issue exists and its gate is met on current `main`.
 
 | Track / bundle | Tasks, in order | State / gate | Paths (summary) | Merge | Model |
 |---|---|---|---|---|---|
-| **S0** panel layout | **UI-1** [#784](https://github.com/kalharbi11/wirescape-lab/issues/784): promote the workshop panel overlay (LR-1; `wirescape-test` `tools/studio/lab.patch`) | **Released** (run 62). No gate. Stock panels pixel-identical | `apps/studio/src/panels/**`, widgets, rail options, Studio tests | lead | Sonnet |
-| **S1** Studio mapping | MM2 [#785](https://github.com/kalharbi11/wirescape-lab/issues/785) Mappings panel → MM3a controller-stream client (no UI) → MM3b map mode | MM2 **released** (run 62; `FakeEngine` path). MM3a and MM3b: to file (MM r2). MM3a may run as a draft beside MM2 | `apps/studio/src/**` mapping and learn files, Studio tests | MM2, MM3a: lead · MM3b: **Claude contract review** | Opus (MM3b); Sonnet may take MM2 |
+| **S0** panel layout | **UI-1** [#784](https://github.com/kalharbi11/wirescape-lab/issues/784): promote the workshop panel overlay (LR-1; `wirescape-test` `tools/studio/lab.patch`) | **Released** (run 62). No gate. Stock panels pixel-identical | `apps/studio/src/panels/**`, `canvas/ModuleCard.ts`, `styles/app.css`, `styles/controls.css`, `widgets/Slider.ts`, Studio tests | lead | Sonnet |
+| **W1** `wirescape-test` pin | test PR #85 → K [#78](https://github.com/kalharbi11/wirescape-test/issues/78) (pin at or after `027db95`) → P (automatic pin bump) | **Released.** Runs in `wirescape-test` under that repo's AGENTS and TASKS rules. **Gates every promotion** | that repo only | that repo's rule: a second session reviews the exact head, then squash-merge | Sonnet |
+| **S1** Studio mapping | MM2 [#785](https://github.com/kalharbi11/wirescape-lab/issues/785) Mappings panel → MM3a controller-stream client (no UI) → MM3b map mode | MM2 **released** (run 62; `FakeEngine` path). MM3a and MM3b: to file (MM r2). MM3a (Sonnet) may run as a draft beside MM2 | `apps/studio/src/**` mapping and learn files, Studio tests | MM2, MM3a: lead · MM3b: **Claude contract review** | Opus (MM3b); Sonnet may take MM2 |
 | **S2** Studio small | OB-h2 Studio Host field → Macro UI leftovers → RL "Reload engine" | To file; after S1's first merge | `OscOutEditor.ts`, Studio, `apps/desktop/` (RL) | lead | Sonnet |
 | **S3** | "Lock structure" toggle → Player preview | **Design row first** (Architect). Do not claim | — | — | — |
 | **T1** transport | TR1h [#740](https://github.com/kalharbi11/wirescape-lab/issues/740) → TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) | **Released.** Every listed gate is met (0026 D6) | `host/sidecar/session.cpp`, protocol, spec, schema, fixtures, `engine/control/app_engine.*`, Studio status bar | lead, M3 | Opus (TR1h); Sonnet (TR3) |
@@ -50,11 +51,11 @@ when its issue exists and its gate is met on current `main`.
 | **I1** setup | T-SHARED [#767](https://github.com/kalharbi11/wirescape-lab/issues/767) Pi PR → Windows PR → [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) | #767 **released**. #734 needs the Architect's pin scope | `tools/pi/`, `tools/windows/`, dependency pins | lead | Sonnet |
 | **C1** scripts | SC3 → SC6 (link and "Sync now") → SC7 | Gate: headless H-10 merged. To file | `apps/desktop/scripting/`, `main.ts`, `preload.ts`, Studio OSC In editor | lead | Sonnet; Opus for SC6 |
 
-**Waves.** 1: S0 then S1, T1, M1, Q2 (with three slots: S0, T1 and the Q2 fact row; M1 takes the first free
+**Waves.** 1: S0 then S1, T1, Q2, W1, M1 (with three slots: S0, T1 and the Q2 fact row; W1 and M1 take the next free
 slot; PRES is ruled, A123). 2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3, M3, M4.
 
 **Cross-track rules (complete list, 0026 §3.7).**
-1. Shared Studio files (`App.ts`, `EngineClient.ts`, `RealEngine.ts`, `FakeEngine.ts`,
+1. Shared Studio files (`canvas/ModuleCard.ts`, `styles/app.css`, `App.ts`, `EngineClient.ts`, `RealEngine.ts`, `FakeEngine.ts`,
    `tests/mock-bridge/bridge.ts`, `apps/desktop/main.ts`): each PR adds its own small hunk; the second to
    merge rebases (SR21).
 2. While TR1h is open, T owns `host/sidecar/session.cpp` and `engine/control/app_engine.*`; Q owns
@@ -64,6 +65,12 @@ slot; PRES is ruled, A123). 2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3, M3, M4.
 5. A PR that changes a module's parameters or the S0 catalogue takes track M's intake slot for its merge.
    Until PRES merges, one intake PR is open at a time; after it, intake PRs may be open in parallel and
    merge serially.
+
+**Who decides (0026 §15).** Technical questions: the Planner and the Architect, without asking the owner.
+User-facing ones carry a label. `owner-decides`: a design row first, nothing built until the owner
+answers (S3; #771 parts 2–3). `owner-reviews`: build and merge, attach screenshots or a WAV link, and add
+the PR to the board's "Owner review" list (MM2, MM3b, TR3, #771 part 1, S2, UI-1 with GUTTR's panel, SC6,
+SC7, each promoted module).
 
 **Module work starts in `wirescape-test`** when it fits one `modules/<name>/` folder (0026 §13.1).
 **Experiments** (UI flexibility, Daisy build, patch compiler) run there too, as bounded bundles XU1, XD1,
