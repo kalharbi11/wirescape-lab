@@ -1823,7 +1823,12 @@ export class App {
 
   /** I2/I4: owned targets are greyed (not draggable); setParam-only ones dim while the panel is open. */
   private markMappedTargets(): void {
-    const patch = this.doc.toJSON(), open = this.mappingsPanel.isOpen();
+    const open = this.mappingsPanel.isOpen();
+    // Idle fast path: no mapping source cabled, panel closed, nothing marked. Stock documents pay nothing.
+    if (!open && !this.canvas.root.querySelector('[data-mapped],[data-map-dim]') &&
+      !this.doc.connections.some(c => c.kind === 'modulation' &&
+        ['essentials.macro', 'midi.cc_to_cv', 'osc.in'].includes(this.doc.modules.get(c.from.module)?.module ?? ''))) return;
+    const patch = this.doc.toJSON();
     for (const k of this.canvas.root.querySelectorAll<HTMLElement>('.module[data-id] .knob-unit[data-param]')) {
       const id = Number(k.closest<HTMLElement>('.module')!.dataset.id);
       const st = targetState(patch, this.registry, { module: id, port: k.dataset.param! });
