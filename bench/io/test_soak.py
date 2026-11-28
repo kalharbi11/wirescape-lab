@@ -260,6 +260,87 @@ class SoakTests(unittest.TestCase):
         status = {"osc": {"routes": [{"module": 5, "dropped": 2, "budget_dropped": 2}]}}
         self.assertEqual(soak.counters({"status": status}), {"osc.routes.5.dropped": 2})
 
+    def test_apply_reply_parsing(self):
+        ok = {"ok": True, "result": {"path": "live", "replaced": [17, 10, 10],
+                                     "unapplied": [{"moduleId": 3, "paramId": "x"}]}}
+        rec = soak.apply_edit_record(2, ok)
+        self.assertEqual((rec["edit"], rec["path"], rec["replaced"]), (2, "live", [10, 17]))
+        self.assertEqual(rec["unapplied"], 1)
+        self.assertTrue(rec["observed"])
+        for bad in ({"ok": True}, {"ok": True, "result": {"path": "live"}},
+                    {"ok": True, "result": {"path": "live", "replaced": ["a"]}}):
+            rec = soak.apply_edit_record(1, bad)
+            self.assertFalse(rec["observed"])
+            self.assertIsNone(rec["replaced"])
+        badpath = soak.apply_edit_record(1, {"ok": True, "result": {"path": 5, "replaced": []}})
+        self.assertFalse(badpath["observed"])
+        self.assertIsNone(badpath["path"])
+        empty = soak.apply_edit_record(1, {"ok": True, "result": {"path": "restart", "replaced": []}})
+        self.assertEqual((empty["path"], empty["replaced"]), ("restart", []))
+
+    def test_edit_columns_replaced_vs_kept(self):
+        attribution = {"routes": {}, "events": [
+            {"route": "10", "at_s": 30.1, "delta": 2, "budget_delta": 0, "enqueue_delta": 2,
+             "window": "after", "edit": 1, "offset_ms": 101.9},
+            {"route": "11", "at_s": 30.1, "delta": 3, "budget_delta": 1, "enqueue_delta": 2,
+             "window": "inside", "edit": 1, "offset_ms": 0.0},
+            {"route": "12", "at_s": 61.0, "delta": 1, "budget_delta": 1, "enqueue_delta": 0,
+             "window": "inside", "edit": 2, "offset_ms": 0.0}]}
+        edits = [{"edit": 1, "path": "live", "replaced": [10, 99], "observed": True, "unapplied": 0},
+                 {"edit": 2, "path": "restart", "replaced": None, "observed": False, "unapplied": None}]
+        rows = soak.edit_replaced_vs_kept(attribution, edits)
+        first, second = rows
+        self.assertEqual((first["edit"], first["path"], first["replaced"]), (1, "live", [10, 99]))
+        self.assertEqual(first["routes"]["10"], {"dropped": 2, "budget": 0, "enqueue": 2,
+                                                 "replaced": True})
+        self.assertEqual(first["routes"]["11"], {"dropped": 3, "budget": 1, "enqueue": 2,
+                                                 "replaced": False})
+        self.assertEqual(first["dropped_on_kept"], 3)
+        self.assertEqual(first["dropped_on_replaced"], 2)
+        self.assertIsNone(second["replaced"])
+        self.assertIsNone(second["routes"]["12"]["replaced"])
+        self.assertIsNone(second["dropped_on_kept"])
+
+    def test_apply_mode_is_a_distinct_edit_mode(self):
+        self.assertTrue(soak.is_edit_mode("config-edits"))
+        self.assertTrue(soak.is_edit_mode("config-edits-apply"))
+        self.assertFalse(soak.is_edit_mode("still"))
+        self.assertEqual(soak.edit_command("config-edits"), "loadGraph")
+        self.assertEqual(soak.edit_command("config-edits-apply"), "applyGraph")
+        # classification treats both edit modes alike
+        self.assertEqual(soak.classify("config-edits-apply", False, None)[0], "xpass")
+
+    def test_summary_line_carries_edit_facts_and_route_drops(self):
+        result = {"edit_replaced_vs_kept": [{"edit": 1, "path": "live", "replaced": [10],
+                                             "routes": {}, "dropped_on_kept": 0,
+                                             "dropped_on_replaced": 0, "unapplied": 0}],
+                  "osc_drop_attribution": {"routes": {"10": {"dropped": 2, "budget_dropped": 0,
+                                                             "enqueue_dropped": 2, "unattributed": 0}},
+                                           "events": []},
+                  "messages_sent_by_route": {"10": 5}}
+        line = soak.summary_line(result)
+        self.assertTrue(line.startswith("SUMMARY "))
+        doc = json.loads(line[len("SUMMARY "):])
+        self.assertEqual(doc["edits"][0]["replaced"], [10])
+        self.assertEqual(doc["routes"]["10"]["enqueue_dropped"], 2)
+        self.assertEqual(doc["sent"], {"10": 5})
+        self.assertNotIn("\n", line)
+
+    def test_post_edit_observation_window(self):
+        edits = [{"serial": 1, "started_at": 30.0, "completed_at": 30.2},
+                 {"serial": 2, "started_at": 60.0, "completed_at": 60.25}]
+        samples = [(29.0, {}), (30.1, {}), (60.5, {})]
+        self.assertAlmostEqual(soak.post_edit_observed_ms(samples, edits), 250.0, places=3)
+        self.assertAlmostEqual(soak.post_edit_observed_ms(samples, edits[:1]), 30300.0, places=3)
+        self.assertIsNone(soak.post_edit_observed_ms(samples, []))
+        self.assertIsNone(soak.post_edit_observed_ms([], edits))
+        self.assertIsNone(soak.post_edit_observed_ms([(10.0, {})], edits))
+        line = soak.summary_line({"post_edit_observed_ms": 250.0, "elapsed_s": 30.4,
+                                  "first_failure": {"check": "unexpected_gate_edge", "detail": "0"}})
+        doc = json.loads(line[len("SUMMARY "):])
+        self.assertEqual((doc["post_edit_observed_ms"], doc["first_failure"]["check"]),
+                         (250.0, "unexpected_gate_edge"))
+
 
 if __name__ == "__main__":
     unittest.main()
