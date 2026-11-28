@@ -341,3 +341,46 @@ test('MM1 Learn: a Macro-owned target refuses a second CC owner without graph or
     return { patch: a.state(), history: a.historyDepth() };
   })).toEqual(before);
 });
+
+// ---- MM2 (bundle S1): node budget, I5 ----
+test('MM2 Node: nodes n/64 counts every module; a mapping that needs a 65th node is refused', async () => {
+  const m = await import('../src/app/mappings');
+  const reg = { get: (id: string) => id === target.id ? target : undefined } as ModuleRegistry;
+  const p = fixture();
+  expect(m.nodeBudget(p)).toEqual({ used: 5, cap: 64 });
+  const full = fixture();
+  while (full.modules.length < 64) full.modules.push({ id: 100 + full.modules.length, module: 'essentials.lfo' });
+  expect(m.nodeBudget(full)).toEqual({ used: 64, cap: 64 });
+  const before = JSON.stringify(full);
+  // An existing-source mapping needs no node and still works at 64/64.
+  expect(() => m.planAddMapping(full, reg, { module: 1, port: 'out2' }, { module: 4, port: 'depth' })).not.toThrow();
+  // A mapping that must create one more node is refused with the reason (I5).
+  expect(() => m.planAddMapping(full, reg, { module: 1, port: 'out2' }, { module: 4, port: 'depth' }, undefined, 1))
+    .toThrow(/65th node.*64/i);
+  expect(() => m.planAddMacroPage(full, reg)).toThrow(/65th node/i);
+  expect(JSON.stringify(full)).toBe(before);
+  expect(m.planAddMacroPage(p, reg).patch.modules.length).toBe(6);
+});
+
+test('MM2 Node: a macro page lands in ui.mappingNodes; a patch without the key is not given one', async () => {
+  const m = await import('../src/app/mappings');
+  const reg = { get: () => undefined } as unknown as ModuleRegistry;
+  const p = fixture();
+  expect(JSON.stringify(p)).not.toContain('mappingNodes');
+  const next = m.planAddMacroPage(p, reg).patch;
+  expect(next.ui?.mappingNodes).toEqual([6]);
+  expect(JSON.stringify(p)).not.toContain('mappingNodes');
+});
+
+test('MM2 Node: target states — free, owned (greyed) and setParam-only (dimmed, with the 3.4 reason)', async () => {
+  const m = await import('../src/app/mappings');
+  const reg = { get: (id: string) => id === target.id ? target : undefined } as ModuleRegistry;
+  const p = fixture();
+  expect(m.targetState(p, reg, { module: 3, port: 'depth' })).toMatchObject({ state: 'owned' });
+  expect(m.targetState(p, reg, { module: 4, port: 'offset' })).toEqual({ state: 'free' });
+  const stepped: ModuleDescriptor = { ...target, parameters: [...target.parameters,
+    { id: 'voices', name: 'Voices', unit: '', minimum: 1, maximum: 8, default: 1, taper: 'linear', step: 1, decimals: 0, modulatable: false }] };
+  const reg2 = { get: () => stepped } as unknown as ModuleRegistry;
+  expect(m.targetState(p, reg2, { module: 4, port: 'voices' }))
+    .toEqual({ state: 'setparam-only', reason: 'sets voices or structure; map it in the Player' });
+});

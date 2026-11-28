@@ -160,9 +160,15 @@ export class PatchDoc {
     if (Array.isArray(this.extras.outputs)) this.extras.outputs = this.extras.outputs.filter(o => o.module !== id);
     if (this.ui.positions) delete this.ui.positions[String(id)];
     if (this.ui.labels) delete this.ui.labels[String(id)];
+    if (Array.isArray(this.ui.mappingNodes)) this.ui.mappingNodes = this.ui.mappingNodes.filter(n => n !== id);
     const g = this.ui.groove;
     if (g && typeof g === 'object') delete g[String(id)];
     this.emit({ t: 'module-removed', id });
+  }
+
+  /** Studio-only `ui.mappingNodes` (0024 3.5): modules the canvas does not draw. Read-only here. */
+  mappingNodes(): number[] {
+    return Array.isArray(this.ui.mappingNodes) ? this.ui.mappingNodes.filter((n): n is number => typeof n === 'number') : [];
   }
 
   position(id: number): [number, number] { return this.ui.positions?.[String(id)] ?? [0, 0]; }

@@ -5,7 +5,8 @@ import { PanelOverrides } from '../panels/layouts';
 import { PatchDoc } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
 import type { Connection, Endpoint, PatchV2 } from '../patch/types';
-import { deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, type MappingGraphEdit } from './mappings';
+import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, targetState, type MappingGraphEdit } from './mappings';
+import { MappingsPanel } from './MappingsPanel';
 import { FakeEngine } from '../engine/FakeEngine';
 import { RealEngine, sameConfig, type DeferredCompletion } from '../engine/RealEngine';
 import { EngineRefusal, type SystemStatus, type EngineClient, type Device } from '../engine/EngineClient';
@@ -69,6 +70,7 @@ export class App {
   private engine: FakeEngine | RealEngine;
   private maxModuleId = 0;
   private canvas!: PatchCanvas;
+  private mappingsPanel!: MappingsPanel;
   private library!: Library;
   private libraryScrim!: HTMLButtonElement;
   private menuBtn!: HTMLButtonElement;
@@ -230,7 +232,7 @@ export class App {
       connectMapping: c => {
         if (c.kind !== 'modulation') return false;
         const type = this.doc.modules.get(c.from.module)?.module;
-        if (!['essentials.macro', 'midi.cc_to_cv', 'osc.in'].includes(type ?? '')) return false;
+        if (!MAPPING_SOURCE_MODULES.includes(type ?? '')) return false;
         void this.addMapping(c.from, c.to).catch(err => {
           this.toasts.show(err instanceof Error ? err.message : 'Mapping refused.', 'error');
           this.canvas.shake(c.to.module);
@@ -295,6 +297,16 @@ export class App {
     this.piano = new OnScreenKeyboard(this.keyboard);
     this.keyboard.onOctaveChange = o => { this.octaveEl.textContent = `OCT ${o}`; this.piano.refresh(); };
     this.devPanel = new DevPanel(this.engine, this.ticker);
+    this.mappingsPanel = new MappingsPanel({
+      doc: this.doc, registry: this.registry,
+      editRange: (c, end, n) => this.editMappingRange(c, end, n),
+      removeMapping: c => this.removeMapping(c),
+      addPage: () => this.addMacroPage(),
+      selectModule: id => this.canvas.selectModule(id, false),
+      setShowMappings: on => { this.canvas.setShowMappings(on); this.markMappedTargets(); },
+      fail: err => this.toasts.show(err instanceof Error ? err.message : 'Mapping edit refused.', 'error'),
+    });
+    this.doc.on(() => queueMicrotask(() => this.markMappedTargets()));
 
     const main = el('div', 'main');
     main.append(this.buildTopBar(), this.canvas.root, this.piano.root, this.statusBar.root);
@@ -315,7 +327,7 @@ export class App {
 
     this.root.append(
       this.library.root, main, this.libraryScrim, this.toasts.root, this.quick.root,
-      this.devPanel.root, this.learn.root, this.settings.root, this.oscEditor.root, this.shortcuts.root, this.patchBrowser.root, this.bundleExport.root, this.recovery.root, this.fileInput,
+      this.devPanel.root, this.mappingsPanel.root, this.learn.root, this.settings.root, this.oscEditor.root, this.shortcuts.root, this.patchBrowser.root, this.bundleExport.root, this.recovery.root, this.fileInput,
     );
 
     this.attachDropTarget();
@@ -407,6 +419,7 @@ export class App {
       this.action('NEW', () => this.newPatch(), 'new-patch'),
       this.action('OPEN', () => void this.openPatchFile(), 'open-patch'),
       this.action('PATCHES', () => void this.openPatchBrowser(), 'open-patch-browser'),
+      this.action('MAPPINGS', () => { this.mappingsPanel.toggle(); this.markMappedTargets(); }, 'mappings-btn'),
       this.action('SAVE', () => void this.savePatchFile(), 'save-patch'),
       this.action('?', () => this.shortcuts.open('Keyboard shortcuts'), 'shortcuts-btn'),
     );
@@ -1803,6 +1816,30 @@ export class App {
     } finally {
       off?.();
       this.mappingGraphEngine = null;
+    }
+  }
+
+  /** A Macro page is one more hidden node: one applyGraph, one undo step (I1, I5, I7). */
+  private addMacroPage(): Promise<void> {
+    return this.mutateMappingGraph(previous => this.doc.replace(planAddMacroPage(previous, this.registry).patch));
+  }
+
+  /** I2/I4: owned targets are greyed (not draggable); setParam-only ones dim while the panel is open. */
+  private markMappedTargets(): void {
+    const open = this.mappingsPanel.isOpen();
+    // Idle fast path: no mapping source cabled, panel closed, nothing marked. Stock documents pay nothing.
+    if (!open && !this.canvas.root.querySelector('[data-mapped],[data-map-dim]') &&
+      !this.doc.connections.some(c => c.kind === 'modulation' &&
+        MAPPING_SOURCE_MODULES.includes(this.doc.modules.get(c.from.module)?.module ?? ''))) return;
+    const patch = this.doc.toJSON();
+    for (const k of this.canvas.root.querySelectorAll<HTMLElement>('.module[data-id] .knob-unit[data-param]')) {
+      const id = Number(k.closest<HTMLElement>('.module')!.dataset.id);
+      const st = targetState(patch, this.registry, { module: id, port: k.dataset.param! });
+      const owned = st.state === 'owned';
+      if (owned) { k.dataset.mapped = 'true'; k.title = 'Mapped to ' + st.owner.source.label; }
+      else { delete k.dataset.mapped; if (k.title.startsWith('Mapped to ')) k.removeAttribute('title'); }
+      if (open && st.state === 'setparam-only') { k.dataset.mapDim = 'true'; k.title = st.reason; }
+      else { delete k.dataset.mapDim; if (k.title === 'sets voices or structure; map it in the Player') k.removeAttribute('title'); }
     }
   }
 
