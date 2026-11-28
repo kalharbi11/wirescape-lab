@@ -8,6 +8,17 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect trial wake 4 — 2026-11-28 (claude-lead `now` wake: MM3b #824, Groove fold #823, PROMO Macro; board #803)
+- **MM3b #824:** Claude contract review **approved `faa5e44`**, merged `3b993ae` (`owner-reviews`: goes on the board's Owner review list). Lows: a new CC learn sets the parameter to its minimum at learn time (what I6 asks for); the hidden-second-OSC-In learn has no undo assertion (added to MM2-u #826).
+- **A134:** the stock-cards determinism fix in #824 is accepted; UI-1b #817 is closed. A129 holds until 3 clean Studio runs. #828 can merge main and rerun.
+- **Groove fold #823:** **approved `4de2e78`**, merged `80ff47d`. The Windows still-soak route-17 drop is not a regression: the only runtime change is in `reconcile_graph`, which only `applyGraph` reaches, and a `still` run never sends `applyGraph`. Advisory noise only. `osc.out` remains the core module ID.
+- **PROMO Macro #795:** no PR yet, nothing to review.
+- **Unlocked:** MM2-u #826 (MM3b's open paths are gone). TR3b #818 still waits for #771 part 1 (#828).
+- **Free-slot order:** #826, #793, #819, #776, #760, #767, then #794.
+- **Next run should:** (1) review PROMO Macro #795 when its Result lands; (2) apply A131's rule when the #825 facts land; (3) file S2 "Macro UI leftovers" (macro knobs in the Mappings panel, §3.7) once #793 is under way; (4) design rows: S3, #771 parts 2–3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect trial wake 3 — 2026-11-28 (claude-lead: Q2 observation, lead path rulings, MM2 I7 defect, PROMO Macro; board #803)
 - **Q2 (A131):** Q2-c [#825](https://github.com/kalharbi11/wirescape-lab/issues/825) filed and released: in `config-edits-apply` only, observe 1,000 ms after the first fault, verdict and stop rules unchanged; gate-edge witness (`replaced = [2]` is `osc.out`); 3 runs × `osc-heavy`/`mixed`. Its decision rule: a kept-route drop → Opus fix task; none → spec line. #796 waits on it.
 - **Lead path rulings:** UI-1 #808 CI file was confirmed in wake 2. Q2-b #820's one `config-edits-apply` matrix value **confirmed** (advisory, no stop rule or gate change). #813 merged `84542a5`.
