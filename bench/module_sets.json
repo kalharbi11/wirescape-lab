@@ -42,6 +42,7 @@
   "essentials.poly_merge",
   "essentials.poly_split",
   "essentials.gate_delay",
-  "essentials.macro"
+  "essentials.macro",
+  "guttr"
  ]
 }

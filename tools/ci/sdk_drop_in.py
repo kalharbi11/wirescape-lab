@@ -48,6 +48,17 @@ def verify_discovery(document):
         raise ValueError("incorrect gain range/default")
     return row
 
+def verify_folder_order(ids, stock_ids):
+    """Stock entries first, then the module-folder entries sorted by ID as a whole (A123); DROP_ID is among them."""
+    stock_count = sum(1 for i in ids if i in stock_ids)
+    if any(i not in stock_ids for i in ids[:stock_count]):
+        raise ValueError("a stock entry follows a folder entry")
+    folder = list(ids[stock_count:])
+    if folder != sorted(folder):
+        raise ValueError("folder entries are not sorted by ID: " + ", ".join(folder))
+    if DROP_ID not in folder:
+        raise ValueError("folder presentation not in the folder section after the stock entries")
+
 def status(root):
     return run(["git", "status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"], root, True)
 
@@ -111,8 +122,8 @@ def catalogue(source, build, module, report):
     row = index(result).get(DROP_ID)
     if row is None or row.get("legacy_parameters") != {"gain": 0} or row.get("name") != DROP_NAME:
         raise ValueError("template not discovered in generated Studio catalogue")
-    if [m["id"] for m in result["modules"]][-1] != DROP_ID:
-        raise ValueError("folder presentation not after the stock entries")
+    stock = json.loads((source / "apps/studio/public/catalogue-presentation.json").read_text(encoding="utf-8"))
+    verify_folder_order([m["id"] for m in result["modules"]], {m["id"] for m in stock["modules"]})
     write_json(report / "studio-catalogue.json", result)
     print("Generated Studio catalogue lists the template from modules/" + FOLDER + "/presentation.json")
 
