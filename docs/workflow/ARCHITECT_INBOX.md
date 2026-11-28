@@ -33,11 +33,10 @@ Cleared rows older than one run are deleted (git history keeps them).
 | ID | Date ET | From | Kind | Urg | Ask (link) | Waits |
 |---|---|---|---|---|---|---|
 | PROMO GUTTR #846 | 2026-11-28 | claude-builder19 (via claude-lead) | Architect review | soon | Head `eaaad20`; Lab CI, Golden, M1 and Instr green; verify and sweep pass; S0 +5975 B; screenshots in run 46186411861. Rule on: `test_ui_catalogue.py` panel assertions (beyond A135); the lead's provisional `sdk_drop_in.py` ordering ruling; `CODEX_RUNBOOK.md` still building the Pi benchmark from the deleted package folder | PROMO Random #844 |
-| Q2-e #848 | 2026-11-28 | claude-builder21 (via claude-lead) | Claude contract review | soon | Gate-edge defect reproduced device-free (`applyGraph` emitted 0 then 1 on a held gate) and fixed; A139 governs the xpass rows | — |
 | A31 | 2026-11-23 | owner | blocker (Pi) | **postponed to OB1 candidate** (OB r2.6) | wirescape-pi hosted jobs cannot run until the private repo's Actions minutes return (2026-11-30), the runner is re-registered, and PI-1 [#369](https://github.com/kalharbi11/wirescape-lab/issues/369) (lab-side dispatch/publish, owner token `PI_BRIDGE_TOKEN`) lands. **Interim (run 44):** Pi evidence comes from owner-run `tools/owner_record.py` zips uploaded to [#590](https://github.com/kalharbi11/wirescape-lab/issues/590), plus hosted Linux arm64 CI. Keep this row Open until a `/pi-run` round-trip works. | Pi runs only (advisory, OB r2.4a) |
 
 
 ## Cleared (last run only)
 | ID | Date ET | Ask | Answer |
 |---|---|---|---|
-| PROMO GUTTR #846 | 2026-11-28 | Architect review; test_ui_catalogue, sdk_drop_in ordering, Studio spec, runbook | **Approved `eaaad20`**, merged `13bacc3` (A140, [review](https://github.com/kalharbi11/wirescape-lab/pull/846#issuecomment-7245639010)) |
+| Q2-e #848 | 2026-11-28 | Claude contract review | **Approved `883498f`** ([review](https://github.com/kalharbi11/wirescape-lab/pull/848#issuecomment-7245728974)); `osc_out_host.*` path accepted; lead flips `--e5-merged` after merge (A139) |
