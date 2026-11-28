@@ -21,7 +21,7 @@ class UiCatalogueTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h',
                         'sdk/examples/*/module.cpp', 'sdk/examples/*/dsp.h',
-                        'tools/mb1/descriptor_inventory.json',
+                        'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/*.json',
                         'apps/studio/public/*catalogue*.json', 'apps/studio/public/wirescape_modules.json',
                         'tools/gen_ui_catalogue.py', 'tools/foundation/fixtures/known_module_ids.txt'):
             for path in ROOT.glob(pattern):
@@ -186,3 +186,216 @@ class ChaosCatalogueContractTests(unittest.TestCase):
         next(p for p in module["parameters"] if p["id"] == "lfo_shape")["choices"].pop()
         self.assertIn("lfo_shape choices changed",
                       self.problems(native, bad_catalogue, panel))
+
+
+# PRES (#786, A123): the stock sidecar is frozen. This list is the stock ID list on the day it froze;
+# a new module ships modules/<folder>/presentation.json instead.
+FROZEN_STOCK_IDS = (
+    'essentials.adsr', 'essentials.chaos_lite', 'essentials.resonator', 'essentials.clock',
+    'essentials.function_envelope', 'host.keyboard', 'essentials.ladder', 'essentials.lfo',
+    'ports.macro_oscillator', 'midi.cc_to_cv', 'midi.in', 'midi.to_cv', 'essentials.mixer',
+    'essentials.noise', 'essentials.output', 'essentials.scale_offset', 'essentials.slew',
+    'essentials.quad_vca', 'essentials.vca', 'essentials.vcf', 'essentials.vco',
+    'example.random_source', 'example.step_sequencer', 'sound.blend', 'sound.spectral', 'fx.delay',
+    'fx.reverb', 'sequencing.groove', 'essentials.quantizer', 'osc.in', 'osc.out', 'monitor',
+    'essentials.chord', 'essentials.notes_to_cv', 'essentials.cv_to_notes', 'essentials.poly_merge',
+    'essentials.poly_split', 'essentials.gate_delay',
+)
+
+GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
+             'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
+             'host/sidecar/testdata/s0_catalogue.ndjson')
+
+
+class FrozenStockSidecarTests(unittest.TestCase):
+    """A123: no new stock entries ever, and no stock entry for an ID a module folder presents."""
+
+    def test_stock_id_list_is_pinned(self):
+        data = json.loads((ROOT / 'apps/studio/public/catalogue-presentation.json').read_text(encoding='utf-8'))
+        self.assertEqual(tuple(m['id'] for m in data['modules']), FROZEN_STOCK_IDS)
+
+    def test_no_stock_entry_has_a_folder_presentation(self):
+        data = json.loads((ROOT / 'apps/studio/public/catalogue-presentation.json').read_text(encoding='utf-8'))
+        stock = {m['id'] for m in data['modules']}
+        folder = {json.loads(p.read_text(encoding='utf-8')).get('id')
+                  for p in (ROOT / 'modules').glob('*/presentation.json')}
+        self.assertEqual(sorted(stock & folder), [])
+
+    def test_stock_panel_list_is_frozen_in_the_generator(self):
+        index = json.loads((ROOT / 'apps/studio/public/panels/index.json').read_text(encoding='utf-8'))
+        folder_panels = {generator.folder_identity(p.parent) for p in (ROOT / 'modules').glob('*/panel.json')}
+        self.assertEqual([i for i in index if i not in folder_panels], list(generator.STOCK_PANELS))
+
+
+class TemplatePresentationTests(unittest.TestCase):
+    """sdk/template/presentation.json (MIT) matches the template's descriptor (A123, A122 positive)."""
+
+    def test_template_presentation_matches_its_descriptor(self):
+        data = json.loads((ROOT / 'sdk/template/presentation.json').read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'sdk/template/module.json').read_text(encoding='utf-8'))
+        self.assertEqual(data.pop('SPDX-License-Identifier'), 'MIT')
+        self.assertEqual(generator.folder_identity(ROOT / 'sdk/template'), data['id'])
+        self.assertEqual((data['id'], data['name']), (manifest['id'], manifest['name']))
+        self.assertEqual({(p['direction'], p['id']): p['kind'] for p in data['ports']},
+                         {**{('input', k): v for k, v in manifest['inputs'].items()},
+                          **{('output', k): v for k, v in manifest['outputs'].items()}})
+        self.assertEqual([p['id'] for p in data['parameters']], list(manifest['parameters']))
+        gain = data['parameters'][0]
+        self.assertEqual((gain['minimum'], gain['maximum'], gain['default']), (0, 2, 1))
+
+
+class FolderPresentationTests(unittest.TestCase):
+    """A123: the generator reads the frozen stock sidecar, then modules/<folder>/presentation.json by ID."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h', 'modules/*/presentation.json',
+                        'modules/*/panel.json',
+                        'sdk/examples/*/module.cpp', 'sdk/examples/*/dsp.h',
+                        'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/*.json',
+                        'apps/studio/public/*catalogue*.json', 'apps/studio/public/wirescape_modules.json',
+                        'tools/gen_ui_catalogue.py', 'tools/foundation/fixtures/known_module_ids.txt',
+                        'host/sidecar/testdata/s0_catalogue.ndjson'):
+            for path in ROOT.glob(pattern):
+                target = self.root / path.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, target)
+        self.sidecar = self.root / 'apps/studio/public/catalogue-presentation.json'
+
+    def run_tool(self, *args):
+        return subprocess.run([sys.executable, str(self.root / 'tools/gen_ui_catalogue.py'), *args],
+                              capture_output=True, text=True)
+
+    def move_to_folder(self, identity, folder, spdx=True):
+        """Simulate a promotion: the entry leaves the (scratch) stock sidecar for its module folder."""
+        data = json.loads(self.sidecar.read_text(encoding='utf-8'))
+        entry = next(m for m in data['modules'] if m['id'] == identity)
+        data['modules'].remove(entry)
+        self.sidecar.write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+        body = {'SPDX-License-Identifier': 'GPL-3.0-only', **entry} if spdx else entry
+        (self.root / 'modules' / folder / 'presentation.json').write_text(
+            json.dumps(body, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+        return entry
+
+    def test_no_folder_files_is_byte_identical_to_main(self):
+        self.assertEqual(sorted((ROOT / 'modules').glob('*/presentation.json')), [])
+        self.assertEqual(sorted((ROOT / 'modules').glob('*/panel.json')), [])
+        result = self.run_tool('--check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        native = generator.source_descriptor_index(self.root)
+        self.assertEqual(generator.generate(self.root, native).encode('utf-8'),
+                         (ROOT / 'apps/studio/public/wirescape_modules.json').read_bytes())
+        self.assertEqual(generator.panel_outputs(self.root, native),
+                         {'apps/studio/public/panels/index.json':
+                          (ROOT / 'apps/studio/public/panels/index.json').read_bytes()})
+        written = generator.write_outputs(self.root, native)
+        self.assertEqual(set(written) | {'host/sidecar/testdata/s0_catalogue.ndjson'}, set(GENERATED))
+        for name in GENERATED:
+            self.assertEqual((self.root / name).read_bytes(), (ROOT / name).read_bytes(), name)
+
+    def test_folder_entries_follow_stock_sorted_by_id_without_spdx(self):
+        before = [m['id'] for m in json.loads(generator.generate(self.root))['modules']]
+        osc = self.move_to_folder('osc.out', 'osc_out')
+        self.move_to_folder('monitor', 'monitor')
+        modules = json.loads(generator.generate(self.root))['modules']
+        ids = [m['id'] for m in modules]
+        self.assertEqual(ids, [i for i in before if i not in ('osc.out', 'monitor')] + ['monitor', 'osc.out'])
+        generated = modules[-1]
+        self.assertNotIn('SPDX-License-Identifier', generated)
+        self.assertEqual(generated['category'], osc['category'])
+        self.assertEqual([p['id'] for p in generated['ports']], [p['id'] for p in osc['ports']])
+
+    def test_folder_presentation_changes_only_its_own_row(self):
+        native = generator.source_descriptor_index(self.root)
+        before = {m['id']: m for m in json.loads(generator.generate(self.root, native))['modules']}
+        self.move_to_folder('monitor', 'monitor')
+        after = {m['id']: m for m in json.loads(generator.generate(self.root, native))['modules']}
+        self.assertEqual(after, before)
+
+    def test_duplicate_id_across_sources_is_refused(self):
+        entry = json.loads(self.sidecar.read_text(encoding='utf-8'))['modules']
+        entry = next(m for m in entry if m['id'] == 'monitor')
+        (self.root / 'modules/monitor/presentation.json').write_text(json.dumps(entry), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'duplicate presentation ID monitor'):
+            generator.generate(self.root)
+        self.assertNotEqual(self.run_tool('--check').returncode, 0)
+
+    def test_duplicate_id_across_two_folders_is_refused(self):
+        entry = self.move_to_folder('monitor', 'monitor')
+        (self.root / 'modules/osc_out/presentation.json').write_text(json.dumps(entry), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'osc_out/presentation.json'):
+            generator.generate(self.root)
+
+    def test_descriptor_without_presentation_is_refused(self):
+        self.move_to_folder('monitor', 'monitor')
+        (self.root / 'modules/monitor/presentation.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'no presentation for .*monitor'):
+            generator.generate(self.root)
+
+    def test_folder_presentation_must_match_its_folder_descriptor(self):
+        entry = self.move_to_folder('monitor', 'monitor')
+        (self.root / 'modules/monitor/presentation.json').unlink()
+        (self.root / 'modules/osc_out/presentation.json').write_text(json.dumps(entry), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'osc_out/presentation.json.*monitor.*osc.out'):
+            generator.generate(self.root)
+
+    def test_presentation_without_descriptor_identity_is_refused(self):
+        folder = self.root / 'modules/orphan'
+        folder.mkdir()
+        (folder / 'presentation.json').write_text('{"id": "example.orphan"}', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'orphan.*descriptor'):
+            generator.generate(self.root)
+
+    def test_folder_presentation_is_still_identity_checked(self):
+        entry = self.move_to_folder('monitor', 'monitor')
+        entry['ports'] = entry['ports'][1:]
+        (self.root / 'modules/monitor/presentation.json').write_text(json.dumps(entry), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'monitor: port/parameter ID mismatch'):
+            generator.generate(self.root)
+
+    def test_presentation_must_be_one_object(self):
+        (self.root / 'modules/monitor/presentation.json').write_text('[]', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'one module object'):
+            generator.generate(self.root)
+
+    def test_folder_panel_is_copied_bytewise_and_indexed_after_stock(self):
+        self.move_to_folder('osc.out', 'osc_out')
+        self.move_to_folder('monitor', 'monitor')
+        raw = b'{\n "SPDX-License-Identifier": "GPL-3.0-only",\n "code": "OUT"\n}\n'
+        (self.root / 'modules/osc_out/panel.json').write_bytes(raw)
+        (self.root / 'modules/monitor/panel.json').write_bytes(b'{"code":"MON"}')
+        self.assertNotEqual(self.run_tool('--check').returncode, 0)
+        native = generator.source_descriptor_index(self.root)
+        outputs = generator.panel_outputs(self.root, native)
+        self.assertEqual(outputs['apps/studio/public/panels/osc.out.json'], raw)
+        self.assertEqual(outputs['apps/studio/public/panels/monitor.json'], b'{"code":"MON"}')
+        index = json.loads(outputs['apps/studio/public/panels/index.json'])
+        self.assertEqual(index, list(generator.STOCK_PANELS) + ['monitor', 'osc.out'])
+
+    def test_generate_writes_panels_and_check_then_passes(self):
+        self.move_to_folder('monitor', 'monitor')
+        (self.root / 'modules/monitor/panel.json').write_bytes(b'{"code":"MON"}\n')
+        native = generator.source_descriptor_index(self.root)
+        generator.write_outputs(self.root, native)
+        self.assertEqual((self.root / 'apps/studio/public/panels/monitor.json').read_bytes(), b'{"code":"MON"}\n')
+        result = self.run_tool('--check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.root / 'apps/studio/public/panels/monitor.json').write_bytes(b'{"code":"OLD"}\n')
+        result = self.run_tool('--check')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('panels/monitor.json', result.stderr)
+
+    def test_folder_panel_for_a_stock_panel_is_refused(self):
+        self.move_to_folder('essentials.adsr', 'adsr')
+        (self.root / 'modules/adsr/panel.json').write_text('{"code": "ENV"}', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'essentials.adsr.*stock panel'):
+            generator.panel_outputs(self.root, generator.source_descriptor_index(self.root))
+
+    def test_folder_panel_needs_a_listed_descriptor(self):
+        folder = self.root / 'modules/orphan'
+        folder.mkdir()
+        (folder / 'panel.json').write_text('{}', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'orphan/panel.json'):
+            generator.panel_outputs(self.root, generator.source_descriptor_index(self.root))

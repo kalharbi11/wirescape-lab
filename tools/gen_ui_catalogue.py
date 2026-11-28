@@ -64,13 +64,80 @@ def descriptor_index(describe):
     return descriptors
 
 
+SIDECAR = Path('apps/studio/public/catalogue-presentation.json')
+PANELS = Path('apps/studio/public/panels')
+INFO_RE = re.compile(r'ws::Info\s+info\s*\{\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,\s*(\d+)\s*\}')
+# A123 (#786): the stock panels are frozen like the stock sidecar. A module ships an optional
+# modules/<folder>/panel.json instead; its ID follows these in panels/index.json, sorted.
+STOCK_PANELS = (
+    'essentials.lfo', 'essentials.adsr', 'essentials.function_envelope', 'essentials.output',
+    'essentials.vcf', 'essentials.ladder', 'essentials.vco', 'essentials.vca', 'essentials.quad_vca',
+    'essentials.mixer', 'essentials.clock', 'essentials.chaos_lite', 'ports.macro_oscillator',
+    'example.step_sequencer', 'example.random_source', 'host.keyboard', 'midi.to_cv', 'essentials.noise',
+    'essentials.scale_offset', 'essentials.slew', 'midi.in', 'midi.cc_to_cv', 'fx.delay',
+    'essentials.quantizer', 'sequencing.groove',
+)
+
+
+def folder_identity(folder):
+    """The ws::Info ID of a module folder (dsp.h when present, else module.cpp), or None."""
+    for name in ('dsp.h', 'module.cpp'):
+        path = folder / name
+        if path.is_file():
+            found = INFO_RE.search(path.read_text(encoding='utf-8'))
+            return found[1] if found else None
+    return None
+
+
+def folder_presentations(root):
+    """modules/<folder>/presentation.json objects sorted by module ID, SPDX key dropped (A123)."""
+    entries = {}
+    for path in sorted((root / 'modules').glob('*/presentation.json')):
+        where = path.relative_to(root).as_posix()
+        try:
+            entry = json.loads(path.read_text(encoding='utf-8'))
+        except ValueError as error:
+            raise ValueError(f'{where}: not JSON: {error}')
+        if not isinstance(entry, dict):
+            raise ValueError(f'{where}: must hold one module object')
+        entry.pop('SPDX-License-Identifier', None)
+        identity = folder_identity(path.parent)
+        if identity is None:
+            raise ValueError(f'{where}: folder has no module descriptor (ws::Info)')
+        if entry.get('id') != identity:
+            raise ValueError(f"{where}: id {entry.get('id')!r} differs from its descriptor {identity!r}")
+        if identity in entries:
+            raise ValueError(f'{where}: duplicate presentation ID {identity} in two module folders')
+        entries[identity] = entry
+    return [entries[identity] for identity in sorted(entries)]
+
+
+def presentation_modules(root):
+    """The frozen stock sidecar in its order, then the module-folder entries sorted by ID."""
+    presentation = json.loads((root / SIDECAR).read_text(encoding='utf-8'))
+    stock = presentation['modules']
+    if len({m['id'] for m in stock}) != len(stock):
+        raise ValueError('duplicate ID in presentation sidecar')
+    seen = {m['id'] for m in stock}
+    folder = folder_presentations(root)
+    for entry in folder:
+        if entry['id'] in seen:
+            raise ValueError(f"duplicate presentation ID {entry['id']} in the stock sidecar and its "
+                             'module folder; the stock sidecar is frozen (A123)')
+    return presentation['note'], stock + folder
+
+
 def generate(root=ROOT, descriptors=None):
-    presentation = json.loads((root / 'apps/studio/public/catalogue-presentation.json').read_text(encoding='utf-8'))
+    note, modules = presentation_modules(root)
     # Studio-only jobs use the independently generated native projection.
     manifests = source_descriptor_index(root) if descriptors is None else descriptors
-    modules = presentation['modules']
-    if len({m['id'] for m in modules}) != len(modules) or {m['id'] for m in modules} != set(manifests):
-        raise ValueError('module ID mismatch between native catalogue and presentation sidecar')
+    ids = {m['id'] for m in modules}
+    if ids != set(manifests):
+        missing = sorted(set(manifests) - ids)
+        extra = sorted(ids - set(manifests))
+        raise ValueError('module ID mismatch between native catalogue and presentation sidecar'
+                         + (f'; no presentation for {missing}' if missing else '')
+                         + (f'; no descriptor for {extra}' if extra else ''))
     result = []
     for original in modules:
         m = copy.deepcopy(original)
@@ -89,7 +156,41 @@ def generate(root=ROOT, descriptors=None):
         for port in m['ports']:
             port['kind'] = native['inputs' if port['direction'] == 'input' else 'outputs'][port['id']]
         result.append(m)
-    return json.dumps({'note': presentation['note'], 'modules': result}, indent=1) + '\n'
+    return json.dumps({'note': note, 'modules': result}, indent=1) + '\n'
+
+
+def panel_outputs(root, descriptors):
+    """{relative path: bytes}: each modules/<folder>/panel.json byte-for-byte, and panels/index.json."""
+    panels = {}
+    for path in sorted((root / 'modules').glob('*/panel.json')):
+        where = path.relative_to(root).as_posix()
+        identity = folder_identity(path.parent)
+        if identity is None or identity not in descriptors:
+            raise ValueError(f'{where}: folder has no listed module descriptor')
+        if identity in STOCK_PANELS:
+            raise ValueError(f'{where}: {identity} already has a stock panel file; refusing to replace it')
+        if identity in panels:
+            raise ValueError(f'{where}: duplicate panel ID {identity}')
+        panels[identity] = path.read_bytes()
+    outputs = {(PANELS / f'{identity}.json').as_posix(): data for identity, data in panels.items()}
+    index = list(STOCK_PANELS) + sorted(panels)
+    outputs[(PANELS / 'index.json').as_posix()] = (json.dumps(index, separators=(',', ':')) + '\n').encode('utf-8')
+    return outputs
+
+
+def write_outputs(root, descriptors):
+    """Write every generated file (used by main and promote.py)."""
+    fixture = root / 'tools/foundation/fixtures/known_module_ids.txt'
+    files = {
+        'apps/studio/public/wirescape_modules.json': generate(root, descriptors).encode('utf-8'),
+        'tools/foundation/fixtures/known_module_ids.txt':
+            known_ids_content(descriptors, fixture.read_text(encoding='utf-8')).encode('utf-8'),
+        INVENTORY.as_posix(): projection_content(descriptors).encode('utf-8'),
+        **panel_outputs(root, descriptors),
+    }
+    for name, data in files.items():
+        (root / name).write_bytes(data)
+    return sorted(files)
 
 
 def known_ids_content(descriptors, existing):
@@ -119,6 +220,7 @@ def main():
         content = generate(descriptors=native)
         known = known_ids_content(native, fixture.read_text(encoding='utf-8'))
         projected = projection_content(native)
+        panels = panel_outputs(ROOT, native)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f'{error}\n')
     if args.check:
@@ -128,12 +230,19 @@ def main():
             parser.exit(1, 'known module ID fixture drift; regenerate with wire-describe\n')
         if inventory.read_text(encoding='utf-8') != projected:
             parser.exit(1, 'descriptor inventory drift; regenerate with wire-describe\n')
-        print('UI catalogue, native projection and known IDs match ' +
-              ('live descriptors' if describe is not None else 'discovered source identities') + ' and presentation sidecar')
+        for name, data in panels.items():
+            path = ROOT / name
+            if not path.is_file() or path.read_bytes() != data:
+                parser.exit(1, f'{name} drift; run python tools/gen_ui_catalogue.py\n')
+        print('UI catalogue, native projection, known IDs and panels match ' +
+              ('live descriptors' if describe is not None else 'discovered source identities') +
+              ', the presentation sidecar and module-folder presentation')
     else:
         target.write_text(content, encoding='utf-8', newline='\n')
         fixture.write_text(known, encoding='utf-8', newline='\n')
         inventory.write_text(projected, encoding='utf-8', newline='\n')
+        for name, data in panels.items():
+            (ROOT / name).write_bytes(data)
 
 
 if __name__ == '__main__':
