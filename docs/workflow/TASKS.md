@@ -32,27 +32,26 @@ covers lane queues that are not listed here. Contracts, reviews, CI gates and SR
 #755 merged as 137e0b0: N complete. W #753 still awaits ready-state gates.
 Owner assigned #725 to the Architect; preserve that task and branch. S, T and B dependencies unchanged.
 
-## Bundles (Architect run 60, 2026-11-28: SDK-1 and MB3 merged, M3 accepted)
+## Bundles (Architect run 61, 2026-11-28: SC2 and X1 merged; T and X2 released)
 
 **MB2 #725 merged as `027db95`** (contract review; A116, A118 and A119; bounded A120). The lab module freeze is over.
 Claims live on the task issues. Check the gate column on current `main` before claiming.
 
 | Bundle | Next task | State / gate | Paths (summary) | Merge |
 |---|---|---|---|---|
-| **S: Studio export and OSC** | SC2 [#721](https://github.com/kalharbi11/wirescape-lab/issues/721) (PR #763) | **In progress (B2).** A121: integrate `main`, fresh full Lab at the new head; if the soak fails wake-only again, stop (waits for X3). A117 paths | `apps/studio/`, `host/osc/`, `host/net/osc_service`, `engine/control/osc_host`, `host/sidecar/` status, schema | Claude contract review |
-| **X: CPU probe** | X1 [#759](https://github.com/kalharbi11/wirescape-lab/issues/759) deterministic probe (A120, PR #762) → X2 [#760](https://github.com/kalharbi11/wirescape-lab/issues/760) notes mode (test LR-5) | **Released.** X2 starts after X1 merges | `engine/tests/module_cpu_probe.cpp` and its tests (+ a `bench/gate/instructions.py` flag only if needed) | X1 Claude contract review; X2 lead |
+| **X: CPU probe** | X2 [#760](https://github.com/kalharbi11/wirescape-lab/issues/760) notes mode (test LR-5) | **Released** (X1 merged `8566fdf`; A120 retired) | `engine/tests/module_cpu_probe.cpp` and its tests (+ a `bench/gate/instructions.py` flag only if needed) | lead |
 | **X3: soak flake** (new, A121) | X3 [#776](https://github.com/kalharbi11/wirescape-lab/issues/776) Linux ASan wake-only overruns in the edit soak | **Released.** Fact row first, then main-only `/dev-run … repeat=10` | `facts/tests/` only; no harness change without a ruling | lead |
-| **T: transport** | TR1h [#740](https://github.com/kalharbi11/wirescape-lab/issues/740) → TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) | **Held behind SC2.** Both write `host/sidecar/` and `engine/control/` (SR16), so claim T after SC2 merges. It no longer waits for SDK-1. TR3 also needs TR2 | sidecar transport, `engine/control/`, Studio | lead, M3 |
+| **T: transport** | TR1h [#740](https://github.com/kalharbi11/wirescape-lab/issues/740) → TR3 [#741](https://github.com/kalharbi11/wirescape-lab/issues/741) | **Released** (SC2 merged `044490c`). Claim TR1h first; TR3 also needs TR2 | sidecar transport, `engine/control/`, Studio | lead, M3 |
 
-**Done:** U (`3d3db7a`), R (`bbe07ff`, `74f4a3a`), N (`137e0b0`), SC1 (`23f3fe2`), SC4 (`99f7c7f`), MB2 (`027db95`), V (`b5cc475`, `1e2ea1d`), W P1-h (`e8a1ffc`), M SDK-1 (`869e088`), B MB3 (`6d50a9f`).
+**Done:** U (`3d3db7a`), R (`bbe07ff`, `74f4a3a`), N (`137e0b0`), SC1 (`23f3fe2`), SC4 (`99f7c7f`), MB2 (`027db95`), V (`b5cc475`, `1e2ea1d`), W P1-h (`e8a1ffc`), M SDK-1 (`869e088`), B MB3 (`6d50a9f`), S SC2 (`044490c`), X1 (`8566fdf`).
 
 **Overlap rules.**
-- SC2 owns `host/sidecar/` and `engine/control/osc_host` until it merges.
+- T owns `host/sidecar/` transport and `engine/control/` while TR1h is open (SR16).
 - X owns `engine/tests/module_cpu_probe.cpp`.
 - B writes no MB2 evidence files and no `bench/m1/` verdict logic.
 
 **Later (filed when their gate opens):**
-- the P1-h OSC-worker half, after SC2;
+- the P1-h OSC-worker half (SC2 has merged: file it when a lane is free);
 - PROMO of `wirescape-test` modules (B4, M3 r2.2 and 0024 §2.7): open now that MB2 has merged, but each promotion needs the module's T2 run, which the owner requests;
 - #734 (VS18/libremidi pin) now has its post-M slot, but still needs an Architect dependency-pin scope before anyone claims it.
 
