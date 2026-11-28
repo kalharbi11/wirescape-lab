@@ -88,6 +88,43 @@ class DevRunUsabilityTests(unittest.TestCase):
         self.assertIn("did you mean y?", text)
 
 
+class StudioArtifactTests(unittest.TestCase):
+    def test_copies_on_pass_and_cap_holds(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            src, dest = Path(t) / "tr", Path(t) / "out"
+            (src / "case-1").mkdir(parents=True)
+            (src / "case-1" / "a.png").write_bytes(b"x" * 600)
+            (src / "case-1" / "b.png").write_bytes(b"y" * 600)
+            (src / "c.txt").write_bytes(b"z" * 10)
+            info = dev_run.copy_studio_artifacts(src, dest, cap=1000)
+            self.assertTrue(info["truncated"])
+            self.assertLessEqual(info["bytes"], 1000)
+            self.assertTrue((dest / "case-1" / "a.png").exists())
+            self.assertFalse((dest / "case-1" / "b.png").exists())
+            info = dev_run.copy_studio_artifacts(src, Path(t) / "out2")
+            self.assertEqual((info["files"], info["truncated"]), (3, False))
+            self.assertEqual(dev_run.copy_studio_artifacts(Path(t) / "none", dest)["files"], 0)
+
+    def test_execute_studio_pass_copies(self):
+        import os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            cwd = os.getcwd()
+            os.chdir(t)
+            try:
+                tr = Path("apps/studio/test-results")
+                tr.mkdir(parents=True)
+                (tr / "shot.png").write_bytes(b"png")
+                spec = {"profile": "studio", "filter": "", "repeat": 1}
+                with mock.patch.object(dev_run.Runner, "run", return_value=0):
+                    rc = dev_run.execute(spec, "linux-x64", Path("out"))
+                self.assertEqual(rc, 0)
+                self.assertTrue(Path("out/studio-test-results/shot.png").exists())
+            finally:
+                os.chdir(cwd)
+
+
 class ReportTests(unittest.TestCase):
     def test_report_defuses_and_flags_missing(self):
         spec = dev_run.parse_request("/dev-run test platform=both")

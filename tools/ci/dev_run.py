@@ -222,11 +222,33 @@ def first_causes(lines: list[str], limit: int = 12) -> list[str]:
     return [ln for ln in lines if CAUSE_RE.search(ln)][:limit]
 
 
+ARTIFACT_CAP = 50 * 1024 * 1024
+
+
+def copy_studio_artifacts(src: Path, dest: Path, cap: int = ARTIFACT_CAP) -> dict:
+    """Copy Playwright's test-results into dest (the uploaded artifact), at most cap bytes."""
+    info = {"files": 0, "bytes": 0, "truncated": False}
+    if not src.is_dir():
+        return info
+    for f in sorted(p for p in src.rglob("*") if p.is_file() and not p.is_symlink()):
+        size = f.stat().st_size
+        if info["bytes"] + size > cap:
+            info["truncated"] = True
+            continue
+        target = dest / f.relative_to(src)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, target)
+        info["files"] += 1
+        info["bytes"] += size
+    return info
+
+
 def execute(spec: dict, platform: str, out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     r = Runner(out)
     profile = spec["profile"]
     ok = True
+    art = None
     if profile == "studio":
         # The workflow installs Node, npm packages and Chromium and sets WIRESCAPE_CHROMIUM.
         argv = ["npm", "test", "--"]
@@ -235,6 +257,7 @@ def execute(spec: dict, platform: str, out: Path) -> int:
         if spec["repeat"] > 1:
             argv += ["--repeat-each", str(spec["repeat"])]
         ok = r.run("studio playwright", argv, timeout=3600, cwd="apps/studio") == 0
+        art = copy_studio_artifacts(Path("apps/studio/test-results"), out / "studio-test-results")
     elif spec["build"] == "none":
         for i in range(spec["repeat"]):
             ok = r.run(f"cmd #{i + 1}", spec["cmd"], timeout=spec["timeout"] + 60) == 0 and ok
@@ -281,6 +304,8 @@ def execute(spec: dict, platform: str, out: Path) -> int:
         "causes": [] if ok else first_causes(lines),
         "tail": lines[-TAIL_LINES:],
     }
+    if art is not None:
+        summary["artifacts"] = art
     (out / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
     return 0 if ok else 1
 
@@ -317,6 +342,14 @@ def build_report(spec: dict, sha: str, run_url: str, summaries: list[dict]) -> s
             body += "First error lines:\n```text\n" + "\n".join(_clean(c, 300) for c in causes[:12]) + "\n```\n"
         if failed:
             body += "Failed tests:\n```text\n" + "\n".join(_clean(f, 200) for f in failed[:40]) + "\n```\n"
+        art = s.get("artifacts") if isinstance(s.get("artifacts"), dict) else None
+        if art and art.get("files"):
+            body += (f"Studio test-results (screenshots, traces): {int(art['files'])} files, "
+                     f"{int(art.get('bytes', 0)) // 1024} KiB in `studio-test-results/` of artifact "
+                     f"`dev-run-{plat}`, linked from the run page above.")
+            if art.get("truncated"):
+                body += f" **Truncated at {ARTIFACT_CAP // (1024 * 1024)} MB: some files were left out.**"
+            body += "\n\n"
         body += f"Last {len(tail[-TAIL_LINES:])} log lines:\n```text\n" + \
             "\n".join(_clean(t, 400) for t in tail[-TAIL_LINES:]) + "\n```"
         details.append(f"<details{' open' if s.get('ok') is not True else ''}><summary>{plat} log</summary>\n\n{body}\n</details>")
