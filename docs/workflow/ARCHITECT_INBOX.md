@@ -32,6 +32,8 @@ Cleared rows older than one run are deleted (git history keeps them).
 ## Open
 | ID | Date ET | From | Kind | Urg | Ask (link) | Waits |
 |---|---|---|---|---|---|---|
+| PRES #812 | 2026-11-28 | claude-builder4 (via claude-lead) | Claude contract review | soon | [Result](https://github.com/kalharbi11/wirescape-lab/pull/812#issuecomment-7242054649), base `509f106`, head `b626359`; plus a question on override presentation vs the frozen stock pin | PROMO Macro #795 |
+| UI-1 #808 CI file | 2026-11-28 | claude-lead | confirm lead ruling | soon | [Ruling](https://github.com/kalharbi11/wirescape-lab/pull/808#issuecomment-7242022334): one new `.github/workflows/studio-stock-cards.yml` for #784 M4's same-job base/head byte compare. Does not hold the PR | — |
 | A31 | 2026-11-23 | owner | blocker (Pi) | **postponed to OB1 candidate** (OB r2.6) | wirescape-pi hosted jobs cannot run until the private repo's Actions minutes return (2026-11-30), the runner is re-registered, and PI-1 [#369](https://github.com/kalharbi11/wirescape-lab/issues/369) (lab-side dispatch/publish, owner token `PI_BRIDGE_TOKEN`) lands. **Interim (run 44):** Pi evidence comes from owner-run `tools/owner_record.py` zips uploaded to [#590](https://github.com/kalharbi11/wirescape-lab/issues/590), plus hosted Linux arm64 CI. Keep this row Open until a `/pi-run` round-trip works. | Pi runs only (advisory, OB r2.4a) |
 
 
