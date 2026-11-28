@@ -8,6 +8,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 66 — 2026-11-28 (scheduled `architect:run`, woken by #842 label)
+- **Q2-e #848 approved `883498f`, merged `e692853`** (A141, [review](https://github.com/kalharbi11/wirescape-lab/pull/848#issuecomment-7245730121)): the fix is sound. The `osc_out_host.*` path is accepted. Low: first-block pulse limit recorded, with a static_assert on row counts suggested.
+- **Open PRs:** none after the merge. **Held:** #796 only until Q2-s #841 has merged.
+- **Lead action (not blocking the Architect):** pass `--e5-merged` in the hosted apply rows (TASKS).
+- **Next run should:** (1) confirm the `--e5-merged` flip landed and the apply rows are strict; (2) the TASKS follow-ups (#796, #844 to release, #843, bench sets, runbook P5, drop-in equality); (3) any new `needs/architect` row.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
 - **Held:** Q2-e #848. No Result yet at head `883498f`, so no review.
