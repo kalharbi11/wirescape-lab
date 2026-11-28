@@ -47,3 +47,33 @@ Per-route "sent" counts sends to each OSC In module's port 9000 (module 1: senti
 - Hosted-runner timings are diagnostics (AGENTS).
 
 Signed: claude-builder3, 2026-11-28
+
+## Replaced or kept instance: `applyGraph` variant (Q2-b, #810)
+
+Neutral facts. No fix proposal. This section adds to the "Replaced or kept instance: Not observed" paragraph above.
+
+- **Commit:** `14fb708478a75fe182baee190941f2ad63fb6d35` (PR #820 head; only `bench/io/` and the Linux L0 matrix line in `.github/workflows/ob-g7-hosted-soak.yml` differ from main).
+- **Workflow run:** [46168056041](https://github.com/kalharbi11/wirescape-lab/actions/runs/46168056041), 2026-11-28, hosted `ubuntu-24.04`. Devices off, localhost only, L0 (60 s tier).
+- **How read:** the soak now prints one `SUMMARY` line to stdout, and the figures below are copied from the job logs: `osc-heavy / config-edits-apply` job 141050025452, `mixed / config-edits-apply` job 141050025034, `mixed / config-edits` job 141050025266. (The report artifacts sit on a host this session's proxy does not allow.) `config-edits-apply` is the new `--edit-mode`: the edit is an `applyGraph` of the same graph. `config-edits` is the unchanged `loadGraph` edit.
+
+### Per edit
+
+| Run | Result | Edit | `result.path` | `result.replaced` | `unapplied` | elapsed | status observed after the edit | dropped (all routes) |
+|---|---|---|---|---|---|---|---|---|
+| osc-heavy / config-edits-apply | failed `unexpected_gate_edge` (detail `0`) | 1 (`applyGraph`) | `live` | `[2]` | 0 | 30.07 s | **none** (`post_edit_observed_ms: null`) | 0 on routes 1, 10–17; budget 0, enqueue 0 |
+| mixed / config-edits-apply | failed `unexpected_gate_edge` (detail `0`) | 1 (`applyGraph`) | `live` | `[2]` | 0 | 30.07 s | **none** (`null`) | 0 on routes 1, 10–17; budget 0, enqueue 0 |
+| mixed / config-edits (loadGraph) | failed `counter_rise: osc.routes.15.dropped: 0 -> 5` | 1 (`loadGraph`, no `result.replaced` in the reply) | not reported | not reported | not reported | 30.15 s | 66.3 ms | route 15: 5 (enqueue 5, budget 0); routes 16, 17: 8 each (enqueue 8, budget 0); routes 1, 10–14: 0 |
+
+Per-route "sent" in all three runs: route 1: 902–903; routes 10–17: 48,016 (apply runs) and 48,160 (loadGraph run) each.
+
+### What the data does and does not show
+
+- **Replaced IDs.** The one `applyGraph` edit replaced module 2 only, on the `live` path, in both profiles. Routes 10–17 (the OSC In modules, in the spec's terms instances that keep their ID, type and config) are not in `replaced`. The spec (`ENGINE_PROTOCOL.md`, `applyGraph`) says OSC Out is always replaced; this row does not identify what module 2 is.
+- **Drops on routes 10–17 after the `loadGraph` edit** were all `enqueue_dropped` (none budget, none unattributed), in the same status sample (46–102 ms after the edit in the sampled runs). This repeats the finding above.
+- **Drops after the `applyGraph` edit: not observed.** Both apply runs stopped at 30.07 s on `unexpected_gate_edge`, before any status sample arrived after the edit. The 0 drops in those rows is the value at the last sample **before** the edit, so it is not evidence for or against drops on kept or replaced instances. The `loadGraph` drops appeared 46–102 ms after the edit, so an observation window shorter than that cannot show them.
+- **A second finding in the apply runs:** an unexpected gate edge (value 0) stopped both runs at the edit, with `replaced = [2]`. This row does not say whether the replacement of module 2 caused it.
+- **Run to run variation (`loadGraph`):** 24 drops per route on routes 10–17 in the #805 run, 8 in the earlier `0733c96` run of this PR, 8 on routes 16 and 17 and 5 on route 15 on `mixed` here. One edit per 60 s window.
+- **The question is therefore still open:** the data does not yet say whether drops fall only on replaced instances. Answering it needs a run that observes after the `applyGraph` edit. The soak stops on the first fault, and the gate edge is that first fault, so that is not available without changing what the soak stops on. This task does not change a stop rule or the gate.
+- Hosted-runner timings are diagnostics (AGENTS).
+
+Signed: claude-builder7, 2026-11-28
