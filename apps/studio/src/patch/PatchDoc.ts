@@ -52,6 +52,14 @@ export class PatchDoc {
     for (const l of [...this.listeners]) l(e);
   }
 
+  /** TR3: the patch's one transport (0008 decision 1). Marks the document dirty; not an edit, so no undo entry. */
+  setTransportSetting(t: { bpm: number; playing: boolean }): void {
+    const settings = (this.extras.settings && typeof this.extras.settings === 'object' ? this.extras.settings : {}) as Record<string, unknown>;
+    this.extras.settings = { ...settings, transport: { bpm: t.bpm, playing: t.playing } };
+    this._dirty = true;
+    this.emit({ t: 'view' });
+  }
+
   // ---- lifecycle --------------------------------------------------------
 
   static from(patch: PatchV2): PatchDoc {

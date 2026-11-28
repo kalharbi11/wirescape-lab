@@ -3,7 +3,7 @@ import type {
   EngineClient, DataAuthoring, OscStatus, Telemetry, SystemStatus, Device, EngineError, MonitorEntry, UnavailableAudioDriver,
   UnappliedParameter,
 } from './EngineClient';
-import { EngineRefusal } from './EngineClient';
+import { EngineRefusal, type TransportCommand } from './EngineClient';
 import type { PatchV2, Connection } from '../patch/types';
 import { ioObject, mergeSlotValue, ioRows, oscProjection, ioConstruction } from '../patch/ioProjection';
 import type { ModuleRegistry } from '../modules/registry';
@@ -36,6 +36,8 @@ export interface DebugSwitches {
 export class FakeEngine implements EngineClient {
   /** Simulated hello capability; Web preview cannot host OSC Out. */
   readonly capabilities: string[];
+  /** TR1h host transport (0008): bpm 20..300, stop freezes the beat. */
+  private transport = { bpm: 120, playing: true, beat: 0 };
   private nodes = new Map<number, Node>();
   private conns: Connection[] = [];
   private document: PatchV2 | null = null;
@@ -96,7 +98,7 @@ export class FakeEngine implements EngineClient {
     if (!window.wirescape && !registry.has('essentials.macro'))
       registry.replace([...registry.all, fakeMacroDescriptor()]);
     // Browser Web mode cannot host UDP or advertise the osc.out capability.
-    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph'];
+    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport'];
     this.status.midi.devices = this.midiDevices.map(d => ({ ...d }));
     this.recomputeLatency();
   }
@@ -132,6 +134,9 @@ export class FakeEngine implements EngineClient {
     this.phases.clear(); this.randomHold.clear(); this.seqStep.clear();
     this.currentEffective.clear(); this.meterPeak.clear(); this.eventActivity.clear();
     this.monitorEntries = {}; // New graph generation has no previous Monitor events.
+    // 0008 decision 5: loadGraph takes the document's transport and starts at beat 0 (absent = 120, playing).
+    const ts = (patch.settings as { transport?: { bpm?: number; playing?: boolean } } | undefined)?.transport;
+    this.transport = { bpm: typeof ts?.bpm === 'number' ? ts.bpm : 120, playing: ts?.playing !== false, beat: 0 };
     for (const m of patch.modules) {
       const rows = ioRows(m, 'mapping');
       this.nodes.set(m.id, { id: m.id, type: m.module, params: { ...(m.parameters ?? {}) },
@@ -553,6 +558,7 @@ export class FakeEngine implements EngineClient {
   private step(): void {
     this.tick++;
     this.time = (performance.now() - this.t0) / 1000;
+    if (this.transport.playing) this.transport.beat += this.transport.bpm / 60 / TICK_HZ;
 
     this.applyDebugState();
     this.updateVoices();
@@ -983,6 +989,20 @@ export class FakeEngine implements EngineClient {
     }
   }
 
+  /** 0008 decision 2: validated like the sidecar; `ok` means accepted, status shows the result. */
+  async setTransport(t: TransportCommand): Promise<void> {
+    if (!this.capabilities.includes('transport'))
+      throw new EngineRefusal({ code: 'unavailable', message: 'Transport is not available.' });
+    const bad = (m: string) => new EngineRefusal({ code: 'invalid', message: m });
+    if (t.bpm !== undefined && !(typeof t.bpm === 'number' && t.bpm >= 20 && t.bpm <= 300)) throw bad('bpm must be 20..300');
+    if (t.playing !== undefined && typeof t.playing !== 'boolean') throw bad('playing must be a boolean');
+    if (t.beat !== undefined && !(typeof t.beat === 'number' && t.beat >= 0 && Number.isFinite(t.beat))) throw bad('beat must be >= 0');
+    if (t.bpm !== undefined) this.transport.bpm = t.bpm;
+    if (t.playing !== undefined) this.transport.playing = t.playing;
+    if (t.beat !== undefined) this.transport.beat = t.beat;
+    this.pushStatus();
+  }
+
   private snapshotStatus(): SystemStatus {
     const clockNode = [...this.nodes.values()].find(n => n.type === 'essentials.clock');
     const activity: Record<string, number> = {};
@@ -1000,6 +1020,7 @@ export class FakeEngine implements EngineClient {
       ...(clockNode
         ? { clock: { bpm: clockNode.params.bpm ?? 120, running: (clockNode.params.run ?? 1) >= 0.5 } }
         : {}),
+      ...(this.capabilities.includes('transport') ? { transport: { ...this.transport } } : {}),
     };
   }
 

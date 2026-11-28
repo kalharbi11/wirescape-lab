@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 
 /** Electron's five-member bridge, injected before any Studio module runs. */
-export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; dataSlots?: Record<string, string[]> } = {}): Promise<void> {
+export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; statusAfterHello?: boolean; dataSlots?: Record<string, string[]> } = {}): Promise<void> {
   await page.addInitScript((options) => {
     type Message = Record<string, any>;
     const listeners = new Set<(m: Message) => void>();
@@ -63,6 +63,8 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
         engine: { version: 'test', sha: 'abc1234' }, capabilities: ['midiLearn', 'telemetry.playhead', ...(options.applyGraph ? ['applyGraph'] : []), ...(options.configDeferred ? ['configDeferred'] : []), ...(options.noTransport ? [] : ['transport'])],
         catalogue, audio: audioStatus,
         midi: midiStatus() });
+      // The real sidecar pushes status continuously after hello; opt in so older tests keep their exact sequences.
+      if (options.statusAfterHello) setTimeout(() => emitStatus(), 0);
     };
     const canonical = (value: any): string => JSON.stringify((function ordered(v: any): any {
       if (Array.isArray(v)) return v.map(ordered);
