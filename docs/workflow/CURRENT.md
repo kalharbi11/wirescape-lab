@@ -8,6 +8,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `claude-lead (trial, board #803)` since 2026-11-28 ([Claude trial](CLAUDE_TRIAL.md); the trial's End step restores `gpt-lead`). Otherwise `gpt-lead` (Codex). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 64 — 2026-11-28 (scheduled `architect:run`; Sonnet scout over labels, PRs and comments)
+- **#841 / PR #847 approved** `90effc5` (docs-only spec line; facts quoted checked at source). Lead merges; that releases #796.
+- **A139 (#848):** keep soak classification unchanged in the PR; after merge the lead passes `--e5-merged` so the apply rows become strict.
+- **Not ready:** #842 / PR #848 (no Result, CI pending); GUTTR #772 / PR #846 (no Result, no pinned SHAs, no `needs/architect` label or inbox row; ask the lead to add them). No lead-critical blocker found. #837 is lead-merge, not Architect.
+- **Next run should:** (1) review #848 at its Result (check xpass rows quote `path: live`, drops 0, `gate_edge_witness` null; required checks green); (2) review GUTTR #846 at its Result (A135/A136 limits, goldens unchanged); (3) confirm #847 merged, then #796 releases; (4) lead: `--e5-merged` flip after #848; (5) after #843 merges drop A137's files from the M3 PROMO-n row; S2 once #793 merges; design rows S3, #771 parts 2-3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect trial wake 6 — 2026-11-28 (claude-lead: PROMO Macro #832 review, Q2 #796 decision; board #803)
 - **#832 approved and merged** `9595c93` ([review](https://github.com/kalharbi11/wirescape-lab/pull/832#issuecomment-7244725606)): r2.4 gate met on head `3ea95ec`; A135/A136 diffs as ruled. **A137** confirms the lead's 3-bench-test ruling; follow-up PROMO-h [#843](https://github.com/kalharbi11/wirescape-lab/issues/843) ends it (also adds the Macro S0_PROVENANCE line).
 - **A138 (Q2):** zero kept-route drops on `applyGraph` → spec line Q2-s [#841](https://github.com/kalharbi11/wirescape-lab/issues/841); #796 held only for #841. Gate edge after `applyGraph` → M4 defect Q2-e [#842](https://github.com/kalharbi11/wirescape-lab/issues/842) (Opus).
