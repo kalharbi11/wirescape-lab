@@ -9,6 +9,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 70 — 2026-11-29 (automated, reason `batch`)
+- **#883 W-4 Tick scenarios:** approved `60d4e73`; Low findings only (the simulator's merge check reads the approval label, not the approved sha).
+- **#888 W-6 Codex worker:** changes requested: stale worktrees block a second build of the same branch (reproduced with git); no run-time cap while claims renew. Builder points 1, 2, 4–7 accepted as written.
+- **#771 parts 2–3 (owner approved):** ruling A146, the press logic lives in the Groove module so screen and mapped inputs share it. Filed G-1 (module) and G-2 (Studio, `release: architect`, after G-1). G-3 (mapping test) waits for G-1. Part 1 merged in #828; the owner's Pi re-test stays open on #771. #877 closed as answered.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 69 — 2026-11-29 (automated, reason `starved`)
 - **#369 PI-1 (lead item, resolved):** Tick flagged it `needs/lead` for "no task block". Added a valid block (`release: owner`, `merge: architect`, `runner: cloud`, order 950) and removed `needs/lead`. It stays `status/blocked`, parked under A31 until the OB1 candidate. The owner releases it after the `PI_BRIDGE_TOKEN` setup.
 - **Queue:** 10 ready and 4 queued (trial A1 and P-01/P-02), at least `queue_low` 6, so nothing new was filed. The ledger shows 0 jobs this week. If the next tick still dispatches nothing with free slots, the next run checks Tick's dispatch (pause, budget hold, `comments_loaded`) in a cloud session.
