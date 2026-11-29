@@ -732,3 +732,8 @@ body.motion-off .tring { transition: none !important; }
   transform: translateX(-50%); padding: 1px 4px; font-size: 9px; white-space: nowrap; background: var(--card);
   border: .5px solid var(--rust); border-radius: var(--radius-sm); color: var(--rust); }
 .mapping-row[aria-selected="true"] { outline: 1px solid var(--rust); }
+
+/* Groove Play/Stop armed state (A146): the stop icon blinks on the beat while a stop is queued. */
+.groove-pane .g-pbtn.armed svg { animation: g-armed-blink var(--g-beat, 0.5s) steps(1, end) infinite; }
+@keyframes g-armed-blink { 0% { opacity: 1; } 50% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .groove-pane .g-pbtn.armed svg { animation: none; opacity: 0.55; } }
