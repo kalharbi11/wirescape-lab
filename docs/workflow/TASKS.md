@@ -38,7 +38,7 @@ in what order, and what comes next.
 | 900 | [#871](https://github.com/kalharbi11/wirescape-lab/issues/871) A1-R | **Trial A1 report** from the collected run data | standard | lead | all eleven |
 
 **Prepared for the owner by the Claude reviewer** (`needs/design-review`): [#771](https://github.com/kalharbi11/wirescape-lab/issues/771) Groove stop
-behaviour (parts 2–3), [#798](https://github.com/kalharbi11/wirescape-lab/issues/798) module presets (LR-3), [#799](https://github.com/kalharbi11/wirescape-lab/issues/799) panel accent colour (LR-4).
+behaviour (parts 2–3; owner approved, now G-1/G-2), [#798](https://github.com/kalharbi11/wirescape-lab/issues/798) module presets (LR-3), [#799](https://github.com/kalharbi11/wirescape-lab/issues/799) panel accent colour (LR-4).
 
 ## After the trial (queued; `release: architect`, so the Architect reads the report first)
 | Task | What | Notes |
@@ -46,18 +46,39 @@ behaviour (parts 2–3), [#798](https://github.com/kalharbi11/wirescape-lab/issu
 | [#872](https://github.com/kalharbi11/wirescape-lab/issues/872) P-01 | Device runbook P5: GUTTR benchmark from `modules/guttr` (A140) | standard, lead |
 | [#873](https://github.com/kalharbi11/wirescape-lab/issues/873) P-02 | T-SHARED, Windows half | `runner: local`: waits for Codex on the laptop |
 
-## Not filed yet (the Architect files these in order, while fewer than 6 tasks are ready or queued)
+## Groove stop (#771 parts 2–3; owner approved 2026-11-29; ruling A146)
+| Task | What | Tier | Merge | Notes |
+|---|---|---|---|---|
+| G-1 (order 120) | Module: second STOP press within 400 ms stops now; a late press keeps the stop queued; DESIGN and guide | standard | lead | filed this run |
+| G-2 (order 130) | Studio: act on press, every press while running sends STOP, armed blink on the beat, tooltip (`review: design`) | standard | lead | [#891](https://github.com/kalharbi11/wirescape-lab/issues/891); `depends: #890`, `release: auto` (run 71): Tick releases it when G-1 closes |
+
+## Lanes (Architect run 73, owner 2026-11-29: 5 slots, `queue_low` 12, file ahead without conflicts)
+Tasks in one lane share a build file, so Tick runs them one after another; different lanes run at the same time.
+Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links them from the inventory once they merge.
+| Lane (shared file) | Tasks, in order |
+|---|---|
+| engine (`engine/CMakeLists.txt`) | #887 X2 → [#897](https://github.com/kalharbi11/wirescape-lab/issues/897) Q-OBc-4 → [#901](https://github.com/kalharbi11/wirescape-lab/issues/901) Q-OBc-1 panic gap (heavy) |
+| host (`native/CMakeLists.txt`) | #889 P1-h-osc → [#896](https://github.com/kalharbi11/wirescape-lab/issues/896) Q-OBc-3 → [#902](https://github.com/kalharbi11/wirescape-lab/issues/902) Q-OBc-2 buffer change |
+| host/document (`host/document/CMakeLists.txt`) | #893 G-1 → [#903](https://github.com/kalharbi11/wirescape-lab/issues/903) G-3 mapped STOP test (`depends: #890`) |
+| Studio (`apps/studio/**`) | [#891](https://github.com/kalharbi11/wirescape-lab/issues/891) G-2 (`depends: #890`) |
+| Tick (`tools/lab/**`, `merge: architect`) | this run's PR → [#904](https://github.com/kalharbi11/wirescape-lab/issues/904) W-8 `UNRELATED:` re-add |
+
+## Studio restart placement (#894, owner chose option 2; ruling A147)
+| Task | What | Tier | Merge | Notes |
+|---|---|---|---|---|
+| RL-2 (order 140) | "Restart engine" moves next to the engine status chip; busy state, Dismiss, one name (`review: design`) | standard | lead | filed run 74 |
+
+## Not filed yet (the Architect files these in order, while fewer than 12 tasks (`queue_low`) are ready or queued)
 | Item | Why it waits |
 |---|---|
 | PROMO Random [#844](https://github.com/kalharbi11/wirescape-lab/issues/844), then Clock Div/Mult, Rhythm Lanes (M2); M3 and M4 promotions | Each needs a pinned `wirescape-test` commit and folder in its block. One promotion in flight |
-| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)) | After the inventory #867 merges |
+| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)), row 5 (Echo knob gestures) | Rows 1–4 filed (see Lanes). Row 5 needs a Studio cadence-trace fixture (`WIRESCAPE_OB_C_STUDIO_TRACE`) designed first |
 | MM-f numbers with the real Macro; fillers M12 P0, M10 S1/S5/S6 (Q3) | After Q-OBc |
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
 | S3 "Lock structure" toggle, Player preview | Design row first; give it `needs/design-review` |
-| #771 parts 2–3 | The owner's decision, after the reviewer's brief |
 | C1 scripts SC3 → SC6 → SC7 | Gate: headless H-10 merged |
-| Hardening (0027 §8 residual risks): App login as a variable; egress limit for the `agent` user; `needs/lead` re-added on every tick for an `UNRELATED:` head; a design-gate item the reviewer skipped | After the trial report; Architect cloud run for the workflow parts |
+| Hardening (0027 §8 residual risks): App login as a variable; egress limit for the `agent` user; a design-gate item the reviewer skipped (the `UNRELATED:` re-add is W-8 #904) | After the trial report; Architect cloud run for the workflow parts |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
 

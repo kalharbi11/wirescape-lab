@@ -96,6 +96,10 @@ struct Sequencer {
     uint32_t rng_seed = 1;
     bool running = false, stop_queued = false, muted = false, reset_wait = false;
     int32_t next_id = 1;
+    // A146: frames since the STOP edge that queued the stop, as of the start of the current block
+    // (negative inside the block that queued it). Advanced once per block, not per frame.
+    int64_t stop_age = 0;
+    static constexpr double kDoubleStopSeconds = 0.4; // second STOP within this window stops now
 
     bool prepare(const ws::Setup &s) {
         if (!decode(s.config.data, s.config.bytes, pattern)) return false;
@@ -133,6 +137,7 @@ struct Sequencer {
         phase = 0.;
         step = 0;
         next_id = 1;
+        stop_age = 0;
         clock_schmitt.reset();
         run_schmitt.reset();
         reset_schmitt.reset();
@@ -566,6 +571,10 @@ struct Sequencer {
             std::array<bool, kParams> rise{};
             for (uint32_t p = 0; p < kParams; ++p) rise[p] = edge(controls[p], p, i);
             bool started = false;
+            // A146: a second global STOP rise within the window of the queuing rise stops now.
+            const bool double_stop = rise[1] && running && stop_queued &&
+                                     static_cast<double>(stop_age + static_cast<int64_t>(i)) <=
+                                         b.sample_rate() * kDoubleStopSeconds;
             if (rise[2] || reset_rise) { // RESET > STOP > MUTE > START > step advance.
                 release_all(b, i);
                 phase = 0.;
@@ -580,13 +589,16 @@ struct Sequencer {
                     p.playing = running && p.armed;
                 }
                 run_start_pending = false;
-            } else if (run_fall) {
-                // External STOP: release in this frame; RESET takes precedence.
+            } else if (run_fall || double_stop) {
+                // External STOP or a double press: release in this frame; RESET takes precedence.
                 release_all(b, i);
                 running = stop_queued = reset_wait = run_start_pending = false;
                 for (auto &p : players) p.playing = p.enter = p.stop = p.fired = p.skipped_cond = false;
             } else {
-                if (rise[1] && running) stop_queued = !stop_queued;
+                if (rise[1] && running && !stop_queued) {
+                    stop_queued = true; // Stops at loop end; a late second press leaves it queued.
+                    stop_age = -static_cast<int64_t>(i);
+                }
                 for (uint32_t t = 0; t < kTracks; ++t) {
                     auto &p = players[t];
                     if (!rise[5 + t * 3] || t >= pattern.track_count) continue;
@@ -667,6 +679,7 @@ struct Sequencer {
                 if (p.sounding.on) players[t].gate_age += 1.;
             }
         }
+        if (stop_queued && stop_age < (int64_t{1} << 40)) stop_age += static_cast<int64_t>(b.frames());
     }
 };
 } // namespace groove

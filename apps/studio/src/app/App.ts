@@ -288,6 +288,7 @@ export class App {
       onOpenSettings: () => this.openSettings(),
       onTransport: change => this.setTransport(change),
       onMidiToggle: (deviceId, on) => this.engine.setMidiEnabled(deviceId, on),
+      onRestartEngine: () => void this.reloadEngine(),
     });
 
     this.keyboard = new ComputerKeyboard(this.engine);
@@ -461,6 +462,41 @@ export class App {
       const o = document.createElement('option');
       o.value = s.id; o.textContent = s.name; o.title = s.note;
       select.append(o);
+    }
+  }
+
+  /** Restart the engine only; document, history and selection are never touched. */
+  private reloadErrorPanel: HTMLElement | null = null;
+  private async reloadEngine(): Promise<void> {
+    this.reloadErrorPanel?.remove();
+    this.reloadErrorPanel = null;
+    this.statusBar.setRestartBusy(true);
+    try {
+      await this.engine.restartEngine();
+      this.toasts.show('Engine restarted.');
+    } catch (err) {
+      const panel = el('div', 'reload-engine-error',
+        `${err instanceof Error ? err.message : 'Engine did not come back.'} `);
+      panel.dataset.testid = 'reload-engine-error';
+      panel.setAttribute('role', 'alert');
+      Object.assign(panel.style, { position: 'fixed', inset: 'auto 1rem 1rem auto', zIndex: '10000',
+        padding: '1rem', background: '#211d1a', color: '#fff', border: '1px solid #e58b58' });
+      const retry = el('button', 'action', 'Retry') as HTMLButtonElement;
+      retry.type = 'button';
+      retry.dataset.testid = 'reload-engine-retry';
+      retry.addEventListener('click', () => void this.reloadEngine());
+      const dismiss = el('button', 'action', 'Dismiss') as HTMLButtonElement;
+      dismiss.type = 'button';
+      dismiss.dataset.testid = 'reload-engine-dismiss';
+      dismiss.addEventListener('click', () => {
+        panel.remove();
+        if (this.reloadErrorPanel === panel) this.reloadErrorPanel = null;
+      });
+      panel.append(retry, dismiss);
+      document.body.append(panel);
+      this.reloadErrorPanel = panel;
+    } finally {
+      this.statusBar.setRestartBusy(false);
     }
   }
 
@@ -2773,6 +2809,8 @@ export class App {
       paste: () => this.paste(),
       duplicate: () => this.duplicate(),
       select: (s: Selection) => this.canvas.select(s),
+      selection: () => this.canvas.currentSelection,
+      engineObject: () => this.engine,
       noteOn: (n: number, v = 0.8) => this.engine.noteOn(n, v),
       noteOff: (n: number) => this.engine.noteOff(n),
       effective: (moduleId: number, paramId: string) => {

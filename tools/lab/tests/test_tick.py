@@ -362,6 +362,22 @@ class FixerTest(Base):
         self.assertEqual(self.dispatches(actions), [])
         self.assertEqual(labels_added(actions, 10), ["needs/lead"])
 
+    def test_unrelated_adds_needs_lead_once_per_comment(self):
+        c1 = comment("UNRELATED: flaky host test", 5)
+        actions, _, new = self.decide(self.snap(comments=[c1]))
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+        self.assertEqual(new["unrelated_seen"], {"10": c1["created_at"]})
+        # The lead removed the label and posted nothing newer: no label, no comment, no fixer, no merge.
+        actions, _, new = self.decide(self.snap(comments=[c1], state=new))
+        self.assertEqual((labels_added(actions, 10), ops(actions, "comment"), self.dispatches(actions),
+                          ops(actions, "merge")), ([], [], [], []))
+        self.assertEqual(new["unrelated_seen"], {"10": c1["created_at"]})
+        # A newer UNRELATED: comment adds it again.
+        c2 = comment("UNRELATED: another test", 2)
+        actions, _, new = self.decide(self.snap(comments=[c1, c2], state=new))
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+        self.assertEqual(new["unrelated_seen"], {"10": c2["created_at"]})
+
     def test_changes_requested(self):
         actions, _, _ = self.decide(self.snap(labels=["changes-requested"], runs=[run()]))
         self.assertEqual(self.dispatches(actions)[0]["reason"], "review")
@@ -383,6 +399,16 @@ class CooldownTest(Base):
         self.assertIn("agents/cooldown", labels_added(actions, BOARD))
         self.assertIn("COOLDOWN", md)
         self.assertEqual((new["week"]["jobs"], new["week"]["tokens"], new["ledger_cursor"]), (1, 15, 5))
+
+    def test_since_baseline_backfills_and_shows_on_board(self):
+        old = {"_comment_id": 3, "t": t(600), "kind": "job", "role": "builder", "issue": 3, "tokens": {"input": 100}}
+        new_line = {"_comment_id": 5, "t": t(30), "kind": "job", "role": "builder", "issue": 3,
+                    "tokens": {"input": 10, "output": 5, "cache_read": 20}}
+        st = {"ledger_cursor": 5}
+        snap = snapshot(issues=[issue(1)], state=st, ledger=[old, new_line])
+        _, md, new = self.decide(snap, usage_baseline=t(60))
+        self.assertEqual(new["since"], {"start": t(60), "jobs": 1, "tokens": 35, "output": 5, "cache_read": 20})
+        self.assertIn("**Since", md)
 
     def test_cleared_after_reset(self):
         st = {"cooldown": {"since": t(120), "until": t(1), "reason": "x", "interrupted": [1]}, "ledger_cursor": 5}
@@ -471,8 +497,19 @@ class WakeTest(Base):
         self.assertEqual((new["architect"]["dispatched_at"], new["day"]["architect_runs"]), (tick.iso(NOW), 1))
         snap["issues"].pop()
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap["issues"][0]["label_since"] = {"needs/architect": t(46)}
+        snap["issues"][0]["label_since"] = {"needs/architect": t(29)}  # architect_wait_minutes is 30
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])
+        snap["issues"][0]["label_since"] = {"needs/architect": t(31)}
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "waited"}])
+
+    def test_two_waiting_start_a_run_after_20_minutes(self):
+        """Owner, 2026-11-29: two items waiting and more than 20 minutes since the last run start a run."""
+        keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
+                "lead_wait_minutes", "max_fix_rounds", "slots")
+        self.assertEqual([self.cfg[k] for k in keys], [20, 30, 16, 12, 45, 2, 5])
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(21)}})
+        self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
 
     def test_unchanged_keys_do_not_rewake(self):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
@@ -498,9 +535,11 @@ class WakeTest(Base):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy + [flight("architect batch", tick.ARCH_WF)])
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(30)}})
-        self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 12}}
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(19)}})
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 20
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 15}}
+        self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
+        st["day"]["architect_runs"] = 16  # architect_max_runs_per_day is 16
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_lead_ready_offered_then_falls_back(self):
@@ -677,11 +716,11 @@ class IdempotenceTest(Base):
 
     def test_records_of_closed_prs_are_dropped(self):
         st = {"fix_dispatched": {"10": HEAD, "99": HEAD}, "fix_dispatched_at": {"10": t(5), "99": t(500)},
-              "merge_failures": {"99": 2}}
+              "merge_failures": {"99": 2}, "unrelated_seen": {"10": t(5), "99": t(9)}}
         snap = snapshot(issues=[issue(3, "status/review")], prs=[pr(10, 3)], state=st)
         _, _, new = self.decide(snap)
-        self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"]),
-                         ({"10": HEAD}, ["10"], {}))
+        self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"],
+                          list(new["unrelated_seen"])), ({"10": HEAD}, ["10"], {}, ["10"]))
 
 if __name__ == "__main__":
     unittest.main()

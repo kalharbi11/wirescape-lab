@@ -38,12 +38,12 @@ test.beforeEach(async ({ page }) => {
   await settle(page);
 });
 
-test('N rapid Stop presses while running send exactly one STOP edge and never restart', async ({ page }) => {
+test('A146: N rapid presses while running send exactly N STOP edges (one per press) and never restart', async ({ page }) => {
   await telemetry(page, [4, 4]);
   await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING 1.2.1');
   for (let i = 0; i < 8; i++) await play(page).click();
   await expect(page.getByTestId('groove-status-1')).toHaveText('STOPS at loop end');
-  await expect.poll(() => edges(page, 'stop')).toEqual([1, 0]);
+  await expect.poll(() => edges(page, 'stop')).toEqual(Array.from({ length: 8 }, () => [1, 0]).flat());
   expect(await edges(page, 'run')).toEqual([]);
 });
 
@@ -63,4 +63,59 @@ test('a press answers on press: the button and status change before any telemetr
   await expect(play(page)).toHaveClass(/\bon\b/);
   await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING');
   test.info().annotations.push({ type: 'ui-timing-ms (recorded only)', description: String(Date.now() - t0) });
+});
+
+// ---- A146 (#771 parts 2-3): act on press; the module owns the 400 ms window, Studio sends one edge per press ----
+const tip = 'Play · press to stop at loop end · press twice quickly to stop now';
+
+test('A146: one press while running sends exactly one stop edge and shows the armed state and tooltip', async ({ page }) => {
+  await telemetry(page, [4, 4]);
+  await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING 1.2.1');
+  await expect(play(page)).toHaveAttribute('title', tip);
+  await play(page).click();
+  await expect.poll(() => edges(page, 'stop')).toEqual([1, 0]);
+  await expect(play(page)).toHaveClass(/\barmed\b/);
+});
+
+test('A146: two presses 100 ms apart send two edges; the module stops, the armed state clears', async ({ page }) => {
+  await telemetry(page, [4, 4]);
+  await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING 1.2.1');
+  await play(page).click();
+  await page.waitForTimeout(100);
+  await play(page).click();
+  await expect.poll(() => edges(page, 'stop')).toEqual([1, 0, 1, 0]);
+  await telemetry(page, [-1, -1]); // the module stopped now
+  await expect(page.getByTestId('groove-status-1')).toHaveText('STOPPED');
+  await expect(play(page)).not.toHaveClass(/\barmed\b/);
+});
+
+test('A146: two presses 600 ms apart send two edges and the stop stays armed', async ({ page }) => {
+  await telemetry(page, [4, 4]);
+  await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING 1.2.1');
+  await play(page).click();
+  await page.waitForTimeout(600);
+  await play(page).click();
+  await expect.poll(() => edges(page, 'stop')).toEqual([1, 0, 1, 0]);
+  await expect(play(page)).toHaveClass(/\barmed\b/);
+  expect(await edges(page, 'run')).toEqual([]);
+});
+
+test('A146: the button acts on pointerdown, not on release', async ({ page }) => {
+  await telemetry(page, [4, 4]);
+  await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING 1.2.1');
+  const box = (await play(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect.poll(() => edges(page, 'stop')).toEqual([1, 0]);
+  await page.mouse.up();
+  expect(await edges(page, 'stop')).toEqual([1, 0]); // the release adds nothing
+});
+
+test('A146: keyboard Space and Enter each send one edge', async ({ page }) => {
+  await telemetry(page, [-1, -1]);
+  await play(page).focus();
+  await page.keyboard.press('Space');
+  await expect.poll(() => edges(page, 'run')).toEqual([1, 0]);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => edges(page, 'stop')).toEqual([1, 0]);
 });

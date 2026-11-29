@@ -236,14 +236,30 @@ class _Decider:
         day = st.get("day") or {}
         if day.get("date") != today:
             day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
+        # Usage since a fixed baseline (config "usage_baseline"), independent of the ET week reset.
+        base = self.cfg.get("usage_baseline")
+        since = st.get("since") or {}
+        backfill = bool(base) and since.get("start") != base
+        if backfill:
+            since = {"start": base, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0}
         cursor = st.get("ledger_cursor") or 0
         for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
-            if line["_comment_id"] <= cursor:
+            old = line["_comment_id"] <= cursor
+            if old and not backfill:
                 continue
-            cursor = line["_comment_id"]
+            if not old:
+                cursor = line["_comment_id"]
             if line.get("kind") not in ("job", "architect"):
                 continue
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
+            if base and iso(t) >= base:
+                tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
+                since["tokens"] += int(sum(_number(v) for v in tk.values()))
+                since["output"] += int(_number(tk.get("output")))
+                since["cache_read"] += int(_number(tk.get("cache_read")))
+                since["jobs"] += 1
+            if old:
+                continue
             if iso(t) >= ws:
                 # Hand-posted lines (a cloud Architect's usage line) may carry text where numbers go.
                 week["cost_usd"] = round(week["cost_usd"] + _number(line.get("cost_usd")), 4)
@@ -279,6 +295,8 @@ class _Decider:
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
+        if base:
+            st["since"] = since
 
     def clear_cooldown(self) -> None:
         cd = self.state.get("cooldown") or {}
@@ -433,7 +451,10 @@ class _Decider:
                 self.remove(n, "architect-approved")
             latest = self.head_comment(pr)
             if latest and latest["body"].startswith("UNRELATED:"):
-                self.add(n, NL, "The fixer reports the failure as unrelated to this task.")
+                seen = st.setdefault("unrelated_seen", {})
+                if seen.get(str(n)) != latest["created_at"]:  # once per comment: the lead may remove the label
+                    self.add(n, NL, "The fixer reports the failure as unrelated to this task.")
+                    seen[str(n)] = latest["created_at"]
                 self.pr_next[n] = "lead: unrelated failure"
                 continue
             if "changes-requested" in labels:
@@ -503,9 +524,16 @@ class _Decider:
             self.pr_next[n] = "fixer running"
             return
         sent = st.setdefault("fix_dispatched", {})
-        if sent.get(str(n)) == head:
+        sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        # A trusted `Changes requested:` newer than the last fixer dispatch is new information, even on the same
+        # head (#899): it gets a review round. max_fix_rounds still caps the rounds below.
+        sent_t = ts(sent_at)
+        new_review = reason == "review" and any(
+            c["body"].startswith("Changes requested:") and (sent_t is None or (ts(c["created_at"]) or sent_t) > sent_t)
+            for c in self.comments(pr))
+        if sent.get(str(n)) == head and not new_review:
             # The fixer ran on this head and changed nothing: hand the PR to the lead.
-            age = minutes(self.now, (st.get("fix_dispatched_at") or {}).get(str(n)))
+            age = minutes(self.now, sent_at)
             if age is None or age > self.cfg["claim_grace_minutes"]:
                 self.add(n, NL, f"Still {reason} after a fixer round that pushed nothing.")
             self.pr_next[n] = "fixer done, no new head"
@@ -816,6 +844,9 @@ class _Decider:
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
                 f"{week.get('output', 0):,} output)",
+                *([f"**Since {et_label(since['start'])}:** {since.get('jobs', 0)} jobs, {since.get('tokens', 0):,} tokens "
+                   f"({since.get('tokens', 0) - since.get('cache_read', 0):,} new, {since.get('cache_read', 0):,} cache read, "
+                   f"{since.get('output', 0):,} output)"] if (since := st.get("since")) else []),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"]:
@@ -846,7 +877,7 @@ class _Decider:
             self.owner_rule(hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
-        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures"):
+        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen"):
             if isinstance(self.state.get(key), dict):
                 self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
         md = self.board_md(paused, hold)
