@@ -464,9 +464,7 @@ class _Decider:
             self.add(n, NL, f"Needs a fix ({reason}); no task issue to send a fixer to.")
             self.pr_next[n] = "lead"
             return
-        if n in self.run_target("fix"):
-            self.pr_next[n] = "fixer running"
-            return
+        # INFRA comes first: it always follows a fixer dispatched on this same head (SR5: once per head).
         done = st.setdefault("rerun_done", [])
         if reason == "red" and latest and latest["body"].startswith("INFRA:") and head not in done:
             latest_runs = verdict.latest_runs(pr.get("runs", []))
@@ -476,6 +474,9 @@ class _Decider:
             done.append(head)
             st["rerun_done"] = done[-200:]
             self.pr_next[n] = "re-run (INFRA)"
+            return
+        if n in self.run_target("fix"):
+            self.pr_next[n] = "fixer running"
             return
         sent = st.setdefault("fix_dispatched", {})
         if sent.get(str(n)) == head:
