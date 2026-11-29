@@ -48,16 +48,28 @@ def verify_discovery(document):
         raise ValueError("incorrect gain range/default")
     return row
 
-def verify_folder_order(ids, stock_ids):
-    """Stock entries first, then the module-folder entries sorted by ID as a whole (A123); DROP_ID is among them."""
+def folder_ids(root):
+    """The id of each modules/<folder>/presentation.json, read as gen_ui_catalogue.py reads them (sorted glob)."""
+    return [json.loads(path.read_text(encoding="utf-8"))["id"]
+            for path in sorted((root / "modules").glob("*/presentation.json"))]
+
+def verify_folder_order(ids, stock_ids, tree_ids):
+    """Stock entries first, then the folder section: exactly the tree's folder IDs, sorted as a whole (A123, A140)."""
     stock_count = sum(1 for i in ids if i in stock_ids)
     if any(i not in stock_ids for i in ids[:stock_count]):
         raise ValueError("a stock entry follows a folder entry")
     folder = list(ids[stock_count:])
+    duplicates = sorted({i for i in folder if folder.count(i) > 1})
+    if duplicates:
+        raise ValueError("duplicate folder ID: " + ", ".join(duplicates))
     if folder != sorted(folder):
         raise ValueError("folder entries are not sorted by ID: " + ", ".join(folder))
     if DROP_ID not in folder:
         raise ValueError("folder presentation not in the folder section after the stock entries")
+    expected = sorted(tree_ids)
+    if folder != expected:
+        raise ValueError("folder section differs from the tree's folder IDs: expected "
+                         + ", ".join(expected) + "; got " + ", ".join(folder))
 
 def status(root):
     return run(["git", "status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"], root, True)
@@ -123,7 +135,8 @@ def catalogue(source, build, module, report):
     if row is None or row.get("legacy_parameters") != {"gain": 0} or row.get("name") != DROP_NAME:
         raise ValueError("template not discovered in generated Studio catalogue")
     stock = json.loads((source / "apps/studio/public/catalogue-presentation.json").read_text(encoding="utf-8"))
-    verify_folder_order([m["id"] for m in result["modules"]], {m["id"] for m in stock["modules"]})
+    verify_folder_order([m["id"] for m in result["modules"]], {m["id"] for m in stock["modules"]},
+                        folder_ids(source))
     write_json(report / "studio-catalogue.json", result)
     print("Generated Studio catalogue lists the template from modules/" + FOLDER + "/presentation.json")
 
