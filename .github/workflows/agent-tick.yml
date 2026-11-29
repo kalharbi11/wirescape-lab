@@ -6,7 +6,8 @@ run-name: tick (${{ github.event_name }}${{ github.event_name == 'workflow_dispa
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Off the :00/:10 marks: GitHub drops many schedules there (1 schedule run in ~12 h, 2026-11-29).
+    - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
     inputs:
       mode:
