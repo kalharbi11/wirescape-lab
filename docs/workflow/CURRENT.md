@@ -9,7 +9,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
-## Architect run 67 — 2026-11-28 (owner `architect:run` in a cloud session: adopt the automatic workflow)
+## Architect run 68 — 2026-11-29 (owner `architect:run` in a cloud session: adopt the automatic workflow)
 - **Adopted [0027](../../proposals/0027-automatic-workflow.md)** (A142): the owner's final workflow proposal with the changes in its §13. Checked against the two source reports and the Claude Code and GitHub documentation.
 - **Claude reviewer** (A143, owner): a separate Opus role for design, UI and musical review under `needs/design-review`. It prepares the owner's decisions and never replaces an Architect review.
 - **Bootstrap PR:** role files (`docs/roles/`), `agent-tick.yml`, `agent-build.yml`, `agent-architect.yml`, `tools/lab/` (Tick with verdict, publish, usage, pack and apply, collect), the owner's guide, TASKS rewritten, CLAUDE.md and AGENTS.md cut to the new roles. Lanes, standing chats, the Claude lead and the Claude trial are retired.

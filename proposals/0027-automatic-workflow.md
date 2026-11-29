@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 0027 — The automatic workflow: scripts wait, short jobs build, the Architect leads
 
-**Architect run 67 (owner request, 2026-11-28).** This note adopts the owner's final workflow proposal
+**Architect run 68 (owner request, 2026-11-28).** This note adopts the owner's final workflow proposal
 (`reports/Final workflow proposal 2026-11-28.md` on branch `claude/great-brown-age45a`) with the changes
 in §13. It was checked against the two reports it rests on (revision 4 of the workflow report and the plan
 change proposal) and against the Claude Code documentation; §13 lists what the check found. It replaces
