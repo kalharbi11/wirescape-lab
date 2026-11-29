@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 77 — 2026-11-29 (automated, reason `batch`)
+- **#872 P-01 released:** A1-R (#918) merged and reports nothing on GUTTR or the runbook; P5 still builds from the deleted `docs/context/future_modules/guttur/package` (runbook lines 102-104). Task block unchanged.
+- **#873 P-02 released:** #866 and #871 closed; A1-R raises nothing on Windows setup. `runner: local`, so it waits for Codex online on #857.
+- **Queue:** 4 open tasks, under `queue_low` 12, but every unfiled TASKS row waits on the owner (#844 PROMO Random, #878), on Windows timings, on a design row, on H-10, or on a cloud run (hardening; the A1-R "Questions for the Architect", acceptance under 0027 §12). Flag `queue_exhausted` set to true so `starved` wakes stop; the next run that files a task sets it back to false.
+- **Cloud run asked** (`needs/owner`): Trial A1 acceptance (the report's seven questions) and the 0027 §8 hardening rows.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 76 — 2026-11-29 (owner `architect:run`, cloud session)
 - **Why the workflow stopped:** a deadlock, not a crash. #887 (X2) held the engine lane, so #897 and #901 waited with "paths overlap", and A1-R #871 and then #872/#873 waited on #862. #887 could not move because Tick's `fix_dispatched` matched its head (#899), and each hand reset of the state was overwritten (runs 73 and 74). Separately, the 10-minute cron fired once in about 12 hours (one `schedule` run of 415 ticks), so the time rules (lead and Architect waits, claim grace, stuck verdicts) run only when some other event happens.
 - **#905 reviewed (separate session) and merged as #915** after a docs-only merge with `main`. Its rulings were renumbered to A148 (review round after an empty fixer round) and A149 (wake limits, 5 slots, `queue_low` 12), because main already used A147. No change to the Tick code.
