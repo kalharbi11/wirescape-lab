@@ -529,10 +529,9 @@ def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Wirescape native foundation tools")
     sub = parser.add_subparsers(dest="action", required=True)
     from foundation.acceptance import run as run_acceptance
-    child = sub.add_parser("accept", help="run a task's local acceptance commands")
-    child.add_argument("issue", type=int, nargs="?")
-    child.add_argument("--file", help="explicit task file instead of issue discovery")
-    child.add_argument("--base", default="origin/main", help="diff base ref for size checks (default: origin/main)")
+    child = sub.add_parser("accept", help="check changed files against a task block's paths and run its must pass commands")
+    child.add_argument("--block-file", required=True, help="saved issue body holding the task block")
+    child.add_argument("--base", default="origin/main", help="diff base ref for the paths check (default: origin/main)")
     child.add_argument("--timeout", type=float, default=600, help="seconds per command")
     child.add_argument("--json", action="store_true", help="print only the JSON summary")
     child.add_argument("--strict", action="store_true", help="exit nonzero on incomplete external/pending evidence")

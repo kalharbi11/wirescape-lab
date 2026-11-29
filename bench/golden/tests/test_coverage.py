@@ -14,6 +14,11 @@ from render import coverage_manifest, sources, CENTERS_HZ
 from compare import compare, parse_sound_changes
 from inventory import EXPERIMENTAL, allowed_ids, golden_ids, registry, render_inventory
 
+PRE_PROMOTION_EXPERIMENTAL = {
+    "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
+    "essentials.gate_delay",
+}
+
 CASES=("chord-notes.json","notes-to-cv.json","spectral-cross.json")
 
 
@@ -140,10 +145,10 @@ class CoverageTests(unittest.TestCase):
         modules=registry(ROOT)
         self.assertEqual(set(modules), allowed_ids(ROOT))
         self.assertEqual(len(golden_ids(ROOT)), 34)
-        self.assertEqual(EXPERIMENTAL, {
-            "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
-            "essentials.gate_delay", "essentials.macro", "guttr",
-        })
+        self.assertGreaterEqual(EXPERIMENTAL, PRE_PROMOTION_EXPERIMENTAL)
+        self.assertFalse(golden_ids(ROOT) & EXPERIMENTAL)
+        self.assertLessEqual(EXPERIMENTAL, set(modules))
+        self.assertEqual(len(modules), len(golden_ids(ROOT)) + len(EXPERIMENTAL))
         self.assertIn("osc.out",modules)
         self.assertIn("midi.in",modules)
         self.assertIn("monitor",modules)

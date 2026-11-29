@@ -30,14 +30,16 @@ shared tool.
 | npm and Electron caches, pinned PortAudio + ASIO SDK build (Windows) | `.tools\windows-setup\` inside the version folder (moving to shared caches is planned) | no |
 | `node_modules`, `build`, `build_reports`, `user_data/settings.json` | inside the version folder | no |
 | Window size and the default patch folder | Pi `~/.config/wirescape-desktop`, Windows `%APPDATA%\wirescape-desktop` | **yes** |
-| `wirescape` command, menu entry, autostart (Pi, optional) | `~/.local/bin/wirescape`, `~/.local/share/applications/wirescape.desktop`, `~/.config/autostart/wirescape.desktop` | **one at a time** |
+| `wirescape-<sha7>` command and menu entry (Pi, optional) | `~/.local/bin/wirescape-<sha7>`, `~/.local/share/applications/wirescape-<sha7>.desktop` | no, one per version |
+| Plain `wirescape` command, menu entry, autostart (Pi, optional) | `~/.local/bin/wirescape`, `~/.local/share/applications/wirescape.desktop`, `~/.config/autostart/wirescape.desktop` | **one at a time** |
 
 - **Patches:** every version opens and saves in the same default patch folder, so your patches
   survive deleting a version. An older version may not open a patch saved by a newer one; keep a
   copy before going back.
-- **Pi launcher:** there is one `wirescape` command and menu entry. It runs the folder you last ran
-  `install-desktop-entry.sh` from. After deleting that folder, rerun the script from the version you
-  keep, or remove the entry ([Remove a version](#remove-a-version)).
+- **Pi launcher:** `install-desktop-entry.sh` installs `wirescape-<sha7>` (the version's short commit)
+  and its menu entry, so versions sit side by side. It moves the plain `wirescape` command, menu entry
+  and the autostart target only when you pass `--default`. `tools/pi/uninstall.sh` removes only the
+  entries that run its own folder ([Remove a version](#remove-a-version)).
 
 ## Windows 10/11 x64
 
@@ -188,10 +190,11 @@ too old, so use NodeSource:
 ```sh
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
-node --version      # v22.x; the preflight accepts 22, 24 and 26
+node --version      # v22.x or newer; the preflight fails only below 22
 ```
 
-If `node` is already 22, 24 or 26 (from apt, NodeSource or nvm), keep it.
+If `node` is already 22 or newer (from apt, NodeSource or nvm), keep it. 22, 24 and 26 are tested;
+another newer version passes with a `WARN` line.
 
 **Realtime audio (recommended, once):** run `sudo usermod -aG audio "$USER"`, then create
 `/etc/security/limits.d/99-wirescape-audio.conf` with these two lines, and log out and back in:
@@ -235,8 +238,9 @@ bottom bar (or use Settings → MIDI) to switch it on; the choice is saved in th
 
 LAN consent alone keeps null audio and loopback-only OSC; all three flags are needed for a network
 controller ([CONTROLLERS.md](CONTROLLERS.md)). The launcher refuses a stale or incomplete build.
-Optional, per user, no sudo: `sh tools/pi/install-desktop-entry.sh` adds a menu entry, and
-`sh tools/pi/install-autostart.sh` (`--remove` to undo) starts Wirescape at login.
+Optional, per user, no sudo: `sh tools/pi/install-desktop-entry.sh` adds a `wirescape-<sha7>` menu
+entry for this version (add `--default` to also take over the plain `wirescape` command), and
+`sh tools/pi/install-autostart.sh` (`--remove` to undo) starts the default `wirescape` at login.
 
 To check realtime priority while it runs: `chrt -p "$(pgrep -fo '(^|/)wirescape-engine( |$)')"`
 should print `SCHED_FIFO` with a nonzero priority.
@@ -369,14 +373,16 @@ On the Pi, repeat [Pi step 2](#2-get-the-version-and-build-devices-stay-off) in 
 **Windows:** close Wirescape and delete the version folder (for example `C:\wirescape\beta_02`).
 Nothing outside it points at it.
 
-**Raspberry Pi 5:** close Wirescape. If the `wirescape` command or menu entry runs this folder,
-remove them first, then delete the folder:
+**Raspberry Pi 5:** close Wirescape. Remove the commands and menu entries that run this folder (the
+script touches nothing that points at another version, and never deletes the folder), then delete it:
 
 ```sh
-sh ~/wirescape/beta_02/tools/pi/install-autostart.sh --remove
-rm -f ~/.local/bin/wirescape ~/.local/share/applications/wirescape.desktop
+sh ~/wirescape/beta_02/tools/pi/uninstall.sh
 rm -rf ~/wirescape/beta_02
 ```
+
+If the plain `wirescape` command pointed at this folder, rerun `install-desktop-entry.sh --default`
+from the version you keep.
 
 Shared tools, caches and `~/.config/wirescape-desktop` (window size and the default patch folder)
 stay for the next version. To remove those too, for every version, copy your patches out of
