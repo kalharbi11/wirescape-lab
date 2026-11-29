@@ -72,12 +72,12 @@ class CollectTest(unittest.TestCase):
                  "13": {"title": None, "tier": None, "merge": None, "attempts": 1, "fix_rounds": 0,
                         "tokens": dict.fromkeys(collect.TOKEN_TYPES, 0), "cost_by_role": {}, "prs": {}}}
         md = collect.summarise(LINES, tasks)
-        for text in ("## Per task", "| #12 | Do x | light | lead | 1 | 1 | 152 | 1.50 | 2026-11-28T12:00:00Z |",
+        for text in ("## Per task", "| #12 | Do x | light | lead | 1 | 1 | 152 | 2 | 1.50 | 2026-11-28T12:00:00Z |",
                      "| builder | 2 | 112 | 3.00 |", "| claude-sonnet | 101 | 1.00 |",
-                     "Averages per merged PR (1): 152 tokens, est. $1.50", "Largest peak context: 5000",
+                     "Averages per merged PR (1): 152 tokens (CLI cost estimate $1.50, not used", "Largest peak context: 5000",
                      "hit / limit", "| 2026-11-28T11:00:00Z | architect | batch | 30 | 7 | 3.00 |"):
             self.assertIn(text, md)
-        self.assertIn("| 4 | 167 | 3 | 0 | 0 | 6.50 |", md)  # totals over job and architect lines
+        self.assertIn("| 4 | 170 | 167 | 3 | 0 | 0 | 6.50 |", md)  # totals over job and architect lines
 
 
 

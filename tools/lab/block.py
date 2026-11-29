@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 _CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 _CONFIG: dict | None = None
-_ENV_OVERRIDES = {"AGENT_SLOTS": ("slots", int), "AGENT_WEEKLY_BUDGET_USD": ("weekly_budget_usd", float),
+_ENV_OVERRIDES = {"AGENT_SLOTS": ("slots", int), "AGENT_WEEKLY_TOKEN_CAP": ("weekly_token_cap", int),
                   "AGENT_MAX_JOBS_PER_DAY": ("max_jobs_per_day", int)}
 
 

@@ -223,9 +223,10 @@ def outcome(usage):
 
 def summary_line(role, usage):
     t = usage["tokens"]
-    return (f"{role}: model {usage['model']}, {usage['num_turns']} turns, tokens in {t['input']} / out "
-            f"{t['output']} / cache write {t['cache_write']} / cache read {t['cache_read']}, est. "
-            f"${usage['cost_usd']:.2f}, peak context {usage['peak_context']}, outcome {outcome(usage)}")
+    total = sum(t.values())
+    return (f"{role}: model {usage['model']}, {usage['num_turns']} turns, {total:,} tokens (in {t['input']} / out "
+            f"{t['output']} / cache write {t['cache_write']} / cache read {t['cache_read']}), peak context "
+            f"{usage['peak_context']}, outcome {outcome(usage)}; CLI cost estimate ${usage['cost_usd']:.2f} (not used)")
 
 
 ROLES = {"build": "builder", "fix": "fixer", "probe": "probe"}

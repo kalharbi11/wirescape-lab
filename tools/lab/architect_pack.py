@@ -170,7 +170,7 @@ def _cell(v):
 def render_ledger(lines, now):
     day_ago = tick.iso(now - timedelta(hours=24))
     week = tick.week_start(now)
-    rows = ["| time | role | issue | tier | model | turns | tokens | est. $ | outcome |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| time | role | issue | tier | model | turns | tokens | CLI est. $ (not used) | outcome |", "|---|---|---|---|---|---|---|---|---|"]
     jobs, cost, tokens = 0, 0.0, 0
     for ln in lines:
         if ln.get("kind") not in ("job", "architect"):
@@ -186,7 +186,7 @@ def render_ledger(lines, now):
                                                               ln.get("model"), ln.get("num_turns"), tok,
                                                               f"{c:.2f}", ln.get("outcome"))) + " |")
     return ("# Ledger: the last 24 hours\n\n" + "\n".join(rows) +
-            f"\n\nThis ET week (since {week}): {jobs} jobs, {tokens} tokens, est. ${cost:.2f}.\n")
+            f"\n\nThis ET week (since {week}): {jobs} jobs, {tokens:,} tokens (CLI cost estimate ${cost:.2f}, not used).\n")
 
 
 ACTIONS_ARCHITECT = """\

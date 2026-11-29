@@ -8,7 +8,7 @@ Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
 | Issue | What it is |
 |---|---|
 | [#855 Agent board](https://github.com/kalharbi11/wirescape-lab/issues/855) | The live picture: what runs, what waits, what needs you. Rewritten by Tick |
-| [#856 Agent ledger](https://github.com/kalharbi11/wirescape-lab/issues/856) | One line per model job with its tokens, cost estimate and outcome |
+| [#856 Agent ledger](https://github.com/kalharbi11/wirescape-lab/issues/856) | One line per model job with its tokens (by type), turns and outcome. The CLI's dollar estimate is stored but never used |
 | [#857 Codex worker](https://github.com/kalharbi11/wirescape-lab/issues/857) | Codex's presence line. Stale = offline |
 
 ## Start, stop, check
@@ -21,7 +21,7 @@ Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
 | Check the setup | Actions → Agent tick → Run workflow → `doctor`. It prints a checklist |
 | See what Tick would do | Actions → Agent tick → Run workflow → `dry-run` |
 | Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (default 4 for Trial A1; the owner plans 3 afterwards) |
-| Add a spending cap (optional) | Variables `AGENT_WEEKLY_BUDGET_USD` and `AGENT_MAX_JOBS_PER_DAY`. Off by default: Claude's own plan limits are the cap |
+| Add a usage cap (optional) | Variables `AGENT_WEEKLY_TOKEN_CAP` (tokens per ET week, cache reads included) and `AGENT_MAX_JOBS_PER_DAY`. Off by default: Claude's own plan limits are the cap |
 | Use Codex | Start a Codex session on the laptop with `lead:run` or `build: #N`. It reports itself online on #857 |
 | Stop using Codex | Close it. Its line goes stale in 15 minutes and Tick routes around it |
 
@@ -95,8 +95,10 @@ To undo, remove `lab/verdict` from the same list.
 ## Known limits
 - Scheduled runs can start late on GitHub's side. Events (a merge, a finished CI run) drive the loop;
   the 10-minute cron is the safety net.
-- The cost figures are the CLI's estimate at API prices. They are a yardstick, not a bill, and say
-  nothing exact about the plan's weekly meter.
+- Usage is reported in tokens: total, new (input + output + cache writes), cache reads and output. Cache
+  reads are about 98% of all tokens and the plan may weight them differently, so compare runs with the
+  same measure and do not read the total as a share of your allowance. The CLI's dollar estimate is kept
+  in the ledger but is not used for anything.
 - A cloud Architect session cannot read its own token use. Prefer the automated Architect job when
   you want numbers.
 - Agents cannot change `.github/**`. Workflow changes are Architect cloud runs.

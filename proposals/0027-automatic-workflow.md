@@ -147,7 +147,7 @@ Designed for the **weekly** allowance. Five-hour limits are handled but not opti
 | Risk | Guard |
 |---|---|
 | Claude limit | The job ends; the script reads the reset time from the result text or a rate-limit event (never the exit code alone) and writes it to the ledger. Tick sets `agents/cooldown` until then, keeps merging and unblocking, and re-dispatches the interrupted task first after the reset. Unknown reset time: one Haiku probe an hour for 6 hours, then one every 6 hours |
-| Weekly overuse | Claude's own plan limits are the cap (owner, 2026-11-29): a limit puts the run in cooldown and it resumes at the reset. Every job still has `--max-turns` and `--max-budget-usd` by tier, so one runaway job cannot eat the week. Optional and off by default: `AGENT_WEEKLY_BUDGET_USD` and `AGENT_MAX_JOBS_PER_DAY` (an API-price estimate, not a bill); above either, Tick sets `agents/budget-hold` and `needs/owner`, and merges continue |
+| Weekly overuse | Claude's own plan limits are the cap (owner, 2026-11-29): a limit puts the run in cooldown and it resumes at the reset. Every job still has `--max-turns` and a `--max-budget-usd` ceiling by tier (the CLI's own dollar estimate, used only as a runaway guard), so one runaway job cannot eat the week. **Usage is measured and reported in tokens** (owner, 2026-11-29): the plan's allowance is token-based, and the CLI's dollar figure is an API-price estimate that says nothing about it. Optional and off by default: `AGENT_WEEKLY_TOKEN_CAP` (total tokens per ET week, cache reads included) and `AGENT_MAX_JOBS_PER_DAY`; above either, Tick sets `agents/budget-hold` and `needs/owner`, and merges continue |
 | Fixer loop | 2 rounds per PR, then `needs/lead` |
 | Build that produces nothing | 2 attempts per task (second one tier up), then `status/blocked` + `needs/lead` |
 | Architect loop | rate limits and the unchanged-item rule in §6; every item the Architect sees must end resolved, sent back to a builder, or `needs/owner` |
@@ -229,7 +229,7 @@ The **Claude reviewer** looks first, so the owner gets a prepared decision inste
 
 Every model job writes one ledger line: role, issue, PR, engine, model, tier, attempt, turns, wall and
 API time, tokens by type (input, output, cache write, cache read) for the whole tree including
-subagents, the cost estimate, the peak context, tool-call counts, the outcome, and any limit or
+subagents (the headline is total tokens, with new tokens, cache reads and output shown separately; the CLI's dollar estimate is stored but never used), the peak context, tool-call counts, the outcome, and any limit or
 rate-limit data. Tick writes a line for each action it takes. `tools/lab/collect.py` joins the ledger
 with issue and PR timelines (ready → claimed → PR → verdict → merged, CI runs, branch updates, fixer
 rounds). A Codex session posts its own line from `/status`. A cloud Architect session cannot read its

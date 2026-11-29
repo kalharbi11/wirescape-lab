@@ -75,7 +75,6 @@
   "architect_lock_minutes": 120,
   "architect_daily_hours": 24,
   "queue_low": 6,
-  "weekly_budget_usd": 0,
   "max_jobs_per_day": 0,
   "merge_method": "squash",
   "timezone": "America/New_York",
@@ -88,5 +87,6 @@
   "reviewer_batch": 2,
   "reviewer_min_gap_minutes": 60,
   "reviewer_gate_gap_minutes": 20,
-  "reviewer_max_runs_per_day": 6
+  "reviewer_max_runs_per_day": 6,
+  "weekly_token_cap": 0
 }

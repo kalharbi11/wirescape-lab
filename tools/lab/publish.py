@@ -115,8 +115,10 @@ def sanitise_usage(raw):
 
 
 def usage_line(usage):
-    total = sum(usage["tokens"].values())
-    return f"Usage: {usage['num_turns']} turns, {total} tokens, est. ${usage['cost_usd']:.2f}"
+    t = usage["tokens"]
+    total = sum(t.values())
+    return (f"Usage: {usage['num_turns']} turns, {total:,} tokens ({total - t['cache_read']:,} new, "
+            f"{t['cache_read']:,} cache read, {t['output']:,} output); CLI cost estimate ${usage['cost_usd']:.2f}, not used")
 
 
 def run_name(raw):
