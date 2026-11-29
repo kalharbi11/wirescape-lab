@@ -236,14 +236,30 @@ class _Decider:
         day = st.get("day") or {}
         if day.get("date") != today:
             day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
+        # Usage since a fixed baseline (config "usage_baseline"), independent of the ET week reset.
+        base = self.cfg.get("usage_baseline")
+        since = st.get("since") or {}
+        backfill = bool(base) and since.get("start") != base
+        if backfill:
+            since = {"start": base, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0}
         cursor = st.get("ledger_cursor") or 0
         for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
-            if line["_comment_id"] <= cursor:
+            old = line["_comment_id"] <= cursor
+            if old and not backfill:
                 continue
-            cursor = line["_comment_id"]
+            if not old:
+                cursor = line["_comment_id"]
             if line.get("kind") not in ("job", "architect"):
                 continue
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
+            if base and iso(t) >= base:
+                tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
+                since["tokens"] += int(sum(_number(v) for v in tk.values()))
+                since["output"] += int(_number(tk.get("output")))
+                since["cache_read"] += int(_number(tk.get("cache_read")))
+                since["jobs"] += 1
+            if old:
+                continue
             if iso(t) >= ws:
                 # Hand-posted lines (a cloud Architect's usage line) may carry text where numbers go.
                 week["cost_usd"] = round(week["cost_usd"] + _number(line.get("cost_usd")), 4)
@@ -279,6 +295,8 @@ class _Decider:
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
+        if base:
+            st["since"] = since
 
     def clear_cooldown(self) -> None:
         cd = self.state.get("cooldown") or {}
@@ -816,6 +834,9 @@ class _Decider:
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
                 f"{week.get('output', 0):,} output)",
+                *([f"**Since {et_label(since['start'])}:** {since.get('jobs', 0)} jobs, {since.get('tokens', 0):,} tokens "
+                   f"({since.get('tokens', 0) - since.get('cache_read', 0):,} new, {since.get('cache_read', 0):,} cache read, "
+                   f"{since.get('output', 0):,} output)"] if (since := st.get("since")) else []),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"]:
