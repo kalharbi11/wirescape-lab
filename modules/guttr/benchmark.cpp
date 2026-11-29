@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // GUTTR CPU benchmark: microseconds per 128-frame block at 48 kHz with 1 and with 16 throats sounding.
 // Prints one JSON line per case. A measurement, not a pass mark: no threshold, no audio device.
-// Plain C allocation and clock_gettime: modules/ sources keep <vector> and <chrono> out (banned-includes guard).
+// Plain C allocation and timespec_get: modules/ sources keep <vector> and <chrono> out (banned-includes guard).
 // Usage: guttr_benchmark [blocks]   (default 3000, at least 100)
 #include "dsp.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <time.h>
 
@@ -30,7 +31,7 @@ struct Pool {
 
 double now_us() {
     timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    timespec_get(&t, TIME_UTC);  // C11; clock_gettime does not exist on MSVC
     return double(t.tv_sec) * 1e6 + double(t.tv_nsec) * 1e-3;
 }
 
