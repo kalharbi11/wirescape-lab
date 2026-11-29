@@ -3,7 +3,7 @@
   "board_issue": 855,
   "ledger_issue": 856,
   "codex_issue": 857,
-  "slots": 4,
+  "slots": 5,
   "usage_baseline": "2026-11-29T09:06:44Z",
   "tiers": {
     "light": {
@@ -75,7 +75,7 @@
   "architect_max_runs_per_day": 16,
   "architect_lock_minutes": 120,
   "architect_daily_hours": 24,
-  "queue_low": 10,
+  "queue_low": 12,
   "max_jobs_per_day": 0,
   "merge_method": "squash",
   "timezone": "America/New_York",

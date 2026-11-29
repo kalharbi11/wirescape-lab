@@ -489,8 +489,8 @@ class WakeTest(Base):
     def test_two_waiting_start_a_run_after_20_minutes(self):
         """Owner, 2026-11-29: two items waiting and more than 20 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
-                "lead_wait_minutes", "max_fix_rounds")
-        self.assertEqual([self.cfg[k] for k in keys], [20, 30, 16, 10, 45, 2])
+                "lead_wait_minutes", "max_fix_rounds", "slots")
+        self.assertEqual([self.cfg[k] for k in keys], [20, 30, 16, 12, 45, 2, 5])
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(21)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])

@@ -11,11 +11,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 ## Architect run 73 — 2026-11-29 (owner `architect:run`, cloud session)
 - **#899 Tick fixer dispatch (A147):** `fixer()` now sends a review round when a trusted `Changes requested:` is newer than `fix_dispatched_at`, even on the same head; `max_fix_rounds` 2 still caps it. New W-4 scenario `test_9` (red round ends `UNRELATED:` on H, then changes requested on H: exactly one review round; an empty review round goes to the lead). It fails on the old code.
-- **Wake limits (A148, owner approved):** `architect_wait_minutes` 45 → 30, `architect_min_gap_minutes` 60 → 20, `architect_max_runs_per_day` 12 → 16, `queue_low` 6 → 10. `lead_wait_minutes` 45 and `max_fix_rounds` 2 unchanged; tests assert the new numbers.
+- **Wake limits (A148, owner approved):** `architect_wait_minutes` 45 → 30, `architect_min_gap_minutes` 60 → 20, `architect_max_runs_per_day` 12 → 16. `lead_wait_minutes` 45 and `max_fix_rounds` 2 unchanged; tests assert the new numbers.
 - **#887 X2 (lead item):** board entries `fix_dispatched`/`fix_dispatched_at` for 887 cleared and `needs/owner`/`needs/lead` removed, so run 71's change request (peel block 0; no-flag loop as on `main`; gate and tolerance untouched) goes to fixer round 2 (Tick tiers it up).
 - **#898 (run 71 docs):** its CURRENT entry and TASKS cells are folded into this PR; #898 closed.
 - **#889, #893:** moving on their own (approval carries over the branch update; #893 waits for the one update slot). No action.
-- **Queue:** 2 ready and 4 queued, below `queue_low` 10, but nothing was filed: every unfiled row in TASKS waits on a named gate (G-3 on G-1 #893; Q-OBc rows 1, 2, 5 on #896/#897; the trial report #871 on #887/#889; PROMO Random #844 on a pinned `wirescape-test` commit and a two-repo builder; C1 on headless H-10). Held: #896, #897 (paths overlap #887).
+- **Slots and queue (A148, owner asked for more builders and a deeper queue):** `slots` 4 → 5, `queue_low` 12; five, not six, because merges take one branch update at a time and overlapping paths serialise. A repo variable `AGENT_SLOTS`, if set, still wins.
+- **Lanes:** #896 and #897 revised to one build file and one facts file each, so #896 no longer waits for #887. Filed Q-OBc-1 [#901](https://github.com/kalharbi11/wirescape-lab/issues/901) (engine lane, heavy), Q-OBc-2 [#902](https://github.com/kalharbi11/wirescape-lab/issues/902) (host lane), G-3 [#903](https://github.com/kalharbi11/wirescape-lab/issues/903) (`depends: #890`), W-8 [#904](https://github.com/kalharbi11/wirescape-lab/issues/904) (`merge: architect`). Ready/queued now 10. Still unfiled: Q-OBc row 5 (needs a trace fixture), PROMO Random #844 (pin and a two-repo builder: owner). Held: #897 (engine lane behind #887).
 
 Signed: claude-architect, 2026-11-29
 

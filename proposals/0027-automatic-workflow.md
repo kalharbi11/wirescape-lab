@@ -65,7 +65,7 @@ inputs: ledger                            # optional; the job exports run data i
 1. **Queue.** The Architect files tasks ahead, `status/queued`.
 2. **Unblock.** When every `depends:` issue is closed as completed: `release: auto` → `status/ready`;
    `architect` → `needs/architect`; `owner` → `needs/owner`.
-3. **Dispatch.** Tick fills free slots (4 for Trial A1, owner 2026-11-29; `AGENT_SLOTS` changes it) from `status/ready` by `order`, then issue number. It
+3. **Dispatch.** Tick fills free slots (5 from 2026-11-29, owner; was 4 for Trial A1; `AGENT_SLOTS` overrides it) from `status/ready` by `order`, then issue number. It
    skips a task whose `paths` overlap a task in flight (SR16), a `runner: local` task (Codex only), and
    everything while paused, in cooldown or on budget hold. It writes the claim, sets
    `status/in-progress` and starts `agent-build.yml`.
@@ -193,7 +193,7 @@ with its diff reference, handoff note, verdict and CI digest, the ledger's last 
 outputs: doc edits in the tree and `actions.json`. A script validates and applies the actions as the
 App: `approve`, `request_changes`, `comment`, `set_labels`, `create_issue`, `update_issue`,
 `close_issue`. Doc edits go into one PR that Tick merges on a green verdict. Each run, in order: reviews;
-lead items; the queue (file tasks while fewer than `queue_low`, now 10, are ready or queued); the report. Role file:
+lead items; the queue (file tasks while fewer than `queue_low`, now 12, are ready or queued); the report. Role file:
 `docs/roles/ARCHITECT.md`. A cloud `architect:run` follows the same file with its own tools.
 
 ## 9a. The Claude reviewer: design, UI and music
