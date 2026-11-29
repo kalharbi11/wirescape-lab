@@ -134,6 +134,8 @@ body { font: 13px/1.45 var(--sans); }
   border-radius: 2px; font: 400 9.5px/1 var(--mono); letter-spacing: 0.08em; color: var(--graph);
 }
 .status-btn:hover { background: var(--card); border-color: var(--ink); color: var(--ink); }
+.status-restart { margin: 0 8px 0 4px; }
+.status-restart:disabled { opacity: 0.6; cursor: progress; border-color: var(--hair); color: var(--graph); }
 .status-btn.danger { color: var(--graph); border-color: var(--hair); }
 .status-btn.danger:hover { background: var(--ink); color: var(--card); border-color: var(--ink); }
 

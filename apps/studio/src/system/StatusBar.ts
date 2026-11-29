@@ -9,7 +9,11 @@ export interface StatusBarHooks {
   onTransport?(change: { bpm?: number; playing?: boolean }): Promise<void>;
   /** #769: clicking a MIDI chip switches that input on or off. */
   onMidiToggle?(deviceId: string, on: boolean): void;
+  /** Developer action next to the engine chip; the App owns the restart logic. */
+  onRestartEngine?(): void;
 }
+
+const RESTART_LABEL = 'RESTART ENGINE';
 
 const AUDIO_TEXT: Record<SystemStatus['audio']['state'], string> = {
   'starting': 'STARTING',
@@ -30,7 +34,14 @@ export class StatusBar {
   private osc: HTMLElement;
   private tempo: HTMLInputElement;
   private play: HTMLButtonElement;
+  private restart: HTMLButtonElement;
   private last: SystemStatus | null = null;
+
+  /** While a restart runs the button is disabled and says RESTARTING…. */
+  setRestartBusy(busy: boolean): void {
+    this.restart.disabled = busy;
+    this.restart.textContent = busy ? 'RESTARTING…' : RESTART_LABEL;
+  }
 
   constructor(private readonly hooks: StatusBarHooks) {
     this.root = el('footer', 'statusbar');
@@ -47,7 +58,13 @@ export class StatusBar {
     this.cpu.dataset.testid = 'status-cpu';
     this.drop = el('span', 'status-detail');
     this.drop.dataset.testid = 'status-dropouts';
-    left.append(this.engineMode, this.audio, this.audioDetail, this.cpu, this.drop);
+    this.restart = el('button', 'status-btn status-restart', RESTART_LABEL) as HTMLButtonElement;
+    this.restart.type = 'button';
+    this.restart.title = 'Restart engine (stops the sound for a few seconds; your patch is kept)';
+    this.restart.dataset.testid = 'reload-engine';
+    this.restart.addEventListener('click', () => hooks.onRestartEngine?.());
+    if (!hooks.onRestartEngine) this.restart.style.display = 'none';
+    left.append(this.engineMode, this.restart, this.audio, this.audioDetail, this.cpu, this.drop);
 
     const right = el('div', 'status-right');
     this.osc = el('span', 'status-detail status-osc');
