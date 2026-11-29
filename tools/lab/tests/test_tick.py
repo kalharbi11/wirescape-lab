@@ -384,6 +384,16 @@ class CooldownTest(Base):
         self.assertIn("COOLDOWN", md)
         self.assertEqual((new["week"]["jobs"], new["week"]["tokens"], new["ledger_cursor"]), (1, 15, 5))
 
+    def test_since_baseline_backfills_and_shows_on_board(self):
+        old = {"_comment_id": 3, "t": t(600), "kind": "job", "role": "builder", "issue": 3, "tokens": {"input": 100}}
+        new_line = {"_comment_id": 5, "t": t(30), "kind": "job", "role": "builder", "issue": 3,
+                    "tokens": {"input": 10, "output": 5, "cache_read": 20}}
+        st = {"ledger_cursor": 5}
+        snap = snapshot(issues=[issue(1)], state=st, ledger=[old, new_line])
+        _, md, new = self.decide(snap, usage_baseline=t(60))
+        self.assertEqual(new["since"], {"start": t(60), "jobs": 1, "tokens": 35, "output": 5, "cache_read": 20})
+        self.assertIn("**Since", md)
+
     def test_cleared_after_reset(self):
         st = {"cooldown": {"since": t(120), "until": t(1), "reason": "x", "interrupted": [1]}, "ledger_cursor": 5}
         snap = snapshot(issues=[issue(1)], state=st, board_labels=["agents/cooldown"], ledger=[self.limit_line()])
