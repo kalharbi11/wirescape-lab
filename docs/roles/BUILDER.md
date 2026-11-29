@@ -15,7 +15,7 @@ rules bind you.
    load. Realtime code takes no allocation, lock, I/O, exception, logging or JSON.
 4. **Run the task's `must pass` commands** before your last commit and quote their result lines.
    Build only what the task needs: `python tools/dev.py build --headless`, `python tools/dev.py test`,
-   `cd apps/studio && npm ci && npm test`. Devices off. You have no network and need none.
+   `cd apps/studio && npm ci && npm test`. Devices off. You have no network and need none: your shell is sandboxed. Dependencies (`apps/studio` `node_modules`, the Playwright browser) are already installed, so skip `npm ci` and run the tests directly. A command that needs a host that is not reachable fails: do not retry it, say so under "Not verified".
 5. **Commit** on the branch you are on: `git add <files>` then `git commit -m "<task>: <what>"`.
    Commit sound work as you go. A later attempt continues from your commits.
 6. **Mind your budget.** Turns and cost are capped. When about two thirds are gone and you are not
