@@ -231,7 +231,12 @@ int main(int argc, char **argv) {
     module_cpu_probe::OutputEvidence output_evidence;
     uint32_t lcg = uint32_t(seed) * 2654435761u + 1u;
     size_t allocations = 0, faults = 0;
-    for (size_t k = 0; k < blocks; ++k) {
+    // --notes: block 0 is peeled out of the main loop so the loop itself carries no per-block note work and a
+    // run without the flag executes exactly the loop it did before. This body is the loop body with the note
+    // lists set before the timed scope and cleared after it; keep the two in step.
+    size_t first_block = 0;
+    if (!note_keys.empty() && blocks > 0) {
+        const size_t k = 0;
         for (uint32_t i = 0; i < block; ++i) { // inputs are prepared outside the timed region
             phase += 110.0 / rate;
             if (phase >= 1) phase -= 1;
@@ -241,13 +246,12 @@ int main(int argc, char **argv) {
         }
         if (alternate >= 0)
             for (auto &x : all) x->values[size_t(alternate)] = (k / alternate_every) % 2 ? alternate_b : alternate_a;
-        if (k == 0 && !note_keys.empty()) // prepared outside the timed region, delivered once
-            for (auto &x : all) {
-                x->ctx.events = {sizeof(ws2_event_list), uint32_t(x->direct_notes.size()), x->direct_notes.data()};
-                for (uint32_t p = 0; p < d->input_count; ++p)
-                    if (d->inputs[p].kind == WS2_EVENT)
-                        x->event_inputs[p] = {sizeof(ws2_event_list), uint32_t(x->port_notes[p].size()), x->port_notes[p].data()};
-            }
+        for (auto &x : all) { // prepared outside the timed region, delivered once
+            x->ctx.events = {sizeof(ws2_event_list), uint32_t(x->direct_notes.size()), x->direct_notes.data()};
+            for (uint32_t p = 0; p < d->input_count; ++p)
+                if (d->inputs[p].kind == WS2_EVENT)
+                    x->event_inputs[p] = {sizeof(ws2_event_list), uint32_t(x->port_notes[p].size()), x->port_notes[p].data()};
+        }
         const auto start = std::chrono::steady_clock::now();
         {
             allocation_watch::Scope watch;
@@ -258,11 +262,35 @@ int main(int argc, char **argv) {
             allocations += watch.allocations();
         }
         ns[k] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
-        if (k == 0 && !note_keys.empty())
+        for (auto &x : all) {
+            x->ctx.events = {sizeof(ws2_event_list), 0, nullptr};
+            for (auto &list : x->event_inputs) list = {sizeof(ws2_event_list), 0, nullptr};
+        }
+        for (auto &x : all) {
+            for (uint32_t o = 0; o < d->output_count; ++o) output_evidence.scan(x->outputs[o], {block, capacity});
+        }
+        first_block = 1;
+    }
+    for (size_t k = first_block; k < blocks; ++k) {
+        for (uint32_t i = 0; i < block; ++i) { // inputs are prepared outside the timed region
+            phase += 110.0 / rate;
+            if (phase >= 1) phase -= 1;
+            saw[i] = denormal_input ? 1e-30f : float(phase - .5);
+            lcg = lcg * 1664525u + 1013904223u;
+            noise[i] = denormal_input ? 1e-30f : .3f * (float(lcg >> 8) / 8388608.f - 1.f);
+        }
+        if (alternate >= 0)
+            for (auto &x : all) x->values[size_t(alternate)] = (k / alternate_every) % 2 ? alternate_b : alternate_a;
+        const auto start = std::chrono::steady_clock::now();
+        {
+            allocation_watch::Scope watch;
             for (auto &x : all) {
-                x->ctx.events = {sizeof(ws2_event_list), 0, nullptr};
-                for (auto &list : x->event_inputs) list = {sizeof(ws2_event_list), 0, nullptr};
+                if (d->process(x->self, &x->ctx) != WS2_OK) ++faults;
+                x->ctx.frame_position += block;
             }
+            allocations += watch.allocations();
+        }
+        ns[k] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
         for (auto &x : all) {
             for (uint32_t o = 0; o < d->output_count; ++o) output_evidence.scan(x->outputs[o], {block, capacity});
         }
