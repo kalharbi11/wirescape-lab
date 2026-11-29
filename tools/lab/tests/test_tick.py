@@ -429,8 +429,8 @@ class CooldownTest(Base):
 
 class BudgetTest(Base):
     def test_hold(self):
-        st = {"week": {"start": tick.week_start(NOW), "cost_usd": 401.0, "jobs": 3, "tokens": 1}}
-        actions, md, _ = self.decide(snapshot(issues=[issue(1)], state=st), weekly_budget_usd=400)
+        st = {"week": {"start": tick.week_start(NOW), "cost_usd": 1.0, "jobs": 3, "tokens": 401_000_000}}
+        actions, md, _ = self.decide(snapshot(issues=[issue(1)], state=st), weekly_token_cap=400_000_000)
         self.assertEqual(self.dispatches(actions), [])
         self.assertEqual(set(labels_added(actions, BOARD)) >= {"agents/budget-hold", "needs/owner"}, True)
         self.assertIn("BUDGET HOLD", md)
@@ -438,19 +438,19 @@ class BudgetTest(Base):
         actions, _, _ = self.decide(snapshot(issues=[issue(1)], state=st), max_jobs_per_day=60)
         self.assertIn("agents/budget-hold", labels_added(actions, BOARD))
         actions, _, _ = self.decide(snapshot(issues=[issue(1)], board_labels=["agents/budget-hold"]),
-                                    weekly_budget_usd=400, max_jobs_per_day=60)
+                                    weekly_token_cap=400_000_000, max_jobs_per_day=60)
         self.assertIn({"op": "remove_label", "number": BOARD, "label": "agents/budget-hold"}, actions)
 
     def test_cap_zero_is_off(self):
-        st = {"week": {"start": tick.week_start(NOW), "cost_usd": 9999.0, "jobs": 900, "tokens": 1},
+        st = {"week": {"start": tick.week_start(NOW), "cost_usd": 9999.0, "jobs": 900, "tokens": 10**12},
               "day": {"date": tick.et_date(NOW), "jobs": 900}}
         snap = snapshot(issues=[issue(1)], state=st, board_labels=["agents/budget-hold"])
-        actions, md, _ = self.decide(snap, weekly_budget_usd=0, max_jobs_per_day=0)
+        actions, md, _ = self.decide(snap, weekly_token_cap=0, max_jobs_per_day=0)
         self.assertEqual(len(self.dispatches(actions)), 1)
         self.assertIn({"op": "remove_label", "number": BOARD, "label": "agents/budget-hold"}, actions)
         self.assertNotIn("BUDGET HOLD", md)
         cfg_ = dict(self.cfg)
-        del cfg_["weekly_budget_usd"], cfg_["max_jobs_per_day"]
+        del cfg_["weekly_token_cap"], cfg_["max_jobs_per_day"]
         self.assertEqual(len(self.dispatches(tick.decide(copy.deepcopy(snap), cfg_, NOW)[0])), 1)
 
 

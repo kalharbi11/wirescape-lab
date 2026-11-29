@@ -100,6 +100,17 @@ jobs:
           echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
           if [ "$ROLE" = "reviewer" ]; then sudo env "PATH=$PATH" npx --yes playwright install-deps chromium; fi
 
+      - name: Sandbox prerequisites (with the token scrub on, Claude Code runs every shell command sandboxed)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          echo "userns restriction before: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          # Fail now, before any model tokens are spent, if the sandbox cannot start as the agent user.
+          sudo -u agent bwrap --unshare-user --unshare-pid --unshare-net --ro-bind / / --dev /dev --proc /proc true
+          echo "sandbox preflight ok"
+
       - name: Give the tree to the agent user and install Claude Code there
         run: |
           set -euo pipefail

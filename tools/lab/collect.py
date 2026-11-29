@@ -124,9 +124,10 @@ def summarise(lines, tasks):
     for n, t in sorted(tasks.items(), key=lambda kv: int(kv[0])):
         merged = next((p["merged"] for p in t["prs"].values() if p.get("merged")), None)
         rows.append([f"#{n}", t.get("title"), t.get("tier"), t.get("merge"), t.get("attempts"), t.get("fix_rounds"),
-                     sum(t["tokens"].values()), f"{sum(t['cost_by_role'].values()):.2f}", merged or "no"])
+                     sum(t["tokens"].values()), t["tokens"].get("output", 0),
+                     f"{sum(t['cost_by_role'].values()):.2f}", merged or "no"])
     out += ["## Per task", ""] + _table(["task", "title", "tier", "merge", "attempts", "fix rounds", "tokens",
-                                         "est. $", "merged"], rows)
+                                         "output tokens", "CLI est. $ (not used)", "merged"], rows)
     by_role, by_model = defaultdict(lambda: [0, 0, 0.0]), defaultdict(lambda: [0, 0.0])
     for ln in js:
         r = by_role[ln.get("role") or "?"]
@@ -138,23 +139,23 @@ def summarise(lines, tasks):
             if isinstance(row, dict):
                 by_model[model][0] += sum(v for k, v in row.items() if k in TOKEN_TYPES and isinstance(v, int))
                 by_model[model][1] += float(row.get("cost_usd") or 0)
-    out += ["## Per role", ""] + _table(["role", "jobs", "tokens", "est. $"],
+    out += ["## Per role", ""] + _table(["role", "jobs", "tokens", "CLI est. $ (not used)"],
                                         [[k, v[0], v[1], f"{v[2]:.2f}"] for k, v in sorted(by_role.items())])
-    out += ["## Per model", ""] + _table(["model", "tokens", "est. $"],
+    out += ["## Per model", ""] + _table(["model", "tokens", "CLI est. $ (not used)"],
                                          [[k, v[0], f"{v[1]:.2f}"] for k, v in sorted(by_model.items())])
     totals = dict.fromkeys(TOKEN_TYPES, 0)
     for ln in js:
         for k, v in _tokens(ln).items():
             totals[k] += v
     cost = sum(_cost(ln) for ln in js)
-    out += ["## Totals", ""] + _table(["jobs", *TOKEN_TYPES, "est. $"],
-                                      [[len(js), *totals.values(), f"{cost:.2f}"]])
+    out += ["## Totals", ""] + _table(["jobs", "tokens", *TOKEN_TYPES, "CLI est. $ (not used)"],
+                                      [[len(js), sum(totals.values()), *totals.values(), f"{cost:.2f}"]])
     merged = [t for t in tasks.values() if any(p.get("merged") for p in t["prs"].values())]
     if merged:
         tok = sum(sum(t["tokens"].values()) for t in merged) / len(merged)
         usd = sum(sum(t["cost_by_role"].values()) for t in merged) / len(merged)
-        out += [f"Averages per merged PR ({len(merged)}): {tok:,.0f} tokens, est. ${usd:.2f} "
-                "(task jobs only; Architect runs are not attributed to a task).", ""]
+        out += [f"Averages per merged PR ({len(merged)}): {tok:,.0f} tokens (CLI cost estimate ${usd:.2f}, not used; "
+                "task jobs only; Architect runs are not attributed to a task).", ""]
     peak = max(js, key=lambda ln: ln.get("peak_context") if isinstance(ln.get("peak_context"), int) else 0,
                default=None)
     if peak:
@@ -167,7 +168,7 @@ def summarise(lines, tasks):
           ln["limit"].get("text")] for ln in limited])
     arch = [ln for ln in lines if ln.get("kind") == "architect"]
     out += ["## Architect and reviewer runs", ""] + _table(
-        ["time", "role", "reason", "turns", "tokens", "est. $"],
+        ["time", "role", "reason", "turns", "tokens", "CLI est. $ (not used)"],
         [[ln.get("t"), ln.get("role"), ln.get("reason"), ln.get("num_turns"), sum(_tokens(ln).values()),
           f"{_cost(ln):.2f}"] for ln in arch])
     return "\n".join(out)

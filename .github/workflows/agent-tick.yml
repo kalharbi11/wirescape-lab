@@ -68,7 +68,7 @@ jobs:
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           AGENT_SLOTS: ${{ vars.AGENT_SLOTS }}
-          AGENT_WEEKLY_BUDGET_USD: ${{ vars.AGENT_WEEKLY_BUDGET_USD }}
+          AGENT_WEEKLY_TOKEN_CAP: ${{ vars.AGENT_WEEKLY_TOKEN_CAP }}
           AGENT_MAX_JOBS_PER_DAY: ${{ vars.AGENT_MAX_JOBS_PER_DAY }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'run' }}
           HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}

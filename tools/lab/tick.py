@@ -232,7 +232,7 @@ class _Decider:
         st, ws, today = self.state, week_start(self.now), et_date(self.now)
         week = st.get("week") or {}
         if week.get("start") != ws:
-            week = {"start": ws, "cost_usd": 0.0, "jobs": 0, "tokens": 0}
+            week = {"start": ws, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0, "cost_usd": 0.0}
         day = st.get("day") or {}
         if day.get("date") != today:
             day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
@@ -249,6 +249,8 @@ class _Decider:
                 week["cost_usd"] = round(week["cost_usd"] + _number(line.get("cost_usd")), 4)
                 tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
                 week["tokens"] += int(sum(_number(v) for v in tokens.values()))
+                week["output"] = week.get("output", 0) + int(_number(tokens.get("output")))
+                week["cache_read"] = week.get("cache_read", 0) + int(_number(tokens.get("cache_read")))
                 week["jobs"] += 1
             if et_date(t) == today:
                 day["jobs"] = day.get("jobs", 0) + 1
@@ -589,8 +591,8 @@ class _Decider:
     def budget_hold(self) -> bool:
         """A cap of 0 (or absent) is off: only a positive cap can put the board on hold."""
         week, day = self.state.get("week") or {}, self.state.get("day") or {}
-        budget, jobs = self.cfg.get("weekly_budget_usd") or 0, self.cfg.get("max_jobs_per_day") or 0
-        return ((budget > 0 and week.get("cost_usd", 0) >= budget)
+        cap, jobs = self.cfg.get("weekly_token_cap") or 0, self.cfg.get("max_jobs_per_day") or 0
+        return ((cap > 0 and week.get("tokens", 0) >= cap)
                 or (jobs > 0 and day.get("jobs", 0) >= jobs))
 
     def builds(self, hold: bool, can_dispatch: bool) -> None:
@@ -811,8 +813,9 @@ class _Decider:
         online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
         week, arch = st.get("week") or {}, st.get("architect") or {}
         out += [f"**Codex:** {'online' if online else 'offline'}",
-                f"**This ET week:** {week.get('jobs', 0)} jobs, est. ${week.get('cost_usd', 0):.2f}, "
-                f"{week.get('tokens', 0):,} tokens",
+                f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
+                f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
+                f"{week.get('output', 0):,} output)",
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"]:

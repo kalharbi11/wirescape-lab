@@ -122,7 +122,7 @@ class ExecuteTest(unittest.TestCase):
         self.assertFalse(create["draft"])
         handoff = next(b for m, p, b in gh.calls if p == "/repos/{repo}/issues/41/comments")
         self.assertTrue(handoff["body"].startswith("**Handoff** (head bbbbbbb, haiku, attempt 1)"))
-        self.assertIn("Usage: 4 turns, 1 tokens, est. $0.10", handoff["body"])
+        self.assertIn("Usage: 4 turns, 1 tokens (1 new, 0 cache read, 0 output); CLI cost estimate $0.10, not used", handoff["body"])
         self.assertIn(("DELETE", "/repos/{repo}/issues/12/labels/status%2Fin-progress"), gh.ops())
         self.assertIn(("POST", "/repos/{repo}/issues/12/labels"), gh.ops())
 
