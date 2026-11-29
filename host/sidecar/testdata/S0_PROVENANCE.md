@@ -48,5 +48,9 @@ carries their GPL-3.0-only SPDX statement.
 - TR1h (#740, 0008 decision 2): `s0_status.ndjson` gains exactly one key,
   `status.transport = {"beat":0.0,"bpm":120.0,"playing":true}` (the default
   host transport, sorted after `osc`). No other byte changes.
+- PROMO Macro (#832): `s0_catalogue.ndjson` 61380 -> 63555 bytes, sha256
+  `4f06fcc8dffc72b8ae475c08662033ffe1d8ac781c28a6ba012f55dc1e4cdcd9`; pure
+  insertion of `essentials.macro` (38 -> 39 modules, the others byte-identical and
+  in order). Architect review on #832.
 
 Signed: gpt-builder4, 2026-11-16
