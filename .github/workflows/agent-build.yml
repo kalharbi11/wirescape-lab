@@ -1,0 +1,311 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# One builder, fixer or probe run (proposals/0027 §4). Started by Tick only.
+#
+# Two jobs, so the model never shares a machine with a write credential:
+#   model    runs `claude -p` as the unprivileged user `agent` (no sudo), then seals its commits into
+#            a git bundle. The only secret on this path is the Claude token the model needs anyway.
+#   publish  a fresh runner. Takes the bundle as data, checks paths, pushes, opens the PR, labels,
+#            writes the ledger, with the agent App token.
+# Every script runs from trusted/ (a clean checkout of main), never from the tree the model edited.
+name: Agent build
+run-name: >-
+  ${{ inputs.mode == 'probe' && 'probe'
+      || format('{0} #{1}{2} ({3}, attempt {4})', inputs.mode, inputs.issue,
+                inputs.pr != '' && format(' pr {0}', inputs.pr) || '', inputs.tier, inputs.attempt) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [build, fix, probe]
+        default: build
+      issue:
+        description: "task issue number (empty for a probe)"
+        type: string
+        default: ""
+      tier:
+        type: choice
+        options: [light, standard, heavy]
+        default: standard
+      attempt:
+        type: string
+        default: "1"
+      pr:
+        description: "PR number (fix mode)"
+        type: string
+        default: ""
+      reason:
+        description: "fix mode: red | review | conflict"
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: agent-build-${{ inputs.mode == 'probe' && 'probe' || inputs.issue }}
+  cancel-in-progress: false
+
+env:
+  LAB: /opt/lab-run
+  WORK: /opt/work
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: agents
+      deployment: false   # secrets and variables only; no deployment record per run
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    outputs:
+      prepared: ${{ steps.prep.outcome }}
+      branch: ${{ steps.prep.outputs.branch }}
+      branch_exists: ${{ steps.prep.outputs.branch_exists }}
+    steps:
+      - name: Check inputs
+        env:
+          ISSUE: ${{ inputs.issue }}
+          PR: ${{ inputs.pr }}
+          ATTEMPT: ${{ inputs.attempt }}
+          REASON: ${{ inputs.reason }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[0-9]*$ && "$PR" =~ ^[0-9]*$ && "$ATTEMPT" =~ ^[0-9]+$ ]] || { echo "bad number input"; exit 1; }
+          [[ "$REASON" =~ ^(|red|review|conflict)$ ]] || { echo "bad reason"; exit 1; }
+          if [ "$MODE" != "probe" ] && [ -z "$ISSUE" ]; then echo "issue is required"; exit 1; fi
+          if [ "$MODE" = "fix" ] && [ -z "$PR" ]; then echo "pr is required for a fix"; exit 1; fi
+          sudo install -d -o "$(id -un)" -m 755 "$LAB"
+          sudo useradd --create-home --shell /bin/bash agent
+
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Only to learn the App's login for the trust check. This token can read metadata and nothing else.
+      - name: Agent App identity (metadata-only token)
+        id: appid
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          permission-metadata: read
+
+      - name: Prepare the task (trust check, block, prompt)
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.appid.outputs.app-slug }}
+          MODE: ${{ inputs.mode }}
+          TIER: ${{ inputs.tier }}
+          ATTEMPT: ${{ inputs.attempt }}
+          ISSUE: ${{ inputs.issue }}
+          PR: ${{ inputs.pr }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          args=(--mode "$MODE" --tier "$TIER" --attempt "$ATTEMPT" --out "$LAB")
+          if [ -n "$ISSUE" ]; then args+=(--issue "$ISSUE"); fi
+          if [ -n "$PR" ]; then args+=(--pr "$PR"); fi
+          if [ -n "$REASON" ]; then args+=(--reason "$REASON"); fi
+          python trusted/tools/lab/prepare.py "${args[@]}"
+
+      - name: Work tree (no credentials), handed to the agent user
+        env:
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ steps.prep.outputs.branch }}
+          BRANCH_EXISTS: ${{ steps.prep.outputs.branch_exists }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = "probe" ]; then
+            mkdir -p "$RUNNER_TEMP/work"
+          else
+            git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/work"
+            cd "$RUNNER_TEMP/work"
+            git config user.name "wirescape-lab-agent"
+            git config user.email "wirescape-lab-agent@users.noreply.github.com"
+            if [ "$BRANCH_EXISTS" = "true" ]; then
+              git checkout -B "$BRANCH" "origin/$BRANCH"
+            else
+              git checkout -b "$BRANCH" origin/main
+            fi
+            git rev-parse HEAD > "$LAB/start_head"
+          fi
+
+      - name: Export run data (tasks whose block has inputs ledger)
+        if: inputs.mode == 'build' && contains(steps.prep.outputs.inputs, 'ledger')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.appid.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          python trusted/tools/lab/collect.py --out "$RUNNER_TEMP/work/facts/workflow/run-data"
+
+      - name: Toolchain
+        if: inputs.mode != 'probe'
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet cmake==4.2.3 ninja==1.13.0
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        if: inputs.mode != 'probe'
+        with:
+          node-version: "22"
+      - name: Browser system libraries (tasks that touch apps/)
+        if: inputs.mode != 'probe'
+        run: |
+          set -euo pipefail
+          if grep -q '"apps/' "$LAB/task.json"; then sudo env "PATH=$PATH" npx --yes playwright install-deps chromium; fi
+
+      - name: Give the tree to the agent user and install Claude Code there
+        run: |
+          set -euo pipefail
+          sudo mv "$RUNNER_TEMP/work" "$WORK"
+          sudo chown -R agent:agent "$WORK"
+          sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
+
+      - name: Model run (as the agent user)
+        id: model
+        timeout-minutes: 70
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          MODEL: ${{ steps.prep.outputs.model }}
+          MAX_TURNS: ${{ steps.prep.outputs.max_turns }}
+          BUDGET: ${{ steps.prep.outputs.budget_usd }}
+          DISABLE_AUTOUPDATER: "1"
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200000"
+          CLAUDE_CODE_SUBAGENT_MODEL: haiku
+        run: |
+          # The transcript goes to a file that is never printed or uploaded (public logs).
+          set +e
+          export TOOLPATH="$PATH"
+          sudo -u agent -H \
+            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK \
+            bash -c '
+              export PATH="$HOME/.local/bin:$TOOLPATH"
+              cd "$WORK" || exit 97
+              exec claude -p "Do the task in the piped message." \
+                --model "$MODEL" --max-turns "$MAX_TURNS" --max-budget-usd "$BUDGET" \
+                --output-format stream-json --verbose \
+                --permission-mode dontAsk \
+                --allowedTools "Read,Edit,Write,Glob,Grep,Bash,Agent,TodoWrite" \
+                --disallowedTools "WebFetch,WebSearch,Bash(git push *),Bash(gh *),Bash(curl *),Bash(wget *)"
+            ' < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
+          echo "model exit $?; output lines: $(wc -l < "$LAB/stream.jsonl")"
+
+      - name: Seal the commits into a bundle (as the agent user)
+        if: always() && steps.prep.outcome == 'success' && inputs.mode != 'probe'
+        run: |
+          set -uo pipefail
+          sudo pkill -KILL -u agent || true
+          start="$(cat "$LAB/start_head")"
+          [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
+          sudo -u agent -H bash -c '
+            cd "$0" || exit 0
+            if [ "$(git rev-list --count "$1"..HEAD 2>/dev/null || echo 0)" -gt 0 ]; then
+              git bundle create "$HOME/out.bundle" "$1"..HEAD
+            fi
+          ' "$WORK" "$start"
+          # Read as the agent user, so nothing it could not read itself can leave this job.
+          if sudo -u agent test -f /home/agent/out.bundle; then
+            sudo -u agent cat /home/agent/out.bundle > "$LAB/out.bundle"
+            echo "bundle: $(stat -c %s "$LAB/out.bundle") bytes"
+          else
+            echo "no new commits"
+          fi
+
+      - name: Usage and handoff
+        if: always() && steps.prep.outcome == 'success'
+        run: python trusted/tools/lab/usage.py --stream "$LAB/stream.jsonl" --task "$LAB/task.json" --out "$LAB"
+
+      - name: Hand the result to the publish job
+        if: always() && steps.prep.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-result
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ env.LAB }}/task.json
+            ${{ env.LAB }}/usage.json
+            ${{ env.LAB }}/handoff.md
+            ${{ env.LAB }}/start_head
+            ${{ env.LAB }}/out.bundle
+
+  publish:
+    needs: model
+    if: always() && needs.model.outputs.prepared == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: agents
+      deployment: false   # secrets and variables only; no deployment record per run
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Result from the model job
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-result
+          path: ${{ runner.temp }}/lab
+      - name: Fresh tree with the model's commits (the bundle is data)
+        env:
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ needs.model.outputs.branch }}
+          BRANCH_EXISTS: ${{ needs.model.outputs.branch_exists }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/lab"; work="$RUNNER_TEMP/work"
+          if [ "$MODE" = "probe" ]; then mkdir -p "$work"; echo "0000000000000000000000000000000000000000" > "$lab/start_head"; exit 0; fi
+          start="$(cat "$lab/start_head")"
+          [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
+          [[ "$BRANCH" =~ ^(task|architect)/[A-Za-z0-9._/-]{1,80}$ ]] || { echo "bad branch"; exit 1; }
+          git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$work"
+          cd "$work"
+          git checkout -B "$BRANCH" "$start"
+          if [ -f "$lab/out.bundle" ]; then
+            git bundle verify "$lab/out.bundle"
+            git fetch --no-tags "$lab/out.bundle" HEAD
+            git merge-base --is-ancestor "$start" FETCH_HEAD
+            git reset --hard FETCH_HEAD
+          fi
+      - name: Mint the agent App token
+        id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      - name: Publish (path check, push, PR, labels, ledger)
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/lab"
+          python trusted/tools/lab/publish.py --task "$lab/task.json" --usage "$lab/usage.json" \
+            --work "$RUNNER_TEMP/work" --start-head "$(cat "$lab/start_head")"

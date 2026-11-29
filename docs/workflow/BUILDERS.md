@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Builder queue: five GPT chat lanes
 
+**History (2026-11-28, proposal 0027).** Lanes, standing chats and the Claude trial are retired.
+Current rules: `docs/workflow/AUTOMATION.md` and `docs/roles/`.
+
 **History since 2026-11-28 (claude-planner, [0026](../../proposals/0026-post-ob1-replan.md) §5; owner confirmation asked in §8).** Every remaining lab task is a track bundle in [TASKS](TASKS.md). The lane rows and "Later" queues below assign and release nothing. Several cells are stale (for example #601 and #622 have merged).
 
 Refreshed by gpt-lead, 2026-11-27 15:15 EST (live merge-gate check). Every builder is a

@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""After a builder, fixer or probe run: path check, push, PR, labels, ledger line.
+
+Runs in job 2 with the App token. WORK is a fresh clone whose HEAD is the model's final commit.
+task.json, usage.json and handoff.md come from job 1 and are untrusted: the task's facts (paths,
+branch, PR) are re-derived from GitHub with prepare.py's checks; task.json only names the run.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import block  # noqa: E402
+import gh as ghmod  # noqa: E402
+import ledger  # noqa: E402
+import prepare  # noqa: E402
+from paths_check import check as paths_outside, normalise  # noqa: E402
+from safeio import (SHA_RE, add_labels, changed_files, comment, git_out, now_iso, push_head,  # noqa: E402
+                    read_capped, read_json_capped, summary, swap_status)
+
+ROLES = {"build": "builder", "fix": "fixer", "probe": "probe"}
+CAPS = {"task": 100_000, "usage": 200_000, "handoff": 20_000}
+CLOSING = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b")
+MENTION = re.compile(r"@(?=[A-Za-z0-9])")
+
+
+# Pure decisions ---------------------------------------------------------------------------------
+
+def first_line(text):
+    return next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
+
+
+def bad_files(files, globs):
+    """Files outside the task's globs, plus anything under .github/ (never pushed by the App)."""
+    outside = paths_outside(files, globs)
+    return outside + [f for f in files if f not in outside and normalise(f).startswith(".github/")]
+
+
+def decide_outcome(task, usage, new_commits, files, handoff=""):
+    """-> {"outcome", "push", "bad_files"}. `new_commits` is the count since the start head."""
+    bad = bad_files(files, task["paths"]) if new_commits else []
+    if bad:
+        # Checked before the limit too: out-of-path work is never pushed, limit or not.
+        return {"outcome": "out_of_path", "push": False, "bad_files": bad}
+    if (usage.get("limit") or {}).get("hit"):
+        return {"outcome": "limited", "push": new_commits > 0, "bad_files": []}
+    head = first_line(handoff)
+    if task["mode"] == "build" and head.lower().startswith("blocked:"):
+        return {"outcome": "blocked", "push": new_commits > 0, "bad_files": []}
+    if not new_commits:
+        if task["mode"] == "fix":
+            stripped = handoff.lstrip()
+            if stripped.startswith("INFRA:"):
+                return {"outcome": "infra", "push": False, "bad_files": []}
+            if stripped.startswith("UNRELATED:"):
+                return {"outcome": "unrelated", "push": False, "bad_files": []}
+        return {"outcome": "no_commit", "push": False, "bad_files": []}
+    return {"outcome": "pr_opened" if task["mode"] == "build" else "fix_pushed", "push": True, "bad_files": []}
+
+
+def neutralise(text):
+    """Model text posted by the App: no @-mentions."""
+    return MENTION.sub("@\u200b", text)
+
+
+def pr_body_text(text):
+    """Model text in a PR body: no @-mentions and no closing keywords (only our `Closes #n` closes)."""
+    return CLOSING.sub(lambda m: m.group(0)[0] + "\u200b" + m.group(0)[1:], neutralise(text))
+
+
+def _num(value, kind=int):
+    return value if isinstance(value, kind) and not isinstance(value, bool) else None
+
+
+def _str(value, cap):
+    return value[:cap] if isinstance(value, str) else None
+
+
+def sanitise_usage(raw):
+    """Keep only the known usage.json fields, with their types and sizes."""
+    raw = raw if isinstance(raw, dict) else {}
+    tok = raw.get("tokens") if isinstance(raw.get("tokens"), dict) else {}
+    lim = raw.get("limit") if isinstance(raw.get("limit"), dict) else {}
+    by_model = {}
+    for model, row in list((raw.get("by_model") or {}).items())[:10] if isinstance(raw.get("by_model"), dict) else []:
+        if isinstance(row, dict):
+            by_model[str(model)[:80]] = {k: _num(row.get(k), (int, float)) or 0
+                                         for k in ("input", "output", "cache_write", "cache_read", "cost_usd")}
+    tools = raw.get("tools") if isinstance(raw.get("tools"), dict) else {}
+    events = raw.get("rate_limit_events") if isinstance(raw.get("rate_limit_events"), list) else []
+    events = [e for e in events[:5] if isinstance(e, dict) and len(json.dumps(e)) <= 1000]
+    return {
+        "model": _str(raw.get("model"), 80),
+        "num_turns": _num(raw.get("num_turns")),
+        "duration_ms": _num(raw.get("duration_ms")),
+        "duration_api_ms": _num(raw.get("duration_api_ms")),
+        "subtype": _str(raw.get("subtype"), 40),
+        "is_error": raw.get("is_error") is True,
+        "cost_usd": _num(raw.get("cost_usd"), (int, float)) or 0,
+        "tokens": {k: _num(tok.get(k)) or 0 for k in ("input", "output", "cache_write", "cache_read")},
+        "by_model": by_model,
+        "peak_context": _num(raw.get("peak_context")) or 0,
+        "tools": {str(k)[:60]: v for k, v in list(tools.items())[:50] if _num(v) is not None},
+        "bash_top": [w[:40] for w in raw.get("bash_top", [])[:8] if isinstance(w, str)]
+        if isinstance(raw.get("bash_top"), list) else [],
+        "subagents": _num(raw.get("subagents")) or 0,
+        "rate_limit_events": events,
+        "limit": {"hit": lim.get("hit") is True, "text": _str(lim.get("text"), 200),
+                  "resets_at": _str(lim.get("resets_at"), 40),
+                  "kind": lim.get("kind") if lim.get("kind") in ("session", "weekly", "other") else None},
+        "result_missing": raw.get("result_missing") is not False,
+    }
+
+
+def usage_line(usage):
+    total = sum(usage["tokens"].values())
+    return f"Usage: {usage['num_turns']} turns, {total} tokens, est. ${usage['cost_usd']:.2f}"
+
+
+def run_name(raw):
+    """The run's identity from task.json: mode, issue, pr, tier, attempt, reason (types checked)."""
+    raw = raw if isinstance(raw, dict) else {}
+    mode = raw.get("mode") if raw.get("mode") in ROLES else None
+    if mode is None:
+        raise ValueError("task.json: bad or missing mode")
+    issue, pr, attempt = _num(raw.get("issue")), _num(raw.get("pr")), _num(raw.get("attempt"))
+    if mode != "probe" and not issue:
+        raise ValueError("task.json: bad or missing issue")
+    if mode == "fix" and not pr:
+        raise ValueError("task.json: fix without pr")
+    tier = raw.get("tier") if isinstance(raw.get("tier"), str) else ""
+    reason = raw.get("reason") if raw.get("reason") in prepare.FIX_REASONS else "red"
+    return {"mode": mode, "issue": issue, "pr": pr, "tier": tier, "attempt": attempt or 1, "reason": reason}
+
+
+# I/O --------------------------------------------------------------------------------------------
+
+def find_open_pr(gh, branch):
+    owner = gh.repo.split("/")[0]
+    pulls = gh.get("/repos/{repo}/pulls", head=f"{owner}:{branch}", state="open")
+    return pulls[0] if pulls else None
+
+
+def execute(gh, task, usage, decision, handoff, work, token, head):
+    """Carry out a decision. Returns (outcome, pr number or None, links)."""
+    outcome, issue, mode = decision["outcome"], task["issue"], task["mode"]
+    pr = task["pr"]
+    note = neutralise(handoff.strip()) or "(no handoff note)"
+    sha7 = head[:7]
+    header = f"**Handoff** (head {sha7}, {usage['model'] or task['model']}, attempt {task['attempt']})"
+    full_note = f"{header}\n\n{note}\n\n{usage_line(usage)}"
+    target = pr if mode == "fix" else issue
+
+    if outcome == "out_of_path":
+        files = ", ".join("`" + f.replace("`", "")[:120] + "`" for f in decision["bad_files"][:20])
+        more = f" (+{len(decision['bad_files']) - 20} more)" if len(decision["bad_files"]) > 20 else ""
+        comment(gh, issue, f"Out of path: {files}{more}. Nothing was pushed.\n\nHandoff:\n\n{note}")
+        swap_status(gh, issue, "status/blocked")
+        add_labels(gh, issue, ["needs/lead"])
+        return outcome, pr
+
+    if decision["push"]:
+        if push_head(work, task["branch"], token, gh.repo, os.environ.get("GITHUB_SERVER_URL", "https://github.com")) \
+                == "rejected":
+            comment(gh, target, f"Push rejected (not a fast-forward of `{task['branch']}`); nothing was pushed "
+                                f"from head {sha7}.\n\n{full_note}")
+            add_labels(gh, target, ["needs/lead"])
+            return "push_rejected", pr
+
+    if outcome == "limited":
+        text = (usage["limit"]["text"] or "reset time unknown").replace("\n", " ")[:120]
+        if mode == "build":
+            comment(gh, issue, f"Released: Claude limit ({neutralise(text)}).")
+            swap_status(gh, issue, "status/ready")
+        else:
+            # A fix stopped by a limit would leave the red PR waiting forever: hand it to the lead.
+            comment(gh, pr, f"Claude limit ({neutralise(text)}) during the fix.\n\n{full_note}")
+            add_labels(gh, pr, ["needs/lead"])
+        return outcome, pr
+    if outcome == "blocked":
+        comment(gh, issue, f"Handoff: (head {sha7}, {usage['model'] or task['model']}, attempt {task['attempt']})"
+                           f"\n\n{note}\n\n{usage_line(usage)}")
+        swap_status(gh, issue, "status/blocked")
+        add_labels(gh, issue, ["needs/lead"])
+        return outcome, pr
+    if outcome == "no_commit" and mode == "build":
+        comment(gh, issue, f"Handoff: (no new commit, {usage['model'] or task['model']}, attempt "
+                           f"{task['attempt']})\n\n{note}\n\n{usage_line(usage)}")
+        return outcome, pr
+    if outcome in ("infra", "unrelated"):
+        comment(gh, pr, note)
+        return outcome, pr
+    if outcome == "no_commit":
+        # Tick does not dispatch a second fixer for the same head: hand the PR to the lead.
+        comment(gh, pr, full_note)
+        add_labels(gh, pr, ["needs/lead"])
+        return outcome, pr
+    if outcome == "pr_opened":
+        existing = find_open_pr(gh, task["branch"])
+        if existing:
+            pr = existing["number"]
+        else:
+            body = f"Closes #{issue}\n\n" + pr_body_text(handoff.strip() or "(no handoff note)")
+            pr = gh.post("/repos/{repo}/pulls", {"title": task["title"], "head": task["branch"], "base": "main",
+                                                 "body": body[:60000], "draft": False})["number"]
+        comment(gh, pr, full_note)
+        swap_status(gh, issue, "status/review")
+        return outcome, pr
+    comment(gh, pr, full_note)  # fix_pushed
+    return outcome, pr
+
+
+def ledger_line(task, usage, outcome, pr, head):
+    line = {"t": now_iso(), "kind": "job", "role": ROLES[task["mode"]], "engine": "claude",
+            "issue": task.get("issue"), "pr": pr, "tier": task.get("tier"), "model": usage.get("model") or task.get("model"),
+            "attempt": task.get("attempt"), "mode": task["mode"], "reason": task.get("reason"),
+            "outcome": outcome, "head": head, "run": os.environ.get("GITHUB_RUN_ID") or None}
+    line.update({k: v for k, v in usage.items() if k != "model"})
+    return line
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--task", required=True, help="task.json from job 1 (untrusted)")
+    ap.add_argument("--usage", required=True, help="usage.json from job 1; handoff.md is read from the same folder")
+    ap.add_argument("--work", required=True, help="fresh clone; HEAD = the model's final commit")
+    ap.add_argument("--start-head", required=True, help="the branch head before the model ran")
+    ap.add_argument("--issue", type=int, help="cross-check: the dispatched issue (from the workflow input)")
+    ap.add_argument("--mode", choices=tuple(ROLES), help="cross-check: the dispatched mode")
+    ap.add_argument("--pr", type=int, help="cross-check: the dispatched PR (mode fix)")
+    args = ap.parse_args(argv)
+    gh = ghmod.GitHub()
+    usage = sanitise_usage(read_json_capped(args.usage, CAPS["usage"], dict))
+    handoff = read_capped(os.path.join(os.path.dirname(os.path.abspath(args.usage)), "handoff.md"),
+                          CAPS["handoff"]) or ""
+    task, head, outcome, pr = {"mode": args.mode or "build", "issue": args.issue, "pr": args.pr}, None, "error", None
+    try:
+        task = run_name(read_json_capped(args.task, CAPS["task"], dict))
+        for key in ("issue", "mode", "pr"):
+            if getattr(args, key) is not None and getattr(args, key) != task[key]:
+                raise ValueError(f"task.json {key} does not match the dispatch input")
+        if task["mode"] == "probe":
+            ok = re.search(r"(?i)\bok\b", handoff) and not usage["limit"]["hit"]
+            outcome = "ok" if ok else ("limited" if usage["limit"]["hit"] else "error")
+            ledger.append(gh, ledger_line({**task, "tier": "probe", "model": None}, usage, outcome, None, None))
+            summary(f"publish: probe → {outcome}")
+            return 0
+        cfg = block.load_config()
+        # Build: the attempt comes from the trusted claim; fix: task.json's number (ledger text only).
+        task, _, _, _ = prepare.load(gh, cfg, task["mode"], task["issue"], task["pr"], task["tier"],
+                                     task["attempt"] if task["mode"] == "fix" else None, task["reason"])
+        if not SHA_RE.match(args.start_head):
+            raise ValueError("--start-head is not a full sha")
+        head = git_out(args.work, "rev-parse", "HEAD").strip()
+        new = int(git_out(args.work, "rev-list", "--count", f"{args.start_head}..HEAD").strip())
+        files = changed_files(args.work)
+        decision = decide_outcome(task, usage, new, files, handoff)
+        outcome, pr = execute(gh, task, usage, decision, handoff, args.work, os.environ.get("GH_TOKEN", ""), head)
+        ledger.append(gh, ledger_line(task, usage, outcome, pr, head))
+    except Exception as exc:  # every unexpected error: one ledger line with outcome error, exit 1
+        summary(f"❌ publish: {type(exc).__name__}: {str(exc)[:300]}")
+        try:
+            ledger.append(gh, ledger_line({**task, "mode": task.get("mode") if task.get("mode") in ROLES else "build"},
+                                          usage, "error", pr, head))
+        except Exception as exc2:
+            summary(f"❌ publish: ledger line failed too: {type(exc2).__name__}")
+        return 1
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    links = f"{server}/{gh.repo}/issues/{task['issue']}" + (f", {server}/{gh.repo}/pull/{pr}" if pr else "")
+    summary(f"publish: {task['mode']} #{task['issue']} → **{outcome}** ({links})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

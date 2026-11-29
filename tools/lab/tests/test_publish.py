@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: GPL-3.0-only
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import publish  # noqa: E402
+import safeio  # noqa: E402
+
+BUILD = {"mode": "build", "issue": 12, "pr": None, "paths": ["engine/**", "docs/x.md"], "branch": "task/12-x",
+         "title": "Do x", "model": "haiku", "attempt": 1, "tier": "light", "reason": "build"}
+FIX = {**BUILD, "mode": "fix", "pr": 40, "reason": "red"}
+OK = {"limit": {"hit": False}}
+LIMIT = {"limit": {"hit": True, "text": "You've hit your limit"}}
+
+
+class FakeGitHub:
+    repo = "o/r"
+
+    def __init__(self, gets=None):
+        self.calls, self.gets = [], gets or {}
+
+    def get(self, path, **params):
+        self.calls.append(("GET", path, params))
+        return self.gets.get(path, {"labels": []})
+
+    def post(self, path, body=None):
+        self.calls.append(("POST", path, body))
+        return {"number": 41} if path.endswith("/pulls") else {}
+
+    def delete(self, path):
+        self.calls.append(("DELETE", path, None))
+
+    def ops(self):
+        return [(m, p) for m, p, _ in self.calls]
+
+
+class DecideOutcomeTest(unittest.TestCase):
+    def d(self, task, usage, n, files, handoff=""):
+        return publish.decide_outcome(task, usage, n, files, handoff)
+
+    def test_outcomes(self):
+        self.assertEqual(self.d(BUILD, OK, 2, ["engine/a.cpp"])["outcome"], "pr_opened")
+        self.assertEqual(self.d(FIX, OK, 1, ["engine/a.cpp"])["outcome"], "fix_pushed")
+        self.assertEqual(self.d(BUILD, OK, 0, [])["outcome"], "no_commit")
+        self.assertEqual(self.d(FIX, OK, 0, [], "  INFRA: runner lost")["outcome"], "infra")
+        self.assertEqual(self.d(FIX, OK, 0, [], "UNRELATED: flaky golden")["outcome"], "unrelated")
+        self.assertEqual(self.d(BUILD, OK, 0, [], "INFRA: x")["outcome"], "no_commit")  # fixers only
+        self.assertEqual(self.d(FIX, OK, 0, [], "fine")["outcome"], "no_commit")
+
+    def test_out_of_path(self):
+        d = self.d(BUILD, OK, 1, ["engine/a.cpp", "host/b.cpp", "./docs/x.md", "engine/../host/c"])
+        self.assertEqual(d, {"outcome": "out_of_path", "push": False, "bad_files": ["host/b.cpp", "engine/../host/c"]})
+        d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".github/workflows/a.yml", "x"])
+        self.assertEqual(d["bad_files"], [".github/workflows/a.yml"])
+        # Old commits on the branch were checked when they were pushed.
+        self.assertEqual(self.d(BUILD, OK, 0, ["host/b.cpp"])["outcome"], "no_commit")
+
+    def test_limit(self):
+        self.assertEqual(self.d(BUILD, LIMIT, 0, []), {"outcome": "limited", "push": False, "bad_files": []})
+        self.assertEqual(self.d(BUILD, LIMIT, 3, ["engine/a"])["push"], True)
+        self.assertEqual(self.d(BUILD, LIMIT, 3, ["host/a"])["outcome"], "out_of_path")
+
+    def test_blocked(self):
+        self.assertEqual(self.d(BUILD, OK, 0, [], "\n\nBlocked: needs a ruling\nmore"),
+                         {"outcome": "blocked", "push": False, "bad_files": []})
+        self.assertEqual(self.d(BUILD, OK, 2, ["engine/a"], "blocked: half done")["push"], True)
+        self.assertEqual(self.d(BUILD, OK, 2, ["engine/a"], "**Status:** blocked\nBlocked: x")["outcome"], "pr_opened")
+        self.assertEqual(self.d(BUILD, LIMIT, 0, [], "Blocked: x")["outcome"], "limited")
+        self.assertEqual(self.d(BUILD, OK, 1, ["host/a"], "Blocked: x")["outcome"], "out_of_path")
+        self.assertEqual(self.d(FIX, OK, 1, ["engine/a"], "Blocked: x")["outcome"], "fix_pushed")
+
+
+class TextTest(unittest.TestCase):
+    def test_pr_body_text(self):
+        out = publish.pr_body_text("Fixes #3 and closes #4; ping @someone; resolved")
+        self.assertNotRegex(out, r"(?i)\b(fixes|closes|resolved)\b")
+        self.assertNotIn("@someone", out)
+
+    def test_sanitise_usage(self):
+        u = publish.sanitise_usage({"model": 5, "num_turns": True, "tokens": {"input": "9", "output": 3},
+                                    "limit": {"hit": "yes", "kind": "evil"}, "extra": "x",
+                                    "tools": {"Bash": 2, "X": "y"}, "result_missing": False})
+        self.assertIsNone(u["model"])
+        self.assertIsNone(u["num_turns"])
+        self.assertEqual(u["tokens"], {"input": 0, "output": 3, "cache_write": 0, "cache_read": 0})
+        self.assertEqual(u["limit"], {"hit": False, "text": None, "resets_at": None, "kind": None})
+        self.assertNotIn("extra", u)
+        self.assertEqual(u["tools"], {"Bash": 2})
+        self.assertFalse(u["result_missing"])
+        self.assertTrue(publish.sanitise_usage(None)["result_missing"])
+
+    def test_run_name(self):
+        self.assertEqual(publish.run_name({"mode": "fix", "issue": 3, "pr": 4, "attempt": 2, "reason": "conflict"})
+                         ["reason"], "conflict")
+        for bad in [None, {"mode": "evil"}, {"mode": "build"}, {"mode": "fix", "issue": 3}]:
+            with self.assertRaises(ValueError):
+                publish.run_name(bad)
+
+
+class ExecuteTest(unittest.TestCase):
+    usage = publish.sanitise_usage({"model": "haiku", "num_turns": 4, "tokens": {"input": 1}, "cost_usd": 0.1})
+
+    def run_exec(self, task, decision, gets=None, handoff="done"):
+        gh = FakeGitHub(gets)
+        with mock.patch.object(publish, "push_head", return_value="ok") as push:
+            outcome, pr = publish.execute(gh, task, self.usage, decision, handoff, "/w", "TOKEN", "b" * 40)
+        return gh, outcome, pr, push
+
+    def test_pr_opened(self):
+        gets = {"/repos/{repo}/pulls": [], "/repos/{repo}/issues/12": {"labels": [{"name": "status/in-progress"}]}}
+        gh, outcome, pr, push = self.run_exec(BUILD, {"outcome": "pr_opened", "push": True, "bad_files": []}, gets,
+                                              "Fixes #9")
+        self.assertEqual((outcome, pr), ("pr_opened", 41))
+        push.assert_called_once()
+        create = next(b for m, p, b in gh.calls if p == "/repos/{repo}/pulls" and m == "POST")
+        self.assertTrue(create["body"].startswith("Closes #12\n\n"))
+        self.assertNotIn("Fixes #9", create["body"])
+        self.assertFalse(create["draft"])
+        handoff = next(b for m, p, b in gh.calls if p == "/repos/{repo}/issues/41/comments")
+        self.assertTrue(handoff["body"].startswith("**Handoff** (head bbbbbbb, haiku, attempt 1)"))
+        self.assertIn("Usage: 4 turns, 1 tokens, est. $0.10", handoff["body"])
+        self.assertIn(("DELETE", "/repos/{repo}/issues/12/labels/status%2Fin-progress"), gh.ops())
+        self.assertIn(("POST", "/repos/{repo}/issues/12/labels"), gh.ops())
+
+    def test_existing_pr_is_reused(self):
+        gets = {"/repos/{repo}/pulls": [{"number": 39}]}
+        gh, outcome, pr, _ = self.run_exec(BUILD, {"outcome": "pr_opened", "push": True, "bad_files": []}, gets)
+        self.assertEqual(pr, 39)
+        self.assertFalse(any(m == "POST" and p == "/repos/{repo}/pulls" for m, p in gh.ops()))
+
+    def test_out_of_path_never_pushes(self):
+        gh, outcome, _, push = self.run_exec(BUILD, {"outcome": "out_of_path", "push": False,
+                                                     "bad_files": ["host/a`b"]})
+        push.assert_not_called()
+        body = gh.calls[0][2]["body"]
+        self.assertTrue(body.startswith("Out of path: `host/ab`. Nothing was pushed."))
+        labels = [b for m, p, b in gh.calls if p == "/repos/{repo}/issues/12/labels"]
+        self.assertIn({"labels": ["status/blocked"]}, labels)
+        self.assertIn({"labels": ["needs/lead"]}, labels)
+
+    def test_limited_build_releases(self):
+        task_usage = publish.sanitise_usage({"limit": {"hit": True, "text": "hit your limit · resets 3pm"}})
+        gh = FakeGitHub()
+        publish.execute(gh, BUILD, task_usage, {"outcome": "limited", "push": False, "bad_files": []}, "", "/w", "T",
+                        "b" * 40)
+        self.assertEqual(gh.calls[0][2]["body"], "Released: Claude limit (hit your limit · resets 3pm).")
+        self.assertIn({"labels": ["status/ready"]}, [b for _, _, b in gh.calls])
+
+    def test_push_rejected(self):
+        gh = FakeGitHub()
+        with mock.patch.object(publish, "push_head", return_value="rejected"):
+            outcome, _ = publish.execute(gh, FIX, self.usage, {"outcome": "fix_pushed", "push": True, "bad_files": []},
+                                         "x", "/w", "T", "b" * 40)
+        self.assertEqual(outcome, "push_rejected")
+        self.assertIn({"labels": ["needs/lead"]}, [b for _, p, b in gh.calls if p == "/repos/{repo}/issues/40/labels"])
+
+    def test_infra_posted_verbatim(self):
+        gh, outcome, _, _ = self.run_exec(FIX, {"outcome": "infra", "push": False, "bad_files": []}, None,
+                                          "INFRA: `runner lost`")
+        self.assertEqual(gh.calls, [("POST", "/repos/{repo}/issues/40/comments", {"body": "INFRA: `runner lost`"})])
+
+
+def sh(cwd, *args):
+    env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=env).stdout
+
+
+class PushTest(unittest.TestCase):
+    def test_push_and_rejection_against_a_local_remote(self):
+        with tempfile.TemporaryDirectory() as d:
+            remote = os.path.join(d, "o", "r.git")
+            os.makedirs(remote)
+            sh(remote, "init", "-q", "--bare")
+            work = os.path.join(d, "w")
+            sh(d, "clone", "-q", remote, work)
+            sh(work, "commit", "-q", "--allow-empty", "-m", "one")
+            server = "file://" + d
+            self.assertEqual(safeio.push_head(work, "task/1-x", "SECRET", "o/r", server), "ok")
+            self.assertEqual(sh(remote, "rev-parse", "task/1-x"), sh(work, "rev-parse", "HEAD"))
+            sh(work, "commit", "-q", "--amend", "--allow-empty", "-m", "other")
+            self.assertEqual(safeio.push_head(work, "task/1-x", "SECRET", "o/r", server), "rejected")
+            with self.assertRaises(safeio.GitError):
+                safeio.push_head(work, "main; rm -rf", "SECRET", "o/r", server)
+            with self.assertRaises(safeio.GitError) as ctx:
+                safeio.push_head(work, "task/1-x", "SECRET", "o/missing", server)
+            self.assertNotIn("SECRET", str(ctx.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,12 +1,29 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # CURRENT — lab workflow handoff
 
-The chronological lead–Architect handoff, newest first. Assignments live in [BUILDERS](BUILDERS.md),
-delivery order in [ROADMAP](ROADMAP.md), open asks in the [inbox](ARCHITECT_INBOX.md).
+The Architect's run entries, newest first. Live state is on the board
+([#855](https://github.com/kalharbi11/wirescape-lab/issues/855)), tasks in [TASKS](TASKS.md), delivery
+order in [ROADMAP](ROADMAP.md).
 **Older entries** (before Architect run 43, 2026-11-25 04:15 ET) were trimmed in run 44. They stay
 valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://github.com/kalharbi11/wirescape-lab/blob/6ede6f8f009793296b4484d4020377bc8600f6de/docs/workflow/CURRENT.md); earlier trims are linked from there.
 
-**Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
+**Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
+
+## Architect run 67 — 2026-11-28 (owner `architect:run` in a cloud session: adopt the automatic workflow)
+- **Adopted [0027](../../proposals/0027-automatic-workflow.md)** (A142): the owner's final workflow proposal with the changes in its §13. Checked against the two source reports and the Claude Code and GitHub documentation.
+- **Claude reviewer** (A143, owner): a separate Opus role for design, UI and musical review under `needs/design-review`. It prepares the owner's decisions and never replaces an Architect review.
+- **Bootstrap PR:** role files (`docs/roles/`), `agent-tick.yml`, `agent-build.yml`, `agent-architect.yml`, `tools/lab/` (Tick with verdict, publish, usage, pack and apply, collect), the owner's guide, TASKS rewritten, CLAUDE.md and AGENTS.md cut to the new roles. Lanes, standing chats, the Claude lead and the Claude trial are retired.
+- **`--e5-merged`** is now passed for the hosted `config-edits-apply` rows (A144; the lead action of A139 and A141). Next run: confirm the apply rows are strict and green.
+- **Run 66's PR #853** was stale against `main`; its content (A141, below) is folded in here and it is closed.
+- **Trial A1:** twelve tasks filed with task blocks, the last one the trial report; three owner questions labelled `needs/design-review` ([TASKS](TASKS.md)). The board is paused until the owner removes `agents/paused`.
+- **Held:** PROMO Random #844 (needs a pinned `wirescape-test` commit and folder; the Architect files it after the trial). #734 (pin scope ruling). #771 parts 2–3, #798, #799 (owner decisions, with the reviewer first).
+- **Needs the owner:** finish or confirm the GitHub setup ([AUTOMATION](AUTOMATION.md) "GitHub setup"), then remove `agents/paused`.
+- **Next run should:** (1) read the board and the first ledger lines; (2) fix whatever the first live tasks show; (3) after the trial report merges, release or re-plan the queued tasks behind it and file PROMO Random.
+
+Signed: claude-architect, 2026-11-28
+
+## Architect run 66 — 2026-11-28 (scheduled `architect:run`)
+- **Q2-e #848 approved `883498f`, merged `e692853`** (A141, [review](https://github.com/kalharbi11/wirescape-lab/pull/848#issuecomment-7245730121)): the fix is sound. The `osc_out_host.*` path is accepted. Low: first-block pulse limit recorded, with a static_assert on row counts suggested.
 
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).

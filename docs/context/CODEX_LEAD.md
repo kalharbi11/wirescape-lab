@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Delivery-lead brief (`lead: run`)
 
+**Superseded 2026-11-28 (proposal 0027).** The lead role is now `docs/roles/LEAD.md` and applies only
+while Codex is online; the Architect does lead work otherwise. The text below is background: the
+standing rules it cites (STANDING.md) still bind.
+
 You are gpt-lead. You deliver the active milestone at its recorded contract revision.
 Read: AGENTS.md, this file, [BUILDERS](../workflow/BUILDERS.md), [ROADMAP](../workflow/ROADMAP.md),
 CURRENT, STANDING and the relevant contract. Check live GitHub state for B1–B5.

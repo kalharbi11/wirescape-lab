@@ -337,6 +337,8 @@ jobs:
           for tier in L0 L1 L2; do
             report="$root/$profile/$mode/$tier"
             args=(--engine "$engine" --profile "$profile" --edit-mode "$mode" --tier "$tier" --report-dir "$root")
+            # A139: E5 merged (#848, e692853). The applyGraph rows must pass; loadGraph rows stay as they were.
+            if [ "$mode" = config-edits-apply ]; then args+=(--e5-merged); fi
             if [ "$tier" != L0 ]; then
               # #312 requires L0 measured p99 + adjacent PASS at same source head.
               args+=(--baseline-report "$baseline" --previous-report "$previous")
@@ -439,6 +441,8 @@ jobs:
           for tier in L0 L1 L2; do
             report="$root/$profile/$mode/$tier"
             args=(--engine "$engine" --profile "$profile" --edit-mode "$mode" --tier "$tier" --report-dir "$root")
+            # A139: E5 merged (#848, e692853). The applyGraph rows must pass; loadGraph rows stay as they were.
+            if [ "$mode" = config-edits-apply ]; then args+=(--e5-merged); fi
             if [ "$tier" != L0 ]; then
               # #312 requires L0 measured p99 + adjacent PASS at same source head.
               args+=(--baseline-report "$baseline" --previous-report "$previous")

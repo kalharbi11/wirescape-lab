@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Thin GitHub REST client (stdlib only). Never logs or prints the token."""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any
+
+API = "https://api.github.com"
+RETRY_STATUSES = {502, 503, 504}
+MAX_ITEMS = 1000
+_NEXT = re.compile(r'<([^>]+)>;\s*rel="next"')
+
+
+class GitHubError(Exception):
+    def __init__(self, status: int, body: str, method: str = "", path: str = ""):
+        super().__init__(f"{method} {path} -> HTTP {status}: {body[:300]}")
+        self.status = status
+        self.body = body
+
+
+class GitHub:
+    def __init__(self, token: str | None = None, repo: str | None = None):
+        self._token = token if token is not None else os.environ.get("GH_TOKEN", "")
+        self.repo = repo or os.environ.get("GITHUB_REPOSITORY", "")
+
+    def __repr__(self) -> str:  # keep the token out of any traceback or debug print
+        return f"GitHub(repo={self.repo!r})"
+
+    def _url(self, path: str, params: dict) -> str:
+        url = path if path.startswith("https://") else API + path.replace("{repo}", self.repo)
+        if params:
+            url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+        return url
+
+    def _request(self, method: str, url: str, body: Any = None) -> tuple[Any, dict]:
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+                   "User-Agent": "wirescape-lab-agent"}
+        if self._token:
+            headers["Authorization"] = "Bearer " + self._token
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        shown = url.split("?")[0]
+        for attempt in range(3):
+            req = urllib.request.Request(url, data=data, method=method, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    raw = resp.read()
+                    return (json.loads(raw) if raw.strip() else None), dict(resp.headers)
+            except urllib.error.HTTPError as e:
+                text = e.read().decode("utf-8", "replace")
+                wait = None
+                if e.code in RETRY_STATUSES:
+                    wait = 2 * (attempt + 1)
+                elif e.code == 403 and e.headers.get("Retry-After"):
+                    try:
+                        wait = min(30, int(e.headers["Retry-After"]))
+                    except ValueError:
+                        wait = 30
+                if wait is None or attempt == 2:
+                    raise GitHubError(e.code, text, method, shown) from None
+                time.sleep(wait)
+        raise AssertionError("unreachable")
+
+    def get(self, path: str, **params) -> Any:
+        return self._request("GET", self._url(path, params))[0]
+
+    def get_all(self, path: str, **params) -> list:
+        params.setdefault("per_page", 100)
+        url, items = self._url(path, params), []
+        while url and len(items) < MAX_ITEMS:
+            page, headers = self._request("GET", url)
+            if isinstance(page, dict):  # e.g. {"total_count": n, "workflow_runs": [...]}
+                page = next((v for v in page.values() if isinstance(v, list)), [])
+            items.extend(page or [])
+            m = _NEXT.search(headers.get("Link", "") or headers.get("link", ""))
+            url = m.group(1) if m else None
+        return items[:MAX_ITEMS]
+
+    def post(self, path: str, body: Any = None) -> Any:
+        return self._request("POST", self._url(path, {}), body)[0]
+
+    def patch(self, path: str, body: Any = None) -> Any:
+        return self._request("PATCH", self._url(path, {}), body)[0]
+
+    def put(self, path: str, body: Any = None) -> Any:
+        return self._request("PUT", self._url(path, {}), body)[0]
+
+    def delete(self, path: str) -> None:
+        self._request("DELETE", self._url(path, {}))
+
+
+def trusted_logins() -> set[str]:
+    owner = os.environ.get("OWNER_LOGIN", "").strip()
+    slug = os.environ.get("APP_SLUG", "").strip()
+    return {x.lower() for x in (owner, slug + "[bot]" if slug else "") if x}
+
+
+def is_trusted(login: str | None) -> bool:
+    return bool(login) and login.lower() in trusted_logins()

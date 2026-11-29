@@ -1,0 +1,85 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# The automatic workflow: owner's guide
+
+Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
+[`tools/lab`](../../tools/lab/README.md). Roles: [`docs/roles/`](../roles/).
+
+## The three issues
+| Issue | What it is |
+|---|---|
+| [#855 Agent board](https://github.com/kalharbi11/wirescape-lab/issues/855) | The live picture: what runs, what waits, what needs you. Rewritten by Tick |
+| [#856 Agent ledger](https://github.com/kalharbi11/wirescape-lab/issues/856) | One line per model job with its tokens, cost estimate and outcome |
+| [#857 Codex worker](https://github.com/kalharbi11/wirescape-lab/issues/857) | Codex's presence line. Stale = offline |
+
+## Start, stop, check
+| You want to | Do this |
+|---|---|
+| **Start** | Remove the label `agents/paused` from the board (#855). Nothing else |
+| **Stop everything** | Add `agents/paused` to the board. Running jobs finish; nothing new starts |
+| See what needs you | The board's first section, "Needs the owner". Tick also mentions you there once per change |
+| Answer a question | Comment on the `needs/owner` issue. Tick hands your answer to the Architect |
+| Check the setup | Actions → Agent tick → Run workflow → `doctor`. It prints a checklist |
+| See what Tick would do | Actions → Agent tick → Run workflow → `dry-run` |
+| Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (default 4 for Trial A1; the owner plans 3 afterwards) |
+| Add a spending cap (optional) | Variables `AGENT_WEEKLY_BUDGET_USD` and `AGENT_MAX_JOBS_PER_DAY`. Off by default: Claude's own plan limits are the cap |
+| Use Codex | Start a Codex session on the laptop with `lead:run` or `build: #N`. It reports itself online on #857 |
+| Stop using Codex | Close it. Its line goes stale in 15 minutes and Tick routes around it |
+
+You never apply `status/*`, `architect-ready` or `lead-ready` by hand. To ask for a design, UI or
+musical look at something, add `needs/design-review` to its issue or PR.
+
+## What runs when
+| Event | What happens | Tokens |
+|---|---|---|
+| A task's dependencies merge | Tick sets it `status/ready` | 0 |
+| A slot is free | Tick starts a builder job (Haiku, Sonnet or Opus by the task's `effort`) | 2–8M per task (estimate) |
+| CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
+| CI is red | One fixer job, two rounds at most | about a builder's cost per round |
+| A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job | about 2M |
+| A lead decision waits (`needs/lead`) | Offered to Codex if it is online; after 45 minutes the Architect takes it | 0 until then |
+| A design review waits (`needs/design-review`) | One Claude reviewer job (two waiting, or one for 30 minutes) | about 2–4M |
+| Claude hits a limit | Board shows COOLDOWN; merges continue; work resumes by itself at the reset | 0 |
+| An optional cap you set is reached | Board shows BUDGET HOLD and asks you; merges continue | 0 |
+
+## What still needs you
+- **Once:** the GitHub setup below; removing `agents/paused`; adding `lab/verdict` to the required
+  checks after it has reported on real PRs; later, an hour on the laptop for the Codex worker (W-6).
+- **When the board says so:** `needs/owner` items ("Fixed" items in CONSTRAINTS, the required-check
+  list, `release: owner` tasks, prepared design decisions).
+- **Devices:** `--confirm-audio` / `--confirm-midi` runs and Pi hardware tests.
+- **Renewal:** the Claude token lasts one year (set 2026-11; renew 2027-11).
+
+## GitHub setup (once)
+1. **Agent App** (Settings → Developer settings → GitHub Apps): webhook off; repository permissions
+   Contents, Pull requests, Issues, Commit statuses, Actions = read and write; Checks, Metadata = read;
+   **Workflows and Administration = no access**; installed on `wirescape-lab` only (and
+   `wirescape-test` if wanted; never `wirescape-pi`).
+2. **Claude token:** run `claude setup-token` once on any machine and copy the token.
+3. **Environment `agents`** (Settings → Environments): deployment branches = `main` only. Secrets
+   `CLAUDE_CODE_OAUTH_TOKEN`, `AGENT_APP_PRIVATE_KEY` (the whole `.pem`). Variables `AGENT_APP_ID`,
+   `OWNER_LOGIN`.
+4. **Branch protection on `main`:** "Require branches to be up to date" on; required approvals 0; the
+   App is **not** on the bypass list. Do not add `lab/verdict` as required until it has reported.
+5. **Repository settings:** allow auto-merge; delete head branches automatically; Actions workflow
+   permissions = read; "Allow GitHub Actions to create and approve pull requests" off.
+6. **Claude plan:** leave extra paid usage off, or cap it, so a job stops at the plan limit.
+
+Run `doctor` after any change here.
+
+## When something looks stuck
+| Sign | Meaning | Who acts |
+|---|---|---|
+| A task sits in `status/in-progress` with no job | The job died; Tick releases it after the claim's grace time and tries once more | nobody |
+| `status/blocked` + `needs/lead` | Two attempts failed, a file was out of path, or two fixer rounds did not get green | Codex lead if online, else the Architect within 45 minutes |
+| A PR is green but not merged | It waits for a branch update (one at a time), an Architect approval, or a design gate. The board says which | nobody |
+| Board says COOLDOWN with no time | The reset time could not be read; Tick probes hourly | nobody |
+| Nothing happens at all | Check the board's last tick time; run `doctor`; look at Actions → Agent tick | you |
+
+## Known limits
+- Scheduled runs can start late on GitHub's side. Events (a merge, a finished CI run) drive the loop;
+  the 10-minute cron is the safety net.
+- The cost figures are the CLI's estimate at API prices. They are a yardstick, not a bill, and say
+  nothing exact about the plan's weekly meter.
+- A cloud Architect session cannot read its own token use. Prefer the automated Architect job when
+  you want numbers.
+- Agents cannot change `.github/**`. Workflow changes are Architect cloud runs.

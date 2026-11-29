@@ -20,9 +20,9 @@ numbers. Cold or missing-cache runs prove nothing either way. Precedent: Q9, CI1
 required names always report. An aggregate passes only if exactly one matching job in the same run
 attempt concluded `success`. Logic lives in `tools/ci/` with unit tests for each failing case. No job
 succeeds without checking. The required list itself is the owner's. Precedent: Q7.
-**SR4 Workflow permissions.** Job-level `contents: read` and `actions: read` only, on the job that needs them; `github.token` only, sent as a header to
+**SR4 Workflow permissions (amended 2026-11-28, 0027).** Job-level `contents: read` and `actions: read` only, on the job that needs them; `github.token` only, sent as a header to
 `api.github.com`, never printed, stored or output. Every HTTP error fails; no retry, no anonymous
-fallback. Any other scope, secrets and `pull_request_target` are reserved. Precedent: Q12.
+fallback. Any other scope, secrets and `pull_request_target` are reserved. Exception (owner, 2026-11-28, 0027 §8): `agent-*.yml` workflows use the agent App's token and the `agents` environment's secrets. Precedent: Q12.
 **SR5 Red and flaky checks.** Infrastructure failure (runner lost, cache/API 5xx/403/429,
 checkout timeout): one full "re-run all jobs" per head, with the error quoted in the PR. A test
 failure is never rerun to green: diagnose it. A test that fails then passes on the same head is
@@ -57,12 +57,9 @@ M0 acceptance (`ringmod2`).
   invariants and evidence at the exact head. Nothing High means the lead can merge under the
   existing contract. Routing (owner, 2026-11-24): the Claude Architect performs all independent
   and Claude contract reviews via the inbox, with pinned base/head, `review-required` and
-  `needs/architect`. The owner or lead may apply one `architect-ready` wake per verified batch.
+  `needs/architect`. Tick starts the Architect run (0027 §6); nobody applies a wake label by hand.
   Builders and the lead keep unrelated work moving.
-**SR12 Staffing.** The lead may move a task to another builder when the writer gave no substantive
-result after one supported retry, or stopped. The old writer is told to stop first; the branch, PR and
-round count carry over; a handoff comment records the change. At most five builders (B1–B5, all ChatGPT chat sessions; no Codex builder sandboxes, 2026-11-24).
-Claude builder lanes (CB1–CB3) are off. Lead changes are the owner's. Precedent: Q15 staffing, CURRENT.
+**SR12 Staffing (amended 2026-11-28, 0027).** Builders are slots that Tick fills. A task moves to another engine or tier through its claim (expiry, attempts), not by naming another builder: when an attempt gives no PR, Tick starts a second attempt one tier up; after two it sets `status/blocked` and `needs/lead`. The lead (the Architect, or the Codex lead while Codex is online) may re-tier or split a stuck task. The branch, PR and round count carry over. Lead changes are the owner's. Precedent: Q15 staffing, CURRENT.
 **SR13 Doc-only PRs.** CURRENT, LOG, QUESTIONS and `facts/` PRs merge on green under the scope
 rule. A facts PR also gets a neutral-wording review. A required check that hangs on a doc-only PR is
 a CI defect to fix under SR3, never a waiver. Precedent: Q7, CODEX_LEAD step 5.
@@ -73,11 +70,7 @@ byte-identical. Precedent: CI1.3, CURRENT seeding rule.
 **SR15 Paths after the rename.** Contract paths are written in the names the tree had when the
 contract was accepted. After M1 S6 they mean wherever the S6 script moved them. The lead writes
 the mapped paths into the task issue. Not a contract change.
-**SR16 Order between ready tasks.** One writer per lane: engine, sidecar and host, modules and
-build, Studio and desktop, tools and bench. When two ready tasks need the same lane or builder:
-M1 stages first, then the M4 chain and what it depends on (the owner's top wish), then M5, then
-the rest of M3, then M6 and M7, then M8, M9, M10, M11, M12 in number order. M10 batch 0
-(facts) and M12 P0 are class A and never wait. A lane with nothing ready does not wait: take the next milestone.
+**SR16 Order between ready tasks (amended 2026-11-28, 0027).** Order is the block's `order`, then issue number. Tick does not start a task whose `paths` overlap a task in flight: one task in flight per path set. When the Architect sets `order`, the default priority is: M1 stages first, then the M4 chain and what it depends on (the owner's top wish), then M5, then the rest of M3, then M6 and M7, then M8, M9, M10, M11, M12 in number order. M10 batch 0 (facts) and M12 P0 are class A and never wait. A path set with nothing ready does not wait: take the next milestone.
 **SR17 Protocol additions.** Every task that adds or changes a command, reply field or capability
 also changes `docs/specs/protocol.schema.json`, regenerates, and keeps the drift check green, in
 the same PR. Those files count as part of its allowed paths once M2 PV1 is merged.
@@ -88,26 +81,26 @@ file states numbers and sources; it never says what should be done.
 the task it names. Every other ready task proceeds. An acceptance report is filed when a
 milestone's tasks are merged; the next milestone's tasks start on their own "Depends on" cells.
 
-**SR20 Fewer stops (Architect, 2026-11-24, run 29, A57; owner: "move forward without many stops
-until merge-ready").** (a) **Self-release:** a builder starts the next task in its BUILDERS queue
-when its predecessor merges; if the issue does not exist it opens one quoting the contract row.
+**SR20 Fewer stops (amended 2026-11-28, 0027; Architect, 2026-11-24, run 29, A57; owner: "move forward without many stops
+until merge-ready").** (a) **Self-release:** Tick releases the next task when every `depends:` issue is closed
+(`release: auto`); if the issue does not exist the Architect files it quoting the contract row.
 No lead assignment comment is needed. (b) **Low findings never block a merge.** They become one
-follow-up line in the lane queue. (c) **`merge: lead` with no review condition:** exact-head
-required checks plus a signed Result are enough; the lead (or the Architect) merges or enables
-auto-merge without a separate pinned request. (d) **Facts-only PRs** (`facts/` only, no product
+follow-up line in the task's handoff note or a queued task. (c) **`merge: lead` with no review condition:** a green
+`lab/verdict` on the exact head plus the handoff note are enough; Tick merges that head
+without a separate pinned request. (d) **Facts-only PRs** (`facts/` only, no product
 path) auto-merge on required checks under SR18. (e) **Rulings travel:** when a written ruling
 covers a case (for example A58's OSC fix routing), the lead releases the task without asking the
 Architect again. (f) A Claude contract-review is asked **once**, at the head the builder calls
 merge-ready; intermediate heads are not reviewed. None of this changes a gate, a tolerance or a
 "Fixed" item.
 
-**SR21 Split, don't wait (Architect, 2026-11-25, run 37; owner: "B4 is stuck because of B1").**
-(a) When a task needs a file that another lane is still writing in an open PR, the part inside
-the builder's own paths ships on its own. The part that touches the other lane's file becomes a
-follow-up task, released when that PR merges. The whole PR never waits for another lane.
-(b) The lead names the split in the assignment comment. A split needs no Architect ruling unless
-it changes a contract gate. (c) Work that has not started yet moves to the least loaded lane
-whose paths fit it, even when an earlier contract row named another lane.
+**SR21 Split, don't wait (amended 2026-11-28, 0027; Architect, 2026-11-25, run 37; owner: "B4 is stuck because of B1").**
+(a) When a task needs a file that another task is still writing in an open PR, the part inside
+its own paths ships on its own. The part that touches the other task's file becomes a
+follow-up task, released when that PR merges. The whole PR never waits for another track.
+(b) The lead (the Architect, or the Codex lead while Codex is online) names the split in the task
+block or a comment. A split needs no Architect ruling unless it changes a contract gate. (c) Work that
+has not started yet moves to the track whose paths fit it, even when an earlier contract row named another.
 
 **SR22 Where rulings live (Architect, 2026-11-26, run 47; Planner run 1, [`0023`](../../proposals/0023-review-and-replan.md) W3).**
 A ruling binds only once it is a revision line in the contract it changes, or in this file, with its
