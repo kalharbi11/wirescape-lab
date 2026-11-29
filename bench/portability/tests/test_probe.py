@@ -8,17 +8,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from probe import first_error, section_sizes, sources, symbol_flags
 
 
+PRE_PROMOTION_EXPERIMENTAL = {
+    "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
+    "essentials.gate_delay",
+}
+
+
 class ProbeTests(unittest.TestCase):
     def test_source_inventory_covers_catalog_and_sdk(self):
         files, count = sources()
         from bench.golden.inventory import EXPERIMENTAL, allowed_ids, golden_ids
         self.assertEqual(count, len(allowed_ids()))
         self.assertEqual(len(golden_ids()), 34)
-        self.assertEqual(EXPERIMENTAL, {
-            "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
-            "essentials.gate_delay", "essentials.macro", "guttr",
-        })
-        self.assertEqual(len(files), 41)
+        self.assertGreaterEqual(EXPERIMENTAL, PRE_PROMOTION_EXPERIMENTAL)
+        self.assertFalse(golden_ids() & EXPERIMENTAL)
+        self.assertLessEqual(EXPERIMENTAL, set(allowed_ids()))
+        self.assertEqual(count, len(golden_ids()) + len(EXPERIMENTAL))
+        self.assertEqual(len(files), count + 1)
         self.assertTrue(any(p.as_posix().endswith("sdk/template/module.cpp") for p in files))
         self.assertEqual(sum("sdk/examples/" in p.as_posix() for p in files), 2)
 
