@@ -140,6 +140,14 @@ class HelpersTest(unittest.TestCase):
         self.assertLessEqual(len(text.splitlines()), 60)
         self.assertNotIn("@owner", text)
 
+    def test_readme_doc_paths_are_the_apply_check(self):
+        text = architect_pack.render_readme("architect", [], set(), "batch")
+        doc_paths = architect_pack.block.load_config()["architect_doc_paths"]
+        for g in doc_paths:
+            self.assertIn(f"`{g}`", text)
+        self.assertNotIn("`docs/`,", text)
+        self.assertEqual(aa.paths_outside(["CLAUDE.md", "docs/workflow/CURRENT.md"], doc_paths), ["CLAUDE.md"])
+
     @mock.patch.dict(os.environ, ENV)
     def test_select_items_matches_role(self):
         cfg = {"board_issue": 855, "ledger_issue": 856, "codex_issue": 857}
@@ -204,6 +212,16 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(gh.calls[-1], ("PATCH", "/repos/{repo}/issues/12", {"state": "closed",
                                                                             "state_reason": "completed"}))
 
+
+    def test_docs_pr_body_names_files_without_mentions_or_closing_keywords(self):
+        gh, cfg = FakeGitHub(), aa.block.load_config()
+        files = ["docs/workflow/@owner.md", "docs/workflow/closes #12.md"]
+        with mock.patch.object(aa, "changed_files", return_value=files), \
+                mock.patch.object(aa, "push_head", return_value="ok"):
+            self.assertEqual(aa.docs_pr(gh, cfg, "architect", "/w", "docs", "123", "T"), "docs PR #77 (2 files)")
+        body = gh.calls[0][2]["body"]
+        self.assertNotIn("@owner", body)
+        self.assertIsNone(aa.first_closes(body))
 
 if __name__ == "__main__":
     unittest.main()

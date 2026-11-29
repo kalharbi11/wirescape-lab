@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
+import re
 import sys
 import unittest
 from unittest import mock
@@ -78,6 +79,29 @@ class CollectTest(unittest.TestCase):
             self.assertIn(text, md)
         self.assertIn("| 4 | 167 | 3 | 0 | 0 | 6.50 |", md)  # totals over job and architect lines
 
+
+
+class LedgerPagingTest(unittest.TestCase):
+    """The ledger outgrows the 1000-item default: its newest lines must still be read."""
+
+    @mock.patch.dict(os.environ, ENV)
+    def test_ledger_read_goes_past_1000_comments(self):
+        import gh as ghmod
+        import ledger
+        pages = 15
+
+        def request(self, method, url):
+            m = re.search(r"[?&]page=(\d+)", url)
+            k = int(m.group(1)) if m else 1
+            body = [{"id": (k - 1) * 100 + i, "user": {"login": "lab-agent[bot]"}, "created_at": "t",
+                     "body": '```json\n{"kind": "job"}\n```'} for i in range(100)]
+            link = f'<https://api.github.com/x?page={k + 1}>; rel="next"' if k < pages else ""
+            return body, {"Link": link}
+
+        with mock.patch.object(ghmod.GitHub, "_request", request):
+            g = ghmod.GitHub(token="", repo="o/r")
+            self.assertEqual(len(g.get_all("/x")), 1000)
+            self.assertEqual(len(ledger.read(g)), pages * 100)
 
 if __name__ == "__main__":
     unittest.main()

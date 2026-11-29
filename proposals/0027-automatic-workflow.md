@@ -173,6 +173,19 @@ Rules 1–8 of the setup guide §5 stand, with these precisions.
    `agent-*.yml` only.
 6. Logs and summaries hold the usage line and the handoff note, never a transcript.
 
+**Known residual risks (independent review, 2026-11-29; hardening tasks after Trial A1).**
+- The model's shell has open network and can read its own Claude token. Denying `curl` is cosmetic.
+  Mitigation today: prompts come only from trusted text, and that token is the only secret within reach.
+- The App's private key is referenced in the model job to learn the App's login. Other users cannot
+  read it, but a repository variable for the login would keep it off that machine.
+- Text a model wrote and the App posted (handoffs, reports) reaches later prompts as trusted text.
+  An approval still needs a green verdict at the exact head.
+- A stranger's `Claimed:` comment on a task can spend one attempt. A body edit by a collaborator is
+  not detected. Both are safe while the owner is the only writer.
+- The commit date of a head is the model's. It shifts the verdict's settle time only.
+- A limit's reset text without a zone is read as New York time (W-7 records the real text).
+- A limit release does not count as an attempt, at most twice per task between resets (A145).
+
 ## 9. The Architect job
 
 `agent-architect.yml` gives the Architect a **pack** built by script (board, queue, each waiting item

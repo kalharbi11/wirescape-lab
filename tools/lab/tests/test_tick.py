@@ -141,6 +141,28 @@ class DispatchTest(Base):
         snap = snapshot(issues=[issue(1, comments=[claim(1, minutes_ago=90), claim(1, 2, minutes_ago=60), reset])])
         self.assertEqual(self.dispatches(self.decide(snap)[0])[0]["attempt"], "1")
 
+    def test_claim_released_by_a_claude_limit_is_not_an_attempt(self):
+        limit = comment("Released: Claude limit (You've hit your limit · resets 3pm).", 20)
+        snap = snapshot(issues=[issue(1, comments=[claim(1, minutes_ago=60), limit])])
+        d = self.dispatches(self.decide(snap)[0])
+        self.assertEqual((d[0]["attempt"], d[0]["tier"]), ("1", "standard"))
+        # A failed attempt, then a limit on the second: still attempt 2, not blocked.
+        released = comment("Released: attempt 1 produced no PR.", 50)
+        snap = snapshot(issues=[issue(1, comments=[claim(1, minutes_ago=90), released, claim(1, 2, minutes_ago=40),
+                                                   limit])])
+        d = self.dispatches(self.decide(snap)[0])
+        self.assertEqual((d[0]["attempt"], d[0]["tier"]), ("2", "heavy"))
+        # The limit text from a Codex claim's release changes nothing for Claude.
+        codex = comment("Claimed: builder/codex; x; expires y; branch: task/1-task-1", 30, OWNER)
+        snap = snapshot(issues=[issue(1, comments=[claim(1, minutes_ago=90), codex, limit])])
+        self.assertEqual(self.dispatches(self.decide(snap)[0])[0]["attempt"], "2")
+        # Only max_attempts (2) limit releases are free: a third counts, a fourth blocks.
+        many = [x for k in range(4) for x in (claim(1, 1, minutes_ago=100 - 20 * k),
+                                               comment("Released: Claude limit (x).", 95 - 20 * k))]
+        actions, _, _ = self.decide(snapshot(issues=[issue(1, comments=many)]))
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/blocked"}, actions)
+
 
 class InProgressTest(Base):
     def test_claude_claim_without_pr_released_then_blocked(self):
@@ -354,6 +376,16 @@ class CooldownTest(Base):
         self.assertEqual(probes(400, 61), [])
         self.assertEqual(len(probes(800, 361)), 1)
         self.assertEqual(probes(61, None, [flight("probe")]), [])
+
+    def test_far_reset_is_unknown_and_hand_posted_lines_do_not_crash(self):
+        far = self.limit_line(resets_at="2099-01-01T00:00:00Z")
+        _, _, new = self.decide(snapshot(ledger=[far]))
+        self.assertIsNone(new["cooldown"]["until"])
+        self.assertTrue(new["cooldown"]["since"])
+        odd = {"_comment_id": 7, "t": t(5), "kind": "architect", "role": "architect", "cost_usd": "unknown",
+               "tokens": {"input": "n/a", "output": 3}, "limit": "none", "seen": 5}
+        _, _, new = self.decide(snapshot(ledger=[odd]))
+        self.assertEqual((new["week"]["cost_usd"], new["week"]["tokens"], new["architect"]["seen"]), (0.0, 3, []))
 
     def test_probe_ok_clears(self):
         st = {"cooldown": {"since": t(200), "until": None, "last_probe": t(10)}}
@@ -614,6 +646,14 @@ class IdempotenceTest(Base):
         after["board"]["body"] = tick.render_body(md2, new2)
         self.assertEqual(self.decide(after, slots=1)[2], new2)  # state settles
 
+
+    def test_records_of_closed_prs_are_dropped(self):
+        st = {"fix_dispatched": {"10": HEAD, "99": HEAD}, "fix_dispatched_at": {"10": t(5), "99": t(500)},
+              "merge_failures": {"99": 2}}
+        snap = snapshot(issues=[issue(3, "status/review")], prs=[pr(10, 3)], state=st)
+        _, _, new = self.decide(snap)
+        self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"]),
+                         ({"10": HEAD}, ["10"], {}))
 
 if __name__ == "__main__":
     unittest.main()

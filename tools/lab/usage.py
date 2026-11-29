@@ -46,6 +46,10 @@ def _int(value):
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
+def _float(value):
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
 def _is_rate_event(ev):
     kinds = f"{ev.get('type', '')} {ev.get('subtype', '')}"
     return "rate_limit" in kinds or ev.get("error") == "rate_limit"
@@ -163,7 +167,7 @@ def summarise(events, task=None, now=None):
     for model, mu in model_usage.items():
         if isinstance(mu, dict):
             row = {k: _int(mu.get(keys[0])) for k, keys in TOKEN_KEYS.items()}
-            row["cost_usd"] = float(mu.get("costUSD") or 0)
+            row["cost_usd"] = _float(mu.get("costUSD"))
             by_model[model] = row
     if by_model:
         tokens = {k: sum(row[k] for row in by_model.values()) for k in TOKEN_KEYS}
@@ -187,7 +191,7 @@ def summarise(events, task=None, now=None):
         "duration_api_ms": res.get("duration_api_ms"),
         "subtype": res.get("subtype"),
         "is_error": bool(res.get("is_error")) if result else True,
-        "cost_usd": float(res.get("total_cost_usd") or 0),
+        "cost_usd": _float(res.get("total_cost_usd")),
         "tokens": tokens,
         "by_model": by_model,
         "peak_context": peak,
@@ -247,7 +251,9 @@ def main(argv=None):
         handle.write(cut_handoff(text))
     mode = task.get("mode") if isinstance(task.get("mode"), str) else ""
     role = args.role or ROLES.get(mode, mode[:20] or "architect")
-    line = summary_line(role, usage)
+    # The stream is the model's stdout and can hold anything: one line, so nothing in it becomes a
+    # workflow command (`::...`) or extra step-summary markup.
+    line = " ".join(summary_line(role, usage).split())[:400]
     print(line)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:

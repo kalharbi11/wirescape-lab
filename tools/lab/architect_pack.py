@@ -228,9 +228,12 @@ def render_readme(role, items, gates, reason):
             "- `.lab-out/report.md`: your run report, at most 60 lines; it is posted on the board.",
             "- `.lab-out/summary.md`: one line" + (", used as the docs PR title." if arch else "."), ""]
     if arch:
-        out += ["Doc edits: edit files under `docs/`, `proposals/`, `facts/`, `CLAUDE.md`, `AGENTS.md` or `CODEX.md` in "
-                "the tree. Do **not** run `git commit`; the job commits your edits and a script opens one docs PR. "
-                "An edit outside those paths means no docs PR at all.", ""]
+        # The list is architect_apply.py's own check (config architect_doc_paths); control paths are not in it.
+        doc_paths = ", ".join(f"`{g}`" for g in block.load_config()["architect_doc_paths"])
+        out += [f"Doc edits: edit only files matching {doc_paths} in the tree. Do **not** run `git commit`; the "
+                "job commits your edits and a script opens one docs PR. An edit outside those paths means no docs "
+                "PR at all; a control-path change (`CLAUDE.md`, `AGENTS.md`, `CODEX.md`, `docs/roles/**`, "
+                "`tools/lab/**`) goes in an issue for a cloud run.", ""]
     else:
         out += ["Do not edit files in the tree: the reviewer opens no docs PR, and edits are ignored.", ""]
     out += ["## Actions", "", ACTIONS_ARCHITECT if arch else ACTIONS_REVIEWER, "",

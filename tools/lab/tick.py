@@ -59,6 +59,11 @@ def age(now: datetime, value, default: float) -> float:
     return default if m is None else m
 
 
+def _number(value) -> float:
+    """A ledger figure as a float; 0 for anything that is not a plain number."""
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
 def et_label(value) -> str:
     t = ts(value)
     return t.astimezone(ET).strftime("%a %H:%M ET") if t else "?"
@@ -240,17 +245,24 @@ class _Decider:
                 continue
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
             if iso(t) >= ws:
-                week["cost_usd"] = round(week["cost_usd"] + float(line.get("cost_usd") or 0), 4)
-                week["tokens"] += sum(int(v or 0) for v in (line.get("tokens") or {}).values())
+                # Hand-posted lines (a cloud Architect's usage line) may carry text where numbers go.
+                week["cost_usd"] = round(week["cost_usd"] + _number(line.get("cost_usd")), 4)
+                tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
+                week["tokens"] += int(sum(_number(v) for v in tokens.values()))
                 week["jobs"] += 1
             if et_date(t) == today:
                 day["jobs"] = day.get("jobs", 0) + 1
-            limit = line.get("limit") or {}
+            limit = line.get("limit") if isinstance(line.get("limit"), dict) else {}
             if limit.get("hit"):
                 cd = st.setdefault("cooldown", {})
                 if not cd.get("since"):
                     cd.update(since=iso(t), last_probe=None)
-                cd.update(until=limit.get("resets_at"), reason=limit.get("text") or "limit")
+                # A reset more than 8 days out is not a Claude limit (weekly at most): treat it as
+                # unknown, so the probes run instead of a stall until a far-off date.
+                until = ts(limit.get("resets_at"))
+                if until and until > t + timedelta(days=8):
+                    until = None
+                cd.update(until=iso(until) if until else None, reason=str(limit.get("text") or "limit")[:200])
                 if isinstance(line.get("issue"), int) and line["issue"] not in cd.setdefault("interrupted", []):
                     cd["interrupted"].append(line["issue"])
                 if line.get("role") == "architect":
@@ -260,7 +272,8 @@ class _Decider:
             if line.get("kind") == "architect":
                 who = "reviewer" if line.get("role") == "reviewer" else "architect"
                 rec = st.setdefault(who, {})
-                rec.update(last_run_at=iso(t), seen=list(line.get("seen") or []), dispatched_at=None)
+                rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
+                           if isinstance(line.get("seen"), list) else [], dispatched_at=None)
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
@@ -507,10 +520,23 @@ class _Decider:
 
     # --- rule 6 ---
     def claims(self, n: int) -> tuple[dict | None, int]:
-        """(latest Claimed: comment parsed, Claude attempts since the last `Released: reset`)."""
+        """(latest Claimed: comment parsed, Claude attempts since the last `Released: reset`).
+
+        A Claude claim that publish.py released with `Released: Claude limit (...)` is not a failed
+        attempt: the task goes again after the reset at the same attempt and tier. Only `max_attempts`
+        such releases are free per reset, so a run misread as a limit cannot repeat without end."""
         cs = sorted(self.comments(self.issues[n]), key=lambda c: c["created_at"])
         reset = max((i for i, c in enumerate(cs) if c["body"].startswith("Released: reset")), default=-1)
-        attempts = sum(1 for c in cs[reset + 1:] if c["body"].startswith("Claimed: builder/claude"))
+        attempts, open_claude, free = 0, False, self.cfg["max_attempts"]
+        for c in cs[reset + 1:]:
+            if c["body"].startswith("Claimed: builder/claude"):
+                attempts, open_claude = attempts + 1, True
+            elif c["body"].startswith("Claimed:"):
+                open_claude = False
+            elif c["body"].startswith("Released:"):
+                if open_claude and free > 0 and c["body"].startswith("Released: Claude limit"):
+                    attempts, free = attempts - 1, free - 1
+                open_claude = False
         latest = None
         for c in cs:
             if c["body"].startswith("Claimed:"):
@@ -806,6 +832,11 @@ class _Decider:
             if not cool and not hold:
                 self.reviewer_wake()
             self.owner_rule(hold)
+        # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
+        # and every later board write fails, losing probe, fixer and day records each tick.
+        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures"):
+            if isinstance(self.state.get(key), dict):
+                self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
         md = self.board_md(paused, hold)
         old = {k: v for k, v in self.old_state.items() if k != "last_tick"}
         new = {k: v for k, v in self.state.items() if k != "last_tick"}

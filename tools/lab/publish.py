@@ -154,7 +154,7 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
     target = pr if mode == "fix" else issue
 
     if outcome == "out_of_path":
-        files = ", ".join("`" + f.replace("`", "")[:120] + "`" for f in decision["bad_files"][:20])
+        files = neutralise(", ".join("`" + f.replace("`", "")[:120] + "`" for f in decision["bad_files"][:20]))
         more = f" (+{len(decision['bad_files']) - 20} more)" if len(decision["bad_files"]) > 20 else ""
         comment(gh, issue, f"Out of path: {files}{more}. Nothing was pushed.\n\nHandoff:\n\n{note}")
         swap_status(gh, issue, "status/blocked")
@@ -238,7 +238,9 @@ def main(argv=None):
     task, head, outcome, pr = {"mode": args.mode or "build", "issue": args.issue, "pr": args.pr}, None, "error", None
     try:
         task = run_name(read_json_capped(args.task, CAPS["task"], dict))
-        for key in ("issue", "mode", "pr"):
+        # A probe is dispatched with issue = the board issue (agent-build.yml requires a number), and
+        # its task.json names no issue: only the mode is cross-checked for it.
+        for key in ("mode",) if task["mode"] == "probe" else ("issue", "mode", "pr"):
             if getattr(args, key) is not None and getattr(args, key) != task[key]:
                 raise ValueError(f"task.json {key} does not match the dispatch input")
         if task["mode"] == "probe":

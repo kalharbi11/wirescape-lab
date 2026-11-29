@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -126,6 +127,25 @@ class UsageTest(unittest.TestCase):
             with open(os.path.join(d, "usage.json")) as f:
                 self.assertEqual(json.load(f)["num_turns"], 3)
 
+
+    def test_forged_stream_prints_one_line_and_does_not_crash(self):
+        forged = {"type": "result", "result": "x", "num_turns": "3\n::error::forged", "total_cost_usd": "lots",
+                  "modelUsage": {"m\n::add-mask::x": {"costUSD": "1"}}}
+        with tempfile.TemporaryDirectory() as d:
+            stream = os.path.join(d, "s.jsonl")
+            with open(stream, "w") as f:
+                f.write(json.dumps(forged) + "\n")
+            summ = os.path.join(d, "summary.md")
+            out = os.path.join(d, "stdout.txt")
+            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summ}), open(out, "w") as handle:
+                sys.stdout, saved = handle, sys.stdout
+                try:
+                    self.assertEqual(usage.main(["--stream", stream, "--out", d]), 0)
+                finally:
+                    sys.stdout = saved
+            for path in (out, summ):
+                with open(path) as f:
+                    self.assertEqual(len(f.read().splitlines()), 1)
 
 if __name__ == "__main__":
     unittest.main()

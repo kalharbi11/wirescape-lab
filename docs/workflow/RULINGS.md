@@ -118,3 +118,4 @@ A75 date unknown; its row is placed by neighbours only.
 | A142 | 2026-11-28 | Automatic workflow adopted: Tick, short jobs, Architect does lead work | proposals/0027 (whole note); STANDING SR4, SR11, SR12, SR16, SR20, SR21 | live |
 | A143 | 2026-11-28 | Claude reviewer for design, UI and music; label `needs/design-review` (owner) | proposals/0027 §9a; docs/roles/REVIEWER.md | live |
 | A144 | 2026-11-28 | Hosted soak passes `--e5-merged` for `config-edits-apply` rows only (A139, A141) | .github/workflows/ob-g7-hosted-soak.yml (both tier loops) | live |
+| A145 | 2026-11-29 | A Claude-limit release is not an attempt; at most two per reset | proposals/0027 §8 (residual risks); tools/lab/tick.py `claims()` | live |

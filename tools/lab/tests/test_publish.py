@@ -142,6 +142,10 @@ class ExecuteTest(unittest.TestCase):
         self.assertIn({"labels": ["status/blocked"]}, labels)
         self.assertIn({"labels": ["needs/lead"]}, labels)
 
+    def test_out_of_path_file_names_mention_nobody(self):
+        gh, _, _, _ = self.run_exec(BUILD, {"outcome": "out_of_path", "push": False, "bad_files": ["host/@someone.md"]})
+        self.assertNotIn("@someone", gh.calls[0][2]["body"])
+
     def test_limited_build_releases(self):
         task_usage = publish.sanitise_usage({"limit": {"hit": True, "text": "hit your limit · resets 3pm"}})
         gh = FakeGitHub()
@@ -162,6 +166,26 @@ class ExecuteTest(unittest.TestCase):
         gh, outcome, _, _ = self.run_exec(FIX, {"outcome": "infra", "push": False, "bad_files": []}, None,
                                           "INFRA: `runner lost`")
         self.assertEqual(gh.calls, [("POST", "/repos/{repo}/issues/40/comments", {"body": "INFRA: `runner lost`"})])
+
+
+class ProbeMainTest(unittest.TestCase):
+    """agent-build.yml passes --issue <board> for a probe; task.json names no issue."""
+
+    def test_probe_with_board_issue_input_is_ok(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "task.json"), "w") as f:
+                f.write('{"mode": "probe", "issue": null, "pr": null, "attempt": 1, "tier": "probe"}')
+            with open(os.path.join(d, "usage.json"), "w") as f:
+                f.write('{"limit": {"hit": false}, "result_missing": false}')
+            with open(os.path.join(d, "handoff.md"), "w") as f:
+                f.write("ok")
+            lines = []
+            with mock.patch.object(publish.ledger, "append", lambda gh, line: lines.append(line)), \
+                    mock.patch.object(publish.ghmod, "GitHub", FakeGitHub):
+                rc = publish.main(["--task", f"{d}/task.json", "--usage", f"{d}/usage.json", "--work", d,
+                                   "--start-head", "0" * 40, "--mode", "probe", "--issue", "855"])
+            self.assertEqual(rc, 0)
+            self.assertEqual((lines[0]["role"], lines[0]["outcome"]), ("probe", "ok"))
 
 
 def sh(cwd, *args):

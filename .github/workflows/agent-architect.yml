@@ -171,6 +171,8 @@ jobs:
               sudo -u agent cat /home/agent/out.bundle > "$LAB/out.bundle"
             fi
           fi
+          # git ran as the agent user with its own repository config (hooks, fsmonitor): nothing it started stays.
+          sudo pkill -KILL -u agent || true
           ls -la "$LAB/lab-out" | sed 's/^/  /'
 
       - name: Usage
@@ -234,13 +236,17 @@ jobs:
             git merge-base --is-ancestor "$start" FETCH_HEAD
             git checkout -B "architect/run-${GITHUB_RUN_ID}" FETCH_HEAD
           fi
+      # Both steps run even when the tree step failed (a bundle that does not verify or descend from the
+      # start head): the tree is then main, so no docs PR, but the ledger line, board state and lock follow.
       - name: Mint the agent App token
         id: app
+        if: always()
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.AGENT_APP_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
       - name: Apply actions, docs PR, report, clear the lock
+        if: always() && steps.app.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}

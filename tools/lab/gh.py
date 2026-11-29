@@ -69,17 +69,17 @@ class GitHub:
     def get(self, path: str, **params) -> Any:
         return self._request("GET", self._url(path, params))[0]
 
-    def get_all(self, path: str, **params) -> list:
+    def get_all(self, path: str, max_items: int = MAX_ITEMS, **params) -> list:
         params.setdefault("per_page", 100)
         url, items = self._url(path, params), []
-        while url and len(items) < MAX_ITEMS:
+        while url and len(items) < max_items:
             page, headers = self._request("GET", url)
             if isinstance(page, dict):  # e.g. {"total_count": n, "workflow_runs": [...]}
                 page = next((v for v in page.values() if isinstance(v, list)), [])
             items.extend(page or [])
             m = _NEXT.search(headers.get("Link", "") or headers.get("link", ""))
             url = m.group(1) if m else None
-        return items[:MAX_ITEMS]
+        return items[:max_items]
 
     def post(self, path: str, body: Any = None) -> Any:
         return self._request("POST", self._url(path, {}), body)[0]

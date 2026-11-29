@@ -21,7 +21,7 @@ import ledger  # noqa: E402
 import verdict  # noqa: E402
 from paths_check import check as paths_outside  # noqa: E402
 from prepare import first_closes  # noqa: E402
-from publish import neutralise, sanitise_usage  # noqa: E402
+from publish import neutralise, pr_body_text, sanitise_usage  # noqa: E402
 from safeio import (add_labels, changed_files, comment, et_date, now_iso, push_head, read_capped,  # noqa: E402
                     read_json_capped, remove_label, summary, swap_status)
 from state import human_part, read_state, render_body  # noqa: E402
@@ -361,7 +361,9 @@ def docs_pr(gh, cfg, role, work, summary_line, run_id, token):
     if push_head(work, branch, token, gh.repo, os.environ.get("GITHUB_SERVER_URL", "https://github.com")) != "ok":
         return f"no docs PR: push to {branch} was rejected"
     title = f"Architect run {et_date()}: {neutralise(summary_line or 'docs')}"[:200]
-    body = "Doc edits from an automated Architect run.\n\nFiles:\n" + "\n".join(f"- `{f}`" for f in files[:50])
+    # File names are the model's: no mentions or closing keywords in the body.
+    body = "Doc edits from an automated Architect run.\n\nFiles:\n" + pr_body_text(
+        "\n".join("- `" + " ".join(f.replace("`", "").split())[:200] + "`" for f in files[:50]))
     pr = gh.post("/repos/{repo}/pulls", {"title": title, "head": branch, "base": "main", "body": body, "draft": False})
     return f"docs PR #{pr['number']} ({len(files)} files)"
 

@@ -57,6 +57,7 @@ behaviour (parts 2–3), [#798](https://github.com/kalharbi11/wirescape-lab/issu
 | S3 "Lock structure" toggle, Player preview | Design row first; give it `needs/design-review` |
 | #771 parts 2–3 | The owner's decision, after the reviewer's brief |
 | C1 scripts SC3 → SC6 → SC7 | Gate: headless H-10 merged |
+| Hardening (0027 §8 residual risks): App login as a variable; egress limit for the `agent` user; `needs/lead` re-added on every tick for an `UNRELATED:` head; a design-gate item the reviewer skipped | After the trial report; Architect cloud run for the workflow parts |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
 

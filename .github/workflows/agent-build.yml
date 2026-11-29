@@ -209,10 +209,14 @@ jobs:
           echo "model exit $?; output lines: $(wc -l < "$LAB/stream.jsonl")"
 
       - name: Seal the commits into a bundle (as the agent user)
-        if: always() && steps.prep.outcome == 'success' && inputs.mode != 'probe'
+        if: always() && steps.prep.outcome == 'success'
+        env:
+          MODE: ${{ inputs.mode }}
         run: |
           set -uo pipefail
+          # Every mode: nothing the agent user started outlives the model step.
           sudo pkill -KILL -u agent || true
+          if [ "$MODE" = "probe" ]; then exit 0; fi
           start="$(cat "$LAB/start_head")"
           [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
           sudo -u agent -H bash -c '
@@ -228,6 +232,8 @@ jobs:
           else
             echo "no new commits"
           fi
+          # git ran as the agent user with its own repository config (hooks, fsmonitor): nothing it started stays.
+          sudo pkill -KILL -u agent || true
 
       - name: Usage and handoff
         if: always() && steps.prep.outcome == 'success'

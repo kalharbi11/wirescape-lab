@@ -6,6 +6,7 @@ import re
 import block
 from gh import is_trusted
 
+LEDGER_MAX = 20_000
 _LINE = re.compile(r"```json\s*\n(.*?)\n\s*```", re.S)
 
 
@@ -38,7 +39,9 @@ def parse_comment(comment: dict) -> dict | None:
 
 def read(gh, since_iso: str | None = None) -> list[dict]:
     params = {"since": since_iso} if since_iso else {}
-    comments = gh.get_all(f"/repos/{{repo}}/issues/{_issue()}/comments", **params)
+    # The ledger outgrows the default 1000-item cap within weeks; reading only the oldest 1000 would
+    # drop the newest lines (the last day, the current week).
+    comments = gh.get_all(f"/repos/{{repo}}/issues/{_issue()}/comments", max_items=LEDGER_MAX, **params)
     lines = [ln for ln in map(parse_comment, comments) if ln is not None]
     if since_iso:  # the API filters on updated_at; keep only lines created since
         lines = [ln for ln in lines if (ln["_created_at"] or "") >= since_iso]
