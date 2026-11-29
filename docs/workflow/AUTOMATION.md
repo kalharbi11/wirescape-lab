@@ -66,6 +66,23 @@ musical look at something, add `needs/design-review` to its issue or PR.
 
 Run `doctor` after any change here.
 
+## Making `lab/verdict` a required check (once, after the first real PR)
+`lab/verdict` is a commit status that Tick posts on **every open PR from this repository by you or the
+agent App** (any branch name), green only when Lab CI and the Golden and M1 checks passed on that
+exact head. It is what lets Tick merge safely, because the other checks live in different workflows.
+GitHub can only offer a check in the "required" list after it has reported once in the last 7 days.
+
+1. Wait until one PR shows a `lab/verdict` status (the first Trial A1 PR, a few hours after you start).
+2. Settings → Branches → the rule for `main` → **Edit** (or Settings → Rules → Rulesets → the `main`
+   ruleset → "Require status checks to pass").
+3. In "Require status checks to pass", search `lab/verdict` and select it. Keep the seven Lab CI jobs.
+   "Require branches to be up to date" stays on.
+4. Save. Nothing else changes.
+
+If a PR is ever stuck on "Expected: waiting for status", Tick has not seen it: check that it is not
+from a fork and that Tick is running (a paused board still posts verdicts, nothing else).
+To undo, remove `lab/verdict` from the same list.
+
 ## When something looks stuck
 | Sign | Meaning | Who acts |
 |---|---|---|

@@ -359,9 +359,18 @@ class _Decider:
             if ok:
                 yield self.prs[n], cls, issue, b
 
+    def verdict_prs(self):
+        """Every open PR by a trusted author from this repository, on any branch. lab/verdict is a required
+        check, so a PR that is not a task or Architect PR (the owner's, a cloud session's) must get one too,
+        or it could never merge. Merging and fixing stay with tracked()."""
+        for n in sorted(self.prs):
+            pr = self.prs[n]
+            if self.is_trusted(pr.get("author")) and pr.get("same_repo"):
+                yield pr
+
     def verdicts(self) -> None:
         pending_seen = {}
-        for pr, _, _, _ in self.tracked():
+        for pr in self.verdict_prs():
             state, desc = verdict.compute(pr.get("runs", []), pr.get("head_pushed_at"), self.now, self.cfg)
             self.pr_verdict[pr["number"]] = state
             latest = verdict.latest_runs(pr.get("runs", []))
@@ -903,9 +912,10 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
               "verdict": None, "mergeable_state": None, "approval_carry": None}
         tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
+        verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
         if tracked or any(lb.startswith("needs/") for lb in labels):
             pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"])
-        if tracked:
+        if tracked or verdict_only:
             sha = pr["head_sha"]
             pr["mergeable_state"] = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}").get("mergeable_state")
             pr["runs"] = [{k: r.get(k) for k in ("id", "name", "status", "conclusion", "run_attempt", "created_at",
