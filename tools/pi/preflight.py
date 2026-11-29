@@ -23,7 +23,8 @@ sys.path.insert(0, str(ROOT / "tools" / "foundation"))
 sys.dont_write_bytecode = True
 from helpers import discover_toolchain, tool_version  # noqa: E402
 
-NODE_LTS = {22, 24, 26}  # Maintained even-numbered LTS releases in Nov 2026.
+NODE_MIN = 22  # Minimum Node major; lockfiles allow >= 18, CI tests 22.
+NODE_TESTED = {22, 24, 26}  # Majors known good; other newer majors pass with a warning.
 REQUIRED_LIBS = {
     "portaudio": "libportaudio2", "nss3": "libnss3", "gtk-3": "libgtk-3-0t64",
     "atk-1.0": "libatk1.0-0t64", "atk-bridge-2.0": "libatk-bridge2.0-0t64",
@@ -52,6 +53,17 @@ def versions() -> dict[str, dict]:
             "python": {"available": True, "version": platform.python_version()}}
 
 
+def node_status(version: str) -> tuple[bool, str]:
+    """(ok, warning): fail only below NODE_MIN; an untested newer major warns."""
+    parsed = re.search(r"\bv?(\d+)\.\d+\.\d+", version or "")
+    if not parsed or int(parsed.group(1)) < NODE_MIN:
+        return False, ""
+    major = int(parsed.group(1))
+    if major in NODE_TESTED:
+        return True, ""
+    return True, f"Node {major} is newer than the tested versions ({', '.join(map(str, sorted(NODE_TESTED)))}); continuing."
+
+
 def inspect(root: Path) -> tuple[list[tuple[str, bool, str]], dict]:
     checks: list[tuple[str, bool, str]] = []
 
@@ -66,9 +78,9 @@ def inspect(root: Path) -> tuple[list[tuple[str, bool, str]], dict]:
         check(name, tools[name]["available"], f"Install {name} for this user and make it available on PATH (owner-managed).")
     check("Python >= 3.10", sys.version_info >= (3, 10), "Install a maintained Python 3 release (3.12 recommended).")
     node_version = tools["node"].get("version") or ""
-    parsed = re.search(r"\bv?(\d+)\.\d+\.\d+", node_version)
-    check("Node maintained LTS", bool(parsed and int(parsed.group(1)) in NODE_LTS),
-          f"Detected {node_version or 'unavailable'}. Owner: install a maintained Node.js LTS (22, 24, or 26) with matching npm; rerun preflight.")
+    node_ok, node_warning = node_status(node_version)
+    check(f"Node >= {NODE_MIN}", node_ok,
+          f"Detected {node_version or 'unavailable'}. Owner: install Node.js {NODE_MIN} or newer with matching npm; rerun preflight.")
     for lock in ("apps/studio/package-lock.json", "apps/desktop/package-lock.json"):
         check(lock, (root / lock).is_file(), f"Restore tracked {lock} from the exact source revision; run npm ci, never npm install.")
     for lib, package in REQUIRED_LIBS.items():
@@ -132,7 +144,8 @@ def inspect(root: Path) -> tuple[list[tuple[str, bool, str]], dict]:
         check(f"cache:{cache.relative_to(root).as_posix()}",
               all(predicates.values()), f"Cache mismatch ({failed}): {detail}; "
               "move incompatible build directory aside, never delete it automatically.")
-    return checks, {"sha": sha if rc == 0 else None, "architecture": arch, "tools": tools}
+    return checks, {"sha": sha if rc == 0 else None, "architecture": arch, "tools": tools,
+                    "warnings": [node_warning] if node_warning else []}
 
 
 def preflight(root: Path) -> int:
@@ -140,6 +153,8 @@ def preflight(root: Path) -> int:
     print(f"Pi source preflight (read-only): checkout={root} sha={info['sha']}")
     for name, ok, remedy in checks:
         print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" — {remedy}"))
+    for warning in info.get("warnings", []):
+        print(f"WARN {warning}")
     failed = sum(not ok for _, ok, _ in checks)
     print(f"Preflight: {len(checks) - failed} passed, {failed} blocked; no changes made.")
     return int(failed != 0)

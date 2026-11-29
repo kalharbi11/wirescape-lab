@@ -61,10 +61,23 @@ class PiPreflightTests(unittest.TestCase):
         with patch.object(preflight.platform, "machine", return_value="x86_64"):
             self.assertTrue({"Linux ARM64", "c++"} <= self.failures())
 
-    def test_unsupported_node_and_missing_lockfile(self):
-        self.tool_info["node"]["version"] = "v23.3.0"
+    def test_old_node_and_missing_lockfile(self):
+        self.tool_info["node"]["version"] = "v21.7.0"
         (self.root / "apps/desktop/package-lock.json").unlink()
-        self.assertTrue({"Node maintained LTS", "apps/desktop/package-lock.json"} <= self.failures())
+        self.assertTrue({"Node >= 22", "apps/desktop/package-lock.json"} <= self.failures())
+
+    def test_node_version_table(self):
+        for major, ok, warns in ((21, False, False), (22, True, False), (24, True, False),
+                                 (25, True, True), (26, True, False)):
+            got_ok, warning = preflight.node_status(f"v{major}.1.0")
+            self.assertEqual((got_ok, bool(warning)), (ok, warns), major)
+        self.assertFalse(preflight.node_status("")[0])
+
+    def test_untested_node_warns_without_failing(self):
+        self.tool_info["node"]["version"] = "v25.0.0"
+        self.assertNotIn("Node >= 22", self.failures())
+        _, info = preflight.inspect(self.root)
+        self.assertEqual(len(info["warnings"]), 1)
 
     def test_dirty_tree_and_missing_portaudio(self):
         with patch.object(preflight, "git", return_value=(0, " M owner.txt")), \
