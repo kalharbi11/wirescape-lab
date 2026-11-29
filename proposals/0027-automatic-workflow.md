@@ -74,7 +74,7 @@ inputs: ledger                            # optional; the job exports run data i
 5. **Publish (script).** Path check against `paths`; an out-of-path file means no push, `status/blocked`
    and `needs/lead` with the file named. Otherwise: push `task/<n>-<slug>`, open the PR **as ready**
    with `Closes #n`, post the handoff note, set `status/review`, write the ledger line.
-6. **Verdict (script).** Tick posts the commit status `lab/verdict` on each head: **green** when Lab CI
+6. **Verdict (script).** Tick posts the commit status `lab/verdict` on each head of every PR that a trusted author opened from this repository, on any branch (so it can be a required check; only task and Architect PRs are merged or fixed by Tick): **green** when Lab CI
    succeeded on that head and every Golden or M1-paired run for it succeeded (no run = not applicable);
    **red** when one failed; **pending** otherwise.
 7. **After the verdict.**

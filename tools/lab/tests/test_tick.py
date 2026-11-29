@@ -191,6 +191,34 @@ class InProgressTest(Base):
         self.assertIn({"op": "swap_status", "number": 1, "to": "status/ready"}, actions)
 
 
+class VerdictForAnyBranchTest(Base):
+    """lab/verdict becomes a required check, so every trusted PR needs one, but only task PRs are merged."""
+
+    def test_owner_pr_gets_a_verdict_and_is_not_merged(self):
+        mine = pr(20, None, ref="claude/some-branch", author=OWNER)
+        actions, _, _ = self.decide(snapshot(prs=[mine]))
+        self.assertEqual([a["state"] for a in ops(actions, "set_status")], ["success"])
+        self.assertEqual(ops(actions, "merge"), [])
+        self.assertEqual(ops(actions, "update_branch"), [])
+
+    def test_failing_owner_pr_gets_a_red_verdict_and_no_fixer(self):
+        mine = pr(20, None, ref="ccr-abc", author=OWNER, runs=[run(conclusion="failure")])
+        actions, _, _ = self.decide(snapshot(prs=[mine]))
+        self.assertEqual([a["state"] for a in ops(actions, "set_status")], ["failure"])
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual([a for a in ops(actions, "add_labels") if a["number"] == 20], [])
+
+    def test_untrusted_pr_gets_nothing(self):
+        theirs = pr(21, None, ref="patch-1", author="stranger")
+        actions, _, _ = self.decide(snapshot(prs=[theirs]))
+        self.assertEqual(ops(actions, "set_status"), [])
+
+    def test_paused_still_posts_it(self):
+        mine = pr(20, None, ref="claude/x", author=OWNER)
+        actions, _, _ = self.decide(snapshot(prs=[mine], board_labels=["agents/paused"]))
+        self.assertEqual(len(ops(actions, "set_status")), 1)
+
+
 class MergeTest(Base):
     def snap(self, *prs_, issues=None, **kw):
         return snapshot(issues=issues or [issue(p["task_issue"], "status/review", paths=f"p{p['task_issue']}/**")
