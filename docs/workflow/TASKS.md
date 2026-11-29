@@ -43,8 +43,8 @@ behaviour (parts 2–3; owner approved, now G-1/G-2), [#798](https://github.com/
 ## After the trial (queued; `release: architect`, so the Architect reads the report first)
 | Task | What | Notes |
 |---|---|---|
-| [#872](https://github.com/kalharbi11/wirescape-lab/issues/872) P-01 | Device runbook P5: GUTTR benchmark from `modules/guttr` (A140) | standard, lead |
-| [#873](https://github.com/kalharbi11/wirescape-lab/issues/873) P-02 | T-SHARED, Windows half | `runner: local`: waits for Codex on the laptop |
+| [#872](https://github.com/kalharbi11/wirescape-lab/issues/872) P-01 | Device runbook P5: GUTTR benchmark from `modules/guttr` (A140) | standard, lead; **released** run 77 |
+| [#873](https://github.com/kalharbi11/wirescape-lab/issues/873) P-02 | T-SHARED, Windows half | `runner: local`: waits for Codex on the laptop; **released** run 77 |
 
 ## Groove stop (#771 parts 2–3; owner approved 2026-11-29; ruling A146)
 | Task | What | Tier | Merge | Notes |
