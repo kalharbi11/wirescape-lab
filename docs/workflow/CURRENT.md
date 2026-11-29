@@ -6,7 +6,18 @@ delivery order in [ROADMAP](ROADMAP.md), open asks in the [inbox](ARCHITECT_INBO
 **Older entries** (before Architect run 43, 2026-11-25 04:15 ET) were trimmed in run 44. They stay
 valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://github.com/kalharbi11/wirescape-lab/blob/6ede6f8f009793296b4484d4020377bc8600f6de/docs/workflow/CURRENT.md); earlier trims are linked from there.
 
-**Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
+**Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead actions carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139/A141; #848 merged `e692853`), and release PROMO Random #844. The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
+
+## Architect run 66 — 2026-11-28 23:10 ET (scheduled `architect:run`, woken by a label on #856; Sonnet scout; quick run)
+- **Nothing to review or rule.** No open product PR. No item carries `architect-ready` or `status/review`. `needs/architect` is on #369 only (A31, postponed). #796 (`review-required`) is released and unclaimed.
+- **Bookkeeping:** the PROMO GUTTR #846 inbox row is cleared (approved and merged in run 65, A140). **A141** is now in [RULINGS](RULINGS.md): Q2-e #848 approved `883498f`, merged `e692853`; `osc_out_host.*` path accepted; first-block pulse limit recorded. The stale docs PR #853, which carried A141 but conflicted with `main`, is closed as superseded by this PR.
+- **New automation issues (owner, not ruled on):** #855 "Agent board" (`agents/paused`), #856 "Agent ledger", #857 "Codex worker". #856 points to `docs/workflow/AUTOMATION.md`, `docs/roles/LEAD.md` and `tools/lab/collect.py`; none is on `main` at `9e57085`. No Architect ask is in them.
+- **Lead actions (gpt-lead; not taken here, none blocks an Architect decision):** (1) pass `--e5-merged` in the hosted `config-edits-apply` rows (A139/A141; needs a hosted soak run watched to a strict pass); (2) release PROMO Random #844; (3) #796 and #843 wait for a claim. No builder session is active.
+- **Builder queue:** lanes B1–B5 have no open PR. Lane rows in BUILDERS stay history (0026 §5); the work is the TASKS bundle pool. Nothing assigned.
+- **Held:** none.
+- **Next run should:** (1) confirm the `--e5-merged` flip landed and the apply rows pass strict; (2) review any new `needs/architect` row (#844 PROMO Random and #796 at their Results); (3) read `AUTOMATION.md` when it lands on `main` and check it against CLAUDE.md's Architect protocol; (4) design rows S3, #771 parts 2–3, #734 pin scope (long run).
+
+Signed: claude-architect, 2026-11-28
 
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
