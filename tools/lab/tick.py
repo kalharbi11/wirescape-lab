@@ -524,9 +524,16 @@ class _Decider:
             self.pr_next[n] = "fixer running"
             return
         sent = st.setdefault("fix_dispatched", {})
-        if sent.get(str(n)) == head:
+        sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        # A trusted `Changes requested:` newer than the last fixer dispatch is new information, even on the same
+        # head (#899): it gets a review round. max_fix_rounds still caps the rounds below.
+        sent_t = ts(sent_at)
+        new_review = reason == "review" and any(
+            c["body"].startswith("Changes requested:") and (sent_t is None or (ts(c["created_at"]) or sent_t) > sent_t)
+            for c in self.comments(pr))
+        if sent.get(str(n)) == head and not new_review:
             # The fixer ran on this head and changed nothing: hand the PR to the lead.
-            age = minutes(self.now, (st.get("fix_dispatched_at") or {}).get(str(n)))
+            age = minutes(self.now, sent_at)
             if age is None or age > self.cfg["claim_grace_minutes"]:
                 self.add(n, NL, f"Still {reason} after a fixer round that pushed nothing.")
             self.pr_next[n] = "fixer done, no new head"

@@ -218,8 +218,9 @@ class Sim:
         self._add_comment(n, body, author=H.OWNER)
         self._touch(n)
 
-    def architect_run(self, approve=(), resolve=()) -> None:
-        """The Architect job ends: it approves PRs (comment, label, `needs/architect` off), resolves items
+    def architect_run(self, approve=(), resolve=(), request_changes=()) -> None:
+        """The Architect job ends: it approves PRs (comment, label, `needs/architect` off), requests changes
+        (comment and `changes-requested`), resolves items
         (their `needs/*` labels off), logs the ledger line with what it saw, and releases the lock."""
         self._take_run("architect ")
         self._touch("architect")
@@ -230,6 +231,10 @@ class Sim:
             self._add_comment(n, f"Approved for merge {p['head_sha'][:7]}")
             self._label(n, "architect-approved")
             self._unlabel(n, tick.NA)
+            self._touch(n)
+        for n in request_changes:
+            self._add_comment(n, "Changes requested:\n1. Do the thing.")
+            self._label(n, "changes-requested")
             self._touch(n)
         for n in resolve:
             for lb in (tick.NA, tick.NL):
