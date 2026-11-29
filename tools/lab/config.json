@@ -1,0 +1,92 @@
+{
+  "repo": "kalharbi11/wirescape-lab",
+  "board_issue": 855,
+  "ledger_issue": 856,
+  "codex_issue": 857,
+  "slots": 4,
+  "tiers": {
+    "light": {
+      "model": "haiku",
+      "max_turns": 40,
+      "budget_usd": 2
+    },
+    "standard": {
+      "model": "sonnet",
+      "max_turns": 80,
+      "budget_usd": 8
+    },
+    "heavy": {
+      "model": "opus",
+      "max_turns": 120,
+      "budget_usd": 20
+    }
+  },
+  "tier_order": [
+    "light",
+    "standard",
+    "heavy"
+  ],
+  "architect": {
+    "model": "opus",
+    "max_turns": 150,
+    "budget_usd": 25
+  },
+  "probe": {
+    "model": "haiku",
+    "max_turns": 1,
+    "budget_usd": 0.2
+  },
+  "verdict_required_workflow": "Lab CI",
+  "verdict_optional_workflows": [
+    "Golden patch renders (same-runner base/head gate)",
+    "M1 paired stage evidence (nonrequired)"
+  ],
+  "verdict_settle_seconds": 180,
+  "verdict_stuck_minutes": 90,
+  "control_paths": [
+    ".github/**",
+    "tools/lab/**",
+    "docs/roles/**",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "CODEX.md"
+  ],
+  "never_dispatch_paths": [
+    ".github/**"
+  ],
+  "architect_doc_paths": [
+    "docs/workflow/**",
+    "docs/specs/**",
+    "docs/context/**",
+    "proposals/**",
+    "facts/**"
+  ],
+  "claim_minutes": 120,
+  "claim_grace_minutes": 10,
+  "max_attempts": 2,
+  "max_fix_rounds": 2,
+  "codex_online_minutes": 15,
+  "lead_wait_minutes": 45,
+  "architect_wait_minutes": 45,
+  "architect_batch": 2,
+  "architect_min_gap_minutes": 60,
+  "architect_starved_gap_minutes": 20,
+  "architect_max_runs_per_day": 12,
+  "architect_lock_minutes": 120,
+  "architect_daily_hours": 24,
+  "queue_low": 6,
+  "weekly_budget_usd": 0,
+  "max_jobs_per_day": 0,
+  "merge_method": "squash",
+  "timezone": "America/New_York",
+  "reviewer": {
+    "model": "opus",
+    "max_turns": 100,
+    "budget_usd": 15
+  },
+  "reviewer_wait_minutes": 30,
+  "reviewer_batch": 2,
+  "reviewer_min_gap_minutes": 60,
+  "reviewer_gate_gap_minutes": 20,
+  "reviewer_max_runs_per_day": 6
+}

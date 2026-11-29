@@ -1,0 +1,469 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""After an Architect or reviewer run: validate and apply actions.json, open the docs PR, clear the lock.
+
+Runs in job 2 with the App token. Everything from job 1 (actions.json, report.md, summary.md,
+usage.json, handoff.md, pack/items.json) is untrusted data: every action is validated against
+GitHub's current state before any is applied, and the pack's item set is re-derived from GitHub.
+The ledger line, the board state and the lock removal happen even when an earlier step fails.
+"""
+import argparse
+import os
+import re
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import architect_pack  # noqa: E402
+import block  # noqa: E402
+import gh as ghmod  # noqa: E402
+import ledger  # noqa: E402
+import verdict  # noqa: E402
+from paths_check import check as paths_outside  # noqa: E402
+from prepare import first_closes  # noqa: E402
+from publish import neutralise, pr_body_text, sanitise_usage  # noqa: E402
+from safeio import (add_labels, changed_files, comment, et_date, now_iso, push_head, read_capped,  # noqa: E402
+                    read_json_capped, remove_label, summary, swap_status)
+from state import human_part, read_state, render_body  # noqa: E402
+
+CAPS = {"actions": 500_000, "report": 20_000, "summary": 1_000, "handoff": 20_000, "usage": 200_000,
+        "items": 500_000}
+MAX_BODY, MAX_ACTIONS, MAX_TITLE = 20_000, 100, 200
+SHA40 = re.compile(r"^[0-9a-f]{40}$")
+# Comments Tick or the scripts read as commands; only the matching action may write them.
+CONTROL_PREFIXES = ("approved for merge", "claimed:", "released:", "infra:", "unrelated:", "changes requested:",
+                    "lead claim:", "handoff:", "**handoff")
+ARCHITECT_OPS = {"approve", "request_changes", "comment", "set_labels", "create_issue", "update_issue",
+                 "close_issue", "reset_attempts", "set_flag"}
+REVIEWER_OPS = {"comment", "set_labels", "create_issue", "request_changes"}
+REVIEWER_ADD = {"needs/owner", "needs/architect", "design-reviewed"}
+REVIEWER_REMOVE = {"needs/design-review"}
+REVIEWER_CREATE_LABELS = {"owner-reviews", "owner-decides", "needs/owner", "design-proposal"}
+ARCHITECT_CREATE_EXTRA = {"owner-reviews", "owner-decides", "design-proposal"}
+TASK_HEADING = re.compile(r"(?im)^\s*##\s*task block\s*$")
+SIGNERS = {"architect": "claude-architect", "reviewer": "claude-reviewer"}
+
+
+# Pure validation --------------------------------------------------------------------------------
+
+def _int(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+
+
+def _body(v, required=True):
+    if v is None and not required:
+        return ""
+    if not isinstance(v, str) or (required and not v.strip()):
+        return None
+    return v if len(v) <= MAX_BODY else None
+
+
+def _title(v):
+    return v.strip() if isinstance(v, str) and v.strip() and "\n" not in v and len(v) <= MAX_TITLE else None
+
+
+def _labels(v):
+    if v is None:
+        return []
+    if not isinstance(v, list) or len(v) > 10 or not all(isinstance(x, str) and 0 < len(x) <= 50 for x in v):
+        return None
+    return list(dict.fromkeys(v))
+
+
+def _control(text):
+    return text.lstrip().lower().startswith(CONTROL_PREFIXES)
+
+
+def check_action(a, role, pack, ctx, done):
+    """One action -> (normalised action, None) or (None, reason). `done` tracks per-PR verdict ops."""
+    if not isinstance(a, dict) or not isinstance(a.get("op"), str):
+        return None, "not an object with an op"
+    op = a["op"]
+    if op not in (ARCHITECT_OPS if role == "architect" else REVIEWER_OPS):
+        return None, f"op {op[:30]!r} is not allowed for the {role}"
+    special = ctx["special"]
+
+    def target(key, kind=None, in_pack=False):
+        n = _int(a.get(key))
+        if n is None:
+            return None, f"{op}: bad {key}"
+        if n in special:
+            return None, f"{op}: #{n} is the board, ledger or Codex issue"
+        info = ctx["info"].get(n)
+        if not info:
+            return None, f"{op}: #{n} not found"
+        if kind == "pr" and not info["is_pr"]:
+            return None, f"{op}: #{n} is not a pull request"
+        if kind == "issue" and info["is_pr"]:
+            return None, f"{op}: #{n} is a pull request"
+        if in_pack and n not in pack:
+            return None, f"{op}: #{n} is not an item of this run"
+        return info, None
+
+    if op == "approve":
+        info, err = target("pr", "pr", in_pack=True)
+        if err:
+            return None, err
+        sha, note = a.get("sha"), _body(a.get("note"), required=False)
+        if note is None:
+            return None, "approve: bad note"
+        if info["state"] != "open" or not info["trusted"]:
+            return None, f"approve: #{info['number']} is not an open PR by a trusted author"
+        if not isinstance(sha, str) or not SHA40.match(sha) or sha != info["head_sha"]:
+            return None, f"approve: #{info['number']} sha is not the current head"
+        if not info["green"]:
+            return None, f"approve: #{info['number']} verdict is not green"
+        if info["number"] in done:
+            return None, f"approve: #{info['number']} already has a verdict action in this run"
+        done.add(info["number"])
+        return {"op": op, "pr": info["number"], "sha": sha, "note": note}, None
+    if op == "request_changes":
+        info, err = target("pr", "pr", in_pack=True)
+        if err:
+            return None, err
+        body = _body(a.get("body"))
+        if body is None:
+            return None, "request_changes: bad body"
+        if info["state"] != "open" or not info["trusted"]:
+            return None, f"request_changes: #{info['number']} is not an open PR by a trusted author"
+        if role == "reviewer" and (info["review"] != "design-gate" or "design-changes" in info["labels"]):
+            return None, f"request_changes: #{info['number']} is not a gate PR without design-changes"
+        if info["number"] in done:
+            return None, f"request_changes: #{info['number']} already has a verdict action in this run"
+        done.add(info["number"])
+        return {"op": op, "pr": info["number"], "body": body}, None
+    if op == "comment":
+        info, err = target("number", in_pack=role == "reviewer")
+        if err:
+            return None, err
+        body = _body(a.get("body"))
+        if body is None or _control(body):
+            return None, "comment: bad body (empty, too long, or a control prefix)"
+        return {"op": op, "number": info["number"], "body": body}, None
+    if op == "set_labels":
+        info, err = target("number", in_pack=role == "reviewer")
+        if err:
+            return None, err
+        add, remove = _labels(a.get("add")), _labels(a.get("remove"))
+        if add is None or remove is None or not (add or remove):
+            return None, "set_labels: bad add/remove lists"
+        if role == "architect":
+            if not all(x.startswith(("status/", "needs/")) for x in add + remove):
+                return None, "set_labels: only status/* and needs/* labels"
+        elif not set(add) <= REVIEWER_ADD or not set(remove) <= REVIEWER_REMOVE:
+            return None, "set_labels: label not allowed for the reviewer"
+        statuses = [x for x in add if x.startswith("status/")]
+        if len(statuses) > 1 or set(add) & set(remove):
+            return None, "set_labels: more than one status, or a label both added and removed"
+        return {"op": op, "number": info["number"], "add": add, "remove": remove, "labels": info["labels"]}, None
+    if op == "create_issue":
+        title, body, labels = _title(a.get("title")), _body(a.get("body")), _labels(a.get("labels"))
+        if title is None or body is None or labels is None:
+            return None, "create_issue: bad title, body or labels"
+        if role == "reviewer":
+            if not set(labels) <= REVIEWER_CREATE_LABELS:
+                return None, "create_issue: label not allowed for the reviewer"
+            if not title.startswith(("Owner review:", "Design proposal:")):
+                return None, "create_issue: title must start with Owner review: or Design proposal:"
+            if TASK_HEADING.search(body):
+                return None, "create_issue: the reviewer cannot file a task block"
+        else:
+            if not all(x in ("status/queued", "status/ready") or x.startswith("needs/") or x in ARCHITECT_CREATE_EXTRA
+                       for x in labels):
+                return None, "create_issue: label not allowed"
+            if len([x for x in labels if x.startswith("status/")]) > 1:
+                return None, "create_issue: more than one status label"
+            if any(x.startswith("status/") for x in labels):
+                _, errors = block.parse_block(body)
+                if errors:
+                    return None, "create_issue: invalid task block: " + "; ".join(errors)[:150]
+        return {"op": op, "title": title, "body": body, "labels": labels}, None
+    if op == "update_issue":
+        info, err = target("number", "issue")
+        if err:
+            return None, err
+        title = _title(a.get("title")) if a.get("title") is not None else ""
+        body = _body(a.get("body")) if a.get("body") is not None else ""
+        if title is None or body is None or not (title or body):
+            return None, "update_issue: bad or missing title/body"
+        if not info["trusted"]:
+            return None, f"update_issue: #{info['number']} author is not trusted"
+        if body and any(x.startswith("status/") for x in info["labels"]):
+            _, errors = block.parse_block(body)
+            if errors:
+                return None, "update_issue: the body must keep a valid task block: " + "; ".join(errors)[:150]
+        out = {"op": op, "number": info["number"]}
+        out.update({k: v for k, v in (("title", title), ("body", body)) if v})
+        return out, None
+    if op == "close_issue":
+        info, err = target("number", "issue")
+        if err:
+            return None, err
+        reason, note = a.get("reason"), _body(a.get("comment"), required=False)
+        if reason not in ("completed", "not_planned") or note is None or (note and _control(note)):
+            return None, "close_issue: bad reason or comment"
+        if info["state"] != "open":
+            return None, f"close_issue: #{info['number']} is not open"
+        return {"op": op, "number": info["number"], "reason": reason, "comment": note}, None
+    if op == "reset_attempts":
+        info, err = target("number", "issue")
+        if err:
+            return None, err
+        if info["state"] != "open" or not info["trusted"]:
+            return None, f"reset_attempts: #{info['number']} is not an open trusted issue"
+        return {"op": op, "number": info["number"], "labels": info["labels"]}, None
+    # set_flag
+    if a.get("name") != "queue_exhausted" or not isinstance(a.get("value"), bool):
+        return None, "set_flag: only queue_exhausted with a true/false value"
+    return {"op": op, "name": "queue_exhausted", "value": a["value"]}, None
+
+
+def validate(actions, role, pack_items, ctx):
+    """Pure. -> (valid normalised actions, skipped [(index, reason)])."""
+    if not isinstance(actions, list):
+        return [], [(None, "actions.json is not a JSON list")]
+    valid, skipped, done = [], [], set()
+    for i, a in enumerate(actions):
+        if i >= MAX_ACTIONS:
+            skipped.append((i, f"more than {MAX_ACTIONS} actions: the rest are skipped"))
+            break
+        norm, reason = check_action(a, role, pack_items, ctx, done)
+        if norm:
+            valid.append(norm)
+        else:
+            skipped.append((i, reason))
+    return valid, skipped
+
+
+def pack_items_from(entries, current):
+    """items.json entries (untrusted) kept only where the number is a current item of the role."""
+    numbers = {i["number"] for i in current}
+    out = {}
+    for e in entries if isinstance(entries, list) else []:
+        if isinstance(e, dict) and _int(e.get("number")) in numbers and isinstance(e.get("key"), str) \
+                and len(e["key"]) <= 200:
+            out[e["number"]] = e["key"]
+    return out
+
+
+def signed(body, role):
+    lines = body.rstrip().splitlines()
+    if lines and lines[-1].startswith("Signed:"):
+        return body.rstrip()
+    return f"{body.rstrip()}\n\nSigned: {SIGNERS[role]}, {et_date()}"
+
+
+def report_text(role, reason, report, counts, skipped, docs, run_url):
+    head = [f"**{'Architect' if role == 'architect' else 'Reviewer'} run** ({reason}; {run_url})", ""]
+    body = (report or "(no report.md)").strip().splitlines()[:45]
+    tail = ["", "Actions applied: " + (", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "none")]
+    tail += [f"Skipped: #{i if i is not None else '-'}: {r}" for i, r in skipped[:8]]
+    if len(skipped) > 8:
+        tail.append(f"Skipped: {len(skipped) - 8} more (see the ledger line)")
+    tail.append(f"Docs: {docs}")
+    return neutralise("\n".join(head + body + tail))
+
+
+# I/O --------------------------------------------------------------------------------------------
+
+def item_info(gh, cfg, n, now):
+    try:
+        raw = gh.get(f"/repos/{{repo}}/issues/{n}")
+    except ghmod.GitHubError as exc:
+        if exc.status in (404, 410):
+            return None
+        raise
+    info = {"number": n, "is_pr": "pull_request" in raw, "state": raw.get("state"),
+            "trusted": ghmod.is_trusted((raw.get("user") or {}).get("login")),
+            "labels": [lb["name"] for lb in raw.get("labels", [])], "head_sha": None, "green": False, "review": "none"}
+    if info["is_pr"]:
+        pr = gh.get(f"/repos/{{repo}}/pulls/{n}")
+        sha = pr["head"]["sha"]
+        same_repo = ((pr["head"].get("repo") or {}).get("full_name") or "").lower() == gh.repo.lower()
+        info["trusted"] = info["trusted"] and same_repo
+        info["head_sha"] = sha
+        runs = gh.get_all("/repos/{repo}/actions/runs", head_sha=sha)
+        pushed = gh.get(f"/repos/{{repo}}/commits/{sha}")["commit"]["committer"]["date"]
+        info["green"] = verdict.compute(runs, pushed, now, cfg)[0] == "success"
+        task_no = first_closes(pr.get("body"))
+        if task_no and info["trusted"]:
+            t = gh.get(f"/repos/{{repo}}/issues/{task_no}")
+            if ghmod.is_trusted((t.get("user") or {}).get("login")):
+                blk, _ = block.parse_block(t.get("body") or "")
+                info["review"] = blk.review if blk else "none"
+    return info
+
+
+def build_ctx(gh, cfg, actions, now):
+    special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
+    numbers = set()
+    for a in (actions if isinstance(actions, list) else [])[:MAX_ACTIONS]:
+        if isinstance(a, dict):
+            for key in ("pr", "number"):
+                n = _int(a.get(key))
+                if n and n not in special:
+                    numbers.add(n)
+    return {"special": special, "info": {n: item_info(gh, cfg, n, now) for n in sorted(numbers)}}
+
+
+def apply_action(gh, a, role, created):
+    sig = SIGNERS[role]
+    op = a["op"]
+    if op == "approve":
+        comment(gh, a["pr"], f"Approved for merge {a['sha'][:7]}\n\n{a['note']}".rstrip()
+                + f"\n\nSigned: {sig}, {et_date()}")
+        add_labels(gh, a["pr"], ["architect-approved"])
+        remove_label(gh, a["pr"], "needs/architect")
+    elif op == "request_changes":
+        comment(gh, a["pr"], f"Changes requested:\n\n{a['body'].strip()}\n\nSigned: {sig}, {et_date()}")
+        if role == "reviewer":
+            add_labels(gh, a["pr"], ["design-changes", "changes-requested"])
+        else:
+            add_labels(gh, a["pr"], ["changes-requested"])
+            remove_label(gh, a["pr"], "needs/architect")
+            remove_label(gh, a["pr"], "architect-approved")
+    elif op == "comment":
+        comment(gh, a["number"], signed(a["body"], role))
+    elif op == "set_labels":
+        status = next((x for x in a["add"] if x.startswith("status/")), None)
+        if status:
+            swap_status(gh, a["number"], status, a["labels"])
+        add_labels(gh, a["number"], [x for x in a["add"] if x != status])
+        for x in a["remove"]:
+            remove_label(gh, a["number"], x)
+    elif op == "create_issue":
+        created.append(gh.post("/repos/{repo}/issues", {"title": a["title"], "body": a["body"],
+                                                        "labels": a["labels"]})["number"])
+    elif op == "update_issue":
+        gh.patch(f"/repos/{{repo}}/issues/{a['number']}", {k: a[k] for k in ("title", "body") if k in a})
+    elif op == "close_issue":
+        if a["comment"]:
+            comment(gh, a["number"], signed(a["comment"], role))
+        gh.patch(f"/repos/{{repo}}/issues/{a['number']}", {"state": "closed", "state_reason": a["reason"]})
+    elif op == "reset_attempts":
+        comment(gh, a["number"], "Released: reset")
+        swap_status(gh, a["number"], "status/ready", a["labels"])
+
+
+def docs_pr(gh, cfg, role, work, summary_line, run_id, token):
+    """The docs PR for the model's committed edits. Returns a one-line status for the report."""
+    files = changed_files(work)
+    if not files:
+        return "no doc edits"
+    if role != "architect":
+        return f"{len(files)} changed file(s) ignored (the reviewer opens no docs PR)"
+    bad = paths_outside(files, cfg["architect_doc_paths"])
+    if bad:
+        return "no docs PR: outside architect_doc_paths: " + ", ".join(f"`{f.replace('`', '')[:100]}`" for f in bad[:10])
+    if not (run_id or "").isdigit():
+        return "no docs PR: no run id"
+    branch = f"architect/run-{run_id}"
+    if push_head(work, branch, token, gh.repo, os.environ.get("GITHUB_SERVER_URL", "https://github.com")) != "ok":
+        return f"no docs PR: push to {branch} was rejected"
+    title = f"Architect run {et_date()}: {neutralise(summary_line or 'docs')}"[:200]
+    # File names are the model's: no mentions or closing keywords in the body.
+    body = "Doc edits from an automated Architect run.\n\nFiles:\n" + pr_body_text(
+        "\n".join("- `" + " ".join(f.replace("`", "").split())[:200] + "`" for f in files[:50]))
+    pr = gh.post("/repos/{repo}/pulls", {"title": title, "head": branch, "base": "main", "body": body, "draft": False})
+    return f"docs PR #{pr['number']} ({len(files)} files)"
+
+
+def update_board(gh, cfg, role, seen, flags, limited):
+    board_n = cfg["board_issue"]
+    body = gh.get(f"/repos/{{repo}}/issues/{board_n}").get("body") or ""
+    st = read_state(body)
+    sect = st.setdefault(role, {})
+    sect.update({"last_run_at": now_iso(), "seen": seen, "dispatched_at": None})
+    if role == "architect":
+        sect["missed"] = limited
+    if flags:
+        st.setdefault("flags", {}).update(flags)
+    gh.patch(f"/repos/{{repo}}/issues/{board_n}", {"body": render_body(human_part(body), st)})
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--role", choices=tuple(SIGNERS), default="architect")
+    ap.add_argument("--reason", default="manual")
+    ap.add_argument("--pack", required=True, help="the folder holding pack/items.json (from job 1)")
+    ap.add_argument("--lab-out", required=True, help="the folder holding actions.json, report.md, summary.md")
+    ap.add_argument("--work", required=True, help="fresh clone; HEAD = the model's committed doc edits")
+    ap.add_argument("--usage", required=True, help="usage.json; handoff.md is read from the same folder")
+    args = ap.parse_args(argv)
+    role, reason = args.role, " ".join(args.reason.split())[:80] or "manual"
+    gh, cfg, now = ghmod.GitHub(), block.load_config(), datetime.now(timezone.utc)
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{gh.repo}/actions/runs/{run_id}"
+    usage = sanitise_usage(read_json_capped(args.usage, CAPS["usage"], dict))
+    limited = usage["limit"]["hit"]
+    counts, skipped, seen, flags, docs, outcome = Counter(), [], [], {}, "not checked", "ok"
+    report = read_capped(os.path.join(args.lab_out, "report.md"), CAPS["report"]) or \
+        read_capped(os.path.join(os.path.dirname(os.path.abspath(args.usage)), "handoff.md"), CAPS["handoff"])
+    try:
+        if limited:
+            outcome, docs = "limited", "not checked (limit hit)"
+            skipped.append((None, "limit hit: no actions applied"))
+        else:
+            current = architect_pack.load_items(gh, cfg, role)
+            pack = pack_items_from(read_json_capped(os.path.join(args.pack, "pack", "items.json"), CAPS["items"],
+                                                    list), current)
+            seen = sorted(pack.values())
+            path = os.path.join(args.lab_out, "actions.json")
+            actions = read_json_capped(path, CAPS["actions"], list)
+            if actions is None:
+                actions = []
+                if os.path.lexists(path):
+                    skipped.append((None, "actions.json unreadable (not a regular file, too large, or not a list)"))
+            valid, bad = validate(actions, role, pack, build_ctx(gh, cfg, actions, now))
+            skipped += bad
+            created, touched = [], set()
+            for a in valid:
+                if a["op"] == "set_flag":
+                    flags[a["name"]] = a["value"]
+                    counts[a["op"]] += 1
+                    continue
+                try:
+                    apply_action(gh, a, role, created)
+                    counts[a["op"]] += 1
+                    if a["op"] in ("comment", "request_changes"):
+                        touched.add(a.get("number") or a.get("pr"))
+                except ghmod.GitHubError as exc:
+                    skipped.append((None, f"{a['op']} failed: HTTP {exc.status}"))
+            if role == "reviewer":
+                # A reviewed item leaves the reviewer's queue whether or not the model asked.
+                for item in current:
+                    if item["number"] in touched and item["number"] in pack:
+                        remove_label(gh, item["number"], "needs/design-review")
+                        if item["kind"] == "pr":
+                            add_labels(gh, item["number"], ["design-reviewed"])
+            summary_line = (read_capped(os.path.join(args.lab_out, "summary.md"), CAPS["summary"]) or "")
+            summary_line = " ".join((summary_line.strip().splitlines() or [""])[0].split())[:100]
+            docs = docs_pr(gh, cfg, role, args.work, summary_line, run_id, os.environ.get("GH_TOKEN", ""))
+    except Exception as exc:  # report it; the lock, ledger and board state still follow
+        outcome = "error"
+        skipped.append((None, f"error: {type(exc).__name__}: {str(exc)[:200]}"))
+        summary(f"❌ architect_apply: {type(exc).__name__}: {str(exc)[:300]}")
+    finally:
+        steps = [
+            ("board report", lambda: comment(gh, cfg["board_issue"],
+                                             report_text(role, reason, report, counts, skipped, docs, run_url))),
+            ("ledger line", lambda: ledger.append(gh, {
+                "t": now_iso(), "kind": "architect", "role": role, "engine": "claude", "reason": reason,
+                "outcome": outcome, "run": run_id or None, "seen": seen, "actions": dict(counts),
+                "skipped": [r[:200] for _, r in skipped[:20]], "docs": docs[:200], **usage})),
+            ("board state", lambda: update_board(gh, cfg, role, seen, flags, limited)),
+        ]
+        if role == "architect":
+            steps.append(("lock", lambda: remove_label(gh, cfg["board_issue"], "architect-ready")))
+        for name, step in steps:
+            try:
+                step()
+            except Exception as exc:
+                outcome = "error"
+                summary(f"❌ architect_apply: {name} failed: {type(exc).__name__}")
+    summary(f"architect_apply: {role} {reason} → {outcome}; actions {dict(counts)}; skipped {len(skipped)}; {docs}")
+    return 1 if outcome == "error" else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

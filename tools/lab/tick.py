@@ -1,0 +1,1159 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Tick: read GitHub, decide, act, rewrite the board (proposal 0027). `decide()` is pure."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import block  # noqa: E402
+import gh as ghmod  # noqa: E402
+import ledger  # noqa: E402
+import verdict  # noqa: E402
+from state import human_part, read_state, render_body  # noqa: E402
+
+ET = ZoneInfo("America/New_York")
+STATUSES = ("status/queued", "status/ready", "status/in-progress", "status/review", "status/blocked")
+NA, NL, NO, ND = "needs/architect", "needs/lead", "needs/owner", "needs/design-review"
+HOLD_LABELS = (NA, NL, NO)  # a PR carrying one of these waits for a person: never merged or updated
+IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
+BUILD_WF, ARCH_WF = "agent-build.yml", "agent-architect.yml"
+PR_PREFIXES = ("Approved for merge", "Changes requested:", "INFRA:", "UNRELATED:")
+MERGEABLE = {"clean", "unstable", "has_hooks"}
+_APPROVAL = re.compile(r"^Approved for merge ([0-9a-f]{7,40})\b")
+_CLAIM = re.compile(r"^Claimed:\s*builder/(\w+);\s*([^;]+);\s*expires\s+([^;]+)"
+                    r"(?:;\s*branch:\s*([^;\s]+))?(?:;\s*attempt:\s*(\d+))?")
+_CLOSES = re.compile(r"(?i)\bcloses\s+#(\d+)\b")
+_RUN_TITLE = re.compile(r"^(build|fix) #(\d+)(?: pr (\d+))?")
+
+
+# ---------- small helpers ----------
+
+def iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ts(value) -> datetime | None:
+    """Parse an ISO time; None when absent or unreadable. A time without a zone is UTC."""
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def minutes(now: datetime, value) -> float | None:
+    t = ts(value)
+    return None if t is None else (now - t).total_seconds() / 60
+
+
+def age(now: datetime, value, default: float) -> float:
+    m = minutes(now, value)
+    return default if m is None else m
+
+
+def _number(value) -> float:
+    """A ledger figure as a float; 0 for anything that is not a plain number."""
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def et_label(value) -> str:
+    t = ts(value)
+    return t.astimezone(ET).strftime("%a %H:%M ET") if t else "?"
+
+
+def week_start(now: datetime) -> str:
+    local = now.astimezone(ET)
+    monday = (local - timedelta(days=local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return iso(monday)
+
+
+def et_date(dt: datetime) -> str:
+    return dt.astimezone(ET).date().isoformat()
+
+
+def slug(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (title or "").lower())[:40].strip("-") or "task"
+
+
+def safe_title(title: str) -> str:
+    """Titles go into the board and a comment: no mentions, no HTML, one line."""
+    text = " ".join((title or "").split())[:80]
+    return text.replace("@", "(at)").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def tier_up(tier: str, cfg) -> str:
+    order = cfg["tier_order"]
+    return order[min(order.index(tier) + 1, len(order) - 1)] if tier in order else tier
+
+
+def item_key(item: dict) -> str:
+    """Wake key (rule 8): number, head sha or body hash, sorted needs/* labels."""
+    ident = item.get("head_sha") or hashlib.sha1((item.get("body") or "").encode()).hexdigest()[:12]
+    needs = sorted(lb for lb in item.get("labels", []) if lb.startswith("needs/"))
+    return f"{item['number']}:{ident}:{','.join(needs)}"
+
+
+def approval_carries(compare: dict, head: str, sha7: str) -> bool:
+    """True when every commit on the branch's first-parent path from the approved sha to head is a
+    two-parent, verified, GitHub-made (web-flow) merge."""
+    if compare.get("status") != "ahead":
+        return False
+    commits = {c["sha"]: c for c in compare.get("commits", [])}
+    cur = head
+    while not cur.startswith(sha7):
+        c = commits.get(cur)
+        if (not c or len(c.get("parents", [])) != 2
+                or not ((c.get("commit") or {}).get("verification") or {}).get("verified")
+                or ((c.get("committer") or {}).get("login") or "") != "web-flow"):
+            return False
+        cur = c["parents"][0]["sha"]
+    return True
+
+
+def codex_online(line: str, now: datetime, cfg) -> bool:
+    """First line of the Codex issue, e.g. `codex: state=online; last_seen=2026-11-28T15:00:00Z`."""
+    seen = re.search(r"last_seen\s*[:=]\s*([0-9][0-9T:.+\-Z]*)", line or "")
+    state = re.search(r"\bstate\s*[:=]\s*([\w-]+)", line or "")
+    if not seen or not state or state.group(1).lower().startswith(("offline", "cooldown")):
+        return False
+    age = minutes(now, seen.group(1))
+    return age is not None and -5 <= age <= cfg["codex_online_minutes"]
+
+
+# ---------- decide ----------
+
+class _Decider:
+    def __init__(self, snap: dict, cfg: dict, now: datetime):
+        self.snap, self.cfg, self.now, self.nowiso = snap, cfg, now, iso(now)
+        self.trusted = {x.lower() for x in snap.get("trusted_logins", [])}
+        self.owner = snap.get("owner_login", "")
+        self.board = snap["board"]["number"]
+        self.special = {self.board, cfg["ledger_issue"], cfg["codex_issue"]}
+        self.old_state = read_state(snap["board"]["body"])
+        self.state = json.loads(json.dumps(self.old_state))
+        self.actions: list[dict] = []
+        self.labels = {self.board: set(snap["board"]["labels"])}
+        self.issues = {i["number"]: i for i in snap["issues"] if i["number"] not in self.special}
+        self.prs = {p["number"]: p for p in snap["prs"]}
+        for item in list(self.issues.values()) + list(self.prs.values()):
+            self.labels[item["number"]] = set(item["labels"])
+        self.blocks = {n: block.parse_block(i["body"]) for n, i in self.issues.items()}
+        self.flight = snap.get("runs_in_flight", [])
+        self.dispatched = 0
+        self.pr_next: dict[int, str] = {}
+        self.pr_verdict: dict[int, str] = {}
+        self.ready_note: dict[int, str] = {}
+
+    # --- action helpers (each keeps self.labels in step with what apply will do) ---
+    def act(self, op: str, **kw) -> None:
+        self.actions.append({"op": op, **kw})
+
+    def add(self, n: int, label: str, comment: str | None = None) -> bool:
+        if label in self.labels.setdefault(n, set()):
+            return False
+        self.labels[n].add(label)
+        self.act("add_labels", number=n, labels=[label])
+        if comment:
+            self.act("comment", number=n, body=comment)
+        return True
+
+    def remove(self, n: int, label: str) -> None:
+        if label in self.labels.get(n, set()):
+            self.labels[n].discard(label)
+            self.act("remove_label", number=n, label=label)
+
+    def swap(self, n: int, to: str, needs_prev: bool = False) -> None:
+        if {lb for lb in self.labels[n] if lb.startswith("status/")} == {to}:
+            return
+        self.labels[n] = {lb for lb in self.labels[n] if not lb.startswith("status/")} | {to}
+        self.act("swap_status", number=n, to=to, **({"needs_prev": True} if needs_prev else {}))
+
+    def dispatch(self, workflow: str, inputs: dict, needs_prev: bool = False) -> None:
+        self.act("dispatch", workflow=workflow, inputs={k: str(v) for k, v in inputs.items()},
+                 **({"needs_prev": True} if needs_prev else {}))
+        if workflow == BUILD_WF and inputs.get("mode") != "probe":
+            self.dispatched += 1
+
+    # --- facts ---
+    def is_trusted(self, login) -> bool:
+        return bool(login) and login.lower() in self.trusted
+
+    def status(self, n: int) -> str | None:
+        return next((lb for lb in STATUSES if lb in self.labels.get(n, ())), None)
+
+    def issue_trusted(self, n: int) -> bool:
+        issue = self.issues[n]
+        if not self.is_trusted(issue.get("author")):
+            return False
+        return "status/ready" not in issue["labels"] or self.is_trusted(issue.get("ready_actor"))
+
+    def task(self, n: int) -> block.Block | None:
+        return self.blocks.get(n, (None, []))[0]
+
+    def runs(self, kind: str) -> list[dict]:
+        out = []
+        for run in self.flight:
+            title = run.get("display_title") or ""
+            if run["workflow"] == ARCH_WF:
+                k = "reviewer" if title.startswith("reviewer") else "architect"
+            elif title.startswith("probe"):
+                k = "probe"
+            else:
+                k = "fix" if title.startswith("fix") else "build"
+            if k == kind:
+                out.append(run)
+        return out
+
+    def run_target(self, kind: str) -> set[int]:
+        """Issue numbers (build) or PR numbers (fix) with a run in flight."""
+        out = set()
+        for run in self.runs(kind):
+            m = _RUN_TITLE.match(run.get("display_title") or "")
+            if m:
+                out.add(int(m.group(3)) if kind == "fix" and m.group(3) else int(m.group(2)))
+        return out
+
+    def free_slots(self) -> int:
+        return self.cfg["slots"] - len(self.runs("build")) - len(self.runs("fix")) - self.dispatched
+
+    def comments(self, item: dict) -> list[dict]:
+        return [c for c in item.get("comments", []) if self.is_trusted(c.get("author"))]
+
+    # --- rule 0 ---
+    def fold_ledger(self) -> None:
+        st, ws, today = self.state, week_start(self.now), et_date(self.now)
+        week = st.get("week") or {}
+        if week.get("start") != ws:
+            week = {"start": ws, "cost_usd": 0.0, "jobs": 0, "tokens": 0}
+        day = st.get("day") or {}
+        if day.get("date") != today:
+            day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
+        cursor = st.get("ledger_cursor") or 0
+        for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
+            if line["_comment_id"] <= cursor:
+                continue
+            cursor = line["_comment_id"]
+            if line.get("kind") not in ("job", "architect"):
+                continue
+            t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
+            if iso(t) >= ws:
+                # Hand-posted lines (a cloud Architect's usage line) may carry text where numbers go.
+                week["cost_usd"] = round(week["cost_usd"] + _number(line.get("cost_usd")), 4)
+                tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
+                week["tokens"] += int(sum(_number(v) for v in tokens.values()))
+                week["jobs"] += 1
+            if et_date(t) == today:
+                day["jobs"] = day.get("jobs", 0) + 1
+            limit = line.get("limit") if isinstance(line.get("limit"), dict) else {}
+            if limit.get("hit"):
+                cd = st.setdefault("cooldown", {})
+                if not cd.get("since"):
+                    cd.update(since=iso(t), last_probe=None)
+                # A reset more than 8 days out is not a Claude limit (weekly at most): treat it as
+                # unknown, so the probes run instead of a stall until a far-off date.
+                until = ts(limit.get("resets_at"))
+                if until and until > t + timedelta(days=8):
+                    until = None
+                cd.update(until=iso(until) if until else None, reason=str(limit.get("text") or "limit")[:200])
+                if isinstance(line.get("issue"), int) and line["issue"] not in cd.setdefault("interrupted", []):
+                    cd["interrupted"].append(line["issue"])
+                if line.get("role") == "architect":
+                    st.setdefault("architect", {})["missed"] = True
+            elif line.get("role") == "probe" and line.get("outcome") == "ok":
+                self.clear_cooldown()
+            if line.get("kind") == "architect":
+                who = "reviewer" if line.get("role") == "reviewer" else "architect"
+                rec = st.setdefault(who, {})
+                rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
+                           if isinstance(line.get("seen"), list) else [], dispatched_at=None)
+                if who == "architect" and not limit.get("hit"):
+                    rec["missed"] = False
+        st.update(week=week, day=day, ledger_cursor=cursor)
+
+    def clear_cooldown(self) -> None:
+        cd = self.state.get("cooldown") or {}
+        self.state["cooldown"] = {"until": None, "since": None, "reason": None, "last_probe": None,
+                                  "interrupted": cd.get("interrupted", [])}
+
+    def in_cooldown(self) -> bool:
+        return bool((self.state.get("cooldown") or {}).get("since"))
+
+    # --- rule 2 ---
+    def cooldown(self) -> None:
+        cd = self.state.get("cooldown") or {}
+        if cd.get("since"):
+            until = ts(cd.get("until"))
+            if until:
+                if self.now >= until:
+                    self.clear_cooldown()
+            elif not self.runs("probe"):
+                since_m = minutes(self.now, cd["since"]) or 0
+                probe_m = minutes(self.now, cd.get("last_probe"))
+                due = (probe_m is None and since_m >= 60
+                       or probe_m is not None and since_m < 360 and probe_m >= 60
+                       or probe_m is not None and since_m >= 360 and probe_m >= 360)
+                if due:
+                    self.dispatch(BUILD_WF, {"issue": self.board, "mode": "probe", "tier": "light",
+                                             "attempt": 1, "pr": ""})
+                    cd["last_probe"] = self.nowiso
+        if self.in_cooldown():
+            self.add(self.board, "agents/cooldown")
+        else:
+            self.remove(self.board, "agents/cooldown")
+
+    # --- rule 3 ---
+    def dep_state(self, d: int) -> tuple[str, str | None]:
+        if d in self.issues or d in self.prs:
+            return "open", None
+        info = self.snap.get("deps", {}).get(str(d)) or {"state": "missing"}
+        return info.get("state", "missing"), info.get("state_reason")
+
+    def unblock(self) -> None:
+        for n in sorted(self.issues):
+            if not self.status(n) or not self.issue_trusted(n):
+                continue
+            b, errors = self.blocks[n]
+            if b is None:
+                self.add(n, NL, "Task block invalid:\n" + "\n".join(f"- {e}" for e in errors))
+                continue
+            if self.status(n) != "status/queued":
+                continue
+            states = {d: self.dep_state(d) for d in b.depends}
+            bad = [d for d, (s, r) in states.items() if s != "open" and (s != "closed" or r != "completed")]
+            if bad:
+                self.add(n, NL, "Dependency not completed: " + ", ".join(
+                    f"#{d} ({states[d][0]}, {states[d][1] or 'no reason'})" for d in bad) + ".")
+            elif all(s == "closed" for s, _ in states.values()):
+                if b.release == "auto":
+                    self.swap(n, "status/ready")
+                    self.act("comment", number=n, body="Released: dependencies merged.")
+                elif b.release == "architect":
+                    self.add(n, NA, "Release decision needed: dependencies merged.")
+                else:
+                    self.add(n, NO)
+
+    # --- rules 4 and 5 ---
+    def pr_task(self, pr: dict):
+        """(tracked, class, issue number, block) for a PR."""
+        if not self.is_trusted(pr.get("author")) or not pr.get("same_repo"):
+            return False, None, None, None
+        if pr["head_ref"].startswith("architect/"):
+            return True, "lead", None, None
+        n = pr.get("task_issue")
+        if not pr["head_ref"].startswith("task/") or n not in self.issues or not self.issue_trusted(n):
+            return False, None, None, None
+        b = self.task(n)
+        return (True, b.merge, n, b) if b else (False, None, None, None)
+
+    def tracked(self):
+        for n in sorted(self.prs):
+            ok, cls, issue, b = self.pr_task(self.prs[n])
+            if ok:
+                yield self.prs[n], cls, issue, b
+
+    def verdicts(self) -> None:
+        pending_seen = {}
+        for pr, _, _, _ in self.tracked():
+            state, desc = verdict.compute(pr.get("runs", []), pr.get("head_pushed_at"), self.now, self.cfg)
+            self.pr_verdict[pr["number"]] = state
+            latest = verdict.latest_runs(pr.get("runs", []))
+            reds = [r for r in latest.values() if r.get("conclusion") in verdict.RED]
+            req = latest.get(self.cfg["verdict_required_workflow"])
+            url = (reds[0] if reds and state == "failure" else req or {}).get("html_url", "")
+            cur = pr.get("verdict") or {}
+            if (cur.get("state"), cur.get("description")) != (state, desc):
+                self.act("set_status", sha=pr["head_sha"], state=state, description=desc, target_url=url)
+            if state == "pending":
+                pending_seen[pr["head_sha"]] = (self.state.get("pending_seen") or {}).get(
+                    pr["head_sha"], self.nowiso)
+        self.state["pending_seen"] = pending_seen
+
+    def stuck(self) -> None:
+        for pr, _, _, _ in self.tracked():
+            if self.pr_verdict[pr["number"]] != "pending":
+                continue
+            age = minutes(self.now, self.state["pending_seen"].get(pr["head_sha"])) or 0
+            running = any(r.get("status") != "completed" for r in pr.get("runs", []))
+            if age > self.cfg["verdict_stuck_minutes"] and not running:
+                self.add(pr["number"], NL, f"Verdict stuck pending since {et_label(self.state['pending_seen'][pr['head_sha']])} "
+                                          "with no run in progress.")
+
+    def head_comment(self, pr: dict) -> dict | None:
+        """The latest trusted Approved/Changes/INFRA/UNRELATED comment made after the head was pushed."""
+        pushed = pr.get("head_pushed_at") or ""
+        cands = [c for c in self.comments(pr) if c["body"].startswith(PR_PREFIXES) and c["created_at"] >= pushed]
+        return max(cands, key=lambda c: c["created_at"]) if cands else None
+
+    def approval(self, pr: dict) -> tuple[bool, str | None]:
+        """(valid, sha7 of the latest approval comment)."""
+        cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
+        if not cands:
+            return False, None
+        sha7 = _APPROVAL.match(max(cands, key=lambda c: c["created_at"])["body"]).group(1)
+        matches = pr["head_sha"].startswith(sha7) or bool(pr.get("approval_carry"))
+        return matches and "architect-approved" in self.labels[pr["number"]], sha7
+
+    def prs_rule(self, can_dispatch: bool) -> None:
+        st = self.state
+        upd = st.get("updating") or {}
+        if upd:
+            p = self.prs.get(upd.get("pr"))
+            if (not p or (minutes(self.now, upd.get("at")) or 0) > 120
+                    or (p["head_sha"] != upd.get("head") and self.pr_verdict.get(p["number"]) != "pending")):
+                upd = {}
+        st["updating"] = upd
+        merged = False
+        failures = st.setdefault("merge_failures", {})
+        for pr, cls, issue, b in self.tracked():
+            n, head, labels = pr["number"], pr["head_sha"], self.labels[pr["number"]]
+            v = self.pr_verdict[n]
+            if issue and self.status(issue) not in ("status/review", "status/blocked"):
+                self.swap(issue, "status/review")
+            valid, sha7 = self.approval(pr) if cls == "architect" else (True, None)
+            if cls == "architect" and "architect-approved" in labels and not valid:
+                self.remove(n, "architect-approved")
+            latest = self.head_comment(pr)
+            if latest and latest["body"].startswith("UNRELATED:"):
+                self.add(n, NL, "The fixer reports the failure as unrelated to this task.")
+                self.pr_next[n] = "lead: unrelated failure"
+                continue
+            if "changes-requested" in labels:
+                self.fixer(pr, issue, b, "review", latest, can_dispatch)
+                continue
+            if v == "failure":
+                self.fixer(pr, issue, b, "red", latest, can_dispatch)
+                continue
+            if v != "success":
+                self.pr_next[n] = "wait for the verdict"
+                continue
+            if pr.get("mergeable_state") == "dirty":
+                self.fixer(pr, issue, b, "conflict", latest, can_dispatch)
+                continue
+            review = b.review if b else "none"
+            if review != "none" and ND not in labels and "design-reviewed" not in labels:
+                self.add(n, ND)
+            if cls == "architect" and not valid:
+                if NA not in labels and "changes-requested" not in labels:
+                    self.add(n, NA, f"Head changed after approval of {sha7}." if sha7 else None)
+                self.pr_next[n] = "Architect approval"
+                continue
+            if review == "design-gate" and "design-reviewed" not in labels:
+                self.pr_next[n] = "design review (gate)"
+                continue
+            if pr.get("draft") or labels & set(HOLD_LABELS):
+                self.pr_next[n] = "held (draft or needs label)"
+                continue
+            if failures.get(str(n), 0) >= 3:
+                self.add(n, NL, "Merge failed 3 times; merges paused until needs/lead is removed.")
+                failures[str(n)] = 0
+                self.pr_next[n] = "lead: merge failures"
+                continue
+            state = pr.get("mergeable_state")
+            if state == "behind":
+                if not st["updating"]:
+                    self.act("update_branch", pr=n, expected_head_sha=head)
+                    st["updating"] = {"pr": n, "at": self.nowiso, "head": head}
+                    self.pr_next[n] = "branch update"
+                else:
+                    self.pr_next[n] = "waits for another branch update"
+            elif state in MERGEABLE and not merged:
+                self.act("merge", pr=n, sha=head, title=f"{pr['title']} (#{n})")
+                merged = True
+                self.pr_next[n] = "merge"
+            else:
+                self.pr_next[n] = f"mergeable state {state}"
+
+    def fixer(self, pr, issue, b, reason, latest, can_dispatch) -> None:
+        n, head, st = pr["number"], pr["head_sha"], self.state
+        if issue is None:  # architect/* PRs have no task block to build a fixer from
+            self.add(n, NL, f"Needs a fix ({reason}); no task issue to send a fixer to.")
+            self.pr_next[n] = "lead"
+            return
+        # INFRA comes first: it always follows a fixer dispatched on this same head (SR5: once per head).
+        done = st.setdefault("rerun_done", [])
+        if reason == "red" and latest and latest["body"].startswith("INFRA:") and head not in done:
+            latest_runs = verdict.latest_runs(pr.get("runs", []))
+            for run in latest_runs.values():
+                if run.get("status") == "completed" and run.get("conclusion") in verdict.RED and run.get("id"):
+                    self.act("rerun_failed", run_id=run["id"])
+            done.append(head)
+            st["rerun_done"] = done[-200:]
+            self.pr_next[n] = "re-run (INFRA)"
+            return
+        if n in self.run_target("fix"):
+            self.pr_next[n] = "fixer running"
+            return
+        sent = st.setdefault("fix_dispatched", {})
+        if sent.get(str(n)) == head:
+            # The fixer ran on this head and changed nothing: hand the PR to the lead.
+            age = minutes(self.now, (st.get("fix_dispatched_at") or {}).get(str(n)))
+            if age is None or age > self.cfg["claim_grace_minutes"]:
+                self.add(n, NL, f"Still {reason} after a fixer round that pushed nothing.")
+            self.pr_next[n] = "fixer done, no new head"
+            return
+        rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in self.labels[n])
+        if rounds >= self.cfg["max_fix_rounds"]:
+            if self.add(n, NL, f"Fix rounds used up ({reason})."):
+                self.swap(issue, "status/blocked")
+            self.pr_next[n] = "lead: fix rounds used up"
+            return
+        if not can_dispatch or self.free_slots() <= 0:
+            self.pr_next[n] = f"fixer ({reason}) waits for a slot"
+            return
+        tier = b.effort if rounds == 0 else tier_up(b.effort, self.cfg)
+        self.add(n, f"fix-round/{rounds + 1}")
+        if reason == "review":
+            self.remove(n, "changes-requested")
+        self.dispatch(BUILD_WF, {"issue": issue, "mode": "fix", "tier": tier, "attempt": rounds + 1,
+                                 "pr": n, "reason": reason}, needs_prev=True)
+        sent[str(n)] = head
+        st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
+        self.pr_next[n] = f"fixer round {rounds + 1} ({reason}, {tier})"
+
+    # --- rule 6 ---
+    def claims(self, n: int) -> tuple[dict | None, int]:
+        """(latest Claimed: comment parsed, Claude attempts since the last `Released: reset`).
+
+        A Claude claim that publish.py released with `Released: Claude limit (...)` is not a failed
+        attempt: the task goes again after the reset at the same attempt and tier. Only `max_attempts`
+        such releases are free per reset, so a run misread as a limit cannot repeat without end."""
+        cs = sorted(self.comments(self.issues[n]), key=lambda c: c["created_at"])
+        reset = max((i for i, c in enumerate(cs) if c["body"].startswith("Released: reset")), default=-1)
+        attempts, open_claude, free = 0, False, self.cfg["max_attempts"]
+        for c in cs[reset + 1:]:
+            if c["body"].startswith("Claimed: builder/claude"):
+                attempts, open_claude = attempts + 1, True
+            elif c["body"].startswith("Claimed:"):
+                open_claude = False
+            elif c["body"].startswith("Released:"):
+                if open_claude and free > 0 and c["body"].startswith("Released: Claude limit"):
+                    attempts, free = attempts - 1, free - 1
+                open_claude = False
+        latest = None
+        for c in cs:
+            if c["body"].startswith("Claimed:"):
+                m = _CLAIM.match(c["body"])
+                latest = {"ok": bool(m), "created_at": c["created_at"],
+                          **({"engine": m.group(1).lower(), "expires": m.group(3).strip(),
+                              "branch": m.group(4)} if m else {})}
+        return latest, attempts
+
+    def in_progress(self) -> None:
+        pr_issues = {p.get("task_issue") for p in self.prs.values() if self.is_trusted(p.get("author"))}
+        building = self.run_target("build")
+        for n in sorted(self.issues):
+            if self.status(n) != "status/in-progress" or not self.issue_trusted(n) or not self.task(n):
+                continue
+            claim, attempts = self.claims(n)
+            if claim is None:
+                if (minutes(self.now, self.issues[n].get("updated_at")) or 0) > self.cfg["claim_grace_minutes"]:
+                    self.add(n, NL, "In progress without a `Claimed:` comment.")
+                continue
+            if not claim["ok"] or (claim["engine"] == "codex" and ts(claim["expires"]) is None):
+                self.add(n, NL, "Unreadable `Claimed:` comment.")
+                continue
+            if claim["engine"] == "codex":
+                if self.now >= ts(claim["expires"]):
+                    self.act("comment", number=n, body="Released: Codex claim expired.")
+                    self.swap(n, "status/ready")
+                continue
+            if n in building or n in pr_issues:
+                continue
+            if (minutes(self.now, claim["created_at"]) or 0) <= self.cfg["claim_grace_minutes"]:
+                continue
+            if attempts < self.cfg["max_attempts"]:
+                self.act("comment", number=n, body=f"Released: attempt {attempts} produced no PR.")
+                self.swap(n, "status/ready")
+            else:
+                self.swap(n, "status/blocked")
+                self.add(n, NL, f"Blocked: {attempts} attempts produced no PR.")
+
+    # --- rule 7 ---
+    def budget_hold(self) -> bool:
+        """A cap of 0 (or absent) is off: only a positive cap can put the board on hold."""
+        week, day = self.state.get("week") or {}, self.state.get("day") or {}
+        budget, jobs = self.cfg.get("weekly_budget_usd") or 0, self.cfg.get("max_jobs_per_day") or 0
+        return ((budget > 0 and week.get("cost_usd", 0) >= budget)
+                or (jobs > 0 and day.get("jobs", 0) >= jobs))
+
+    def builds(self, hold: bool, can_dispatch: bool) -> None:
+        if hold:
+            self.add(self.board, "agents/budget-hold")
+            self.add(self.board, NO)
+        else:
+            self.remove(self.board, "agents/budget-hold")
+        busy = [self.task(n).paths for n in self.issues
+                if self.status(n) == "status/in-progress" and self.task(n)]
+        busy += [b.paths for _, _, _, b in self.tracked() if b]
+        interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
+        # Only issues whose comments were read (ready or in progress in the snapshot): the attempt
+        # count and the earlier branch come from them. A task released from the queue goes next tick.
+        cands = [n for n in self.issues if self.status(n) == "status/ready" and self.issue_trusted(n)
+                 and self.task(n) and self.issues[n].get("comments_loaded")]
+        cands.sort(key=lambda n: (n not in interrupted, self.task(n).order, n))
+        for n in cands:
+            b = self.task(n)
+            if b.runner == "local":
+                self.ready_note[n] = "runner local (Codex)"
+                continue
+            if block.touches(b.paths, self.cfg["never_dispatch_paths"]):
+                self.add(n, NA, "Workflow files: Architect writes these.")
+                self.ready_note[n] = "workflow files: Architect"
+                continue
+            if hold or not can_dispatch:
+                self.ready_note[n] = "budget hold" if hold else "not dispatching"
+                continue
+            if any(block.paths_overlap(b.paths, p) for p in busy):
+                self.ready_note[n] = "paths overlap a task in flight"
+                continue
+            if self.free_slots() <= 0:
+                self.ready_note[n] = "no free slot"
+                continue
+            claim, attempts = self.claims(n)
+            k = attempts + 1
+            if k > self.cfg["max_attempts"]:
+                self.swap(n, "status/blocked")
+                self.add(n, NL, f"Blocked: {attempts} attempts used.")
+                continue
+            tier = b.effort if k == 1 else tier_up(b.effort, self.cfg)
+            branch = (claim or {}).get("branch") or f"task/{n}-{slug(self.issues[n]['title'])}"
+            expires = iso(self.now + timedelta(minutes=self.cfg["claim_minutes"]))
+            self.act("comment", number=n, body=f"Claimed: builder/claude; {self.nowiso}; expires {expires}; "
+                                               f"branch: {branch}; attempt: {k}")
+            self.swap(n, "status/in-progress", needs_prev=True)
+            self.dispatch(BUILD_WF, {"issue": n, "mode": "build", "tier": tier, "attempt": k, "pr": ""},
+                          needs_prev=True)
+            busy.append(b.paths)
+            if n in interrupted:
+                self.state["cooldown"]["interrupted"].remove(n)
+            self.ready_note[n] = f"dispatched ({tier}, attempt {k})"
+
+    # --- rule 8 ---
+    def items(self, label: str) -> list[dict]:
+        out = []
+        for n, item in list(self.issues.items()) + list(self.prs.items()):
+            if label in self.labels[n]:
+                out.append({"number": n, "head_sha": item.get("head_sha"), "body": item.get("body"),
+                            "labels": sorted(self.labels[n]), "title": item.get("title", ""),
+                            "since": (item.get("label_since") or {}).get(label) or self.nowiso})
+        return out
+
+    def oldest(self, items: list[dict]) -> float:
+        return max((minutes(self.now, i["since"]) or 0 for i in items), default=0)
+
+    def lead_counts(self, L: list[dict], online: bool) -> bool:
+        st, wait = self.state, self.cfg["lead_wait_minutes"]
+        if not L:
+            self.remove(self.board, "lead-ready")
+            st["lead_ready_since"] = None
+            return False
+        if not online:
+            self.remove(self.board, "lead-ready")
+            return self.oldest(L) >= wait
+        since = st.get("lead_ready_since")
+        if since is None:
+            self.add(self.board, "lead-ready")
+            st["lead_ready_since"] = self.nowiso
+            return False
+        if (minutes(self.now, since) or 0) < wait:
+            return False
+        if "lead-ready" in self.labels[self.board]:
+            self.remove(self.board, "lead-ready")
+            return True
+        live = any(c["body"].startswith("Lead claim:")
+                   and (t := ts((re.search(r"expires\s+(\S+)", c["body"]) or [None, None])[1])) and t > self.now
+                   for c in self.comments({"comments": self.snap.get("board_comments", [])}))
+        return not live
+
+    def gap_ok(self, rec: dict, gap: float) -> bool:
+        times = [t for t in (ts(rec.get("last_run_at")), ts(rec.get("dispatched_at"))) if t]
+        return not times or (self.now - max(times)).total_seconds() / 60 >= gap
+
+    def architect_wake(self, blocked: bool, starved_ok: bool) -> None:
+        cfg, st = self.cfg, self.state
+        arch = st.setdefault("architect", {})
+        A, L = self.items(NA), self.items(NL)
+        lead = self.lead_counts(L, codex_online(self.snap.get("codex_line", ""), self.now, cfg))
+        locked = "architect-ready" in self.labels[self.board]
+        if locked and age(self.now, arch.get("dispatched_at"), 1e9) >= cfg["architect_lock_minutes"]:
+            self.remove(self.board, "architect-ready")
+            self.act("note", text="stale architect lock")
+            locked = False
+        queue = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
+        last = minutes(self.now, arch.get("last_run_at"))
+        reasons = [("batch", len(A) >= cfg["architect_batch"]),
+                   ("waited", bool(A) and self.oldest(A) >= cfg["architect_wait_minutes"]),
+                   ("lead", lead),
+                   ("starved", starved_ok and bool(A or L)),
+                   ("missed", bool(arch.get("missed"))),
+                   ("daily", (last is None or last >= cfg["architect_daily_hours"] * 60)
+                    and bool(A or L or (queue < cfg["queue_low"]
+                                        and not (st.get("flags") or {}).get("queue_exhausted"))))]
+        if locked or self.runs("architect") or (st["day"].get("architect_runs", 0) >= cfg["architect_max_runs_per_day"]):
+            return
+        keys = {item_key(i) for i in A + L}
+        seen = set(arch.get("seen") or [])
+        for reason, fires in reasons:
+            if not fires:
+                continue
+            gap = cfg["architect_starved_gap_minutes"] if reason == "starved" else cfg["architect_min_gap_minutes"]
+            if not self.gap_ok(arch, gap):
+                continue
+            if reason not in ("daily", "missed") and keys <= seen:
+                continue
+            if self.in_cooldown():
+                arch["missed"] = True
+            elif not blocked:
+                self.add(self.board, "architect-ready")
+                self.dispatch(ARCH_WF, {"role": "architect", "reason": reason}, needs_prev=True)
+                arch["dispatched_at"] = self.nowiso
+                st["day"]["architect_runs"] = st["day"].get("architect_runs", 0) + 1
+            return
+
+    def reviewer_wake(self) -> None:
+        cfg, st = self.cfg, self.state
+        rev = st.setdefault("reviewer", {})
+        D = self.items(ND)
+        gate = False
+        for i in D:
+            b = self.pr_task(self.prs[i["number"]])[3] if i["number"] in self.prs else None
+            gate = gate or bool(b and b.review == "design-gate")
+        reasons = [("gate", gate), ("batch", len(D) >= cfg["reviewer_batch"]),
+                   ("waited", bool(D) and self.oldest(D) >= cfg["reviewer_wait_minutes"])]
+        if (self.runs("reviewer") or st["day"].get("reviewer_runs", 0) >= cfg["reviewer_max_runs_per_day"]
+                or age(self.now, rev.get("dispatched_at"), 1e9) < cfg["architect_lock_minutes"]
+                or {item_key(i) for i in D} <= set(rev.get("seen") or [])):
+            return
+        for reason, fires in reasons:
+            gap = cfg["reviewer_gate_gap_minutes"] if reason == "gate" else cfg["reviewer_min_gap_minutes"]
+            if fires and self.gap_ok(rev, gap):
+                self.dispatch(ARCH_WF, {"role": "reviewer", "reason": reason})
+                rev["dispatched_at"] = self.nowiso
+                st["day"]["reviewer_runs"] = st["day"].get("reviewer_runs", 0) + 1
+                return
+
+    # --- rule 9 ---
+    def owner_rule(self, hold: bool) -> None:
+        for n, item in sorted(list(self.issues.items()) + list(self.prs.items())):
+            if NO not in self.labels[n]:
+                continue
+            last, since = item.get("last_comment") or {}, (item.get("label_since") or {}).get(NO)
+            if (self.owner and since and (last.get("author") or "").lower() == self.owner.lower()
+                    and (last.get("created_at") or "") > since):
+                self.add(n, NA, "Owner answered; Architect to act.")
+                self.remove(n, NO)
+        pending = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
+        if hold:
+            pending.append(self.board)
+        digest = hashlib.sha1(",".join(map(str, pending)).encode()).hexdigest()[:16] if pending else ""
+        if pending and digest != self.state.get("owner_ping_hash"):
+            title = lambda n: (self.issues.get(n) or self.prs.get(n) or {"title": "budget hold"})["title"]  # noqa: E731
+            self.act("comment", number=self.board, body=f"@{self.owner or 'owner'} needs you: "
+                     + ", ".join(f"#{n} ({safe_title(title(n))})" for n in pending))
+        self.state["owner_ping_hash"] = digest
+
+    # --- rule 10 ---
+    def board_md(self, paused: bool, hold: bool) -> str:
+        st, cd = self.state, self.state.get("cooldown") or {}
+        if paused:
+            status = "PAUSED"
+        elif cd.get("since"):
+            status = f"COOLDOWN until {et_label(cd.get('until')) if cd.get('until') else 'unknown (probing)'}"
+        elif hold:
+            status = "BUDGET HOLD"
+        else:
+            status = "running"
+        t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
+        out = ["## Agents board", f"**Status:** {status}", "### Needs the owner"]
+        owner = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
+        out += [f"- #{n} {t(n)}" for n in owner[:5]] + (["- budget hold: raise the cap or wait"] if hold else [])
+        out += ["### Jobs in flight"] + [f"- {safe_title(r.get('display_title') or '?')} ({r.get('status')})"
+                                         for r in self.flight[:4]]
+        out.append("### Pull requests")
+        for pr, _, _, _ in list(self.tracked())[:8]:
+            n = pr["number"]
+            out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {self.pr_next.get(n, 'wait')}")
+        ready = sorted((n for n in self.issues if self.status(n) == "status/ready" and self.task(n)),
+                       key=lambda n: (self.task(n).order, n))
+        out.append(f"### Ready: {len(ready)}")
+        out += [f"- #{n} {t(n)} ({self.task(n).effort})" + (f": {self.ready_note[n]}" if n in self.ready_note else "")
+                for n in ready[:10]]
+        queued = sorted((n for n in self.issues if self.status(n) == "status/queued"),
+                        key=lambda n: ((self.task(n) or block.Block(paths=[])).order, n))
+        out.append(f"### Queued: {len(queued)}")
+        for n in queued[:5]:
+            deps = [f"#{d}" for d in (self.task(n).depends if self.task(n) else []) if self.dep_state(d)[0] == "open"]
+            out.append(f"- #{n} {t(n)}: " + (f"waits for {', '.join(deps)}" if deps else "release decision"))
+        blocked = [n for n in sorted(self.issues) if self.status(n) == "status/blocked"]
+        out += ["### Blocked"] + [f"- #{n} {t(n)}" for n in blocked[:5]]
+        out.append("### Waiting for the Architect / lead")
+        out += [f"- {who} #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
+                for who, lb in (("A", NA), ("L", NL)) for i in self.items(lb)][:8]
+        out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
+                                               for i in self.items(ND)[:5]]
+        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
+        week, arch = st.get("week") or {}, st.get("architect") or {}
+        out += [f"**Codex:** {'online' if online else 'offline'}",
+                f"**This ET week:** {week.get('jobs', 0)} jobs, est. ${week.get('cost_usd', 0):.2f}, "
+                f"{week.get('tokens', 0):,} tokens",
+                f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
+        active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
+        if active < self.cfg["queue_low"]:
+            out.append(f"**Queue low:** {active} tasks ready, queued or in progress")
+        out.append("Last tick: see `last_tick` in the state below.")
+        return "\n".join(out[:59] + (["…"] if len(out) > 59 else []))
+
+    def run(self):
+        self.fold_ledger()
+        self.verdicts()
+        paused = "agents/paused" in self.labels[self.board]
+        hold = self.budget_hold()
+        if not paused:
+            self.cooldown()
+            cool = self.in_cooldown()
+            can = not cool and not hold
+            self.unblock()
+            self.stuck()
+            self.prs_rule(can)
+            if not cool:
+                self.in_progress()
+            self.builds(hold, not cool)
+            starved = (self.free_slots() > 0 and not self.runs("build") and not self.runs("fix")
+                       and self.dispatched == 0 and "pending" not in self.pr_verdict.values())
+            self.architect_wake(hold, starved)
+            if not cool and not hold:
+                self.reviewer_wake()
+            self.owner_rule(hold)
+        # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
+        # and every later board write fails, losing probe, fixer and day records each tick.
+        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures"):
+            if isinstance(self.state.get(key), dict):
+                self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
+        md = self.board_md(paused, hold)
+        old = {k: v for k, v in self.old_state.items() if k != "last_tick"}
+        new = {k: v for k, v in self.state.items() if k != "last_tick"}
+        if (old != new or md != human_part(self.snap["board"]["body"])
+                or age(self.now, self.old_state.get("last_tick"), 1e9) >= 30):
+            self.state["last_tick"] = self.nowiso
+        return self.actions, md, self.state
+
+
+def decide(snapshot: dict, cfg: dict, now: datetime) -> tuple[list[dict], str, dict]:
+    """Pure: the actions, the board's human markdown and the new board state."""
+    return _Decider(snapshot, cfg, now).run()
+
+
+# ---------- network: snapshot ----------
+
+def _timeline(gh, n: int) -> tuple[dict, list[dict], dict | None, str | None]:
+    """(label -> last labeled time, comments, last comment, actor of the last status/ready label)."""
+    since, comments, ready_actor = {}, [], None
+    for ev in gh.get_all(f"/repos/{{repo}}/issues/{n}/timeline"):
+        if ev.get("event") == "labeled":
+            name = (ev.get("label") or {}).get("name", "")
+            since[name] = ev.get("created_at")
+            if name == "status/ready":
+                ready_actor = (ev.get("actor") or {}).get("login")
+        elif ev.get("event") == "commented":
+            who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
+            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at")})
+    last = {"author": comments[-1]["author"], "created_at": comments[-1]["created_at"]} if comments else None
+    trusted = [c for c in comments if ghmod.is_trusted(c["author"])]
+    return since, trusted, last, ready_actor
+
+
+def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
+    board_n, codex_n = cfg["board_issue"], cfg["codex_issue"]
+    special = {board_n, cfg["ledger_issue"], codex_n}
+    board = gh.get(f"/repos/{{repo}}/issues/{board_n}")
+    st = read_state(board.get("body") or "")
+    codex = gh.get(f"/repos/{{repo}}/issues/{codex_n}")
+    board_comments = [{"author": c["user"]["login"], "body": c.get("body") or "", "created_at": c["created_at"]}
+                      for c in gh.get_all(f"/repos/{{repo}}/issues/{board_n}/comments", since=iso(now - timedelta(hours=6)))
+                      if ghmod.is_trusted(c["user"]["login"])]
+    names = lambda obj: [lb["name"] for lb in obj.get("labels", [])]  # noqa: E731
+    issues = []
+    for raw in gh.get_all("/repos/{repo}/issues", state="open"):
+        if "pull_request" in raw or raw["number"] in special:
+            continue
+        labels = names(raw)
+        issue = {"number": raw["number"], "title": raw["title"], "body": raw.get("body") or "", "labels": labels,
+                 "author": raw["user"]["login"], "updated_at": raw["updated_at"], "comments": [],
+                 "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
+        if "status/ready" in labels or "status/in-progress" in labels or any(lb.startswith("needs/") for lb in labels):
+            issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, raw["number"])
+            issue["comments_loaded"] = True
+        issues.append(issue)
+    prs = []
+    for raw in gh.get_all("/repos/{repo}/pulls", state="open"):
+        labels, author, ref = names(raw), raw["user"]["login"], raw["head"]["ref"]
+        m = _CLOSES.search(raw.get("body") or "")
+        pr = {"number": raw["number"], "title": raw["title"], "body": raw.get("body") or "", "labels": labels,
+              "author": author, "head_ref": ref, "head_sha": raw["head"]["sha"], "draft": raw.get("draft", False),
+              "same_repo": ((raw["head"].get("repo") or {}).get("full_name") or "").lower() == gh.repo.lower(),
+              "updated_at": raw["updated_at"], "task_issue": int(m.group(1)) if m else None,
+              "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
+              "verdict": None, "mergeable_state": None, "approval_carry": None}
+        tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
+        if tracked or any(lb.startswith("needs/") for lb in labels):
+            pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"])
+        if tracked:
+            sha = pr["head_sha"]
+            pr["mergeable_state"] = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}").get("mergeable_state")
+            pr["runs"] = [{k: r.get(k) for k in ("id", "name", "status", "conclusion", "run_attempt", "created_at",
+                                                 "html_url", "event")}
+                          for r in gh.get_all("/repos/{repo}/actions/runs", head_sha=sha)]
+            pr["head_pushed_at"] = gh.get(f"/repos/{{repo}}/git/commits/{sha}")["committer"]["date"]
+            status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
+            cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
+            pr["verdict"] = {"state": cur["state"], "description": cur.get("description")} if cur else None
+            appr = [c for c in pr["comments"] if _APPROVAL.match(c["body"])]
+            if appr and "architect-approved" in labels:
+                sha7 = _APPROVAL.match(max(appr, key=lambda c: c["created_at"])["body"]).group(1)
+                if not sha.startswith(sha7):
+                    try:
+                        pr["approval_carry"] = approval_carries(gh.get(f"/repos/{{repo}}/compare/{sha7}...{sha}"), sha, sha7)
+                    except ghmod.GitHubError as e:
+                        if e.status not in (404, 422):
+                            raise
+                        pr["approval_carry"] = False
+        prs.append(pr)
+    open_numbers = {i["number"] for i in issues} | {p["number"] for p in prs} | special
+    deps = {}
+    for issue in issues:
+        b, _ = block.parse_block(issue["body"])
+        for d in (b.depends if b else []):
+            if d not in open_numbers and str(d) not in deps:
+                try:
+                    info = gh.get(f"/repos/{{repo}}/issues/{d}")
+                    deps[str(d)] = {"state": info["state"], "state_reason": info.get("state_reason")}
+                except ghmod.GitHubError as e:
+                    if e.status not in (404, 410):
+                        raise
+                    deps[str(d)] = {"state": "missing", "state_reason": None}
+    flight = []
+    for wf in (BUILD_WF, ARCH_WF):
+        for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
+            if r.get("status") in IN_FLIGHT:
+                flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
+                               "status": r["status"], "created_at": r.get("created_at")})
+    last_tick = ts(st.get("last_tick"))
+    lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick else None)
+    return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
+            "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
+            "board_comments": board_comments, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
+            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+
+
+# ---------- network: apply ----------
+
+def _compact(a: dict) -> dict:
+    out = {"op": a["op"]}
+    for k in ("number", "pr", "label", "labels", "to", "state", "run_id", "workflow", "text"):
+        if k in a:
+            out[k] = a[k]
+    for k in ("issue", "mode", "role", "reason"):
+        if k in a.get("inputs", {}):
+            out[k] = a["inputs"][k]
+    return out
+
+
+def apply_one(gh, a: dict, cfg: dict) -> None:
+    op, repo = a["op"], "/repos/{repo}"
+    if op == "add_labels":
+        gh.post(f"{repo}/issues/{a['number']}/labels", {"labels": a["labels"]})
+    elif op == "remove_label":
+        try:
+            gh.delete(f"{repo}/issues/{a['number']}/labels/{urllib.parse.quote(a['label'], safe='')}")
+        except ghmod.GitHubError as e:
+            if e.status != 404:
+                raise
+    elif op == "swap_status":
+        for lb in gh.get(f"{repo}/issues/{a['number']}/labels"):
+            if lb["name"].startswith("status/") and lb["name"] != a["to"]:
+                apply_one(gh, {"op": "remove_label", "number": a["number"], "label": lb["name"]}, cfg)
+        gh.post(f"{repo}/issues/{a['number']}/labels", {"labels": [a["to"]]})
+    elif op == "comment":
+        gh.post(f"{repo}/issues/{a['number']}/comments", {"body": a["body"]})
+    elif op == "set_status":
+        body = {"state": a["state"], "description": a["description"], "context": "lab/verdict"}
+        if a.get("target_url"):
+            body["target_url"] = a["target_url"]
+        gh.post(f"{repo}/statuses/{a['sha']}", body)
+    elif op == "update_branch":
+        gh.put(f"{repo}/pulls/{a['pr']}/update-branch", {"expected_head_sha": a["expected_head_sha"]})
+    elif op == "merge":
+        gh.put(f"{repo}/pulls/{a['pr']}/merge", {"sha": a["sha"], "merge_method": cfg.get("merge_method", "squash"),
+                                                 "commit_title": a["title"]})
+    elif op == "rerun_failed":
+        gh.post(f"{repo}/actions/runs/{a['run_id']}/rerun-failed-jobs")
+    elif op == "dispatch":
+        gh.post(f"{repo}/actions/workflows/{a['workflow']}/dispatches", {"ref": "main", "inputs": a["inputs"]})
+    elif op == "board":
+        gh.patch(f"{repo}/issues/{cfg['board_issue']}", {"body": a["body"]})
+    elif op != "note":
+        raise ValueError(f"unknown op {op}")
+
+
+def apply(gh, actions: list[dict], cfg: dict | None = None) -> list[tuple[dict, str | None]]:
+    """Run the actions in order; a failure is recorded and the rest continue. Returns (action, error)."""
+    cfg = cfg or block.load_config()
+    results, prev_ok = [], True
+    for a in actions:
+        if a.get("needs_prev") and not prev_ok:
+            err = "skipped: the action before it failed"
+        else:
+            try:
+                apply_one(gh, a, cfg)
+                err = None
+            except (ghmod.GitHubError, ValueError, OSError) as e:
+                err = str(e)[:300]
+        prev_ok = err is None
+        results.append((a, err))
+    errors = [{**_compact(a), "error": e} for a, e in results if e]
+    for e in errors:
+        summary(f"- action failed: `{json.dumps(e)}`")
+    if any(a["op"] != "board" for a in actions):
+        line = {"t": iso(datetime.now(timezone.utc)), "kind": "tick", "run": os.environ.get("GITHUB_RUN_ID") or None,
+                "ops": [_compact(a) for a in actions if a["op"] != "board"]}
+        if errors:
+            line["error"] = errors
+        try:
+            ledger.append(gh, line)
+        except ghmod.GitHubError as e:
+            summary(f"- ledger append failed: HTTP {e.status}")
+            results.append(({"op": "ledger"}, str(e)[:300]))
+    return results
+
+
+# Board-state fields other jobs (architect_apply.py) write; a concurrent change there wins.
+_EXTERNAL = [("flags",)] + [(who, k) for who in ("architect", "reviewer")
+                            for k in ("last_run_at", "seen", "missed", "dispatched_at")]
+
+
+def _get(d: dict, path: tuple):
+    for k in path:
+        d = d.get(k) if isinstance(d, dict) else None
+    return d
+
+
+def merge_external(old: dict, fresh: dict, new: dict) -> dict:
+    for path in _EXTERNAL:
+        if _get(fresh, path) != _get(old, path):
+            target = new
+            for k in path[:-1]:
+                target = target.setdefault(k, {})
+            target[path[-1]] = _get(fresh, path)
+    return new
+
+
+def write_board(gh, cfg: dict, snap: dict, md: str, new_state: dict, results) -> str | None:
+    for a, err in results:
+        key = str(a.get("pr"))
+        if a["op"] == "merge":
+            fails = new_state.setdefault("merge_failures", {})
+            if err:
+                fails[key] = fails.get(key, 0) + 1
+            else:
+                fails.pop(key, None)
+        elif a["op"] == "update_branch" and err:
+            new_state["updating"] = {}
+    fresh = gh.get(f"/repos/{{repo}}/issues/{cfg['board_issue']}").get("body") or ""
+    merge_external(read_state(snap["board"]["body"]), read_state(fresh), new_state)
+    body = render_body(md, new_state)
+    if body == fresh:
+        return None
+    return apply(gh, [{"op": "board", "body": body}], cfg)[0][1]
+
+
+# ---------- doctor, summary, main ----------
+
+def summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+
+
+def doctor(gh, cfg: dict, write: bool, has_claude_token: bool) -> int:
+    checks: list[tuple[bool | None, str]] = []
+
+    def check(name: str, fn):
+        try:
+            checks.append((fn() is not False, name))
+        except ghmod.GitHubError as e:
+            checks.append((False, f"{name}: HTTP {e.status}"))
+
+    check("token works (GET repo)", lambda: bool(gh.get("/repos/{repo}").get("full_name")))
+    checks.append((bool(os.environ.get("OWNER_LOGIN")) and bool(os.environ.get("APP_SLUG")), "OWNER_LOGIN and APP_SLUG set"))
+    check("read issues", lambda: gh.get("/repos/{repo}/issues", per_page=1) is not None)
+    check("read pull requests", lambda: gh.get("/repos/{repo}/pulls", per_page=1) is not None)
+    check("read Actions runs", lambda: gh.get("/repos/{repo}/actions/runs", per_page=1) is not None)
+    check("read commit statuses", lambda: gh.get("/repos/{repo}/commits/main/status") is not None)
+    for label, n in (("board", cfg["board_issue"]), ("ledger", cfg["ledger_issue"]), ("codex", cfg["codex_issue"])):
+        def issue_ok(n=n):
+            i = gh.get(f"/repos/{{repo}}/issues/{n}")
+            return i["state"] == "open" and ghmod.is_trusted(i["user"]["login"])
+        check(f"{label} issue #{n} open and authored by a trusted login", issue_ok)
+    try:
+        paused = "agents/paused" in [lb["name"] for lb in gh.get(f"/repos/{{repo}}/issues/{cfg['board_issue']}")["labels"]]
+        checks.append((None, f"agents/paused is {'ON' if paused else 'off'}"))
+    except ghmod.GitHubError as e:
+        checks.append((False, f"board labels: HTTP {e.status}"))
+    for wf in (BUILD_WF, ARCH_WF):
+        check(f"{wf} on main", lambda wf=wf: bool(gh.get(f"/repos/{{repo}}/contents/.github/workflows/{wf}", ref="main")))
+    try:
+        prot = gh.get("/repos/{repo}/branches/main/protection/required_status_checks")
+        required = "lab/verdict" in (prot.get("contexts") or []) + [c.get("context") for c in prot.get("checks") or []]
+        checks.append((None, f"lab/verdict required on main: {'yes' if required else 'no'}"))
+    except ghmod.GitHubError:
+        checks.append((None, "lab/verdict required on main: unknown (needs admin)"))
+    if write:
+        def write_check():
+            c = gh.post(f"/repos/{{repo}}/issues/{cfg['ledger_issue']}/comments", {"body": "doctor write check (deleted)"})
+            gh.delete(f"/repos/{{repo}}/issues/comments/{c['id']}")
+        check("write check (post and delete a ledger comment)", write_check)
+    checks.append((has_claude_token, "Claude token secret present"))
+    lines = ["### Tick doctor"] + [f"{'ℹ️' if ok is None else '✅' if ok else '❌'} {name}" for ok, name in checks]
+    print("\n".join(lines))
+    summary("\n".join(lines))
+    return 1 if any(ok is False for ok, _ in checks) else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Tick: read GitHub, decide, act (proposal 0027).")
+    p.add_argument("--mode", choices=("run", "dry-run", "doctor"), default="dry-run")
+    p.add_argument("--no-write", action="store_true", help="doctor: skip the write check")
+    p.add_argument("--has-claude-token", choices=("true", "false"), default="false",
+                   help="doctor: whether the workflow sees the Claude token secret")
+    args = p.parse_args(argv)
+    cfg = block.load_config()
+    gh = ghmod.GitHub()
+    if args.mode == "doctor":
+        return doctor(gh, cfg, not args.no_write, args.has_claude_token == "true")
+    now = datetime.now(timezone.utc)
+    snap = load_snapshot(gh, cfg, now)
+    actions, md, new_state = decide(snap, cfg, now)
+    if args.mode == "dry-run":
+        out = json.dumps(actions, indent=1) + "\n\n" + md
+        print(out)
+        summary("### Tick dry run\n```json\n" + json.dumps(actions, indent=1) + "\n```\n\n" + md)
+        return 0
+    results = apply(gh, actions, cfg)
+    board_err = write_board(gh, cfg, snap, md, new_state, results)
+    failed = [e for _, e in results if e] + ([board_err] if board_err else [])
+    summary(f"Tick: {len(actions)} actions, {len(failed)} failed.")
+    print(f"Tick: {len(actions)} actions, {len(failed)} failed.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

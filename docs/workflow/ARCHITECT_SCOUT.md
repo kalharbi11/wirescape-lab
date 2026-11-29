@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ARCHITECT_SCOUT — the Sonnet digest that opens an Architect run
 
+**Note (2026-11-28, proposal 0027).** In automated runs the script-built pack replaces the scout.
+A cloud `architect:run` may still use this scout.
+
 Owner, 2026-11-17: an Architect run may open by sending one **read-only Sonnet subagent** to
 gather the state, so the Architect reads one short digest and decides what to check itself.
 The scout collects and quotes. It never rules, grades findings, edits the repo or comments on GitHub.

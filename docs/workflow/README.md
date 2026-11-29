@@ -15,62 +15,32 @@ owns each task's branch and PR → a PR result comment records evidence and disp
 `proposals/0004-execution-plan.md` remain the policy sources; this README supplies
 copyable templates and the label lifecycle.
 
-## Owner-started workflow
+## How work moves
 
-The lead checks every lane, review and Architect update at each interaction and leaves the next
-tasks and ready requests in GitHub. The owner starts and resumes persistent agent sessions
-manually. Builders already running can continue under standing releases and draft-ahead rules.
+Tick (`tools/lab/tick.py`, run by `.github/workflows/agent-tick.yml`) releases tasks, starts short
+builder jobs and merges. Builders are `claude -p` jobs that end at their push. The Architect also
+does the lead's work. Codex takes part only on the owner's laptop and only while it reports itself
+online on issue #857. See [AUTOMATION](AUTOMATION.md), the role files in `docs/roles/` and
+[proposal 0027](../../proposals/0027-automatic-workflow.md).
 
-## GitHub labels for work and review
+## Labels
 
-| Label | When to apply | When to remove |
-|---|---|---|
-| `agent/<name>` and `approver/<role>` | Set the current owner and approver on the task and its linked PR. | Replace stale ownership on reassignment. |
-| `status/in-progress` | A released writer has a next action, including a scoped correction. | Replace at review, real blocker or closure. |
-| `status/review` | The builder has a review-ready Result for the current head. | Replace on returned work, blocker or closure. |
-| `status/blocked` | The task cannot proceed. Record the dependency and how it clears. | Replace as soon as the lead releases work again. |
-| `review-required` | A contract, Architect ruling or owner instruction makes independent review a merge condition. May be recorded before the PR is ready. This label never dispatches review. | Clear after valid approval at the current head, or closure. Restore if the head changes and the gate still applies. |
-| `review-ready` | Legacy regular-reviewer trigger, retired under Architect-only routing. | Clear stale labels. |
-| `architect-ready` | Owner or lead applies once to a verified ready issue to wake the Architect for the Open inbox batch. | Clear after the batch or when readiness is lost. |
-| `needs/architect` | Architect ruling, acceptance or Architect-only review with an Open inbox row. | Clear when the ruling/acceptance is recorded and the row resolved. |
+| Label | On | Meaning | Applied by |
+|---|---|---|---|
+| `status/queued`, `status/ready`, `status/in-progress`, `status/review`, `status/blocked` | task issue | exactly one | Tick, Architect; never a builder |
+| `needs/architect` | issue or PR | a review, ruling or release decision waits | Tick, publish script, Codex lead |
+| `needs/lead` | issue or PR | a lead decision waits (stuck task, path grant, split) | Tick, publish script |
+| `needs/owner` | issue or PR | only the owner can decide | Tick, Architect |
+| `needs/design-review` | issue or PR | the Claude reviewer's look is wanted: design, UI, feel, music. **Not** an Architect or lead review | Tick (from `review:` in the block), Architect, owner |
+| `design-reviewed`, `design-proposal` | PR; issue | the reviewer has written its review; an idea it filed (never dispatched as it stands) | reviewer script |
+| `architect-ready` | board only | an Architect run is requested or running (also its lock) | Tick |
+| `lead-ready` | board only | lead items are offered to Codex | Tick |
+| `agents/paused` | board | stop switch | owner |
+| `agents/cooldown`, `agents/budget-hold` | board | Claude limit hit; budget cap reached | Tick |
+| `fix-round/1`, `fix-round/2`, `changes-requested`, `architect-approved` | PR | fixer rounds used; Architect verdicts | Tick, Architect script |
 
-Update labels when ownership, state, PR head or review routing changes. At each lead
-run, compare every builder's issue and PR with its queue row. Keep one work-status
-label on each active item and close out stale operational labels when work finishes.
-The issue and PR may differ only when their states actually differ; note the reason
-in the queue. Preserve unrelated labels.
-
-The Claude Architect performs all independent and Claude contract reviews under the owner's
-2026-11-24 direction. Give each ready review an Open inbox row and `needs/architect`. Keep
-`review-required` while it gates a merge. Pin full tested base/head SHAs, invariants and evidence
-on the PR. Architect independence and all contract gates still apply. The owner or lead may
-apply `architect-ready` once on one linked ready issue at the end of a verified batch. That
-wake serves the whole inbox. The owner may also run `architect:run` manually.
-
-## Builder continuation after CI
-
-**Builders keep working (owner, 2026-11-24).** Lane tasks are long and CI is fast, so a builder
-session runs until its lane has nothing it can do, not until one PR is ready.
-1. After a push, a `/dev-run` or a Result, keep going: the next step of the same task, then
-   draft-ahead work on the next task in your lane ([BUILDERS](BUILDERS.md)), then evidence prep.
-2. When only a result is missing, wait and re-check once per expected duration: dev-run about
-   2–5 min, Lab CI about 10–15 min, M1/Golden about 15 min. No tight polling loops.
-3. **Standing release:** when your task's predecessor merges on `main`, your lane's next task is
-   released. Start it without asking. A task outside your lane needs the lead's or Architect's
-   assignment comment.
-4. **Never idle on a question:** add an inbox row (or a QUESTIONS entry) plus the label, then
-   continue with the next independent work in your lane (SR19).
-5. Stop only when every open PR in your lane waits on someone else (review, merge, ruling) and
-   nothing is left to draft. Leave one signed lane-status comment on your newest PR: what waits,
-   on whom, and what you will do next. The owner restarts you with "continue".
-
-No automatic CI reruns, no loosened gates, no new task authority.
-
-## Architect dispatch: `architect-ready`
-
-Confirm Open inbox rows, exact pins and the absence of a pending wake. The owner or lead can
-apply the label to one linked ready issue after the handoff is published. The Architect reviews
-the ready batch and records signed outcomes. Manual `architect:run` remains available.
+No workflow reacts to `architect-ready` or `lead-ready`. They are state that Tick writes and reads.
+Nobody applies a wake label by hand.
 
 ## Templates
 
@@ -100,7 +70,9 @@ Order:
 You own implementation, tests, CI fixes and review corrections. You do not merge.
 ```
 
-**Builder result comment (on the PR, last thing in a run)**
+**Builder result comment**
+In the automatic workflow the Result is the builder's handoff note plus the `lab/verdict` status that Tick posts on the head.
+
 ```text
 Result: ready | blocked     Task: #…     Head: <full sha>
 Criteria: <each "Done when" line> → <evidence link>

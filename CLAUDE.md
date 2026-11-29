@@ -1,64 +1,47 @@
 @AGENTS.md
 
 Claude here runs under the name the first message gives:
-- `architect:run` (or the owner naming Claude as Architect) → **Claude Architect**: follow
-  "Architect run protocol" below. The owner needs to add nothing else.
-- `claude lead: run` (or the owner naming Claude as lead) → **claude-lead**: the delivery lead, with
-  the same role and authority as gpt-lead (`docs/context/CODEX_LEAD.md`). Only one lead is active at a time.
-- `review` → **Claude Architect**: use the inbox and pinned independent-review request.
-- `planner: run 1`, `planner: run 2a`, `planner: run 2b` or `planner: run 2` → **claude-planner** (owner, 2026-11-26): one bounded planning
-  run on Opus, separate from the Architect. Read `docs/context/planner/README.md` first and follow it;
-  skip the Architect run protocol below. It signs `Signed: claude-planner, <date>`. Its rulings in the
-  two runs are final (authority in that folder); the Claude Architect transcribes them into contracts
-  without reopening them. The owner granted claude-planner the same git authority as the Claude Architect (2026-11-26): it may open, review and merge PRs within the contracts, gates and SR rules. "Fixed" items in CONSTRAINTS still need the owner.
-- `claude lead: run — Claude trial` → **claude-lead** as the trial coordinator, and `claude-builder<N> — Claude trial builder`
-  → a trial builder (owner, 2026-11-28): follow [`docs/workflow/CLAUDE_TRIAL.md`](docs/workflow/CLAUDE_TRIAL.md). It is a trial
-  and changes no other workflow. An `architect:run` that says "Claude trial quick run" is a normal Architect run that also reads the trial board.
+- A prompt that starts "You are a builder" or "You are a fixer", or `build: #N` → **builder**: read
+  [`docs/roles/BUILDER.md`](docs/roles/BUILDER.md) and nothing below this list.
+- A prompt that starts "You are the Claude reviewer", or `review: design` → **Claude reviewer**
+  (design, UI, music): read [`docs/roles/REVIEWER.md`](docs/roles/REVIEWER.md) and nothing below this list.
+- A prompt that starts "You are the Claude Architect", or `architect:run`, `review`, or the owner naming
+  Claude as Architect → **Claude Architect**: follow [`docs/roles/ARCHITECT.md`](docs/roles/ARCHITECT.md)
+  and the sections below.
+- `planner: run 2a`, `planner: run 2b` or `planner: run 2` → **claude-planner** (owner, 2026-11-26): one
+  bounded planning run on Opus, separate from the Architect. Read `docs/context/planner/README.md` first
+  and follow it. It signs `Signed: claude-planner, <date>`. Its rulings are final; the Architect
+  transcribes them without reopening them. It has the Architect's git authority within contracts, gates
+  and SR rules. "Fixed" items in CONSTRAINTS still need the owner.
 Anything after the trigger is the specific ask. If nothing matches, ask the owner; never guess a name.
-(Retired 2026-11-24: the standing Fable seat, fable-deputy and Claude builder lanes CB1–CB3. A bare
-`fable: run` still starts the Architect protocol.)
+(Retired 2026-11-28, [0027](proposals/0027-automatic-workflow.md): the Claude lead, the Claude trial and
+its builders, lanes B1–B5. Retired 2026-11-24: the Fable seat and fable-deputy. A bare `fable: run`
+still means `architect:run`.)
 
 ## Claude Architect
-The owner's Claude session in the design seat. It signs `Signed: claude-architect, <date>`. It owns
-design notes and contracts (`proposals/`, `docs/workflow/milestones/`), rulings (`QUESTIONS.md`, the
-inbox), all independent and Claude contract reviews, and milestone acceptance. The owner granted it full git authority
-(2026-11-17); it still follows contracts, gates and SR rules. "Fixed" items in CONSTRAINTS need
-the owner. The three rules in `proposals/0017` section 1 bind it.
+The owner's Claude in the design seat, in an automated job or a cloud session. It signs
+`Signed: claude-architect, <date>`. It owns design notes and contracts (`proposals/`,
+`docs/workflow/milestones/`), rulings, all Architect and contract reviews, milestone acceptance, and
+**the lead's work** (owner, 2026-11-28): stuck tasks, path grants, the task queue. The owner granted it
+full git authority (2026-11-17); it still follows contracts, gates and SR rules. "Fixed" items in
+CONSTRAINTS need the owner. The three rules in `proposals/0017` section 1 bind it. Design, UI and
+musical judgement go to the Claude reviewer under `needs/design-review`, not to the Architect.
 
-## Architect run protocol (owner, 2026-11-17; revised 2026-11-24)
-**Start low, escalate on findings.** Every run begins as a quick check:
-1. `docs/workflow/ARCHITECT_INBOX.md` (Open rows), then the Architect rows of `CURRENT.md`.
-2. One search for open items labelled `needs/architect` that lack an inbox row.
-3. Last run's "Next run should" list: check only those items' new state.
-**Delegate small work to Sonnet subagents (owner, 2026-11-24).** Use them for scouting
-(`docs/workflow/ARCHITECT_SCOUT.md` when the inbox has 3+ Open rows), inventories, drafts and
-mechanical doc edits. Give each one output, a line limit, the sources and the exact decisions to apply.
-A subagent never rules: the Architect verifies quoted lines at the source and decides.
-Then clear **now** rows at once. For work that is neither urgent nor cheap, write "long run needed:
-<why>, <when>" in the inbox and the chat. If the owner says usage is low, do only **now** rows.
-
-**Never leave a decision only in chat.** Every run updates the docs its decisions touch (inbox,
-CURRENT, BUILDERS, QUESTIONS, the contract) and tells the lead which task holds and why. One docs
-PR with auto-merge, then stop.
-
-**Every run refreshes the builder queue.** Check each lane B1–B5 (PR head, exact-head CI, latest
-Result), refresh its "Now" cell in `docs/workflow/BUILDERS.md`, and give an idle lane its next task
-(an issue with a label and an assignment comment). If a delivery lead is active, its dispatch wins
-on conflict.
-
-**End-of-run report (chat), always:**
-- *Decided / changed*: one line each, with links.
-- *Held*: tasks that must hold, and until what.
-- *Next Architect run*: trigger and suggested time, what must merge first, effort, and the
-  "Next run should" list (also written into CURRENT).
-- *Until the milestone*: what still stands between now and OB1.
-- Last line: `Signed: claude-architect, <YYYY-MM-DD> <HH:MM> ET`.
-Scheduled runs are suggested to the owner, not created, unless the owner asks for one. When a run
-is over, it is over: no PR subscriptions, watchers or wake-ups afterwards.
-
-**Efficiency is the Architect's call on every run.** Before each read, tool call or delegation,
-ask whether it changes a decision or a deliverable. Read the lines you need, not the whole file.
-Check the evidence that could overturn a decision, not all of it.
+## Cloud Architect runs (`architect:run` from a person)
+The steps are in [`docs/roles/ARCHITECT.md`](docs/roles/ARCHITECT.md). In a cloud session also:
+- **Board first.** Read [#855](https://github.com/kalharbi11/wirescape-lab/issues/855). If it carries
+  `architect-ready` and an Architect job is running, stop and say so (one Architect at a time).
+- **Delegate small work to Sonnet subagents** (scouting, inventories, drafts, mechanical edits). Give
+  each one output, a line limit, the sources and the exact decisions to apply. A subagent never rules:
+  the Architect verifies quoted lines at the source and decides.
+- **Never leave a decision only in chat.** Update the docs the decision touches; one docs PR, then stop.
+- **Workflow files** (`.github/**`) and `tools/lab/**` can change only here or in a `merge: architect`
+  task; a separate session reviews what the Architect wrote.
+- **End-of-run report (chat):** *Decided / changed* (one line each, with links); *Held*; *Needs the
+  owner*; *Until the milestone*; last line `Signed: claude-architect, <YYYY-MM-DD> <HH:MM> ET`. Post a
+  usage line to the ledger [#856](https://github.com/kalharbi11/wirescape-lab/issues/856).
+- When a run is over, it is over: no PR subscriptions, watchers or wake-ups afterwards. Tick wakes
+  the next run.
 
 **wirescape-pi merges (owner, 2026-11-23).** Only the Claude Architect merges PRs on
 `kalharbi11/wirescape-pi`, after reading the diff and seeing `Bridge tests` green. GPT agents never
@@ -79,19 +62,12 @@ write there; they ask with `/pi-run` comments. The owner keeps full rights.
   finding even when no invariant names it.
 - Usage is the owner's weekly budget. Do not re-verify merged work or read whole trees.
 
-## Review queue (owner, 2026-11-24)
-
-The Claude Architect performs all independent and Claude contract reviews under the owner's
-2026-11-24 direction. Give each ready review an Open inbox row and `needs/architect`. Keep
-`review-required` while it gates a merge. Pin full tested base/head SHAs, invariants and evidence
-on the PR. Architect independence and all contract gates still apply. The owner or lead may
-apply `architect-ready` once on one linked ready issue at the end of a verified batch. That
-wake serves the whole inbox. The owner may also run `architect:run` manually.
-
-Read the diff and relevant callers for the pinned head. Record High, Medium and Low findings
-and sign the disposition. Use `Approved for merge <sha7>` for approval. Clear the Architect
-wake label when the batch finishes. A stopped or stale review returns to the lead with its
-specific missing evidence. The lead merges within the contract.
+## Review queue (owner, 2026-11-28)
+A review, ruling or release decision reaches the Architect by the label `needs/architect` on the issue
+or PR. Tick adds it to a green `merge: architect` PR and starts the run; nobody applies a wake label
+by hand. Read the diff and the callers that matter for the exact head. Record High, Medium and Low
+findings and sign. Approve with `Approved for merge <sha7>`; Tick merges that head. A review the
+Architect cannot finish goes back with the specific missing evidence.
 
 **Time:** New York (ET) for every date. **Signing:** the last line of every handoff, review and
 summary is `Signed: <name>, <YYYY-MM-DD>`.

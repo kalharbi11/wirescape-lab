@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# One Architect run (with the lead's work) or one Claude reviewer run (proposals/0027 §9, §9a).
+# Started by Tick only. Pack in, actions.json out.
+#
+# Two jobs, as in agent-build.yml: `model` runs `claude -p` as the unprivileged user `agent` with no
+# GitHub credential; `apply` is a fresh runner that validates and applies the result with the App token.
+name: Agent architect
+run-name: ${{ inputs.role }} ${{ inputs.reason }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      role:
+        type: choice
+        options: [architect, reviewer]
+        default: architect
+      reason:
+        type: string
+        default: manual
+
+permissions: {}
+
+concurrency:
+  group: agent-${{ inputs.role }}
+  cancel-in-progress: false
+
+env:
+  LAB: /opt/lab-run
+  WORK: /opt/work
+  ROLE: ${{ inputs.role }}
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment:
+      name: agents
+      deployment: false   # secrets and variables only; no deployment record per run
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    steps:
+      - name: Check inputs
+        env:
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          [[ "$REASON" =~ ^[a-z_-]{1,20}$ ]] || { echo "bad reason"; exit 1; }
+          sudo install -d -o "$(id -un)" -m 755 "$LAB"
+          sudo useradd --create-home --shell /bin/bash agent
+
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Only to learn the App's login for the trust check. This token can read metadata and nothing else.
+      - name: Agent App identity (metadata-only token)
+        id: appid
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          permission-metadata: read
+
+      - name: Work tree (no credentials) and the pack
+        id: pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.appid.outputs.app-slug }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/work"
+          git -C "$RUNNER_TEMP/work" config user.name "wirescape-lab-agent"
+          git -C "$RUNNER_TEMP/work" config user.email "wirescape-lab-agent@users.noreply.github.com"
+          git -C "$RUNNER_TEMP/work" rev-parse HEAD > "$LAB/start_head"
+          python trusted/tools/lab/architect_pack.py --role "$ROLE" --reason "$REASON" --out "$LAB" --work "$RUNNER_TEMP/work"
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          cfg = json.load(open("trusted/tools/lab/config.json"))[os.environ["ROLE"]]
+          print(f"model={cfg['model']}\nmax_turns={cfg['max_turns']}\nbudget_usd={cfg['budget_usd']}")
+          PY
+
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet cmake==4.2.3 ninja==1.13.0
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
+          if [ "$ROLE" = "reviewer" ]; then sudo env "PATH=$PATH" npx --yes playwright install-deps chromium; fi
+
+      - name: Give the tree to the agent user and install Claude Code there
+        run: |
+          set -euo pipefail
+          sudo mv "$RUNNER_TEMP/work" "$WORK"
+          sudo chown -R agent:agent "$WORK"
+          sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
+
+      - name: Model run (as the agent user)
+        timeout-minutes: 55
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          MODEL: ${{ steps.pack.outputs.model }}
+          MAX_TURNS: ${{ steps.pack.outputs.max_turns }}
+          BUDGET: ${{ steps.pack.outputs.budget_usd }}
+          DISABLE_AUTOUPDATER: "1"
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200000"
+          CLAUDE_CODE_SUBAGENT_MODEL: sonnet
+        run: |
+          # The transcript goes to a file that is never printed or uploaded (public logs).
+          set +e
+          export TOOLPATH="$PATH"
+          export ALLOWED="Read,Edit,Write,Glob,Grep,Bash,Agent,TodoWrite"
+          export DENIED="Bash(git push *),Bash(gh *),Bash(curl *),Bash(wget *)"
+          if [ "$ROLE" = "reviewer" ]; then
+            ALLOWED="$ALLOWED,WebSearch,WebFetch"   # the reviewer researches outside the repository
+          else
+            DENIED="WebFetch,WebSearch,$DENIED"
+          fi
+          sudo -u agent -H \
+            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK,ALLOWED,DENIED \
+            bash -c '
+              export PATH="$HOME/.local/bin:$TOOLPATH"
+              cd "$WORK" || exit 97
+              mkdir -p .lab-out
+              exec claude -p "Do the run described in the piped message." \
+                --model "$MODEL" --max-turns "$MAX_TURNS" --max-budget-usd "$BUDGET" \
+                --output-format stream-json --verbose \
+                --permission-mode dontAsk \
+                --allowedTools "$ALLOWED" \
+                --disallowedTools "$DENIED"
+            ' < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
+          echo "model exit $?; output lines: $(wc -l < "$LAB/stream.jsonl")"
+
+      - name: Seal doc edits and outputs (as the agent user)
+        if: always() && steps.pack.outcome == 'success'
+        run: |
+          set -uo pipefail
+          sudo pkill -KILL -u agent || true
+          start="$(cat "$LAB/start_head")"
+          [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
+          mkdir -p "$LAB/lab-out"
+          # Read as the agent user and capped, so nothing it could not read itself can leave this job.
+          for f in actions.json report.md summary.md; do
+            if sudo -u agent test -f "$WORK/.lab-out/$f" && ! sudo -u agent test -L "$WORK/.lab-out/$f"; then
+              sudo -u agent head -c 500000 "$WORK/.lab-out/$f" > "$LAB/lab-out/$f"
+            fi
+          done
+          if [ "$ROLE" = "architect" ]; then
+            sudo -u agent -H bash -c '
+              cd "$0" || exit 0
+              git add -A -- . ":(exclude).lab-out"
+              git diff --cached --quiet || git commit -q -m "Architect run: docs"
+              if [ "$(git rev-list --count "$1"..HEAD 2>/dev/null || echo 0)" -gt 0 ]; then
+                git bundle create "$HOME/out.bundle" "$1"..HEAD
+              fi
+            ' "$WORK" "$start"
+            if sudo -u agent test -f /home/agent/out.bundle; then
+              sudo -u agent cat /home/agent/out.bundle > "$LAB/out.bundle"
+            fi
+          fi
+          # git ran as the agent user with its own repository config (hooks, fsmonitor): nothing it started stays.
+          sudo pkill -KILL -u agent || true
+          ls -la "$LAB/lab-out" | sed 's/^/  /'
+
+      - name: Usage
+        if: always() && steps.pack.outcome == 'success'
+        run: python trusted/tools/lab/usage.py --stream "$LAB/stream.jsonl" --task "$LAB/task.json" --out "$LAB"
+
+      - name: Hand the result to the apply job
+        if: always() && steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-result
+          retention-days: 3
+          path: |
+            ${{ env.LAB }}/task.json
+            ${{ env.LAB }}/usage.json
+            ${{ env.LAB }}/handoff.md
+            ${{ env.LAB }}/start_head
+            ${{ env.LAB }}/out.bundle
+            ${{ env.LAB }}/lab-out
+            ${{ env.LAB }}/pack/items.json
+
+  # Runs even when the model job failed, so the lock on the board is always cleared.
+  apply:
+    needs: model
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: agents
+      deployment: false   # secrets and variables only; no deployment record per run
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Result from the model job
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-result
+          path: ${{ runner.temp }}/lab
+      - name: Fresh tree with the Architect's doc commit (the bundle is data)
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/lab"; work="$RUNNER_TEMP/work"
+          mkdir -p "$lab/lab-out" "$lab/pack"
+          git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$work"
+          cd "$work"
+          if [ "$ROLE" = "architect" ] && [ -f "$lab/out.bundle" ] && [ -f "$lab/start_head" ]; then
+            start="$(cat "$lab/start_head")"
+            [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
+            git bundle verify "$lab/out.bundle"
+            git fetch --no-tags "$lab/out.bundle" HEAD
+            git merge-base --is-ancestor "$start" FETCH_HEAD
+            git checkout -B "architect/run-${GITHUB_RUN_ID}" FETCH_HEAD
+          fi
+      # Both steps run even when the tree step failed (a bundle that does not verify or descend from the
+      # start head): the tree is then main, so no docs PR, but the ledger line, board state and lock follow.
+      - name: Mint the agent App token
+        id: app
+        if: always()
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      - name: Apply actions, docs PR, report, clear the lock
+        if: always() && steps.app.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/lab"
+          python trusted/tools/lab/architect_apply.py --role "$ROLE" --reason "$REASON" \
+            --pack "$lab" --lab-out "$lab/lab-out" --work "$RUNNER_TEMP/work" --usage "$lab/usage.json"

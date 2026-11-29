@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Tick: the scheduler of the automatic workflow (proposals/0027). No model runs here.
+# It reads GitHub, releases and dispatches tasks, posts lab/verdict, merges, and rewrites the board.
+name: Agent tick
+run-name: tick (${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format(' {0}', inputs.mode) || '' }})
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run = act; dry-run = print what it would do; doctor = check the setup"
+        type: choice
+        options: [run, dry-run, doctor]
+        default: run
+  issues:
+    types: [closed, reopened, labeled, unlabeled]
+  workflow_run:
+    workflows:
+      - "Lab CI"
+      - "Golden patch renders (same-runner base/head gate)"
+      - "M1 paired stage evidence (nonrequired)"
+      - "Agent build"
+      - "Agent architect"
+    types: [completed]
+
+permissions: {}
+
+# One Tick at a time. GitHub keeps one waiting run, which is enough: Tick is idempotent.
+concurrency:
+  group: agent-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    # Label events count only when the owner made them. Tick's own label changes must not re-trigger it.
+    if: >-
+      github.event_name != 'issues'
+      || github.event.action == 'closed'
+      || github.event.action == 'reopened'
+      || github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: agents
+      deployment: false   # secrets and variables only; no deployment record per run
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Mint the agent App token
+        id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+      - name: Tick
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          AGENT_SLOTS: ${{ vars.AGENT_SLOTS }}
+          AGENT_WEEKLY_BUDGET_USD: ${{ vars.AGENT_WEEKLY_BUDGET_USD }}
+          AGENT_MAX_JOBS_PER_DAY: ${{ vars.AGENT_MAX_JOBS_PER_DAY }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'run' }}
+          HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = "doctor" ]; then
+            python tools/lab/tick.py --mode doctor --has-claude-token "$HAS_CLAUDE_TOKEN"
+          else
+            python tools/lab/tick.py --mode "$MODE"
+          fi

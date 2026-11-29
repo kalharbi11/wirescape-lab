@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Claude-only trial workflow (owner, 2026-11-28)
 
+**History (2026-11-28, proposal 0027).** Lanes, standing chats and the Claude trial are retired.
+Current rules: `docs/workflow/AUTOMATION.md` and `docs/roles/`.
+
 A **trial**. It runs only when the owner starts it, and it uses Claude cloud sessions only.
 It replaces nothing: the lanes in [BUILDERS](BUILDERS.md), the bundle rules in [TASKS](TASKS.md),
 `gpt-lead`, the [inbox](ARCHITECT_INBOX.md), the contracts, the gates and the SR rules all stay as they are.

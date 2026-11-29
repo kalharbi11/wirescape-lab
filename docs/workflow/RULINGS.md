@@ -115,3 +115,7 @@ Not found: A7, A8, A9, A24, A25, A29, A30, A33, A34, A36, A38, A43, A47, A48, A4
 Ambiguous, left out: A1-A4 of 0006 are assumptions (M1.md:49) and A2 is also a KNOWN_ISSUES row; A5 and A11 are
 assumption/audit ids (proposals/0012:306, 0001:86); A53 is a S7.8 Low finding (commit b54cdfc); A34/A36 are named as reviews (LOG.md:20).
 A75 date unknown; its row is placed by neighbours only.
+| A142 | 2026-11-28 | Automatic workflow adopted: Tick, short jobs, Architect does lead work | proposals/0027 (whole note); STANDING SR4, SR11, SR12, SR16, SR20, SR21 | live |
+| A143 | 2026-11-28 | Claude reviewer for design, UI and music; label `needs/design-review` (owner) | proposals/0027 §9a; docs/roles/REVIEWER.md | live |
+| A144 | 2026-11-28 | Hosted soak passes `--e5-merged` for `config-edits-apply` rows only (A139, A141) | .github/workflows/ob-g7-hosted-soak.yml (both tier loops) | live |
+| A145 | 2026-11-29 | A Claude-limit release is not an attempt; at most two per reset | proposals/0027 §8 (residual risks); tools/lab/tick.py `claims()` | live |
