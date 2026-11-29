@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 69 — 2026-11-29 (automated, reason `starved`)
+- **#369 PI-1 (lead item, resolved):** Tick flagged it `needs/lead` for "no task block". Added a valid block (`release: owner`, `merge: architect`, `runner: cloud`, order 950) and removed `needs/lead`. It stays `status/blocked`, parked under A31 until the OB1 candidate. The owner releases it after the `PI_BRIDGE_TOKEN` setup.
+- **Queue:** 10 ready and 4 queued (trial A1 and P-01/P-02), at least `queue_low` 6, so nothing new was filed. The ledger shows 0 jobs this week. If the next tick still dispatches nothing with free slots, the next run checks Tick's dispatch (pause, budget hold, `comments_loaded`) in a cloud session.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 68 — 2026-11-29 (owner `architect:run` in a cloud session: adopt the automatic workflow)
 - **Adopted [0027](../../proposals/0027-automatic-workflow.md)** (A142): the owner's final workflow proposal with the changes in its §13. Checked against the two source reports and the Claude Code and GitHub documentation.
 - **Claude reviewer** (A143, owner): a separate Opus role for design, UI and musical review under `needs/design-review`. It prepares the owner's decisions and never replaces an Architect review.
