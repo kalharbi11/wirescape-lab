@@ -254,6 +254,9 @@ Route Output.audio explicitly to buses0/1 if a duplicated mono output is wanted.
 Controls are rising-edge requests: global `run`/`stop`/`reset`/`mute`, plus
 `t1_run`/`t1_stop`/`t1_mute` and T2 equivalents. STOP/track entry are queued to
 the shared32-step boundary; mute releases immediately while phase continues.
+Global STOP: one press stops at the loop end; a second press within 400 ms of the first stops
+now and releases every note. A later second press leaves the stop queued, and START cancels it.
+A mapped MIDI or OSC button acts on press (note-on, or CC value ≥ 0.5), never on release.
 Reload starts stopped even with saved high run. RESET does not invent a new start.
 The stopped editor/Apply workflow and authoritative completed-STOP/playhead
 observation are separate work: no live config editing or inferred STOP from a

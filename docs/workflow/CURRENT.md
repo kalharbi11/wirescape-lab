@@ -9,13 +9,25 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 75 — 2026-11-29 (automated, reason `starved`)
+- **#887 X2 (held, needs the owner):** no owner answer yet to run 74's one-line question. Tick (`tick.py` rule 5) skips the fixer while `fix_dispatched["887"]` equals the head, and only a new head or cleared state changes that. An automated run can do neither. `reset_attempts` on #862 was considered and rejected: it would start a builder next to the open PR, not a fixer with run 71's request.
+- **Starvation cause:** #897 and #901 wait on #887's paths; G-2/G-3 wait for #893 (G-1, green, branch update); A1-R waits for #862. The queue (2 ready, 5 queued) meets `queue_low`, so nothing was filed.
+
+Signed: claude-architect, 2026-11-29
+
+## Architect run 74 — 2026-11-29 (automated, reason `batch`)
+- **#906 W-8 (review):** approved `78527cd`; Low findings only. It stops `needs/lead` coming back every tick after the lead removes it; it does not fix #887's stuck fixer round.
+- **#887 X2 (lead item, needs the owner):** run 73's state reset did not hold; Tick re-flagged the same head 77 s later and no fixer ran. The owner picks: merge the Tick fix #905 (#899), or clear the 887 record again with Tick paused. Run 71's change request is still the work.
+- **#894 (owner answered, resolved):** option 2, ruling A147. Filed RL-2 (order 140, `review: design`); #894 closed.
+- **Queue:** 2 ready and 5 queued plus RL-2 meets `queue_low` 6.
+
 ## Architect run 73 — 2026-11-29 (owner `architect:run`, cloud session)
-- **#899 Tick fixer dispatch (A147):** `fixer()` now sends a review round when a trusted `Changes requested:` is newer than `fix_dispatched_at`, even on the same head; `max_fix_rounds` 2 still caps it. New W-4 scenario `test_9` (red round ends `UNRELATED:` on H, then changes requested on H: exactly one review round; an empty review round goes to the lead). It fails on the old code.
-- **Wake limits (A148, owner approved):** `architect_wait_minutes` 45 → 30, `architect_min_gap_minutes` 60 → 20, `architect_max_runs_per_day` 12 → 16. `lead_wait_minutes` 45 and `max_fix_rounds` 2 unchanged; tests assert the new numbers.
+- **#899 Tick fixer dispatch (A148):** `fixer()` now sends a review round when a trusted `Changes requested:` is newer than `fix_dispatched_at`, even on the same head; `max_fix_rounds` 2 still caps it. New W-4 scenario `test_9` (red round ends `UNRELATED:` on H, then changes requested on H: exactly one review round; an empty review round goes to the lead). It fails on the old code.
+- **Wake limits (A149, owner approved):** `architect_wait_minutes` 45 → 30, `architect_min_gap_minutes` 60 → 20, `architect_max_runs_per_day` 12 → 16. `lead_wait_minutes` 45 and `max_fix_rounds` 2 unchanged; tests assert the new numbers.
 - **#887 X2 (lead item):** board entries `fix_dispatched`/`fix_dispatched_at` for 887 cleared and `needs/owner`/`needs/lead` removed, so run 71's change request (peel block 0; no-flag loop as on `main`; gate and tolerance untouched) goes to fixer round 2 (Tick tiers it up).
 - **#898 (run 71 docs):** its CURRENT entry and TASKS cells are folded into this PR; #898 closed.
 - **#889, #893:** moving on their own (approval carries over the branch update; #893 waits for the one update slot). No action.
-- **Slots and queue (A148, owner asked for more builders and a deeper queue):** `slots` 4 → 5, `queue_low` 12; five, not six, because merges take one branch update at a time and overlapping paths serialise. A repo variable `AGENT_SLOTS`, if set, still wins.
+- **Slots and queue (A149, owner asked for more builders and a deeper queue):** `slots` 4 → 5, `queue_low` 12; five, not six, because merges take one branch update at a time and overlapping paths serialise. A repo variable `AGENT_SLOTS`, if set, still wins.
 - **Lanes:** #896 and #897 revised to one build file and one facts file each, so #896 no longer waits for #887. Filed Q-OBc-1 [#901](https://github.com/kalharbi11/wirescape-lab/issues/901) (engine lane, heavy), Q-OBc-2 [#902](https://github.com/kalharbi11/wirescape-lab/issues/902) (host lane), G-3 [#903](https://github.com/kalharbi11/wirescape-lab/issues/903) (`depends: #890`), W-8 [#904](https://github.com/kalharbi11/wirescape-lab/issues/904) (`merge: architect`). Ready/queued now 10. Still unfiled: Q-OBc row 5 (needs a trace fixture), PROMO Random #844 (pin and a two-repo builder: owner). Held: #897 (engine lane behind #887).
 
 Signed: claude-architect, 2026-11-29

@@ -42,6 +42,7 @@ interface View { t: number; sel: [number, number]; selected: [boolean, boolean];
   mode: 'pads' | 'roll'; scale: Scale; root: number; look: 'graphite' | 'oxblood' | 'led'; octave: number }
 /** Per-module view state survives card rebuilds (undo, load). */
 const views = new Map<number, View>();
+const PLAY_TIP = 'Play · press to stop at loop end · press twice quickly to stop now';
 const ICON_PLAY = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z"/></svg>';
 const ICON_STOP = '<svg width="11" height="11" viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8" rx="1"/></svg>';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -96,7 +97,7 @@ export class GroovePane {
     this.view = views.get(id) ?? { t: 0, sel: [0, 0], selected: [false, false], lane: 'trig', pen: [PEN[0]!, PEN[1]!],
       mode: 'pads', scale: 'Chromatic', root: 0, look: 'graphite', octave: 4 };
     views.set(id, this.view);
-    this.play = this.button('g-pbtn', 'play', 'Play / stop at loop end');
+    this.play = this.button('g-pbtn', 'play', PLAY_TIP);
     this.apply = this.button('soft', 'apply', '', 'Apply');
     this.stopApply = this.button('', 'stop-apply', 'Stop at the loop end, then apply', 'Stop & apply');
     this.revert = this.button('', 'revert', 'Back to the pattern that is playing', 'Revert');
@@ -135,7 +136,9 @@ export class GroovePane {
     });
     const reset = this.button('', 'reset', 'Reset to step 1', 'Reset');
     reset.addEventListener('click', () => host.command(id, 'reset'));
-    this.play.addEventListener('click', () => void this.togglePlay());
+    // A146: act on press. Keyboard activation (Enter; Space is handled in keyDown) arrives as a click with detail 0.
+    this.play.addEventListener('pointerdown', e => { if (e.button === 0 && e.isPrimary) void this.togglePlay(); });
+    this.play.addEventListener('click', e => { if (e.detail === 0) void this.togglePlay(); });
     this.apply.addEventListener('click', () => void this.doApply());
     this.stopApply.addEventListener('click', () => { this.pendingApply = true; this.requestStop(); });
     this.revert.addEventListener('click', () => { this.pendingApply = false; host.revert(id); });
@@ -251,13 +254,12 @@ export class GroovePane {
   }
   /**
    * One press, one decision from the press-time intent (never from lagging telemetry):
-   * running and no stop queued → STOP; stop queued → nothing (the engine already owns it; STOP outranks START);
-   * stopped → START. Every accepted press sends exactly one edge.
+   * running (or a start just sent) → one STOP edge, always; the Groove module decides soft stop, hard stop
+   * (A146: second press within its window) or nothing; stopped → START. Every accepted press sends exactly one edge.
    */
   private async togglePlay(): Promise<void> {
     if (this.applying) return;
-    if (this.runPending() || (this.running() && !this.stopRequested)) { this.requestStop(); return; }
-    if (this.running()) return;
+    if (this.runPending() || this.running()) { this.requestStop(); return; }
     // Play applies a dirty draft first; a refused draft is kept and never started.
     if (this.host.isDraft(this.id) && !(await this.doApply())) return;
     if (this.runPending() || this.running()) return; // a press during the apply already started it
@@ -1075,9 +1077,12 @@ export class GroovePane {
     const running = this.running() || this.runPending(), canApply = this.host.canApply(this.id), draft = this.host.isDraft(this.id);
     if (!running) this.stopRequested = false;
     if (this.pendingApply && canApply && !this.applying) void this.doApply();
-    this.play.innerHTML = running ? ICON_STOP : ICON_PLAY;
+    const icon = running ? ICON_STOP : ICON_PLAY;
+    if (this.play.dataset.icon !== icon) { this.play.dataset.icon = icon; this.play.innerHTML = icon; } // keep the node so the blink is not restarted
     this.play.classList.toggle('on', running);
     this.play.classList.toggle('q', running && this.stopRequested);
+    this.play.classList.toggle('armed', running && this.stopRequested);
+    this.play.style.setProperty('--g-beat', `${60 / clamp(this.applied?.bpm ?? this.cfg?.bpm ?? 120, 20, 300)}s`);
     const s = ph?.[this.t] ?? -1;
     const liveConfig = this.applied ?? this.cfg;
     const sixteenth = s * (liveConfig ? trackDiv(liveConfig, this.t) : 1);

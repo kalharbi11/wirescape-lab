@@ -63,6 +63,11 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 | Studio (`apps/studio/**`) | [#891](https://github.com/kalharbi11/wirescape-lab/issues/891) G-2 (`depends: #890`) |
 | Tick (`tools/lab/**`, `merge: architect`) | this run's PR → [#904](https://github.com/kalharbi11/wirescape-lab/issues/904) W-8 `UNRELATED:` re-add |
 
+## Studio restart placement (#894, owner chose option 2; ruling A147)
+| Task | What | Tier | Merge | Notes |
+|---|---|---|---|---|
+| RL-2 (order 140) | "Restart engine" moves next to the engine status chip; busy state, Dismiss, one name (`review: design`) | standard | lead | filed run 74 |
+
 ## Not filed yet (the Architect files these in order, while fewer than 12 tasks (`queue_low`) are ready or queued)
 | Item | Why it waits |
 |---|---|

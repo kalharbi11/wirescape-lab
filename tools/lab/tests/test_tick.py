@@ -362,6 +362,22 @@ class FixerTest(Base):
         self.assertEqual(self.dispatches(actions), [])
         self.assertEqual(labels_added(actions, 10), ["needs/lead"])
 
+    def test_unrelated_adds_needs_lead_once_per_comment(self):
+        c1 = comment("UNRELATED: flaky host test", 5)
+        actions, _, new = self.decide(self.snap(comments=[c1]))
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+        self.assertEqual(new["unrelated_seen"], {"10": c1["created_at"]})
+        # The lead removed the label and posted nothing newer: no label, no comment, no fixer, no merge.
+        actions, _, new = self.decide(self.snap(comments=[c1], state=new))
+        self.assertEqual((labels_added(actions, 10), ops(actions, "comment"), self.dispatches(actions),
+                          ops(actions, "merge")), ([], [], [], []))
+        self.assertEqual(new["unrelated_seen"], {"10": c1["created_at"]})
+        # A newer UNRELATED: comment adds it again.
+        c2 = comment("UNRELATED: another test", 2)
+        actions, _, new = self.decide(self.snap(comments=[c1, c2], state=new))
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+        self.assertEqual(new["unrelated_seen"], {"10": c2["created_at"]})
+
     def test_changes_requested(self):
         actions, _, _ = self.decide(self.snap(labels=["changes-requested"], runs=[run()]))
         self.assertEqual(self.dispatches(actions)[0]["reason"], "review")
@@ -700,11 +716,11 @@ class IdempotenceTest(Base):
 
     def test_records_of_closed_prs_are_dropped(self):
         st = {"fix_dispatched": {"10": HEAD, "99": HEAD}, "fix_dispatched_at": {"10": t(5), "99": t(500)},
-              "merge_failures": {"99": 2}}
+              "merge_failures": {"99": 2}, "unrelated_seen": {"10": t(5), "99": t(9)}}
         snap = snapshot(issues=[issue(3, "status/review")], prs=[pr(10, 3)], state=st)
         _, _, new = self.decide(snap)
-        self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"]),
-                         ({"10": HEAD}, ["10"], {}))
+        self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"],
+                          list(new["unrelated_seen"])), ({"10": HEAD}, ["10"], {}, ["10"]))
 
 if __name__ == "__main__":
     unittest.main()

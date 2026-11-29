@@ -87,6 +87,29 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(s.ops("merge"), [])
         s.quiet()
 
+    def test_unrelated_lead_removes_needs_lead_stays_off(self):
+        s = sim.Sim(architect_ago=0)
+        s.task(1)
+        s.task(90, paths="engine/z/**")  # keeps the pipeline from starving
+        s.settle()
+        pr = s.job_opened_pr(1)["number"]
+        s.settle()
+        s.ci(pr, "failure")
+        s.settle()
+        s._add_comment(pr, "UNRELATED: flaky host test")
+        s._touch(pr)
+        s.settle()
+        self.assertIn(tick.NL, s.labels(pr))
+        s._unlabel(pr, tick.NL)  # the lead removes it, posts nothing newer
+        s._touch(pr)
+        fixes = len([t for t in titles(s) if t.startswith("fix")])
+        for _ in range(4):
+            s.advance(3)
+            s.quiet()
+            self.assertNotIn(tick.NL, s.labels(pr))
+        self.assertEqual(len([t for t in titles(s) if t.startswith("fix")]), fixes)
+        self.assertEqual(s.ops("merge"), [])
+
     def test_4_architect_merge_class(self):
         s = sim.Sim()
         s.task(1, merge="architect", paths="tools/lab/**")

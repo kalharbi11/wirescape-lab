@@ -451,7 +451,10 @@ class _Decider:
                 self.remove(n, "architect-approved")
             latest = self.head_comment(pr)
             if latest and latest["body"].startswith("UNRELATED:"):
-                self.add(n, NL, "The fixer reports the failure as unrelated to this task.")
+                seen = st.setdefault("unrelated_seen", {})
+                if seen.get(str(n)) != latest["created_at"]:  # once per comment: the lead may remove the label
+                    self.add(n, NL, "The fixer reports the failure as unrelated to this task.")
+                    seen[str(n)] = latest["created_at"]
                 self.pr_next[n] = "lead: unrelated failure"
                 continue
             if "changes-requested" in labels:
@@ -874,7 +877,7 @@ class _Decider:
             self.owner_rule(hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
-        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures"):
+        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen"):
             if isinstance(self.state.get(key), dict):
                 self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
         md = self.board_md(paused, hold)
