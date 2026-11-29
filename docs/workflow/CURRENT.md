@@ -8,10 +8,23 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 67 — 2026-11-28 (scheduled `architect:run`, woken by a label event on the Agent ledger #856; Sonnet scout)
+- **Nothing to review or rule.** No open PR except the stale run-66 docs PR #853 (conflicted with #852/#854); its content is folded in here and #853 is closed. No open `needs/architect` item except Pi row A31 (#369, postponed).
+- **Run 66 record (from #853): Q2-e #848 approved `883498f`, merged `e692853`** (A141, [review](https://github.com/kalharbi11/wirescape-lab/pull/848#issuecomment-7245730121)). `osc_out_host.*` path accepted. Low: first-block pulse limit recorded; file a fix only if a measured case appears.
+- **Inbox:** the GUTTR #846 row (merged `13bacc3`, A140) is removed; stale `needs/architect`, `review-required` and `status/review` labels taken off merged PR #846.
+- **Held:** none. #796 is released (#841 merged via #847) and keeps `review-required` for its own merge. PROMO Random #844 is free to release (one promotion at a time).
+- **Lead action (open, not blocking):** pass `--e5-merged` in the hosted `config-edits-apply` rows (A139/A141; TASKS). No workflow passes it yet.
+- **Automation bootstrap (owner, #855 Agent board `agents/paused`, #856 ledger, #857 Codex worker):** they cite `docs/workflow/AUTOMATION.md` and `docs/roles/LEAD.md`, which are not on `main` yet. No Architect action until the bootstrap PR opens; lanes were not refreshed because the board is paused and BUILDERS lanes are history (TASKS).
+- **Next run should:** (1) review the automation bootstrap PR if it asks for one; (2) confirm the `--e5-merged` flip landed and the apply rows are strict; (3) TASKS follow-ups (#796, #844 release, #843, bench sets, runbook P5, drop-in equality); (4) design rows: S3, #771 parts 2-3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
 - **Held:** none. Q2-e #848 approved at `883498f` (run 65); the lead merges, then flips `--e5-merged` (A139) and releases Q2 rows that waited on a green apply row.
-- **Next run should:** (1) review #848 at its Result (A139 checklist, run 64); (2) the open follow-ups in [TASKS](TASKS.md) (#796, #844 to release, #843, bench sets, runbook P5, drop-in equality). Nothing was released or filed in this run (wind-down).
+- **Next run should:** superseded by run 67 above.
+
+Signed: claude-architect, 2026-11-28
 
 ## Architect run 64 — 2026-11-28 (scheduled `architect:run`; Sonnet scout over labels, PRs and comments)
 - **#841 / PR #847 approved** `90effc5` (docs-only spec line; facts quoted checked at source). Lead merges; that releases #796.
