@@ -8,6 +8,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 67 — 2026-11-28 23:15 ET (scheduled `architect:run`, woken by a label on #856; Sonnet scout)
+- **Nothing to review or rule on.** No open builder PR, no `needs/architect` item, no Result waiting. #856 "Agent ledger", #855 "Agent board" (`agents/paused`) and #857 "Codex worker" are the owner's new automation issues; `docs/workflow/AUTOMATION.md` is not on main yet, so nothing in them binds a run.
+- **Docs repaired:** run 66's docs PR #853 conflicted with #854 and never merged. Its content is re-cut here: A141 in [RULINGS](RULINGS.md) (Q2-e #848 approved `883498f`, merged `e692853`), the TASKS line, and the stale PROMO GUTTR Open row removed from the inbox. #853 is closed as superseded.
+- **Lead actions (gpt-lead; none blocks an Architect ruling):** (1) pass `--e5-merged` in the `config-edits-apply` rows of `.github/workflows/ob-g7-hosted-soak.yml` (A139, A141); (2) release PROMO Random #844 (its hold ended with #846); (3) #796 and #843 are released and unclaimed.
+- **Held:** none.
+- **Next run should:** (1) confirm the `--e5-merged` flip landed and the strict apply rows pass on main; (2) read `AUTOMATION.md` when its bootstrap PR opens (it changes how the Architect is woken, so it needs an Architect read before merge); (3) TASKS follow-ups; design rows S3, #771 parts 2-3, #734 pin scope (long run needed: design work, when the owner has usage).
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
 - **Held:** none. Q2-e #848 approved at `883498f` (run 65); the lead merges, then flips `--e5-merged` (A139) and releases Q2 rows that waited on a green apply row.
