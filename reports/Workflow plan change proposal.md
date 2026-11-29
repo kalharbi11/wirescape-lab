@@ -139,10 +139,10 @@ Review authority, independence, contract gates and "never loosen to pass" do not
 
 ## 7. Decisions for the owner
 
-1. **Engine-neutral roles:** accept `docs/roles/LEAD.md` and `BUILDER.md` as the only role briefs, with `<engine>-lead` signing and the dispatcher claim replacing "one lead active at a time"?
+1. **Engine-neutral roles:** accept `docs/roles/LEAD.md` and `BUILDER.md` as the only role briefs, with `<engine>-lead` signing and the dispatcher claim replacing "one lead active at a time"? (SR12 says lead changes are the owner's; this is a standing answer to that.)
 2. **Short builders:** retire the "keep working" continuation rule and the lanes for good, so a builder ends at push?
 3. **Result format:** accept "handoff note plus script-appended verdict" as a Result?
-4. **`lab/verdict` required**, and auto-merge enabled by script for green `merge: lead` tasks?
+4. **`lab/verdict` required** (the required list is the owner's, SR3), and auto-merge enabled by script for green `merge: lead` tasks?
 5. **Review queue by label**, with inbox rows written at ruling time, and `architect-ready` applied by script rule?
 6. **Track W first**, #843 and the promotion script before PROMO Random, and one issue-rewrite run?
 7. **The optional cheap engine:** try it on one light task, or leave it out?

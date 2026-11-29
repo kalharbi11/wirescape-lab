@@ -59,7 +59,7 @@ Four rules hold the design together.
 The lab's lead brief says a merge needs Lab CI, Golden and M1 paired green at the exact head. Those are three workflows; branch protection today requires only the seven Lab CI jobs (`desktop`, `foundation`, `linux-arm64`, `linux-x64`, `sanitizers`, `studio`, `windows-x64`), so auto-merge can fire before Golden finishes. The existing [`ci_digest.py`](../tools/ci/ci_digest.py) already collects the latest run of each named workflow for a head. The change is small: when every named workflow that has a run on the head is complete, set a commit status `lab/verdict` to `success` or `failure`, with the digest comment as its target; until then set it `pending`. Three consequences follow.
 
 - The dispatcher polls one REST call per open PR (`GET /repos/{owner}/{repo}/commits/{sha}/status`). No model reads a job list.
-- Making `lab/verdict` a required check closes the gap between the merge rule and branch protection, so auto-merge becomes safe for `merge: lead` tasks. Standing rule SR3 already lets the lead add aggregate checks; adding a required one deserves an Architect line.
+- Making `lab/verdict` a required check closes the gap between the merge rule and branch protection, so auto-merge becomes safe for `merge: lead` tasks. The required list is the owner's to change (SR3), and the status needs a `statuses: write` scope that SR4 reserves, so this takes one owner decision and one Architect line.
 - Draft PRs skip Golden, M1 paired and the instruction gate (checked in the workflow files). A builder therefore opens its PR as ready, not draft, so the first head gets the full verdict and the trial's "left as draft" stall (D11) cannot happen.
 
 ### The builder's contract, on any engine
