@@ -52,6 +52,11 @@ behaviour (parts 2–3; owner approved, now G-1/G-2), [#798](https://github.com/
 | G-1 (order 120) | Module: second STOP press within 400 ms stops now; a late press keeps the stop queued; DESIGN and guide | standard | lead | filed this run |
 | G-2 (order 130) | Studio: act on press, every press while running sends STOP, armed blink on the beat, tooltip (`review: design`) | standard | lead | `release: architect`: released after G-1 merges |
 
+## Studio restart placement (#894, owner chose option 2; ruling A147)
+| Task | What | Tier | Merge | Notes |
+|---|---|---|---|---|
+| RL-2 (order 140) | "Restart engine" moves next to the engine status chip; busy state, Dismiss, one name (`review: design`) | standard | lead | filed run 74 |
+
 ## Not filed yet (the Architect files these in order, while fewer than 6 tasks are ready or queued)
 | Item | Why it waits |
 |---|---|
