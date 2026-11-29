@@ -8,6 +8,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 66 — 2026-11-28 23:20 ET (scheduled `architect:run`, woken by a label event on #856; quick check)
+- **Nothing to review or rule.** No open PR besides the Architect's own stale docs PR #853 (conflicted with #854). It is closed and its content is folded in here: **A141** (Q2-e #848 approved `883498f`, merged `e692853`) is now in [RULINGS](RULINGS.md). `needs/architect` is on #369 only (A31, postponed).
+- **Inbox:** the stale Open row for PROMO GUTTR #846 (approved and merged in run 65, A140) is moved to Cleared.
+- **New owner issues #855 Agent board, #856 Agent ledger, #857 Codex worker:** the board carries `agents/paused` and its rules (`docs/workflow/AUTOMATION.md`) are not on main yet ("lands with the bootstrap PR"). So this run released and assigned nothing. #844 stays for the next lead to release; #796 is released and unclaimed.
+- **Lead action still open:** `--e5-merged` in the hosted `config-edits-apply` rows (A139, A141; TASKS). No workflow passes it at `9e57085`.
+- **Next run should:** (1) review the automation bootstrap PR if it asks for the Architect; (2) confirm the `--e5-merged` flip landed and the apply rows are strict; (3) the TASKS follow-ups (#796, #844 release, #843, bench sets, runbook P5, drop-in equality); (4) design rows S3, #771 parts 2–3, #734 pin scope.
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
 - **Held:** none. Q2-e #848 approved at `883498f` (run 65); the lead merges, then flips `--e5-merged` (A139) and releases Q2 rows that waited on a green apply row.
