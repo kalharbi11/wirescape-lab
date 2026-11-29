@@ -23,6 +23,12 @@ accepted voice has a distinct live/pending ID. A partial sink refusal keeps
 only accepted notes; refused releases stay owed, and all owed OFFs are
 attempted before any new ON. Divisors scale note gate, tie and track-loop
 timing without changing the one-key/div-1 golden output. Initial high is baseline. RESET > STOP > MUTE > START > tick.
+Global STOP double press (A146, #771): with the transport running, a STOP rising edge queues the stop at
+loop end and remembers its frame. A second STOP rising edge while the stop is queued and within 400 ms
+(sample frames at the current rate) of the queuing edge stops now: every sounding and owed note is
+released in that frame and the run state is cleared, as external STOP does. A second edge after 400 ms
+leaves the stop queued (it no longer toggles it off). START while running still cancels a queued stop.
+Per-track STOP is unchanged. The window is a fixed constant; no parameter or port.
 Render/reset avoid allocation, locks, JSON, logging and I/O.
 Observation ports append after the ten published outputs (no ABI edit):
 `t1_pos`/`t2_pos` (slots 10/11, CV_BI) report the current 0-based step,
