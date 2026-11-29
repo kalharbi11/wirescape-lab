@@ -117,6 +117,14 @@ target_link_libraries(abi2_ob_c_basics04_gate_tests PRIVATE
 add_test(NAME abi2_ob_c_basics04_gate_tests COMMAND abi2_ob_c_basics04_gate_tests)
 set_tests_properties(abi2_ob_c_basics04_gate_tests PROPERTIES TIMEOUT 60)
 
+# OB-c row 2 (#902): device-free 128-to-256 buffer change, five repeats.
+add_executable(abi2_ob_c_buffer_change_tests ../host/tests/ob_c_buffer_change_tests.cpp)
+target_include_directories(abi2_ob_c_buffer_change_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sdk)
+target_link_libraries(abi2_ob_c_buffer_change_tests PRIVATE
+  wirescape_runtime_document nlohmann_json::nlohmann_json)
+add_test(NAME abi2_ob_c_buffer_change_tests COMMAND abi2_ob_c_buffer_change_tests)
+set_tests_properties(abi2_ob_c_buffer_change_tests PROPERTIES TIMEOUT 60)
+
 add_executable(wirescape_engine_sidecar ../host/sidecar/main.cpp ../host/sidecar/protocol.cpp ../host/sidecar/session.cpp ../host/sidecar/devices.cpp)
 set_target_properties(wirescape_engine_sidecar PROPERTIES OUTPUT_NAME wirescape-engine)
 # Compile native catalogue categories from the same presentation source as
