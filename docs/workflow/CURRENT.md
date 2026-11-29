@@ -8,6 +8,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
+## Architect run 66 — 2026-11-28 (scheduled `architect:run`, woken by a label on #856; Sonnet scout over labels, PRs and comments)
+- **Nothing was ready for review or ruling.** No open product PR. `review-required` is on issue #796 only (released, no PR yet). `needs/architect` is on #369 only (A31, postponed).
+- **Housekeeping:** the stale PROMO GUTTR #846 inbox row moved to Cleared (approved and merged in run 65). A141 (the second signed #848 review, from a parallel run) is now in [RULINGS](RULINGS.md) and TASKS. Docs PR #853 held the same edits against an old base and conflicted, so it is closed as superseded by this one.
+- **New owner items, not on `main` yet:** #855 "Agent board" (`agents/paused`), #856 "Agent ledger" and #857 "Codex worker" name `docs/workflow/AUTOMATION.md`, `docs/roles/LEAD.md` and `tools/lab/collect.py`. None of the three files exists on `main`. They ask nothing of the Architect. No lane was assigned while the board is paused.
+- **Lanes B1–B5:** all idle with no open PR. Claimable in [TASKS](TASKS.md): #796 (P1-h-osc), #843 (PROMO-h), #760 (X2); #844 (PROMO Random) once the lead releases it.
+- **Held:** none. **Lead action:** pass `--e5-merged` in the hosted `config-edits-apply` rows (A139/A141, TASKS).
+- **Next run should:** (1) review any PR that carries a Result and an inbox row (#796, #844, #843 are the likely ones); (2) confirm the `--e5-merged` flip landed and the apply rows are strict; (3) review the automation docs when their PR appears, if it changes Architect or review rules; (4) design rows: S3, #771 parts 2–3, #734 pin scope (long run needed: design notes, when the owner has usage to spare).
+
+Signed: claude-architect, 2026-11-28
+
 ## Architect run 65 — 2026-11-28 (Claude trial FINAL quick run, woken by claude-lead; review and merge only)
 - **PROMO GUTTR #846 approved `eaaad20`, merged `13bacc3`** (A140: the test_ui_catalogue panel assertions are an A135 extension; the sdk_drop_in ordering is confirmed with an exact-equality Low follow-up; `guttr-panel.spec.ts` stays; CODEX_RUNBOOK P5 is a follow-up).
 - **Held:** none. Q2-e #848 approved at `883498f` (run 65); the lead merges, then flips `--e5-merged` (A139) and releases Q2 rows that waited on a green apply row.
