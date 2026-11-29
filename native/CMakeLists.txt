@@ -107,6 +107,16 @@ endif()
 add_test(NAME abi2_osc_worker_rt_watch_tests COMMAND abi2_osc_worker_rt_watch_tests)
 set_tests_properties(abi2_osc_worker_rt_watch_tests PROPERTIES TIMEOUT 30)
 
+# OB-c row 3 (#896): device-free basics-04 gate-step peaks over five variants.
+add_executable(abi2_ob_c_basics04_gate_tests ../host/tests/ob_c_basics04_gate_tests.cpp)
+target_include_directories(abi2_ob_c_basics04_gate_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sdk)
+target_compile_definitions(abi2_ob_c_basics04_gate_tests PRIVATE
+  WS_BASICS04_PATCH="${CMAKE_CURRENT_SOURCE_DIR}/../apps/studio/patches/basics-04-sequencer-and-quantizer.json")
+target_link_libraries(abi2_ob_c_basics04_gate_tests PRIVATE
+  wirescape_runtime_document nlohmann_json::nlohmann_json)
+add_test(NAME abi2_ob_c_basics04_gate_tests COMMAND abi2_ob_c_basics04_gate_tests)
+set_tests_properties(abi2_ob_c_basics04_gate_tests PROPERTIES TIMEOUT 60)
+
 add_executable(wirescape_engine_sidecar ../host/sidecar/main.cpp ../host/sidecar/protocol.cpp ../host/sidecar/session.cpp ../host/sidecar/devices.cpp)
 set_target_properties(wirescape_engine_sidecar PROPERTIES OUTPUT_NAME wirescape-engine)
 # Compile native catalogue categories from the same presentation source as
