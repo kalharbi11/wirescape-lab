@@ -152,6 +152,24 @@ Two cloud Architect chats ran in this window and are not in the ledger.
 | One automated Architect run | about 0.06–0.07 | |
 | One session first prompt | about 0.16–0.37 | |
 
+**Meter with the hand-started chats removed.** Both chats ran after #879: chat A from 11:41:50Z and
+chat B from 17:54:31Z ([AS]). They fixed the later Tick stall (#899), not the sandbox bug, so their usage falls
+inside the 0.32 → 0.36 window. The session that wrote #879, if it was hand-started, ran before 09:06Z. It is
+not in [AS] and not in this window.
+
+| Item | Weekly points | How |
+|---|---|---|
+| Window, account-wide | 4 (±1) | 0.32 at [L 2] to 0.36 at [L 222] |
+| Chat A | 0.7–0.9 | 4 × 11.04M / 60.9M total (0.72) to 4 × 0.74M / 3.44M new (0.86) |
+| Chat B | 0.65–1.3 | 4 × 0.56M / 3.44M new (0.65) to 4 × 20.34M / 60.9M total (1.34) |
+| Both chats | 1.35–2.2 | sum |
+| **Window without the chats** | **1.8–2.65, about 2** | 4 − (1.35–2.2). This matches the ledger-share estimate of 1.9–2.5 above |
+| Workflow per merged PR | about 0.1 | about 2 / 21 |
+
+- The ~2 points still holds this monitor's sessions, which are not measured.
+- The meter's ±1 rounding is the largest uncertainty: the workflow-only figure could be anywhere from about 1 to 3.5 points.
+- Since the trial began (0.31 at [OLD L 4]) the meter moved about 5 points: about 1 before #879 and about 4 after.
+
 **Compared with the 2026-11-28 app-session trial:**
 - The owner's reading of the old trial is more than 15% for 27 merges, about 0.55 point per merge.
 - This window: about 0.19 point per merge counting the hand-started chats, or about 0.1 counting the workflow alone.
