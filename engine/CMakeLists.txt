@@ -307,6 +307,14 @@ add_test(NAME abi2_module_cpu_probe_poly_smoke COMMAND abi2_module_cpu_probe --m
 set_tests_properties(abi2_module_cpu_probe_poly_smoke PROPERTIES PASS_REGULAR_EXPRESSION "\"channels\":8.*\"allocations\":0,\"faults\":0")
 add_test(NAME abi2_module_cpu_probe_spectral_smoke COMMAND abi2_module_cpu_probe --module sound.spectral --seconds 0.2 --param size=3 --param pitch=1 --alternate mode=0:1:32)
 set_tests_properties(abi2_module_cpu_probe_spectral_smoke PROPERTIES PASS_REGULAR_EXPRESSION "\"allocations\":0,\"faults\":0")
+add_test(NAME abi2_module_cpu_probe_notes_held COMMAND abi2_module_cpu_probe --module essentials.vco --seconds 0.2 --notes held)
+set_tests_properties(abi2_module_cpu_probe_notes_held PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"allocations\":0,\"faults\":0.*\"notes\":\"held\",\"note_count\":1")
+add_test(NAME abi2_module_cpu_probe_notes_chord COMMAND abi2_module_cpu_probe --module essentials.vco --seconds 0.2 --notes chord)
+set_tests_properties(abi2_module_cpu_probe_notes_chord PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"notes\":\"chord\",\"note_count\":3")
+add_test(NAME abi2_module_cpu_probe_notes_unknown COMMAND abi2_module_cpu_probe --module essentials.vco --seconds 0.2 --notes arp)
+set_tests_properties(abi2_module_cpu_probe_notes_unknown PROPERTIES WILL_FAIL TRUE)
 add_test(NAME abi2_module_cpu_probe_unit COMMAND ${Python3_EXECUTABLE}
   ${PROJECT_SOURCE_DIR}/../tools/foundation/tests/test_module_cpu_probe.py)
 

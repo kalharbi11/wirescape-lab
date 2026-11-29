@@ -51,6 +51,8 @@ def parse_args(argv):
     parser.add_argument('--seconds', type=float, default=60.0)
     parser.add_argument('--channels', type=int, choices=range(1, 17), default=1)
     parser.add_argument('--param', action='append', default=[], help='id=value (repeatable)')
+    parser.add_argument('--notes', choices=('held', 'chord'),
+                        help='hold one note (60) or a chord (60, 64, 67) from block 0 to the end')
     parser.add_argument('--alternate', help='id=a:b:blocks, flip a parameter every K blocks')
     args = parser.parse_args(argv)
     if not math.isfinite(args.seconds) or args.seconds < BLOCK / RATE:
@@ -71,6 +73,8 @@ def main(argv=None):
                '--block', str(BLOCK), '--seconds', str(args.seconds), '--channels', str(args.channels)]
     for setting in args.param:
         command += ['--param', setting]
+    if args.notes:
+        command += ['--notes', args.notes]
     if args.alternate:
         command += ['--alternate', args.alternate]
     run = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=args.seconds * 4 + 60)
