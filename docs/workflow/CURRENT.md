@@ -8,7 +8,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Active lead:** `gpt-lead` (Codex). The Claude trial (`claude-lead`, board #803) ran 2026-11-28 and has ended; open follow-ups are in TASKS and the inbox. Lead action carried over: turn on `--e5-merged` for the OB-g7 `config-edits-apply` rows (A139, after #848). The Claude Architect also acted as lead in runs 44 and 48 at the owner's request. **Builders:** five ChatGPT chat lanes ([BUILDERS](BUILDERS.md)).
 
-## Architect run 66 — 2026-11-28 23:20 ET (scheduled `architect:run`, woken by a label event on #856; quick check)
+## Architect run 66 — 2026-11-28 23:10 ET (scheduled `architect:run`, woken by a label event on #856; quick check)
 - **Nothing to review or rule.** No open PR besides the Architect's own stale docs PR #853 (conflicted with #854). It is closed and its content is folded in here: **A141** (Q2-e #848 approved `883498f`, merged `e692853`) is now in [RULINGS](RULINGS.md). `needs/architect` is on #369 only (A31, postponed).
 - **Inbox:** the stale Open row for PROMO GUTTR #846 (approved and merged in run 65, A140) is moved to Cleared.
 - **New owner issues #855 Agent board, #856 Agent ledger, #857 Codex worker:** the board carries `agents/paused` and its rules (`docs/workflow/AUTOMATION.md`) are not on main yet ("lands with the bootstrap PR"). So this run released and assigned nothing. #844 stays for the next lead to release; #796 is released and unclaimed.
