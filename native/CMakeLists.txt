@@ -93,6 +93,19 @@ target_link_libraries(abi2_osc_heavy_ingress_tests PRIVATE
 add_test(NAME abi2_osc_heavy_ingress_tests COMMAND abi2_osc_heavy_ingress_tests)
 add_test(NAME abi2_osc_panic_recovery_tests COMMAND abi2_osc_heavy_ingress_tests panic)
 set_tests_properties(abi2_osc_heavy_ingress_tests abi2_osc_panic_recovery_tests PROPERTIES TIMEOUT 30)
+# P1-h-osc (#865): allocation and lock watch on the OSC worker's steady-state path.
+add_executable(abi2_osc_worker_rt_watch_tests
+  ../host/net/osc_worker_rt_watch_tests.cpp ../tests/native/abi2/allocation_watch.cpp)
+target_include_directories(abi2_osc_worker_rt_watch_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sdk)
+target_link_libraries(abi2_osc_worker_rt_watch_tests PRIVATE
+  wirescape_osc_host wirescape_runtime_document nlohmann_json::nlohmann_json Threads::Threads)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_compile_definitions(abi2_osc_worker_rt_watch_tests PRIVATE WS_OSC_LOCK_WATCH=1)
+  target_link_options(abi2_osc_worker_rt_watch_tests PRIVATE
+    "-Wl,--wrap=pthread_mutex_lock" "-Wl,--wrap=pthread_mutex_trylock")
+endif()
+add_test(NAME abi2_osc_worker_rt_watch_tests COMMAND abi2_osc_worker_rt_watch_tests)
+set_tests_properties(abi2_osc_worker_rt_watch_tests PROPERTIES TIMEOUT 30)
 
 add_executable(wirescape_engine_sidecar ../host/sidecar/main.cpp ../host/sidecar/protocol.cpp ../host/sidecar/session.cpp ../host/sidecar/devices.cpp)
 set_target_properties(wirescape_engine_sidecar PROPERTIES OUTPUT_NAME wirescape-engine)
