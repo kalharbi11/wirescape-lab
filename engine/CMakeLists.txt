@@ -343,6 +343,14 @@ add_test(NAME qt_free_stream_lifecycle_tests COMMAND qt_free_stream_lifecycle_te
   "$<TARGET_FILE_DIR:qt_free_fake_portaudio>" "$<TARGET_FILE:qt_free_fake_portaudio>"
   "$<TARGET_FILE_DIR:wirescape_engine_sidecar>")
 
+# OB-c row 4 (#897): scene-07 click events after two exact-frame panics, offline, no sidecar, no device.
+add_executable(ob_c_scene07_click_tests tests/ob_c_scene07_click_tests.cpp)
+target_link_libraries(ob_c_scene07_click_tests PRIVATE wirescape_runtime_document wirescape_app_engine)
+target_compile_definitions(ob_c_scene07_click_tests PRIVATE
+  WS_SCENE07_PATCH="${PROJECT_SOURCE_DIR}/../apps/studio/patches/scene-07-witching-hour.json")
+add_test(NAME ob_c_scene07_click_tests COMMAND ob_c_scene07_click_tests)
+set_tests_properties(ob_c_scene07_click_tests PROPERTIES TIMEOUT 120)
+
 if(WIN32)
   target_link_libraries(wirescape_audio_service PRIVATE advapi32)
 endif()
