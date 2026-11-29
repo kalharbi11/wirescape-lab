@@ -41,6 +41,8 @@ DEFAULTS = {
     "poll_seconds": 120, "heartbeat_seconds": 300, "claim_minutes": 90,
     "lead_claim_minutes": 60, "lead_gap_minutes": 120, "renew_minutes": 15,
     "start_retry_minutes": 15, "default_cooldown_hours": 5,
+    "max_run_minutes": 120,  # builds only; lead runs end with their 60-minute claim. 0 is off
+    "limit_tail_lines": 20,  # a limit counts only in the last lines of the output (the final error)
     "codex_command": "codex exec --json",
     "limit_regex": r"(?i)try again in|usage limit|rate limit",
     "repo_dir": ".", "work_dir": None, "state_path": None,
@@ -154,11 +156,13 @@ def _is_error_event(ev: dict) -> bool:
     return any(isinstance(k, str) and ("error" in k.lower() or "fail" in k.lower()) for k in kinds)
 
 
-def find_limit(output: str, regex: str) -> str | None:
+def find_limit(output: str, regex: str, tail: int = 20) -> str | None:
     """The limit text, read from plain (stderr) lines and from JSON error/failure events only, so an agent
-    message that merely talks about a rate limit is not taken for one."""
+    message that merely talks about a rate limit is not taken for one. Only the last `tail` lines count,
+    so a transient "rate limit, retrying" warning earlier in a run that went on does not start a cooldown."""
     rx = re.compile(regex)
-    for ev, line in _events(output):
+    events = list(_events(output))
+    for ev, line in events[-tail:] if tail else events:
         text = line if ev is None else (" ".join(_strings(ev)) if _is_error_event(ev) else "")
         if text and rx.search(text):
             return text[:300]
@@ -298,7 +302,7 @@ def _released_after(task: dict | None, since: str | None, cfg: dict) -> bool:
 
 def finish_action(run: dict, cfg: dict, now: datetime) -> dict:
     output = run.get("output") or ""
-    limit = find_limit(output, cfg["limit_regex"])
+    limit = find_limit(output, cfg["limit_regex"], cfg["limit_tail_lines"])
     until = None
     if limit:
         until = parse_reset(limit, now) or now + timedelta(hours=cfg["default_cooldown_hours"])
@@ -333,8 +337,16 @@ def plan(board: dict, codex_issue: dict, tasks: list[dict], local_state: dict, c
             return {"op": "kill", "run": r["id"], "reason": "claim lapsed"}
         if r["kind"] == "build" and _released_after(by_n.get(r.get("issue")), r.get("claimed_at"), cfg):
             return {"op": "kill", "run": r["id"], "reason": "claim released on GitHub"}
+    cap = timedelta(minutes=cfg["max_run_minutes"]) if cfg["max_run_minutes"] else None
+    for r in runs:
+        started = ts(r.get("started_at")) or ts(r.get("claimed_at"))
+        if r["kind"] == "build" and cap and started and now - started >= cap:
+            return {"op": "kill", "run": r["id"], "reason": "run time cap"}
     for r in runs:
         renewed = ts(r.get("renewed_at")) or ts(r.get("claimed_at")) or now
+        started, exp = ts(r.get("started_at")) or ts(r.get("claimed_at")), ts(r.get("claim_expires"))
+        if cap and started and exp and exp >= started + cap:
+            continue  # the claim already lasts until the run time cap: no more renewals
         if r["kind"] == "build" and now - renewed >= timedelta(minutes=cfg["renew_minutes"]):
             body, expires = claim_body(r["issue"], r["branch"], now, cfg)
             return {"op": "renew", "run": r["id"], "issue": r["issue"], "body": body, "expires": expires}
@@ -412,6 +424,32 @@ class ProcessRunner:
     def __init__(self, cfg: dict):
         self.cfg, self._procs = cfg, {}
 
+    def _ours(self, path: str) -> bool:
+        """True when `path` lies under work_dir (only the worker's own worktrees are ever removed)."""
+        norm = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
+        try:
+            return os.path.commonpath([norm(path), norm(self.cfg["work_dir"])]) == norm(self.cfg["work_dir"])
+        except ValueError:  # different drives on Windows
+            return False
+
+    def _free_branch(self, branch: str) -> None:
+        """Prune lost worktrees and remove any of ours that still has `branch` checked out. The remote
+        branch is the source of truth, as for a Claude builder."""
+        _git(self.cfg, "worktree", "prune")
+        out = _git(self.cfg, "worktree", "list", "--porcelain").stdout or ""
+        for entry in out.split("\n\n"):
+            fields = dict(ln.split(" ", 1) for ln in entry.splitlines() if " " in ln)
+            if fields.get("branch") == f"refs/heads/{branch}" and self._ours(fields.get("worktree", "")):
+                _git(self.cfg, "worktree", "remove", "--force", fields["worktree"])
+        _git(self.cfg, "worktree", "prune")
+
+    def cleanup(self, run: dict) -> None:
+        """Remove a build's worktree once the run has ended and its output was read."""
+        cwd = run.get("cwd")
+        if run.get("kind") == "build" and cwd and self._ours(cwd):
+            _git(self.cfg, "worktree", "remove", "--force", cwd)
+            _git(self.cfg, "worktree", "prune")
+
     def start(self, run: dict) -> None:
         cfg = self.cfg
         os.makedirs(cfg["work_dir"], exist_ok=True)
@@ -420,6 +458,7 @@ class ProcessRunner:
             cwd = os.path.join(cfg["work_dir"], f"{run['issue']}-{stamp}")
             _git(cfg, "fetch", "origin", "main")
             branch = run["branch"]
+            self._free_branch(branch)
             has_remote = _git(cfg, "fetch", "origin", f"{branch}:refs/remotes/origin/{branch}").returncode == 0
             r = _git(cfg, "worktree", "add", "-B", branch, cwd, f"origin/{branch}" if has_remote else "origin/main")
             if r.returncode != 0:
@@ -494,8 +533,11 @@ class FakeRunner:
     """Starts nothing. Tests set `ended[run_id]` (and `outputs`) to end a run."""
 
     def __init__(self):
-        self.started, self.killed, self.ended, self.outputs = [], [], set(), {}
+        self.started, self.killed, self.ended, self.outputs, self.cleaned = [], [], set(), {}, []
         self.fail_start = None
+
+    def cleanup(self, run: dict) -> None:
+        self.cleaned.append(run["id"])
 
     def start(self, run: dict) -> None:
         if self.fail_start:
@@ -793,6 +835,10 @@ class Worker:
         runs = {r["id"]: r for r in st["runs"]}
         op = a["op"]
         if op == "finish":
+            try:
+                self.runner.cleanup(runs[a["run"]])
+            except Exception as e:  # noqa: BLE001 - a worktree left behind is freed by the next start
+                self.log(f"could not remove the worktree of {a['run']} ({type(e).__name__})")
             st.setdefault("ledger_queue", []).append(a["ledger"])
             st["runs"] = [r for r in st["runs"] if r["id"] != a["run"]]
             if a["cooldown_until"]:

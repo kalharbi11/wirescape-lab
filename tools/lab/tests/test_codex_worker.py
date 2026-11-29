@@ -4,6 +4,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -129,10 +131,24 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan(state={"runs": [run(renewed=5)]})["reason"], "slots full")
 
     def test_renew_every_15_minutes(self):
-        a = plan(state={"runs": [run(claimed=40, renewed=15)]})
+        a = plan(state={"runs": [run(claimed=40, renewed=15, expires_in=75)]})
         self.assertEqual((a["op"], a["issue"], a["expires"]), ("renew", 7, t(-90)))
         self.assertTrue(tick._CLAIM.match(a["body"]))
         self.assertEqual(plan(state={"runs": [run(claimed=40, renewed=14)]})["op"], "wait")
+
+    def test_run_time_cap(self):
+        # a hung build is stopped once it has run max_run_minutes (default 120), however fresh its claim
+        a = plan(state={"runs": [run(claimed=120, renewed=5, expires_in=85)]})
+        self.assertEqual(a, {"op": "kill", "run": "build-7", "reason": "run time cap"})
+        self.assertEqual(plan(state={"runs": [run(claimed=119, renewed=5, expires_in=85)]})["op"], "wait")
+        # no renewal once the claim already reaches the cap
+        self.assertEqual(plan(state={"runs": [run(claimed=50, renewed=20, expires_in=70)]})["op"], "wait")
+        self.assertEqual(plan(state={"runs": [run(claimed=50, renewed=20, expires_in=69)]})["op"], "renew")
+        # 0 turns the cap off
+        a = plan(state={"runs": [run(claimed=300, renewed=16, expires_in=74)]}, max_run_minutes=0)
+        self.assertEqual(a["op"], "renew")
+        # lead runs are bounded by their own claim, not by this cap
+        self.assertEqual(plan(state={"runs": [run("lead", claimed=130, expires_in=5)]})["op"], "wait")
 
     def test_limit_text_sets_cooldown(self):
         out = "\n".join([
@@ -174,6 +190,12 @@ class ParseTest(unittest.TestCase):
             self.assertEqual(cw.parse_reset("try again at 9 am", NOW),
                              datetime(2026, 11, 26, 14, 0, tzinfo=timezone.utc))
         self.assertIsNone(cw.parse_reset("usage limit", NOW))
+
+    def test_limit_only_in_final_lines(self):
+        rx = cfg()["limit_regex"]
+        early = "WARN: rate limit, retrying in 2s\n" + "\n".join(f"step {i}" for i in range(25))
+        self.assertIsNone(cw.find_limit(early, rx))
+        self.assertTrue(cw.find_limit(early + "\nERROR: usage limit; try again in 1h", rx))
 
     def test_tokens(self):
         self.assertIsNone(cw.parse_tokens("plain text\n"))
@@ -239,6 +261,7 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.store.state["cooldown_until"], cw.iso(self.now + timedelta(hours=3)))
         self.assertIn("state: cooldown until", self.gh.issues[CODEX]["body"])
         self.assertEqual(self.store.state["runs"], [])
+        self.assertEqual(self.runner.cleaned, [rid])
 
     def test_lead_run(self):
         self.gh.issues[BOARD]["labels"] = [{"name": "lead-ready"}]
@@ -296,6 +319,61 @@ class LoopTest(unittest.TestCase):
         self.w.loop_once()
         self.assertEqual(len(self.comments(LEDGER)), 1)
         self.assertEqual(self.store.state["ledger_queue"], [])
+
+
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class WorktreeTest(unittest.TestCase):
+    """ProcessRunner against a local repo whose origin is a bare repo on disk (no network)."""
+
+    def git(self, *args, cwd=None):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", *args], cwd=cwd, check=True, capture_output=True)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = self.tmp.name
+        self.origin, self.clone = os.path.join(d, "origin.git"), os.path.join(d, "clone")
+        self.git("init", "--bare", "-b", "main", self.origin)
+        self.git("init", "-b", "main", self.clone)
+        with open(os.path.join(self.clone, "README"), "w") as f:
+            f.write("x\n")
+        self.git("add", "README", cwd=self.clone)
+        self.git("commit", "-m", "init", cwd=self.clone)
+        self.git("remote", "add", "origin", self.origin, cwd=self.clone)
+        self.git("push", "origin", "main", cwd=self.clone)
+        self.cfg = cfg(repo_dir=self.clone, work_dir=os.path.join(d, "work"),
+                       codex_command=[sys.executable, "-c", "pass"])
+        self.runner = cw.ProcessRunner(self.cfg)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def start(self, minute):
+        r = run(alive=None, started_at=t(-minute), branch="task/7-task-7")
+        self.runner.start(r)
+        self.runner._procs[r["pid"]].wait(timeout=60)
+        self.assertFalse(self.runner.alive(r))
+        return r
+
+    def worktrees(self):
+        out = subprocess.run(["git", "-C", self.clone, "worktree", "list", "--porcelain"],
+                             capture_output=True, text=True, check=True).stdout
+        return [ln.split(" ", 1)[1] for ln in out.splitlines() if ln.startswith("worktree ")]
+
+    def test_same_branch_twice(self):
+        first = self.start(0)
+        self.assertTrue(os.path.isdir(first["cwd"]))
+        # a stale worktree of the same branch (never cleaned up) does not block the next start
+        second = self.start(1)
+        self.assertFalse(os.path.exists(first["cwd"]))
+        self.assertTrue(os.path.isdir(second["cwd"]))
+        # after finish the worktree is gone, and the branch can be built again
+        self.runner.cleanup(second)
+        self.assertFalse(os.path.exists(second["cwd"]))
+        self.assertEqual(len(self.worktrees()), 1)
+        third = self.start(2)
+        self.runner.cleanup(third)
+        self.assertEqual(len(self.worktrees()), 1)
 
 
 class MainTest(unittest.TestCase):
