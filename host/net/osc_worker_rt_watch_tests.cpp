@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -111,7 +112,7 @@ struct Datagram { std::array<uint8_t, 1024> bytes{}; int size = 0; };
 // Witness: the same counters must see an allocation and a lock made off the
 // control thread, otherwise a zero above proves nothing.
 void witness() {
-    static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+    static std::mutex mutex;
     allocation_watch::Scope allocations;
 #ifdef WS_OSC_LOCK_WATCH
     control_thread = pthread_self();
@@ -120,8 +121,8 @@ void witness() {
 #endif
     std::thread([] {
         auto *p = new int(1);
-        pthread_mutex_lock(&mutex);
-        pthread_mutex_unlock(&mutex);
+        mutex.lock();
+        mutex.unlock();
         delete p;
     }).join();
 #ifdef WS_OSC_LOCK_WATCH
