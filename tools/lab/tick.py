@@ -714,7 +714,7 @@ class _Decider:
                 return
 
     # --- rule 9 ---
-    def owner(self, hold: bool) -> None:
+    def owner_rule(self, hold: bool) -> None:
         for n, item in sorted(list(self.issues.items()) + list(self.prs.items())):
             if NO not in self.labels[n]:
                 continue
@@ -804,7 +804,7 @@ class _Decider:
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
-            self.owner(hold)
+            self.owner_rule(hold)
         md = self.board_md(paused, hold)
         old = {k: v for k, v in self.old_state.items() if k != "last_tick"}
         new = {k: v for k, v in self.state.items() if k != "last_tick"}

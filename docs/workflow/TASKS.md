@@ -1,36 +1,68 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# Lab task pool: short bundles (owner, 2026-11-27)
+# Lab tasks
 
-The owner moved new lab work from fixed lanes to a small pool of short, lettered bundles, as in
-`wirescape-test` and `wirescape-headless`. **No bundle is assigned to an agent until a session claims it.**
-Each bundle has one session and no more than three tasks. Each task gets one issue, one branch and one PR.
-Only a few PRs are open at a time. The owner can stop after any bundle and re-plan.
-
-The lane queues in [BUILDERS](BUILDERS.md) are history (0026 §5): every remaining task is in the table below. Contracts, reviews, CI gates and SR rules are unchanged.
+Since 2026-11-28 tasks run by the automatic workflow ([0027](../../proposals/0027-automatic-workflow.md);
+owner's guide [AUTOMATION](AUTOMATION.md)). **Live state is on the board
+([#855](https://github.com/kalharbi11/wirescape-lab/issues/855)) and in the issue labels, not in this file.** This file holds the plan: what is filed,
+in what order, and what comes next.
 
 ## Rules
-1. **Claim.** Comment `Claimed: <session>; <date>; branch: <branch>` on the bundle's next open task issue.
-   Do not claim a second bundle while yours has an open PR. A claim is not permission to skip a dependency.
-   - Before you take over an old claim, check its branch and PR and record the handoff.
-2. **One open PR per bundle.** Start the next task from current `main` only after the previous task merges.
-   - A task may run as a draft ahead only when its issue says so.
-3. **Test first,** then the fix. Post a signed Result comment (template in [README](README.md)) with the
-   exact head and the exact-head CI links.
-4. **Review** follows the task's contract row:
-   - `lead` tasks merge on exact-head green plus the Result.
-   - `Claude contract review` and `Architect review` tasks get one [inbox](ARCHITECT_INBOX.md) row and
-     the `needs/architect` label.
-   - A task the Architect wrote needs a separate session's review.
-5. **Stay in your paths.** If a file belongs to another open bundle PR, ship your own part now. The rest
-   becomes a follow-up task (SR21).
-6. **Stopping:** leave `Status: handoff-ready | blocked` and remove your claim.
+1. **A task is an issue with a task block** (0027 §3): `paths`, `read first`, `must pass`, `done when`,
+   `effort`, `merge`, `depends`, `release`, `runner`, and optionally `order`, `review`, `inputs`.
+2. **Nobody claims by hand.** Tick releases a task when its `depends` are merged, starts the job and
+   writes the claim. One issue, one branch `task/<n>-<slug>`, one PR.
+3. **Order** is the block's `order`, then the issue number. Tick does not start a task whose `paths`
+   overlap a task in flight (SR16), so tracks still run side by side and never collide.
+4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect
+   approves that head first. Control paths are always `merge: architect`.
+5. **Tier** (`effort`): light = Haiku, standard = Sonnet, heavy = Opus. A failed attempt or fixer round
+   moves one tier up.
+6. **Design review.** A task whose result a player sees, touches or hears carries `review: design`;
+   the Claude reviewer looks and prepares anything the owner should decide.
+7. **Never loosen to pass.** Contracts, CI gates and SR rules are unchanged.
 
-## Bundles by track (claude-planner run 3, 2026-11-28; [0026](../../proposals/0026-post-ob1-replan.md) §3)
+## Trial A1 (filed 2026-11-28; 4 builder slots)
+| Order | Task | What | Tier | Merge | Depends |
+|---|---|---|---|---|---|
+| 10 | [#860](https://github.com/kalharbi11/wirescape-lab/issues/860) A1-01 | PROMO-h: promotions stop editing three bench tests (A137) | standard | lead | — |
+| 20 | [#861](https://github.com/kalharbi11/wirescape-lab/issues/861) A1-02 | Drop-in order check: exact equality, duplicate-ID case (A140) | light | lead | — |
+| 30 | [#862](https://github.com/kalharbi11/wirescape-lab/issues/862) A1-03 | X2: CPU probe held note and chord | standard | lead | — |
+| 40 | [#863](https://github.com/kalharbi11/wirescape-lab/issues/863) A1-04 | W-2: `dev.py accept` reads the task block | standard | lead | — |
+| 50 | [#864](https://github.com/kalharbi11/wirescape-lab/issues/864) A1-05 | W-4: Tick scenario tests (every task life converges) | standard | architect | — |
+| 60 | [#865](https://github.com/kalharbi11/wirescape-lab/issues/865) A1-06 | P1-h-osc: allocation and lock watch on the OSC worker | standard | architect | — |
+| 70 | [#870](https://github.com/kalharbi11/wirescape-lab/issues/870) A1-07 | M3 contract: PROMO-n row drops the three bench tests | light | lead | #860 |
+| 80 | [#866](https://github.com/kalharbi11/wirescape-lab/issues/866) A1-08 | T-SHARED, Pi half | standard | lead | — |
+| 90 | [#867](https://github.com/kalharbi11/wirescape-lab/issues/867) A1-09 | Q-OBc step 1: inventory of the five OB-c oracles | standard | lead | — |
+| 100 | [#868](https://github.com/kalharbi11/wirescape-lab/issues/868) A1-10 | RL: "Reload engine" in Studio and desktop (`review: design`) | standard | lead | — |
+| 110 | [#869](https://github.com/kalharbi11/wirescape-lab/issues/869) A1-11 | W-6: Codex worker for the laptop | heavy | architect | — |
+| 900 | [#871](https://github.com/kalharbi11/wirescape-lab/issues/871) A1-R | **Trial A1 report** from the collected run data | standard | lead | all eleven |
 
-**One live bundle per track** (only exception: #771 part 1, Studio Groove panel only, may hold a slot beside T1). A track owns its paths, so bundles in different tracks run at the same
-time with no merge order between them. Order exists only inside a track. Claims live on the task issues.
-"To file" means the Architect files the issue when it transcribes 0026 (0026 §10); the bundle is released
-when its issue exists and its gate is met on current `main`.
+**Prepared for the owner by the Claude reviewer** (`needs/design-review`): [#771](https://github.com/kalharbi11/wirescape-lab/issues/771) Groove stop
+behaviour (parts 2–3), [#798](https://github.com/kalharbi11/wirescape-lab/issues/798) module presets (LR-3), [#799](https://github.com/kalharbi11/wirescape-lab/issues/799) panel accent colour (LR-4).
+
+## After the trial (queued; `release: architect`, so the Architect reads the report first)
+| Task | What | Notes |
+|---|---|---|
+| [#872](https://github.com/kalharbi11/wirescape-lab/issues/872) P-01 | Device runbook P5: GUTTR benchmark from `modules/guttr` (A140) | standard, lead |
+| [#873](https://github.com/kalharbi11/wirescape-lab/issues/873) P-02 | T-SHARED, Windows half | `runner: local`: waits for Codex on the laptop |
+
+## Not filed yet (the Architect files these in order, while fewer than 6 tasks are ready or queued)
+| Item | Why it waits |
+|---|---|
+| PROMO Random [#844](https://github.com/kalharbi11/wirescape-lab/issues/844), then Clock Div/Mult, Rhythm Lanes (M2); M3 and M4 promotions | Each needs a pinned `wirescape-test` commit and folder in its block. One promotion in flight |
+| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)) | After the inventory #867 merges |
+| MM-f numbers with the real Macro; fillers M12 P0, M10 S1/S5/S6 (Q3) | After Q-OBc |
+| Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
+| libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
+| S3 "Lock structure" toggle, Player preview | Design row first; give it `needs/design-review` |
+| #771 parts 2–3 | The owner's decision, after the reviewer's brief |
+| C1 scripts SC3 → SC6 → SC7 | Gate: headless H-10 merged |
+| W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
+| `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
+
+## Tracks (plan of [0026](../../proposals/0026-post-ob1-replan.md) §3; state as of 2026-11-28)
+The table below is the plan the tasks above come from. Its bundle, claim and Model columns are history:
+the task block and Tick replace them.
 
 | Track / bundle | Tasks, in order | State / gate | Paths (summary) | Merge | Model |
 |---|---|---|---|---|---|
@@ -52,8 +84,6 @@ when its issue exists and its gate is met on current `main`.
 | **F** fillers | ~~DR-art [#819](https://github.com/kalharbi11/wirescape-lab/issues/819)~~ merged `05c94cd` (#836) → PROMO-h [#843](https://github.com/kalharbi11/wirescape-lab/issues/843) (A137: bench tests read `module_sets.json`; S0_PROVENANCE line) | PROMO-h **released** (wake 6; lead, Sonnet). Any free slot | `tools/ci/dev_run.py`, `.github/workflows/dev-run.yml`, `DEV_RUN.md` | lead | Sonnet |
 | **C1** scripts | SC3 → SC6 (link and "Sync now") → SC7 | Gate: headless H-10 merged. To file | `apps/desktop/scripting/`, `main.ts`, `preload.ts`, Studio OSC In editor | lead | Sonnet; Opus for SC6 |
 
-**Waves.** 1: S0 then S1, T1, Q2, W1, M1 (with three slots: S0, T1 and the Q2 fact row; W1 and M1 take the next free
-slot; PRES is ruled, A123). 2: S2, T2, M2, Q1 or I1. Then: S3, C1, Q3, M3, M4.
 
 **Cross-track rules (complete list, 0026 §3.7).**
 1. Shared Studio files (`canvas/ModuleCard.ts`, `styles/app.css`, `App.ts`, `EngineClient.ts`, `RealEngine.ts`, `FakeEngine.ts`,
@@ -77,24 +107,8 @@ SC7, each promoted module).
 **Experiments** (UI flexibility, Daisy build, patch compiler) run there too, as bounded bundles XU1, XD1,
 XP1 and XC1 (0026 §14). They never gate a lab track.
 
-**Claude trial settings (0026 §11; the coordinator may tune them).** The Model column above; builders read
-`AGENTS.md`, the builder part of the trial file and their issue only; a builder acts only on finished
-exact-head checks, a review or correction comment, or a coordinator message; heartbeat 120 min; Architect
-batch wait 45 min and at most one wake per 60 min unless a row is `now`. A task that fails one correction
-round on Sonnet moves to Opus.
-
-**Open follow-ups (Architect run 65, trial wind-down, 2026-11-28; not filed, for the next run):**
-- `P1-h-osc` [#796](https://github.com/kalharbi11/wirescape-lab/issues/796): **released** (#841 merged via #847). Claim normally.
-- PROMO Random [#844](https://github.com/kalharbi11/wirescape-lab/issues/844): its hold lifted when PROMO GUTTR #846 merged (`13bacc3`). The next lead releases it, one promotion at a time.
-- PROMO-h [#843](https://github.com/kalharbi11/wirescape-lab/issues/843): still open; after it merges, drop A137's files from the M3 PROMO-n row.
-- Bench tests (`bench/gate/test_inventory.py`, `bench/golden/tests/test_coverage.py`, `bench/portability/tests/test_probe.py`) hard-code the experimental set and counts. Make them read `bench/module_sets.json` so a promotion edits one list (A140 Low). Lead-merge.
-- `bench/device/CODEX_RUNBOOK.md` P5 builds `guttur_benchmark` from the deleted `docs/context/future_modules/guttur/package/`. Point it at `modules/guttr` with a benchmark target (A140 Low). Until then the owner skips P5.
-- `tools/ci/sdk_drop_in.py` `verify_folder_order`: add the ruled exact `==` against the scratch tree's folder IDs, plus a duplicate-ID case (A140 Low).
-- Q2-e [#848](https://github.com/kalharbi11/wirescape-lab/pull/848): Claude contract review at its Result (A139 checklist in CURRENT run 64). After merge, the lead passes `--e5-merged`.
 
 **Done:** U (`3d3db7a`), R (`bbe07ff`, `74f4a3a`), N (`137e0b0`), SC1 (`23f3fe2`), SC4 (`99f7c7f`), MB2 (`027db95`), V (`b5cc475`, `1e2ea1d`), W P1-h audio half (`e8a1ffc`), M SDK-1 (`869e088`), B MB3 (`6d50a9f`), S SC2 (`044490c`), X1 (`8566fdf`).
 
-Rules 1–6 above still apply. These packets change no contract; the contract edits of 0026 are the
-Architect's to transcribe (0026 §10).
 
-Signed: claude-planner, 2026-11-28
+Signed: claude-architect, 2026-11-28

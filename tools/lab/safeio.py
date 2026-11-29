@@ -148,7 +148,3 @@ def swap_status(gh, number, to, current_labels=None):
 def comment(gh, number, body):
     return gh.post(f"/repos/{{repo}}/issues/{number}/comments", {"body": body[:65000]})
 
-
-def fail(message):
-    summary("❌ " + message)
-    sys.exit(1)

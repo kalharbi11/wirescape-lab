@@ -1,0 +1,619 @@
+# SPDX-License-Identifier: GPL-3.0-only
+import copy
+import unittest
+
+from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
+                     labels_added, ops, pr, run, snapshot, t)
+import tick
+
+CODEX_ON = f"codex: state=online; last_seen={t(2)}"
+
+
+def claim(n, attempt=1, engine="claude", minutes_ago=30, expires_in=90):
+    return comment(f"Claimed: builder/{engine}; {t(minutes_ago)}; expires {t(-expires_in)}; "
+                   f"branch: task/{n}-task-{n}; attempt: {attempt}", minutes_ago)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.cfg = cfg()
+
+    def decide(self, snap, **cfg_over):
+        c = dict(self.cfg, **cfg_over)
+        return tick.decide(snap, c, NOW)
+
+    def dispatches(self, actions, workflow=tick.BUILD_WF):
+        return [a["inputs"] for a in ops(actions, "dispatch") if a["workflow"] == workflow]
+
+
+class PausedTest(Base):
+    def test_paused_only_sets_statuses(self):
+        snap = snapshot(issues=[issue(1), issue(2, "status/queued")], prs=[pr(10, 3)],
+                        board_labels=["agents/paused"])
+        snap["issues"].append(issue(3, "status/review"))
+        actions, md, _ = self.decide(snap)
+        self.assertEqual({a["op"] for a in actions}, {"set_status"})
+        self.assertIn("PAUSED", md)
+
+
+class UnblockTest(Base):
+    def test_auto_release(self):
+        snap = snapshot(issues=[issue(5, "status/queued", depends="#4")], deps={"4": {"state": "closed",
+                                                                                      "state_reason": "completed"}})
+        actions, _, _ = self.decide(snap)
+        self.assertIn({"op": "swap_status", "number": 5, "to": "status/ready"}, actions)
+        self.assertIn({"op": "comment", "number": 5, "body": "Released: dependencies merged."}, actions)
+        self.assertEqual(self.dispatches(actions), [])  # released tasks go next tick
+
+    def test_open_dependency_waits(self):
+        snap = snapshot(issues=[issue(4, "status/review"), issue(5, "status/queued", depends="#4")])
+        actions, md, _ = self.decide(snap)
+        self.assertNotIn(5, [a.get("number") for a in actions])
+        self.assertIn("waits for #4", md)
+
+    def test_architect_release(self):
+        snap = snapshot(issues=[issue(5, "status/queued", release="architect")])
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(labels_added(actions, 5), ["needs/architect"])
+        self.assertFalse(ops(actions, "swap_status"))
+        snap["issues"][0]["labels"].append("needs/architect")
+        self.assertEqual(labels_added(self.decide(snap)[0], 5), [])  # once
+
+    def test_owner_release(self):
+        actions, _, _ = self.decide(snapshot(issues=[issue(5, "status/queued", release="owner")]))
+        self.assertEqual(labels_added(actions, 5), ["needs/owner"])
+
+    def test_not_planned_dependency(self):
+        snap = snapshot(issues=[issue(5, "status/queued", depends="#4, #3")],
+                        deps={"4": {"state": "closed", "state_reason": "not_planned"},
+                              "3": {"state": "closed", "state_reason": "completed"}})
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(labels_added(actions, 5), ["needs/lead"])
+        self.assertIn("#4", [a for a in ops(actions, "comment") if a["number"] == 5][0]["body"])
+        self.assertFalse(ops(actions, "swap_status"))
+
+    def test_invalid_block(self):
+        snap = snapshot(issues=[issue(5, "status/queued", body="no block")])
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(labels_added(actions, 5), ["needs/lead"])
+        self.assertIn("no task block", ops(actions, "comment")[0]["body"])
+
+    def test_untrusted_ignored(self):
+        snap = snapshot(issues=[issue(5, "status/queued", author="stranger"), issue(6, author="stranger")])
+        actions, _, _ = self.decide(snap)
+        self.assertFalse([a for a in actions if a.get("number") in (5, 6)])
+        self.assertEqual(self.dispatches(actions), [])
+
+
+class DispatchTest(Base):
+    def test_order_and_slots(self):
+        snap = snapshot(issues=[issue(1, paths="a/**"), issue(2, paths="b/**", order=100),
+                                issue(3, paths="c/**", order=100), issue(4, paths="d/**")])
+        actions, _, _ = self.decide(snap, slots=2)
+        self.assertEqual([d["issue"] for d in self.dispatches(actions)], ["2", "3"])
+        d = self.dispatches(actions)[0]
+        self.assertEqual(d, {"issue": "2", "mode": "build", "tier": "standard", "attempt": "1", "pr": ""})
+        claim_ = [a for a in ops(actions, "comment") if a["number"] == 2][0]["body"]
+        self.assertTrue(claim_.startswith(f"Claimed: builder/claude; {tick.iso(NOW)}; expires "))
+        self.assertIn("branch: task/2-task-2; attempt: 1", claim_)
+        i = actions.index(ops(actions, "dispatch")[0])
+        self.assertEqual([a["op"] for a in actions[i - 2:i + 1]], ["comment", "swap_status", "dispatch"])
+        self.assertTrue(actions[i]["needs_prev"])
+
+    def test_runs_in_flight_use_slots(self):
+        snap = snapshot(issues=[issue(1, paths="a/**")], flight=[flight("build #7"), flight("fix #8 pr 9")])
+        self.assertEqual(self.dispatches(self.decide(snap, slots=2)[0]), [])
+        self.assertEqual(len(self.dispatches(self.decide(snap, slots=3)[0])), 1)
+
+    def test_path_overlap_skip(self):
+        snap = snapshot(issues=[issue(1, paths="engine/**", order=1), issue(2, paths="engine/a/x.cpp", order=2),
+                                issue(3, "status/in-progress", paths="host/**", comments=[claim(3, minutes_ago=1)]),
+                                issue(4, paths="host/a/**", order=3), issue(5, paths="apps/**", order=4)])
+        actions, md, _ = self.decide(snap)
+        self.assertEqual([d["issue"] for d in self.dispatches(actions)], ["1", "5"])
+        self.assertIn("paths overlap", md)
+
+    def test_runner_local_and_workflow_paths(self):
+        snap = snapshot(issues=[issue(1, runner="local"),
+                                issue(2, paths=".github/workflows/x.yml", merge="architect", effort="light")])
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual(labels_added(actions, 2), ["needs/architect"])
+
+    def test_interrupted_first(self):
+        st = {"cooldown": {"since": None, "interrupted": [9]}}
+        snap = snapshot(issues=[issue(1, paths="a/**", order=1), issue(9, paths="b/**", order=900)], state=st)
+        actions, _, new = self.decide(snap, slots=1)
+        self.assertEqual([d["issue"] for d in self.dispatches(actions)], ["9"])
+        self.assertEqual(new["cooldown"]["interrupted"], [])
+
+    def test_attempt_two_tier_up_and_three_blocks(self):
+        released = comment("Released: attempt 1 produced no PR.", 20)
+        snap = snapshot(issues=[issue(1, comments=[claim(1, minutes_ago=60), released])])
+        d = self.dispatches(self.decide(snap)[0])
+        self.assertEqual((d[0]["attempt"], d[0]["tier"]), ("2", "heavy"))
+        snap = snapshot(issues=[issue(1, comments=[claim(1, 1, minutes_ago=90), claim(1, 2, minutes_ago=60)])])
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/blocked"}, actions)
+        self.assertIn("needs/lead", labels_added(actions, 1))
+        reset = comment("Released: reset", 10, OWNER)
+        snap = snapshot(issues=[issue(1, comments=[claim(1, minutes_ago=90), claim(1, 2, minutes_ago=60), reset])])
+        self.assertEqual(self.dispatches(self.decide(snap)[0])[0]["attempt"], "1")
+
+
+class InProgressTest(Base):
+    def test_claude_claim_without_pr_released_then_blocked(self):
+        snap = snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, minutes_ago=30)])])
+        actions, _, _ = self.decide(snap, slots=0)
+        self.assertIn({"op": "comment", "number": 1, "body": "Released: attempt 1 produced no PR."}, actions)
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/ready"}, actions)
+        snap = snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, minutes_ago=90),
+                                                                         claim(1, 2, minutes_ago=30)])])
+        actions, _, _ = self.decide(snap)
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/blocked"}, actions)
+        self.assertIn("needs/lead", labels_added(actions, 1))
+
+    def test_claude_claim_left_alone(self):
+        for snap in (snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, minutes_ago=5)])]),
+                     snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, minutes_ago=50)])],
+                              flight=[flight("build #1 Task 1")])):
+            self.assertFalse([a for a in self.decide(snap)[0] if a.get("number") == 1])
+
+    def test_codex_claim_expiry(self):
+        live = snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, engine="codex", expires_in=10)])])
+        self.assertFalse([a for a in self.decide(live)[0] if a.get("number") == 1])
+        dead = snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, engine="codex", expires_in=-1)])])
+        actions, _, _ = self.decide(dead, slots=0)
+        self.assertIn({"op": "comment", "number": 1, "body": "Released: Codex claim expired."}, actions)
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/ready"}, actions)
+
+
+class MergeTest(Base):
+    def snap(self, *prs_, issues=None, **kw):
+        return snapshot(issues=issues or [issue(p["task_issue"], "status/review", paths=f"p{p['task_issue']}/**")
+                                          for p in prs_], prs=list(prs_), **kw)
+
+    def test_merge_when_green_and_clean(self):
+        actions, _, _ = self.decide(self.snap(pr(10, 1)))
+        self.assertIn({"op": "set_status", "sha": HEAD, "state": "success",
+                       "description": "Lab CI and 0 optional workflow(s) passed", "target_url": "https://x/runs/1"},
+                      actions)
+        self.assertIn({"op": "merge", "pr": 10, "sha": HEAD, "title": "PR 10 (#10)"}, actions)
+
+    def test_one_merge_per_tick(self):
+        actions, _, _ = self.decide(self.snap(pr(10, 1), pr(11, 2, head="b" * 40)))
+        self.assertEqual([a["pr"] for a in ops(actions, "merge")], [10])
+
+    def test_pending_no_merge(self):
+        actions, _, _ = self.decide(self.snap(pr(10, 1, runs=[run(status="in_progress")])))
+        self.assertFalse(ops(actions, "merge"))
+
+    def test_update_when_behind_one_at_a_time(self):
+        snap = self.snap(pr(10, 1, mergeable="behind"), pr(11, 2, head="b" * 40, mergeable="behind"))
+        actions, _, new = self.decide(snap)
+        self.assertEqual(ops(actions, "update_branch"), [{"op": "update_branch", "pr": 10, "expected_head_sha": HEAD}])
+        self.assertEqual(new["updating"], {"pr": 10, "at": tick.iso(NOW), "head": HEAD})
+        snap = self.snap(pr(10, 1, mergeable="behind"), pr(11, 2, head="b" * 40, mergeable="behind"),
+                         state={"updating": {"pr": 10, "at": t(5), "head": HEAD}})
+        self.assertFalse(ops(self.decide(snap)[0], "update_branch"))
+        # PR 10's head changed and its verdict is no longer pending: the update is done.
+        snap = self.snap(pr(10, 1, head="c" * 40), pr(11, 2, head="b" * 40, mergeable="behind"),
+                         state={"updating": {"pr": 10, "at": t(5), "head": HEAD}})
+        actions, _, _ = self.decide(snap)
+        self.assertEqual([a["pr"] for a in ops(actions, "update_branch")], [11])
+
+    def test_dirty_goes_to_fixer(self):
+        actions, _, _ = self.decide(self.snap(pr(10, 1, mergeable="dirty")))
+        self.assertEqual(self.dispatches(actions)[0]["reason"], "conflict")
+
+    def test_issue_set_to_review(self):
+        snap = self.snap(pr(10, 1, runs=[run(status="queued")]),
+                         issues=[issue(1, "status/in-progress", comments=[claim(1)])])
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/review"}, self.decide(snap)[0])
+
+    def test_merge_failures_hand_to_lead(self):
+        actions, _, new = self.decide(self.snap(pr(10, 1), state={"merge_failures": {"10": 3}}))
+        self.assertFalse(ops(actions, "merge"))
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+        self.assertEqual(new["merge_failures"]["10"], 0)
+
+    def test_architect_class_waits_for_approval(self):
+        snap = self.snap(pr(10, 1), issues=[issue(1, "status/review", merge="architect")])
+        actions, _, _ = self.decide(snap)
+        self.assertFalse(ops(actions, "merge"))
+        self.assertIn("needs/architect", labels_added(actions, 10))
+
+    def test_architect_approval_at_head(self):
+        appr = comment(f"Approved for merge {HEAD[:7]}\nok\nSigned: claude-architect", 5)
+        snap = self.snap(pr(10, 1, labels=["architect-approved"], comments=[appr]),
+                         issues=[issue(1, "status/review", merge="architect")])
+        self.assertEqual(len(ops(self.decide(snap)[0], "merge")), 1)
+        stranger = dict(appr, author="stranger")
+        snap = self.snap(pr(10, 1, labels=["architect-approved"], comments=[stranger]),
+                         issues=[issue(1, "status/review", merge="architect")])
+        self.assertFalse(ops(self.decide(snap)[0], "merge"))
+
+    def test_approval_carried_over_merge_commits_only(self):
+        appr = comment("Approved for merge bbbbbbb", 50)
+        mk = lambda carry: self.snap(pr(10, 1, labels=["architect-approved"], comments=[appr],  # noqa: E731
+                                        approval_carry=carry), issues=[issue(1, "status/review", merge="architect")])
+        self.assertEqual(len(ops(self.decide(mk(True))[0], "merge")), 1)
+        actions, _, _ = self.decide(mk(False))
+        self.assertFalse(ops(actions, "merge"))
+        self.assertIn({"op": "remove_label", "number": 10, "label": "architect-approved"}, actions)
+        self.assertIn("needs/architect", labels_added(actions, 10))
+        self.assertIn("Head changed after approval", ops(actions, "comment")[0]["body"])
+
+    def test_approval_carries_function(self):
+        merge = lambda sha, first, second, ok=True: {  # noqa: E731
+            "sha": sha, "parents": [{"sha": first}, {"sha": second}],
+            "commit": {"verification": {"verified": ok}}, "committer": {"login": "web-flow"}}
+        base = "b" * 40
+        main1 = {"sha": "m" * 40, "parents": [{"sha": "0" * 40}], "commit": {"verification": {"verified": True}},
+                 "committer": {"login": "web-flow"}}
+        cmp = {"status": "ahead", "commits": [main1, merge("h" * 40, base, "m" * 40)]}
+        self.assertTrue(tick.approval_carries(cmp, "h" * 40, base[:7]))
+        real = {"sha": "r" * 40, "parents": [{"sha": "h" * 40}], "commit": {"verification": {"verified": True}},
+                "committer": {"login": "someone"}}
+        cmp2 = {"status": "ahead", "commits": cmp["commits"] + [real]}
+        self.assertFalse(tick.approval_carries(cmp2, "r" * 40, base[:7]))
+        unverified = {"status": "ahead", "commits": [merge("h" * 40, base, "m" * 40, ok=False)]}
+        self.assertFalse(tick.approval_carries(unverified, "h" * 40, base[:7]))
+        self.assertFalse(tick.approval_carries({"status": "diverged", "commits": cmp["commits"]}, "h" * 40, base[:7]))
+
+
+class FixerTest(Base):
+    def snap(self, labels=(), comments=(), state=None, flight_=(), runs=None, **kw):
+        return snapshot(issues=[issue(1, "status/review", effort="light", **kw)],
+                        prs=[pr(10, 1, labels=labels, comments=comments,
+                                runs=runs or [run(conclusion="failure", run_id=77)])],
+                        state=state, flight=flight_)
+
+    def test_round_one_then_two_then_lead(self):
+        actions, _, new = self.decide(self.snap())
+        self.assertEqual(self.dispatches(actions), [{"issue": "1", "mode": "fix", "tier": "light", "attempt": "1",
+                                                     "pr": "10", "reason": "red"}])
+        self.assertEqual(labels_added(actions, 10), ["fix-round/1"])
+        self.assertEqual(new["fix_dispatched"], {"10": HEAD})
+        snap = self.snap(labels=["fix-round/1"])
+        snap["prs"][0]["head_sha"] = "c" * 40
+        actions, _, _ = self.decide(snap)
+        self.assertEqual((self.dispatches(actions)[0]["tier"], self.dispatches(actions)[0]["attempt"]),
+                         ("standard", "2"))
+        self.assertEqual(labels_added(actions, 10), ["fix-round/2"])
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1", "fix-round/2"]))
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/blocked"}, actions)
+
+    def test_no_second_fixer_for_same_head_or_in_flight(self):
+        st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(3)}}
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1"], state=st))
+        self.assertEqual((self.dispatches(actions), labels_added(actions, 10)), ([], []))
+        actions, _, _ = self.decide(self.snap(flight_=[flight("fix #1 pr 10")]))
+        self.assertEqual(self.dispatches(actions), [])
+        # The fixer finished long ago and the head did not move: the lead decides.
+        st["fix_dispatched_at"]["10"] = t(60)
+        self.assertEqual(labels_added(self.decide(self.snap(labels=["fix-round/1"], state=st))[0], 10), ["needs/lead"])
+
+    def test_infra_rerun_once(self):
+        st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(30)}}
+        infra = comment("INFRA: runner lost", 5)
+        actions, _, new = self.decide(self.snap(labels=["fix-round/1"], comments=[infra], state=st))
+        self.assertEqual(ops(actions, "rerun_failed"), [{"op": "rerun_failed", "run_id": 77}])
+        self.assertEqual(new["rerun_done"], [HEAD])
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1"], comments=[infra], state=new))
+        self.assertFalse(ops(actions, "rerun_failed"))
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+
+    def test_unrelated_goes_to_lead(self):
+        actions, _, _ = self.decide(self.snap(comments=[comment("UNRELATED: flaky host test", 5)]))
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual(labels_added(actions, 10), ["needs/lead"])
+
+    def test_changes_requested(self):
+        actions, _, _ = self.decide(self.snap(labels=["changes-requested"], runs=[run()]))
+        self.assertEqual(self.dispatches(actions)[0]["reason"], "review")
+        self.assertIn({"op": "remove_label", "number": 10, "label": "changes-requested"}, actions)
+        self.assertFalse(ops(actions, "merge"))
+
+
+class CooldownTest(Base):
+    def limit_line(self, resets_at=None, cid=5):
+        return {"_comment_id": cid, "t": t(30), "kind": "job", "role": "builder", "issue": 3, "cost_usd": 1.0,
+                "tokens": {"input": 10, "output": 5}, "limit": {"hit": True, "resets_at": resets_at, "text": "5h"}}
+
+    def test_set_from_ledger_and_blocks_dispatch(self):
+        snap = snapshot(issues=[issue(1)], ledger=[self.limit_line(resets_at=t(-60))])
+        actions, md, new = self.decide(snap)
+        self.assertEqual(new["cooldown"]["until"], t(-60))
+        self.assertEqual(new["cooldown"]["interrupted"], [3])
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertIn("agents/cooldown", labels_added(actions, BOARD))
+        self.assertIn("COOLDOWN", md)
+        self.assertEqual((new["week"]["jobs"], new["week"]["tokens"], new["ledger_cursor"]), (1, 15, 5))
+
+    def test_cleared_after_reset(self):
+        st = {"cooldown": {"since": t(120), "until": t(1), "reason": "x", "interrupted": [1]}, "ledger_cursor": 5}
+        snap = snapshot(issues=[issue(1)], state=st, board_labels=["agents/cooldown"], ledger=[self.limit_line()])
+        actions, _, new = self.decide(snap)
+        self.assertIsNone(new["cooldown"]["since"])
+        self.assertIn({"op": "remove_label", "number": BOARD, "label": "agents/cooldown"}, actions)
+        self.assertEqual(self.dispatches(actions)[0]["issue"], "1")
+
+    def test_probe_schedule(self):
+        def probes(since, last_probe, flight_=()):
+            st = {"cooldown": {"since": t(since), "until": None, "last_probe": last_probe and t(last_probe)}}
+            actions, _, _ = self.decide(snapshot(state=st, board_labels=["agents/cooldown"], flight=flight_))
+            return [d for d in self.dispatches(actions) if d["mode"] == "probe"]
+        self.assertEqual(probes(30, None), [])
+        self.assertEqual(len(probes(61, None)), 1)
+        self.assertEqual(probes(200, 30), [])
+        self.assertEqual(len(probes(200, 61)), 1)
+        self.assertEqual(probes(400, 61), [])
+        self.assertEqual(len(probes(800, 361)), 1)
+        self.assertEqual(probes(61, None, [flight("probe")]), [])
+
+    def test_probe_ok_clears(self):
+        st = {"cooldown": {"since": t(200), "until": None, "last_probe": t(10)}}
+        ok = {"_comment_id": 9, "t": t(5), "kind": "job", "role": "probe", "outcome": "ok", "cost_usd": 0.01}
+        _, _, new = self.decide(snapshot(state=st, ledger=[ok]))
+        self.assertIsNone(new["cooldown"]["since"])
+
+    def test_merges_continue_in_cooldown(self):
+        st = {"cooldown": {"since": t(30), "until": t(-60)}}
+        snap = snapshot(issues=[issue(1, "status/review")], prs=[pr(10, 1)], state=st)
+        self.assertEqual(len(ops(self.decide(snap)[0], "merge")), 1)
+
+
+class BudgetTest(Base):
+    def test_hold(self):
+        st = {"week": {"start": tick.week_start(NOW), "cost_usd": 401.0, "jobs": 3, "tokens": 1}}
+        actions, md, _ = self.decide(snapshot(issues=[issue(1)], state=st), weekly_budget_usd=400)
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual(set(labels_added(actions, BOARD)) >= {"agents/budget-hold", "needs/owner"}, True)
+        self.assertIn("BUDGET HOLD", md)
+        st = {"day": {"date": tick.et_date(NOW), "jobs": 60}}
+        actions, _, _ = self.decide(snapshot(issues=[issue(1)], state=st), max_jobs_per_day=60)
+        self.assertIn("agents/budget-hold", labels_added(actions, BOARD))
+        actions, _, _ = self.decide(snapshot(issues=[issue(1)], board_labels=["agents/budget-hold"]),
+                                    weekly_budget_usd=400, max_jobs_per_day=60)
+        self.assertIn({"op": "remove_label", "number": BOARD, "label": "agents/budget-hold"}, actions)
+
+    def test_cap_zero_is_off(self):
+        st = {"week": {"start": tick.week_start(NOW), "cost_usd": 9999.0, "jobs": 900, "tokens": 1},
+              "day": {"date": tick.et_date(NOW), "jobs": 900}}
+        snap = snapshot(issues=[issue(1)], state=st, board_labels=["agents/budget-hold"])
+        actions, md, _ = self.decide(snap, weekly_budget_usd=0, max_jobs_per_day=0)
+        self.assertEqual(len(self.dispatches(actions)), 1)
+        self.assertIn({"op": "remove_label", "number": BOARD, "label": "agents/budget-hold"}, actions)
+        self.assertNotIn("BUDGET HOLD", md)
+        cfg_ = dict(self.cfg)
+        del cfg_["weekly_budget_usd"], cfg_["max_jobs_per_day"]
+        self.assertEqual(len(self.dispatches(tick.decide(copy.deepcopy(snap), cfg_, NOW)[0])), 1)
+
+
+class WakeTest(Base):
+    """Starved is ruled out unless a test wants it: a build in flight."""
+    busy = [flight("build #99 x")]
+
+    def wake(self, actions):
+        return self.dispatches(actions, tick.ARCH_WF)
+
+    def test_batch_and_wait(self):
+        snap = snapshot(issues=[issue(1, None, labels=["needs/architect"], label_since={"needs/architect": t(5)}),
+                                issue(2, None, labels=["needs/architect"], label_since={"needs/architect": t(5)})],
+                        flight=self.busy, state={"architect": {"last_run_at": t(120)}})
+        actions, _, new = self.decide(snap)
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "batch"}])
+        self.assertIn("architect-ready", labels_added(actions, BOARD))
+        self.assertEqual((new["architect"]["dispatched_at"], new["day"]["architect_runs"]), (tick.iso(NOW), 1))
+        snap["issues"].pop()
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])
+        snap["issues"][0]["label_since"] = {"needs/architect": t(46)}
+        self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "waited"}])
+
+    def test_unchanged_keys_do_not_rewake(self):
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        keys = [tick.item_key({"number": i["number"], "head_sha": None, "body": i["body"], "labels": i["labels"]})
+                for i in items]
+        st = {"architect": {"last_run_at": t(120), "seen": keys}}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+        items[1]["body"] += "\nedited"
+        self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
+
+    def test_lock_and_stale_lock(self):
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        st = {"architect": {"last_run_at": t(300), "dispatched_at": t(30)}}
+        snap = snapshot(issues=items, flight=self.busy, state=st, board_labels=["architect-ready"])
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])
+        st["architect"]["dispatched_at"] = t(130)
+        actions, _, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st, board_labels=["architect-ready"]))
+        self.assertIn({"op": "remove_label", "number": BOARD, "label": "architect-ready"}, actions)
+        self.assertIn({"op": "note", "text": "stale architect lock"}, actions)
+        self.assertEqual(len(self.wake(actions)), 1)
+
+    def test_run_in_flight_gap_and_day_cap(self):
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        snap = snapshot(issues=items, flight=self.busy + [flight("architect batch", tick.ARCH_WF)])
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(30)}})
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 12}}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+
+    def test_lead_ready_offered_then_falls_back(self):
+        lead = issue(1, None, labels=["needs/lead"], label_since={"needs/lead": t(5)})
+        st = {"architect": {"last_run_at": t(300)}}
+        actions, _, new = self.decide(snapshot(issues=[lead], flight=self.busy, state=st, codex_line=CODEX_ON))
+        self.assertIn("lead-ready", labels_added(actions, BOARD))
+        self.assertEqual(new["lead_ready_since"], tick.iso(NOW))
+        self.assertEqual(self.wake(actions), [])
+        st2 = dict(st, lead_ready_since=t(46))
+        actions, _, _ = self.decide(snapshot(issues=[lead], flight=self.busy, state=st2, codex_line=CODEX_ON,
+                                             board_labels=["lead-ready"]))
+        self.assertIn({"op": "remove_label", "number": BOARD, "label": "lead-ready"}, actions)
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "lead"}])
+        # Codex claimed it (label gone, a live Lead claim): the Architect is not woken.
+        claim_ = comment(f"Lead claim: codex; {t(10)}; expires {t(-50)}", 10, OWNER)
+        actions, _, _ = self.decide(snapshot(issues=[lead], flight=self.busy, state=st2, codex_line=CODEX_ON,
+                                             board_comments=[claim_]))
+        self.assertEqual(self.wake(actions), [])
+        # Nothing left for the lead: the label and the timer clear.
+        actions, _, new = self.decide(snapshot(flight=self.busy, state=st2, board_labels=["lead-ready"]))
+        self.assertIn({"op": "remove_label", "number": BOARD, "label": "lead-ready"}, actions)
+        self.assertIsNone(new["lead_ready_since"])
+
+    def test_codex_offline_lead_items_wake_after_wait(self):
+        st = {"architect": {"last_run_at": t(300)}}
+        stale = f"codex: state=online; last_seen={t(20)}"
+        for since, expected in ((30, []), (46, [{"role": "architect", "reason": "lead"}])):
+            lead = issue(1, None, labels=["needs/lead"], label_since={"needs/lead": t(since)})
+            actions, _, _ = self.decide(snapshot(issues=[lead], flight=self.busy, state=st, codex_line=stale))
+            self.assertEqual(self.wake(actions), expected)
+            self.assertNotIn("lead-ready", labels_added(actions, BOARD))
+
+    def test_codex_online_parse(self):
+        c = self.cfg
+        self.assertTrue(tick.codex_online(CODEX_ON, NOW, c))
+        self.assertFalse(tick.codex_online(f"codex: state=offline; last_seen={t(1)}", NOW, c))
+        self.assertFalse(tick.codex_online(f"codex: state=cooldown-5h; last_seen={t(1)}", NOW, c))
+        self.assertFalse(tick.codex_online("garbage", NOW, c))
+
+    def test_starved_wake(self):
+        lead = issue(1, None, labels=["needs/lead"], label_since={"needs/lead": t(5)})
+        st = {"architect": {"last_run_at": t(30)}}
+        actions, _, _ = self.decide(snapshot(issues=[lead], state=st))
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "starved"}])
+        st = {"architect": {"last_run_at": t(10)}}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=[lead], state=st))[0]), [])
+        self.assertEqual(self.wake(self.decide(snapshot(issues=[lead], flight=self.busy,
+                                                        state={"architect": {"last_run_at": t(30)}}))[0]), [])
+
+    def test_daily(self):
+        st = {"architect": {"last_run_at": t(24 * 60 + 1)}}
+        self.assertEqual(self.wake(self.decide(snapshot(flight=self.busy, state=st))[0]),
+                         [{"role": "architect", "reason": "daily"}])
+        st["flags"] = {"queue_exhausted": True}
+        self.assertEqual(self.wake(self.decide(snapshot(flight=self.busy, state=st))[0]), [])
+
+    def test_cooldown_sets_missed(self):
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        st = {"architect": {"last_run_at": t(300)}, "cooldown": {"since": t(10), "until": t(-60)}}
+        actions, _, new = self.decide(snapshot(issues=items, state=st))
+        self.assertEqual(self.wake(actions), [])
+        self.assertTrue(new["architect"]["missed"])
+        st = {"architect": {"last_run_at": t(300), "missed": True, "seen": []}}
+        self.assertEqual(self.wake(self.decide(snapshot(flight=self.busy, state=st))[0]),
+                         [{"role": "architect", "reason": "missed"}])
+
+    def test_architect_ledger_line_folds(self):
+        line = {"_comment_id": 3, "t": t(5), "kind": "architect", "role": "architect", "seen": ["1:x:"],
+                "cost_usd": 2.5}
+        _, _, new = self.decide(snapshot(flight=self.busy, state={"architect": {"dispatched_at": t(60), "missed": True}},
+                                         ledger=[line]))
+        self.assertEqual(new["architect"], {"last_run_at": t(5), "seen": ["1:x:"], "dispatched_at": None,
+                                            "missed": False})
+        self.assertEqual(new["day"]["jobs"], 1)
+
+
+class DesignReviewTest(Base):
+    def dispatches(self, actions, workflow=tick.BUILD_WF):
+        found = super().dispatches(actions, workflow)
+        return [d for d in found if d.get("role") != "architect"] if workflow == tick.ARCH_WF else found
+
+    def snap(self, review, labels=(), state=None, **kw):
+        return snapshot(issues=[issue(1, "status/review", review=review)], prs=[pr(10, 1, labels=labels)],
+                        state=state, **kw)
+
+    def test_label_added_on_green_and_gate(self):
+        actions, _, _ = self.decide(self.snap("design"))
+        self.assertIn("needs/design-review", labels_added(actions, 10))
+        self.assertEqual(len(ops(actions, "merge")), 1)  # design never delays a merge
+        actions, _, _ = self.decide(self.snap("design-gate"))
+        self.assertIn("needs/design-review", labels_added(actions, 10))
+        self.assertFalse(ops(actions, "merge"))
+        actions, _, _ = self.decide(self.snap("design-gate", labels=["design-reviewed"]))
+        self.assertEqual(labels_added(actions, 10), [])
+        self.assertEqual(len(ops(actions, "merge")), 1)
+
+    def test_reviewer_wakes(self):
+        busy = [flight("build #99")]
+        gate = self.snap("design-gate", labels=["needs/design-review"], flight=busy)
+        actions, _, new = self.decide(gate)
+        self.assertEqual(self.dispatches(actions, tick.ARCH_WF), [{"role": "reviewer", "reason": "gate"}])
+        self.assertEqual(new["day"]["reviewer_runs"], 1)
+        # Gate gap is 20 minutes; the normal gap is 60.
+        st = {"reviewer": {"last_run_at": t(25)}}
+        self.assertEqual(len(self.dispatches(self.decide(self.snap("design-gate", ["needs/design-review"], st,
+                                                                   flight=busy))[0], tick.ARCH_WF)), 1)
+        one = self.snap("design", ["needs/design-review"], {"reviewer": {"last_run_at": t(300)}}, flight=busy)
+        self.assertEqual(self.dispatches(self.decide(one)[0], tick.ARCH_WF), [])
+        one["prs"][0]["label_since"] = {"needs/design-review": t(31)}
+        self.assertEqual(self.dispatches(self.decide(one)[0], tick.ARCH_WF), [{"role": "reviewer", "reason": "waited"}])
+        st = {"reviewer": {"last_run_at": t(40)}}
+        one["board"]["body"] = tick.render_body("b", st)
+        self.assertEqual(self.dispatches(self.decide(one)[0], tick.ARCH_WF), [])
+        capped = {"reviewer": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "reviewer_runs": 6}}
+        self.assertEqual(self.dispatches(self.decide(self.snap("design-gate", ["needs/design-review"], capped,
+                                                               flight=busy))[0], tick.ARCH_WF), [])
+        item = gate["prs"][0]
+        key = tick.item_key({"number": 10, "head_sha": item["head_sha"], "body": item["body"],
+                             "labels": item["labels"]})
+        seen = {"reviewer": {"last_run_at": t(300), "seen": [key]}}
+        self.assertEqual(self.dispatches(self.decide(self.snap("design-gate", ["needs/design-review"], seen,
+                                                               flight=busy))[0], tick.ARCH_WF), [])
+        running = self.snap("design-gate", ["needs/design-review"], flight=busy + [flight("reviewer gate", tick.ARCH_WF)])
+        self.assertEqual(self.dispatches(self.decide(running)[0], tick.ARCH_WF), [])
+
+    def test_architect_not_woken_by_design_items(self):
+        snap = snapshot(issues=[issue(1, None, labels=["needs/design-review"]), issue(2, None, labels=["needs/design-review"])],
+                        state={"architect": {"last_run_at": t(300)}})
+        actions = self.decide(snap)[0]
+        self.assertFalse([a for a in ops(actions, "dispatch") if a["inputs"].get("role") == "architect"])
+        self.assertNotIn("architect-ready", labels_added(actions, BOARD))
+
+
+class OwnerTest(Base):
+    def test_ping_only_on_change(self):
+        snap = snapshot(issues=[issue(1, None, labels=["needs/owner"], title="Pick @someone <b>")])
+        actions, _, new = self.decide(snap)
+        pings = [a for a in ops(actions, "comment") if a["number"] == BOARD]
+        self.assertEqual(len(pings), 1)
+        self.assertTrue(pings[0]["body"].startswith(f"@{OWNER} needs you: #1 (Pick (at)someone &lt;b&gt;)"))
+        snap["board"]["body"] = tick.render_body("b", new)
+        self.assertFalse([a for a in ops(self.decide(snap)[0], "comment") if a["number"] == BOARD])
+
+    def test_owner_answer_goes_to_architect(self):
+        item = issue(1, None, labels=["needs/owner"], label_since={"needs/owner": t(60)},
+                     last_comment={"author": OWNER, "created_at": t(5)})
+        actions, _, _ = self.decide(snapshot(issues=[item], flight=[flight("build #9")]))
+        self.assertIn("needs/architect", labels_added(actions, 1))
+        self.assertIn({"op": "remove_label", "number": 1, "label": "needs/owner"}, actions)
+        self.assertIn({"op": "comment", "number": 1, "body": "Owner answered; Architect to act."}, actions)
+        item["last_comment"] = {"author": OWNER, "created_at": t(90)}
+        self.assertFalse(labels_added(self.decide(snapshot(issues=[item]))[0], 1))
+
+
+class IdempotenceTest(Base):
+    def test_second_tick_is_quiet(self):
+        snap = snapshot(
+            issues=[issue(1, paths="a/**"), issue(2, "status/queued", paths="b/**", depends="#7"),
+                    issue(3, "status/review", paths="c/**", merge="architect"),
+                    issue(4, None, labels=["needs/owner"]),
+                    issue(5, None, labels=["needs/architect"], label_since={"needs/architect": t(50)})],
+            prs=[pr(10, 3)],
+            deps={"7": {"state": "closed", "state_reason": "completed"}},
+            state={"architect": {"last_run_at": t(300)}})
+        actions, md, new = self.decide(snap, slots=1)
+        self.assertTrue({"dispatch", "set_status", "swap_status", "add_labels", "comment"} <= {a["op"] for a in actions})
+        after = apply_to_snapshot(copy.deepcopy(snap), actions, new, md)
+        actions2, md2, new2 = self.decide(after, slots=1)
+        self.assertEqual(actions2, [])
+        after["board"]["body"] = tick.render_body(md2, new2)
+        self.assertEqual(self.decide(after, slots=1)[2], new2)  # state settles
+
+
+if __name__ == "__main__":
+    unittest.main()

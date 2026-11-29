@@ -185,7 +185,7 @@ def render_ledger(lines, now):
             rows.append("| " + " | ".join(_cell(v) for v in (t, ln.get("role"), ln.get("issue"), ln.get("tier"),
                                                               ln.get("model"), ln.get("num_turns"), tok,
                                                               f"{c:.2f}", ln.get("outcome"))) + " |")
-    return (f"# Ledger: the last 24 hours\n\n" + "\n".join(rows) +
+    return ("# Ledger: the last 24 hours\n\n" + "\n".join(rows) +
             f"\n\nThis ET week (since {week}): {jobs} jobs, {tokens} tokens, est. ${cost:.2f}.\n")
 
 

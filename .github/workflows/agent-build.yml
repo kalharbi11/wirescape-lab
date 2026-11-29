@@ -159,7 +159,7 @@ jobs:
         if: inputs.mode != 'probe'
         run: |
           set -euo pipefail
-          python -m pip install --quiet cmake==4.2.3 ninja==1.13.0
+          python -m pip install --quiet cmake==4.2.3 ninja==1.13.0 -r trusted/bench/offline/requirements.txt
           echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         if: inputs.mode != 'probe'

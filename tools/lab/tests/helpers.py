@@ -43,7 +43,10 @@ def issue(n, status="status/ready", body=None, labels=(), author=OWNER, comments
     return {"number": n, "title": title or f"Task {n}", "body": body if body is not None else block_body(**block_kw),
             "labels": ([status] if status else []) + list(labels), "author": author,
             "updated_at": t(updated_minutes_ago), "comments": list(comments), "label_since": label_since or {},
-            "last_comment": last_comment, "ready_actor": OWNER, "comments_loaded": True}
+            "last_comment": last_comment, "ready_actor": OWNER,
+            # load_snapshot reads comments only for these issues
+            "comments_loaded": status in ("status/ready", "status/in-progress")
+            or any(lb.startswith("needs/") for lb in labels)}
 
 
 def run(name="Lab CI", status="completed", conclusion="success", minutes_ago=30, run_id=1) -> dict:
