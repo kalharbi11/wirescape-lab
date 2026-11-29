@@ -288,6 +288,7 @@ export class App {
       onOpenSettings: () => this.openSettings(),
       onTransport: change => this.setTransport(change),
       onMidiToggle: (deviceId, on) => this.engine.setMidiEnabled(deviceId, on),
+      onRestartEngine: () => void this.reloadEngine(),
     });
 
     this.keyboard = new ComputerKeyboard(this.engine);
@@ -433,7 +434,6 @@ export class App {
       this.action('PATCHES', () => void this.openPatchBrowser(), 'open-patch-browser'),
       this.action('MAPPINGS', () => { this.mappingsPanel.toggle(); this.markMappedTargets(); }, 'mappings-btn'),
       this.mapMode.button,
-      this.action('RELOAD ENGINE', () => void this.reloadEngine(), 'reload-engine'),
       this.action('SAVE', () => void this.savePatchFile(), 'save-patch'),
       this.action('?', () => this.shortcuts.open('Keyboard shortcuts'), 'shortcuts-btn'),
     );
@@ -470,9 +470,10 @@ export class App {
   private async reloadEngine(): Promise<void> {
     this.reloadErrorPanel?.remove();
     this.reloadErrorPanel = null;
+    this.statusBar.setRestartBusy(true);
     try {
       await this.engine.restartEngine();
-      this.toasts.show('Engine reloaded.');
+      this.toasts.show('Engine restarted.');
     } catch (err) {
       const panel = el('div', 'reload-engine-error',
         `${err instanceof Error ? err.message : 'Engine did not come back.'} `);
@@ -484,9 +485,18 @@ export class App {
       retry.type = 'button';
       retry.dataset.testid = 'reload-engine-retry';
       retry.addEventListener('click', () => void this.reloadEngine());
-      panel.append(retry);
+      const dismiss = el('button', 'action', 'Dismiss') as HTMLButtonElement;
+      dismiss.type = 'button';
+      dismiss.dataset.testid = 'reload-engine-dismiss';
+      dismiss.addEventListener('click', () => {
+        panel.remove();
+        if (this.reloadErrorPanel === panel) this.reloadErrorPanel = null;
+      });
+      panel.append(retry, dismiss);
       document.body.append(panel);
       this.reloadErrorPanel = panel;
+    } finally {
+      this.statusBar.setRestartBusy(false);
     }
   }
 
