@@ -115,7 +115,9 @@ The existing `native/engine2/tests/module_cpu_probe.cpp` constructs
 `ws2_config{sizeof(ws2_config),rate,block,capacity,seed,nullptr,0}`
 for every module, before calling `d->prepare()`. Its CLI accepts
 `--module`, `--instances`, `--rate`, `--block`, `--channels`,
-`--seconds`, `--seed`, `--input-mode`, `--param` and `--alternate`,
+`--seconds`, `--seed`, `--input-mode`, `--param` and `--alternate`
+(plus the optional `--notes held|chord`: NOTE_ONs at frame 0 of block 0, held for the whole run;
+the JSON then adds `notes` and `note_count`),
 but **no** option to supply configuration bytes or a graph instance ID.
 Changing the Python invocation, channel count, note script, or `--param`
 cannot fix the null configuration. The benchmark retains both rows as

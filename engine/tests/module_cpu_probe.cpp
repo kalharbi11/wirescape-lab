@@ -56,6 +56,8 @@ struct Instance {
     std::vector<const float *> value_rows;
     std::vector<ws2_signal> params;
     std::vector<ws2_event_list> event_inputs;
+    std::vector<ws2_event> direct_notes;             // --notes: delivered on ctx.events in block 0
+    std::vector<std::vector<ws2_event>> port_notes;  // --notes: the same, per WS2_EVENT input port
     // Descriptor-default data slots, packed off the timed path exactly as the
     // engine does at build (initialize_data_slots); views stay stable for process.
     wirescape::engine2::InstanceData data;
@@ -73,6 +75,8 @@ int main(int argc, char **argv) {
     uint32_t instances = 2, block = 128, channels = 1;
     double rate = 48000, seconds = 60;
     uint64_t seed = 42;
+    std::string notes_mode;
+    std::vector<int32_t> note_keys;
     bool denormal_input = false;
     std::vector<std::pair<std::string, float>> settings;
     std::string alternate_id, settings_text;
@@ -85,6 +89,12 @@ int main(int argc, char **argv) {
             if (value == "normal") denormal_input = false;
             else if (value == "denormal") denormal_input = true;
             else return fail("--input-mode must be normal or denormal");
+        }
+        else if (key == "--notes") {
+            if (value == "held") note_keys = {60};
+            else if (value == "chord") note_keys = {60, 64, 67};
+            else return fail("--notes must be held or chord");
+            notes_mode = value;
         }
         else if (key == "--instances") instances = uint32_t(std::stoul(value));
         else if (key == "--rate") rate = std::stod(value);
@@ -113,7 +123,7 @@ int main(int argc, char **argv) {
     }
     if (id.empty() || !instances || instances > 16 || !block || block > 4096 || !(rate >= 8000) || !(seconds > 0))
         return fail("usage: --module ID [--instances N] [--rate HZ] [--block FRAMES] "
-                    "[--seconds S] [--seed N] [--channels 1..16]");
+                                "[--seconds S] [--seed N] [--channels 1..16] [--notes held|chord]");
     const ws2_descriptor *d = nullptr;
     for (const ws2_descriptor *m : wirescape::app::builtin_modules())
         if (id == m->id) d = m;
@@ -187,6 +197,29 @@ int main(int argc, char **argv) {
         c.params = x->params.data();
         c.event_inputs = x->event_inputs.data();
         c.events = {sizeof(ws2_event_list), 0, nullptr};
+        if (!note_keys.empty()) {
+            // The renderer's shape (engine/render.cpp gather_events): each event goes to ctx.events and to
+            // the list of the port it targets. Notes are never released, so they are held for the whole run.
+            x->port_notes.resize(d->input_count);
+            int32_t id = 0;
+            for (const int32_t key : note_keys) {
+                ws2_event e{};
+                e.struct_size = sizeof(e);
+                e.type = WS2_NOTE_ON;
+                e.offset = 0;
+                e.note_id = id++;
+                e.channel = 0;
+                e.key = key;
+                e.value = .8f;
+                e.port = WS2_DIRECT_PORT;
+                x->direct_notes.push_back(e);
+                for (uint32_t p = 0; p < d->input_count; ++p) {
+                    if (d->inputs[p].kind != WS2_EVENT) continue;
+                    e.port = p;
+                    x->port_notes[p].push_back(e);
+                }
+            }
+        }
         c.data_count = uint32_t(x->data.view.size());
         c.data = x->data.view.empty() ? nullptr : x->data.view.data();
         all.push_back(std::move(x));
@@ -198,7 +231,47 @@ int main(int argc, char **argv) {
     module_cpu_probe::OutputEvidence output_evidence;
     uint32_t lcg = uint32_t(seed) * 2654435761u + 1u;
     size_t allocations = 0, faults = 0;
-    for (size_t k = 0; k < blocks; ++k) {
+    // --notes: block 0 is peeled out of the main loop so the loop itself carries no per-block note work and a
+    // run without the flag executes exactly the loop it did before. This body is the loop body with the note
+    // lists set before the timed scope and cleared after it; keep the two in step.
+    size_t first_block = 0;
+    if (!note_keys.empty() && blocks > 0) {
+        const size_t k = 0;
+        for (uint32_t i = 0; i < block; ++i) { // inputs are prepared outside the timed region
+            phase += 110.0 / rate;
+            if (phase >= 1) phase -= 1;
+            saw[i] = denormal_input ? 1e-30f : float(phase - .5);
+            lcg = lcg * 1664525u + 1013904223u;
+            noise[i] = denormal_input ? 1e-30f : .3f * (float(lcg >> 8) / 8388608.f - 1.f);
+        }
+        if (alternate >= 0)
+            for (auto &x : all) x->values[size_t(alternate)] = (k / alternate_every) % 2 ? alternate_b : alternate_a;
+        for (auto &x : all) { // prepared outside the timed region, delivered once
+            x->ctx.events = {sizeof(ws2_event_list), uint32_t(x->direct_notes.size()), x->direct_notes.data()};
+            for (uint32_t p = 0; p < d->input_count; ++p)
+                if (d->inputs[p].kind == WS2_EVENT)
+                    x->event_inputs[p] = {sizeof(ws2_event_list), uint32_t(x->port_notes[p].size()), x->port_notes[p].data()};
+        }
+        const auto start = std::chrono::steady_clock::now();
+        {
+            allocation_watch::Scope watch;
+            for (auto &x : all) {
+                if (d->process(x->self, &x->ctx) != WS2_OK) ++faults;
+                x->ctx.frame_position += block;
+            }
+            allocations += watch.allocations();
+        }
+        ns[k] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
+        for (auto &x : all) {
+            x->ctx.events = {sizeof(ws2_event_list), 0, nullptr};
+            for (auto &list : x->event_inputs) list = {sizeof(ws2_event_list), 0, nullptr};
+        }
+        for (auto &x : all) {
+            for (uint32_t o = 0; o < d->output_count; ++o) output_evidence.scan(x->outputs[o], {block, capacity});
+        }
+        first_block = 1;
+    }
+    for (size_t k = first_block; k < blocks; ++k) {
         for (uint32_t i = 0; i < block; ++i) { // inputs are prepared outside the timed region
             phase += 110.0 / rate;
             if (phase >= 1) phase -= 1;
@@ -236,16 +309,21 @@ int main(int argc, char **argv) {
     std::sort(sorted.begin(), sorted.end());
     const int64_t worst = sorted.empty() ? 0 : sorted.back();
     const int64_t p99 = sorted.empty() ? 0 : sorted[std::min(sorted.size() - 1, size_t(double(sorted.size()) * .99))];
+    // Only with --notes, so a run without the flag prints exactly what it printed before.
+    const std::string notes_json =
+        notes_mode.empty() ? std::string()
+                           : ",\"notes\":\"" + notes_mode + "\",\"note_count\":" + std::to_string(note_keys.size());
     std::printf("module_cpu_probe {\"module\":\"%s\",\"instances\":%u,\"sample_rate\":%.0f,"
                 "\"block\":%u,\"channels\":%u,\"seconds\":%g,"
                 "\"input_mode\":\"%s\",\"blocks\":%zu,\"render_ns\":{\"max\":%lld,\"p99\":%lld},\"period_ns\":%.0f,\"allocations\":%zu,"
-                "\"faults\":%zu,\"peak\":%.6g,\"params\":\"%s\",\"alternate\":\"%s\"}\n",
+                "\"faults\":%zu,\"peak\":%.6g,\"params\":\"%s\",\"alternate\":\"%s\"%s}\n",
                 id.c_str(), instances, rate, block, channels, seconds, denormal_input ? "denormal" : "normal", blocks, (long long)worst, (long long)p99,
                 1e9 * block / rate, allocations, faults + output_evidence.faults, output_evidence.peak,
                 settings_text.c_str(),
                 alternate_id.empty() ? ""
                                      : (alternate_id + "=" + std::to_string(alternate_a) + ":" +
                                         std::to_string(alternate_b) + ":" + std::to_string(alternate_every))
-                                           .c_str());
+                                           .c_str(),
+                notes_json.c_str());
     return 0;
 }

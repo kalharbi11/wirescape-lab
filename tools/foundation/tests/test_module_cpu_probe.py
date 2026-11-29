@@ -66,6 +66,13 @@ class ModuleCpuProbeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_result(result, 'sound.blend', 60)
 
+    def test_notes_mode(self):
+        self.assertIsNone(parse_args(['essentials.vco']).notes)
+        for mode in ('held', 'chord'):
+            self.assertEqual(parse_args(['essentials.vco', '--notes', mode]).notes, mode)
+        with self.assertRaises(SystemExit):
+            parse_args(['essentials.vco', '--notes', 'arp'])
+
     def test_worst_case_settings(self):
         args = parse_args(['sound.blend', '--param', 'balance=0.25', '--param', 'fade=0.1',
                            '--alternate', 'mode=0:1:4'])
