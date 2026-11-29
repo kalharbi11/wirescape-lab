@@ -125,9 +125,12 @@ jobs:
           report="$root/$profile/$mode/L0"
           mkdir -p "$root"
           # #312 internally runs the null-audio, localhost-only sidecar.
+          # A139/A141/A144: E5 is merged, so the applyGraph rows must pass.
+          extra=()
+          if [ "$mode" = config-edits-apply ]; then extra=(--e5-merged); fi
           set +e
           python bench/io/soak.py --engine build/native/wirescape-engine \
-            --profile "$profile" --edit-mode "$mode" --tier L0 --report-dir "$root"
+            --profile "$profile" --edit-mode "$mode" --tier L0 --report-dir "$root" "${extra[@]}"
           rc=$?
           set -e
           if [ ! -s "$report/report.json" ] || [ ! -s "$report/report.md" ]; then
@@ -222,9 +225,12 @@ jobs:
           # Same release-config discovery used by the production build driver.
           # C:/... is portable to Python and avoids assuming a CMake output dir.
           engine="$(python -c 'import sys; sys.path.insert(0, "tools"); import dev; p=dev._sidecar_executable("Release"); assert p is not None, "Release engine missing"; print(p.as_posix())')"
+          # A139/A141/A144: E5 is merged, so the applyGraph rows must pass.
+          extra=()
+          if [ "$mode" = config-edits-apply ]; then extra=(--e5-merged); fi
           set +e
           python bench/io/soak.py --engine "$engine" \
-            --profile "$profile" --edit-mode "$mode" --tier L0 --report-dir "$root"
+            --profile "$profile" --edit-mode "$mode" --tier L0 --report-dir "$root" "${extra[@]}"
           rc=$?
           set -e
           if [ ! -s "$report/report.json" ] || [ ! -s "$report/report.md" ]; then
