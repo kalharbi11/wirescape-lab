@@ -55,12 +55,11 @@
     ".github/**"
   ],
   "architect_doc_paths": [
-    "docs/**",
+    "docs/workflow/**",
+    "docs/specs/**",
+    "docs/context/**",
     "proposals/**",
-    "facts/**",
-    "CLAUDE.md",
-    "AGENTS.md",
-    "CODEX.md"
+    "facts/**"
   ],
   "claim_minutes": 120,
   "claim_grace_minutes": 10,

@@ -304,8 +304,14 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          MODE: ${{ inputs.mode }}
+          ISSUE: ${{ inputs.issue }}
+          PR: ${{ inputs.pr }}
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/lab"
-          python trusted/tools/lab/publish.py --task "$lab/task.json" --usage "$lab/usage.json" \
-            --work "$RUNNER_TEMP/work" --start-head "$(cat "$lab/start_head")"
+          args=(--task "$lab/task.json" --usage "$lab/usage.json" --work "$RUNNER_TEMP/work" \
+            --start-head "$(cat "$lab/start_head")" --mode "$MODE")
+          if [ -n "$ISSUE" ]; then args+=(--issue "$ISSUE"); fi
+          if [ -n "$PR" ]; then args+=(--pr "$PR"); fi
+          python trusted/tools/lab/publish.py "${args[@]}"
