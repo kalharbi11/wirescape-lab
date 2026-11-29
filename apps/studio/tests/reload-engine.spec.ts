@@ -9,19 +9,19 @@ async function setup(page: any) {
   await page.evaluate(() => { window.__wirescapeTest.flushHistory(); window.__wirescapeTest.select({ kind: 'modules', ids: [1] }); });
   return page.evaluate(() => ({
     doc: JSON.stringify(window.__wirescapeTest.state()),
-    depth: window.__wirescapeTest.historyDepth(),
+    depth: JSON.stringify(window.__wirescapeTest.historyDepth()),
     sel: JSON.stringify(window.__wirescapeTest.selection()),
   }));
 }
 const snap = (page: any) => page.evaluate(() => ({
   doc: JSON.stringify(window.__wirescapeTest.state()),
-  depth: window.__wirescapeTest.historyDepth(),
+  depth: JSON.stringify(window.__wirescapeTest.historyDepth()),
   sel: JSON.stringify(window.__wirescapeTest.selection()),
 }));
 
 test('Reload engine keeps document, undo history and selection', async ({ page }) => {
   const before = await setup(page);
-  expect(before.depth).toBeGreaterThan(0);
+  expect(JSON.parse(before.depth).past).toBeGreaterThan(0);
   await page.getByTestId('reload-engine').click();
   await expect(page.getByText('Engine reloaded.')).toBeVisible();
   expect(await snap(page)).toEqual(before);
