@@ -99,10 +99,11 @@ python bench/device/run.py --scenario basics --confirm-audio --confirm-midi --re
 Stop the health logger now (P0).
 
 ### P5. GUTTR cost on the Pi (no audio device, about 1 min)
+The target `guttr_benchmark` is `modules/guttr/benchmark.cpp`; the native build compiles it.
 ```sh
-cmake -S docs/context/future_modules/guttur/package -B build/guttur -DCMAKE_BUILD_TYPE=Release
-cmake --build build/guttur --target guttur_benchmark
-./build/guttur/guttur_benchmark 30000 > bench/device/guttr-benchmark-pi5.jsonl
+cmake -S native -B build/guttr-bench -DCMAKE_BUILD_TYPE=Release
+cmake --build build/guttr-bench --target guttr_benchmark
+./build/guttr-bench/guttr_benchmark 30000 > bench/device/guttr-benchmark-pi5.jsonl
 ```
 It prints one JSON line for 1 throat and one for 16 (p50, p95, worst µs per 128-frame block against a
 2,667 µs period). This finds the cost, not a pass mark. *If the build fails:* skip, report.
