@@ -351,6 +351,12 @@ target_compile_definitions(ob_c_scene07_click_tests PRIVATE
 add_test(NAME ob_c_scene07_click_tests COMMAND ob_c_scene07_click_tests)
 set_tests_properties(ob_c_scene07_click_tests PROPERTIES TIMEOUT 120)
 
+# OB-c row 1 (#901): panic drone gap and block-boundary reset origin, offline, no sidecar, no device.
+add_executable(ob_c_panic_gap_tests tests/ob_c_panic_gap_tests.cpp)
+target_link_libraries(ob_c_panic_gap_tests PRIVATE wirescape_runtime_document wirescape_app_engine)
+add_test(NAME ob_c_panic_gap_tests COMMAND ob_c_panic_gap_tests)
+set_tests_properties(ob_c_panic_gap_tests PROPERTIES TIMEOUT 120)
+
 if(WIN32)
   target_link_libraries(wirescape_audio_service PRIVATE advapi32)
 endif()
