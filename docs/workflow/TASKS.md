@@ -38,13 +38,19 @@ in what order, and what comes next.
 | 900 | [#871](https://github.com/kalharbi11/wirescape-lab/issues/871) A1-R | **Trial A1 report** from the collected run data | standard | lead | all eleven |
 
 **Prepared for the owner by the Claude reviewer** (`needs/design-review`): [#771](https://github.com/kalharbi11/wirescape-lab/issues/771) Groove stop
-behaviour (parts 2–3), [#798](https://github.com/kalharbi11/wirescape-lab/issues/798) module presets (LR-3), [#799](https://github.com/kalharbi11/wirescape-lab/issues/799) panel accent colour (LR-4).
+behaviour (parts 2–3; owner approved, now G-1/G-2), [#798](https://github.com/kalharbi11/wirescape-lab/issues/798) module presets (LR-3), [#799](https://github.com/kalharbi11/wirescape-lab/issues/799) panel accent colour (LR-4).
 
 ## After the trial (queued; `release: architect`, so the Architect reads the report first)
 | Task | What | Notes |
 |---|---|---|
 | [#872](https://github.com/kalharbi11/wirescape-lab/issues/872) P-01 | Device runbook P5: GUTTR benchmark from `modules/guttr` (A140) | standard, lead |
 | [#873](https://github.com/kalharbi11/wirescape-lab/issues/873) P-02 | T-SHARED, Windows half | `runner: local`: waits for Codex on the laptop |
+
+## Groove stop (#771 parts 2–3; owner approved 2026-11-29; ruling A146)
+| Task | What | Tier | Merge | Notes |
+|---|---|---|---|---|
+| G-1 (order 120) | Module: second STOP press within 400 ms stops now; a late press keeps the stop queued; DESIGN and guide | standard | lead | filed this run |
+| G-2 (order 130) | Studio: act on press, every press while running sends STOP, armed blink on the beat, tooltip (`review: design`) | standard | lead | `release: architect`: released after G-1 merges |
 
 ## Not filed yet (the Architect files these in order, while fewer than 6 tasks are ready or queued)
 | Item | Why it waits |
@@ -55,7 +61,7 @@ behaviour (parts 2–3), [#798](https://github.com/kalharbi11/wirescape-lab/issu
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
 | S3 "Lock structure" toggle, Player preview | Design row first; give it `needs/design-review` |
-| #771 parts 2–3 | The owner's decision, after the reviewer's brief |
+| G-3: mapped Groove STOP test (MIDI CC/note and OSC to `stop`, one edge per press, double press stops now) and guide check | After G-1 merges; paths from G-1's handoff (A146) |
 | C1 scripts SC3 → SC6 → SC7 | Gate: headless H-10 merged |
 | Hardening (0027 §8 residual risks): App login as a variable; egress limit for the `agent` user; `needs/lead` re-added on every tick for an `UNRELATED:` head; a design-gate item the reviewer skipped | After the trial report; Architect cloud run for the workflow parts |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |

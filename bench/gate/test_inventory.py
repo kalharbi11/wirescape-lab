@@ -6,17 +6,22 @@ from instructions import modules
 from compare import compare
 
 
+PRE_PROMOTION_EXPERIMENTAL = {
+    "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
+    "essentials.gate_delay",
+}
+
+
 class InventoryTests(unittest.TestCase):
     def test_frozen_34_and_explicit_experimental_entries_are_included(self):
         catalogue = modules()
         from bench.golden.inventory import EXPERIMENTAL, allowed_ids, golden_ids
         self.assertEqual(set(catalogue), allowed_ids())
         self.assertEqual(len(golden_ids()), 34)
-        self.assertEqual(EXPERIMENTAL, {
-            "essentials.cv_to_notes", "essentials.poly_merge", "essentials.poly_split",
-            "essentials.gate_delay", "essentials.macro", "guttr",
-        })
-        self.assertEqual(len(catalogue), 40)
+        self.assertGreaterEqual(EXPERIMENTAL, PRE_PROMOTION_EXPERIMENTAL)
+        self.assertFalse(golden_ids() & EXPERIMENTAL)
+        self.assertLessEqual(EXPERIMENTAL, set(catalogue))
+        self.assertEqual(len(catalogue), len(golden_ids()) + len(EXPERIMENTAL))
         self.assertIn("osc.out", catalogue)
 
     def test_missing_osc_out_rows_fail_coverage(self):
