@@ -9,10 +9,29 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 73 — 2026-11-29 (owner `architect:run`, cloud session)
+- **#899 Tick fixer dispatch (A147):** `fixer()` now sends a review round when a trusted `Changes requested:` is newer than `fix_dispatched_at`, even on the same head; `max_fix_rounds` 2 still caps it. New W-4 scenario `test_9` (red round ends `UNRELATED:` on H, then changes requested on H: exactly one review round; an empty review round goes to the lead). It fails on the old code.
+- **Wake limits (A148, owner approved):** `architect_wait_minutes` 45 → 30, `architect_min_gap_minutes` 60 → 20, `architect_max_runs_per_day` 12 → 16, `queue_low` 6 → 10. `lead_wait_minutes` 45 and `max_fix_rounds` 2 unchanged; tests assert the new numbers.
+- **#887 X2 (lead item):** board entries `fix_dispatched`/`fix_dispatched_at` for 887 cleared and `needs/owner`/`needs/lead` removed, so run 71's change request (peel block 0; no-flag loop as on `main`; gate and tolerance untouched) goes to fixer round 2 (Tick tiers it up).
+- **#898 (run 71 docs):** its CURRENT entry and TASKS cells are folded into this PR; #898 closed.
+- **#889, #893:** moving on their own (approval carries over the branch update; #893 waits for the one update slot). No action.
+- **Queue:** 2 ready and 4 queued, below `queue_low` 10, but nothing was filed: every unfiled row in TASKS waits on a named gate (G-3 on G-1 #893; Q-OBc rows 1, 2, 5 on #896/#897; the trial report #871 on #887/#889; PROMO Random #844 on a pinned `wirescape-test` commit and a two-repo builder; C1 on headless H-10). Held: #896, #897 (paths overlap #887).
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 72 — 2026-11-29 (automated, reason `starved`)
 - **#870 A1-07 (lead item, resolved):** two builders correctly found no bench-test text to remove, but the task's `done when` also asked for the new clause. The Architect added it to the PROMO-n row in `milestones/M3.md` in this docs PR and closed #870.
 - **#887 X2 (lead item, needs the owner):** run 71's change request never reached a fixer. Tick keys `fix_dispatched` on the head sha alone, and the 09:54 `UNRELATED:` fixer round ran on the same head `6d4eeb1`, so Tick took the review round as "fixer done, no new head". This needs a Tick fix plus a cleared state entry. Only a cloud run can make it (`tools/lab/**`, board state), so it is filed as `needs/owner`. Meanwhile #896 and #897 cannot start, because their paths overlap #887.
 - **Queue:** 2 ready and 4 queued, which meets `queue_low` 6, so nothing was filed.
+
+Signed: claude-architect, 2026-11-29
+
+## Architect run 71 — 2026-11-29 (automated, reason `batch`)
+- **#889 P1-h-osc:** approved `828a4ff`: 0 allocations and 0 mutex calls on the OSC worker's steady-state path, with a witness. Low only (lock count Linux-only; fixed 300 ms pause).
+- **#888 W-6 Codex worker:** approved `9abfcd8` after the fix round (worktree cleanup, `max_run_minutes`, limit tail). Low only.
+- **#887 X2 (lead item):** the `UNRELATED:` claim is rejected. M1 measures whole-process Ir as a two-length difference, so the probe's new per-block branches are in every row (chord +11.9 %, cheapest modules worst). Sent back: peel block 0, leave the no-flag loop as on `main`.
+- **#891 G-2 release:** not released; G-1 #890 is still open. Block now `depends: #890`, `release: auto`, so Tick releases it when G-1 closes.
+- **Queue:** filed Q-OBc-3 (basics-04 gate steps) and Q-OBc-4 (scene-07 clicks after panic) as device-free CTests from inventory #867; queued count back to 6.
 
 Signed: claude-architect, 2026-11-29
 

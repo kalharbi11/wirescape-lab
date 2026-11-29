@@ -24,7 +24,7 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    `UNRELATED:` failure, a dependency closed as not planned. Fix the block, grant SR7 paths, re-tier,
    split into new tasks, or `reset_attempts`. A flaky test becomes a fact row and a task (SR5); it is
    never re-run to green.
-4. **The queue.** While fewer than 6 tasks are ready or queued, file the next ones in
+4. **The queue.** While fewer than 10 tasks (`queue_low`) are ready or queued, file the next ones in
    `docs/workflow/TASKS.md` order. Each new issue: a valid Task block; a body that stands alone (What,
    Why, Tests first, Not allowed); small enough for one Sonnet job (about 300 changed lines, one
    concern); `merge: architect` for control paths and contract-review rows; `review: design` when the

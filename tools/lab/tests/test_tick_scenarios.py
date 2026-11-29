@@ -211,6 +211,43 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(s.merged, [p1, p2])
         s.quiet()
 
+    def test_9_review_after_unrelated_on_same_head_gets_one_fixer(self):
+        """#899: a red round ends in UNRELATED: on head H; the Architect then requests changes on H.
+        Exactly one review fixer round is dispatched, and a second empty round goes to the lead."""
+        s = sim.Sim(architect_ago=0)
+        s.task(1)
+        s.task(90, paths="engine/z/**")  # a job in flight: not starved
+        s.settle()
+        pr = s.job_opened_pr(1)["number"]
+        s.settle()
+        s.ci(pr, "failure")
+        s.settle()
+        head = s.pr(pr)["head_sha"]
+        s.fixer_nothing(pr)
+        s.advance(5)
+        s._add_comment(pr, "UNRELATED: the failure is in engine/z")
+        s._touch(pr)
+        s.settle()
+        self.assertIn(tick.NL, s.labels(pr))
+        s.advance(60)  # past lead_wait_minutes: the Architect takes the lead item
+        s.settle()
+        self.assertEqual([t for t in titles(s) if t.startswith("architect")], ["architect lead"])
+        s.architect_run(request_changes=[pr], resolve=[pr])
+        s.settle()
+        self.assertEqual(s.pr(pr)["head_sha"], head)
+        fixes = [t for t in titles(s) if t.startswith("fix")]
+        self.assertEqual(fixes, [f"fix #1 pr {pr} attempt 1", f"fix #1 pr {pr} attempt 2"])
+        self.assertIn("fix-round/2", s.labels(pr))
+        self.assertNotIn("changes-requested", s.labels(pr))
+        self.assertNotIn(tick.NL, s.labels(pr))
+        s.quiet()
+        s.fixer_nothing(pr)  # the review round also pushes nothing: the lead decides, no third round
+        s.advance(15)
+        s.settle()
+        self.assertIn(tick.NL, s.labels(pr))
+        self.assertEqual(len([t for t in titles(s) if t.startswith("fix")]), 2)
+        s.quiet()
+
 
 if __name__ == "__main__":
     unittest.main()
