@@ -9,6 +9,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 76 — 2026-11-29 (owner `architect:run`, cloud session)
+- **Why the workflow stopped:** a deadlock, not a crash. #887 (X2) held the engine lane, so #897 and #901 waited with "paths overlap", and A1-R #871 and then #872/#873 waited on #862. #887 could not move because Tick's `fix_dispatched` matched its head (#899), and each hand reset of the state was overwritten (runs 73 and 74). Separately, the 10-minute cron fired once in about 12 hours (one `schedule` run of 415 ticks), so the time rules (lead and Architect waits, claim grace, stuck verdicts) run only when some other event happens.
+- **#905 reviewed (separate session) and merged as #915** after a docs-only merge with `main`. Its rulings were renumbered to A148 (review round after an empty fixer round) and A149 (wake limits, 5 slots, `queue_low` 12), because main already used A147. No change to the Tick code.
+- **#887:** `needs/owner` and `needs/lead` removed. Under A148 the next tick sends run 71's change request to fixer round 2, with no state edit.
+- **Cron:** a one-line change to offset minutes is in a separate PR (`.github/**`, so another session or the owner reviews it). The fix is not measured: count `schedule` runs a day after it merges.
+- **Queue:** 5 tasks are on the path once #887 moves: #897 → #901, and #871 → #872/#873. Nothing more was filed, because the next rows wait on the owner (#844 PROMO Random, #878) or on A1-R (hardening).
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 75 — 2026-11-29 (automated, reason `starved`)
 - **#887 X2 (held, needs the owner):** no owner answer yet to run 74's one-line question. Tick (`tick.py` rule 5) skips the fixer while `fix_dispatched["887"]` equals the head, and only a new head or cleared state changes that. An automated run can do neither. `reset_attempts` on #862 was considered and rejected: it would start a builder next to the open PR, not a fixer with run 71's request.
 - **Starvation cause:** #897 and #901 wait on #887's paths; G-2/G-3 wait for #893 (G-1, green, branch update); A1-R waits for #862. The queue (2 ready, 5 queued) meets `queue_low`, so nothing was filed.
