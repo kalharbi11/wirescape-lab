@@ -9,6 +9,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 72 — 2026-11-29 (automated, reason `starved`)
+- **#870 A1-07 (lead item, resolved):** two builders correctly found no bench-test text to remove, but the task's `done when` also asked for the new clause. The Architect added it to the PROMO-n row in `milestones/M3.md` in this docs PR and closed #870.
+- **#887 X2 (lead item, needs the owner):** run 71's change request never reached a fixer. Tick keys `fix_dispatched` on the head sha alone, and the 09:54 `UNRELATED:` fixer round ran on the same head `6d4eeb1`, so Tick took the review round as "fixer done, no new head". This needs a Tick fix plus a cleared state entry. Only a cloud run can make it (`tools/lab/**`, board state), so it is filed as `needs/owner`. Meanwhile #896 and #897 cannot start, because their paths overlap #887.
+- **Queue:** 2 ready and 4 queued, which meets `queue_low` 6, so nothing was filed.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 70 — 2026-11-29 (automated, reason `batch`)
 - **#883 W-4 Tick scenarios:** approved `60d4e73`; Low findings only (the simulator's merge check reads the approval label, not the approved sha).
 - **#888 W-6 Codex worker:** changes requested: stale worktrees block a second build of the same branch (reproduced with git); no run-time cap while claims renew. Builder points 1, 2, 4–7 accepted as written.
