@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 79 — 2026-11-29 (automated, reason `starved`)
+- **#924 (monitor, resolved, A151):** #873 P-02 keeps `runner: local` and waits for Codex online on #857. Splitting or re-routing to a Linux builder was rejected: `setup.ps1` runs only on Windows, so a Linux green would not meet the criterion, and the task is one concern. #924 closed.
+- **Queue:** unchanged; `queue_exhausted` stays true. The owner can unblock #873 by bringing Codex online, or answer #924 asking for a Claude builder plus an owner-run Windows check.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 78 — 2026-11-29 (automated, reason `starved`)
 - **#922 Q-OBc-1 (lead item, sent back):** the fixer's `UNRELATED:` claim is accepted (A150). The PR adds only the new `ob_c_panic_gap_tests` target; the red is `abi2_sidecar_audio_recovery_tests` on Windows (run 46309850709), whose sources and targets it does not touch. SR5: fact row in `facts/tests/flaky.md`; no rerun. The PR is behind `main`, so fixer round 2 merges `main` with no other change and needs a fully green new head. A second failure of that test on any head becomes a task on it.
 - **Queue:** unchanged (#873 waits for Codex; the rest wait on the owner or a cloud run). `queue_exhausted` stays true.
