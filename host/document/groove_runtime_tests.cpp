@@ -523,6 +523,69 @@ static void test_s1_transport(AppEngine *cat) {
     check(graph.output_sample(1, 1, 0, 1) == 0.f && graph.output_sample(1, 6, 0, 1) == 0.f,
           "global queued STOP completes without an extra note");
 }
+// A146: global STOP double press. One press = stop at loop end; a second rise within 400 ms stops now.
+// Frames are counted from the START edge (t0). The only gate that is high near the loop end is the
+// step-32 note (frames 186000..192000 after START), so it shows whether the transport still runs.
+static uint64_t a146_frame(AppEngine *e) { return app_engine_native(e).meter().frame; }
+static void a146_to(AppEngine *e, uint64_t frame) {
+    if (a146_frame(e) < frame) advance(e, static_cast<uint32_t>(frame - a146_frame(e)), 64);
+}
+static void a146_edge(AppEngine *e, uint32_t param, uint64_t frame) { // rise at `frame`, falls the next frame
+    a146_to(e, frame);
+    run_command(e, param_id(e, param), 1.f);
+    advance(e, 1, 1);
+    run_command(e, param_id(e, param), 0.f);
+}
+static void test_a146_double_stop(AppEngine *cat) {
+    std::string error;
+    uint64_t t0 = 0;
+    const auto start = [&] {
+        auto e = load(Json::parse(patch(dual_pattern()).dump()), cat, 48000, error, true);
+        check(bool(e), "A146 fixture prepared");
+        advance(e.get(), 1, 1);
+        t0 = a146_frame(e.get());
+        a146_edge(e.get(), 0, t0);
+        a146_to(e.get(), t0 + 100);
+        check(last(e.get(), 1) == 1.f && last(e.get(), 6) == 1.f, "A146 fixture running with gates high");
+        return e;
+    };
+    const auto at_loop_end_playing = [&](AppEngine *e, bool playing, const char *why) {
+        a146_to(e, t0 + 187000);
+        check((last(e, 1) == 1.f) == playing, why);
+        a146_to(e, t0 + 192000 + 6000 * 8);
+        check(last(e, 1) == 0.f && last(e, 6) == 0.f, "A146 stopped after the loop end");
+        a146_to(e, t0 + 192000 + 6000 * 40); // no restart
+        check(last(e, 1) == 0.f && last(e, 6) == 0.f, "A146 stays stopped");
+    };
+    { // Two rises 100 ms apart: stopped and every note released within the second rise's block.
+        auto e = start();
+        a146_edge(e.get(), 1, t0 + 1000);
+        a146_to(e.get(), t0 + 1000 + 4800);
+        check(last(e.get(), 1) == 1.f, "A146 first press keeps the notes sounding");
+        const uint64_t second = a146_frame(e.get());
+        a146_edge(e.get(), 1, second);
+        check(last(e.get(), 1) == 0.f && last(e.get(), 6) == 0.f, "A146 double press releases every note now");
+        at_loop_end_playing(e.get(), false, "A146 double press does not play to the loop end");
+    }
+    { // Two rises 600 ms apart: the stop stays queued and runs to the loop end.
+        auto e = start();
+        a146_edge(e.get(), 1, t0 + 1000);
+        a146_edge(e.get(), 1, t0 + 1000 + 28800);
+        at_loop_end_playing(e.get(), true, "A146 late second press leaves the stop queued");
+    }
+    { // One rise: stops at the loop end.
+        auto e = start();
+        a146_edge(e.get(), 1, t0 + 1000);
+        at_loop_end_playing(e.get(), true, "A146 single press stops at the loop end");
+    }
+    { // Rise, START, rise: START cancelled the stop; the last rise queues a new one (not stop now).
+        auto e = start();
+        a146_edge(e.get(), 1, t0 + 1000);
+        a146_edge(e.get(), 0, t0 + 3000);  // START cancels the queued stop
+        a146_edge(e.get(), 1, t0 + 5000);  // 4000 frames after the first rise: queues, does not stop now
+        at_loop_end_playing(e.get(), true, "A146 rise after START queues a fresh stop at the loop end");
+    }
+}
 static void test_s1_many_cycles(AppEngine *cat) {
     std::string error;
     Json config = dual_pattern();
@@ -1656,6 +1719,7 @@ int main(int argc, char **argv) {
         test_s1_transport(cat.get());
         test_s1_deliberate_saturation();
         test_s1_many_cycles(cat.get());
+        test_a146_double_stop(cat.get());
         test_s1_engine_saturation_replan();
         for (double rate : {44100., 48000., 96000.})
             for (uint32_t block : {1u, 17u, 64u, 128u, 256u}) test_rate_block(cat.get(), rate, block);
