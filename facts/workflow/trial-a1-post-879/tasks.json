@@ -1,0 +1,3926 @@
+{
+ "860": {
+  "title": "A1-01: PROMO-h: promotions stop editing three bench tests; S0_PROVENANCE line for Macro",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:06Z",
+   "2026-11-29T08:49:01Z",
+   "2026-11-29T09:08:31Z"
+  ],
+  "claims": [
+   "2026-11-29T08:37:45Z",
+   "2026-11-29T08:49:10Z",
+   "2026-11-29T09:08:52Z"
+  ],
+  "attempts": 3,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 20,
+   "output": 4351,
+   "cache_write": 30744,
+   "cache_read": 360939
+  },
+  "cost_by_role": {
+   "builder": 0.20261990000000002
+  },
+  "prs": {
+   "880": {
+    "opened": "2026-11-29T09:11:10Z",
+    "merged": "2026-11-29T10:23:03Z",
+    "head": "c0b84789df34be174c3f149ec1b20669ff58882a",
+    "verdicts": [
+     {
+      "sha": "2205109",
+      "state": "pending",
+      "at": "2026-11-29T09:11:46Z"
+     },
+     {
+      "sha": "2205109",
+      "state": "pending",
+      "at": "2026-11-29T09:15:43Z"
+     },
+     {
+      "sha": "2205109",
+      "state": "pending",
+      "at": "2026-11-29T09:21:02Z"
+     },
+     {
+      "sha": "2205109",
+      "state": "pending",
+      "at": "2026-11-29T09:22:27Z"
+     },
+     {
+      "sha": "2205109",
+      "state": "success",
+      "at": "2026-11-29T09:28:15Z"
+     },
+     {
+      "sha": "29196a5",
+      "state": "pending",
+      "at": "2026-11-29T09:31:27Z"
+     },
+     {
+      "sha": "29196a5",
+      "state": "pending",
+      "at": "2026-11-29T09:36:58Z"
+     },
+     {
+      "sha": "29196a5",
+      "state": "pending",
+      "at": "2026-11-29T09:41:28Z"
+     },
+     {
+      "sha": "29196a5",
+      "state": "pending",
+      "at": "2026-11-29T09:43:48Z"
+     },
+     {
+      "sha": "29196a5",
+      "state": "success",
+      "at": "2026-11-29T09:47:41Z"
+     },
+     {
+      "sha": "49b2085",
+      "state": "pending",
+      "at": "2026-11-29T09:49:20Z"
+     },
+     {
+      "sha": "49b2085",
+      "state": "pending",
+      "at": "2026-11-29T09:52:18Z"
+     },
+     {
+      "sha": "49b2085",
+      "state": "pending",
+      "at": "2026-11-29T09:56:16Z"
+     },
+     {
+      "sha": "49b2085",
+      "state": "pending",
+      "at": "2026-11-29T10:02:56Z"
+     },
+     {
+      "sha": "49b2085",
+      "state": "success",
+      "at": "2026-11-29T10:05:41Z"
+     },
+     {
+      "sha": "c0b8478",
+      "state": "pending",
+      "at": "2026-11-29T10:06:26Z"
+     },
+     {
+      "sha": "c0b8478",
+      "state": "pending",
+      "at": "2026-11-29T10:07:29Z"
+     },
+     {
+      "sha": "c0b8478",
+      "state": "pending",
+      "at": "2026-11-29T10:16:05Z"
+     },
+     {
+      "sha": "c0b8478",
+      "state": "pending",
+      "at": "2026-11-29T10:17:24Z"
+     },
+     {
+      "sha": "c0b8478",
+      "state": "success",
+      "at": "2026-11-29T10:23:00Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 3,
+    "ci_runs": {
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 4,
+      "seconds": [
+       650,
+       651,
+       800,
+       652
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 650
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 651
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 800
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 652
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 4,
+      "seconds": [
+       556,
+       761,
+       742,
+       578
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 556
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 761
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 742
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 578
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 4,
+      "seconds": [
+       502,
+       507,
+       520,
+       495
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 502
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 507
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 520
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 495
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 4,
+      "seconds": [
+       54,
+       61,
+       56,
+       52
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 54
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 61
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 56
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 52
+       }
+      ]
+     },
+     "Cortex-M7 portability facts (advisory)": {
+      "count": 4,
+      "seconds": [
+       88,
+       74,
+       75,
+       78
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 88
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 74
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 75
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 78
+       }
+      ]
+     },
+     "OB-g7 hosted I/O soak (advisory draft)": {
+      "count": 4,
+      "seconds": [
+       449,
+       566,
+       460,
+       439
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 449
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 566
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 460
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 439
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 4,
+      "seconds": [
+       987,
+       1000,
+       1035,
+       996
+      ],
+      "runs": [
+       {
+        "sha": "2205109",
+        "conclusion": "success",
+        "seconds": 987
+       },
+       {
+        "sha": "29196a5",
+        "conclusion": "success",
+        "seconds": 1000
+       },
+       {
+        "sha": "49b2085",
+        "conclusion": "success",
+        "seconds": 1035
+       },
+       {
+        "sha": "c0b8478",
+        "conclusion": "success",
+        "seconds": 996
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "861": {
+  "title": "A1-02: Drop-in order check: exact folder-ID equality and a duplicate-ID case",
+  "state": "closed",
+  "tier": "light",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:09Z",
+   "2026-11-29T08:49:04Z",
+   "2026-11-29T09:08:33Z"
+  ],
+  "claims": [
+   "2026-11-29T08:37:49Z",
+   "2026-11-29T08:49:14Z",
+   "2026-11-29T09:08:56Z"
+  ],
+  "attempts": 3,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 20,
+   "output": 10015,
+   "cache_write": 33260,
+   "cache_read": 379219
+  },
+  "cost_by_role": {
+   "builder": 0.015453689999999999
+  },
+  "prs": {
+   "881": {
+    "opened": "2026-11-29T09:11:14Z",
+    "merged": "2026-11-29T09:21:51Z",
+    "head": "24b77d2fcaf5c99c7bf8b557111b1d906c1caf44",
+    "verdicts": [
+     {
+      "sha": "24b77d2",
+      "state": "pending",
+      "at": "2026-11-29T09:11:46Z"
+     },
+     {
+      "sha": "24b77d2",
+      "state": "pending",
+      "at": "2026-11-29T09:15:44Z"
+     },
+     {
+      "sha": "24b77d2",
+      "state": "pending",
+      "at": "2026-11-29T09:21:03Z"
+     },
+     {
+      "sha": "24b77d2",
+      "state": "success",
+      "at": "2026-11-29T09:21:48Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 0,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 1,
+      "seconds": [
+       595
+      ],
+      "runs": [
+       {
+        "sha": "24b77d2",
+        "conclusion": "success",
+        "seconds": 595
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 1,
+      "seconds": [
+       73
+      ],
+      "runs": [
+       {
+        "sha": "24b77d2",
+        "conclusion": "success",
+        "seconds": 73
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "862": {
+  "title": "A1-03: X2: CPU probe plays a held note and a chord for instrument modules",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:11Z",
+   "2026-11-29T08:49:06Z",
+   "2026-11-29T09:08:36Z"
+  ],
+  "claims": [
+   "2026-11-29T08:37:53Z",
+   "2026-11-29T08:49:17Z",
+   "2026-11-29T09:09:00Z"
+  ],
+  "attempts": 3,
+  "fix_rounds": 2,
+  "tokens": {
+   "input": 58,
+   "output": 12413,
+   "cache_write": 84316,
+   "cache_read": 1088670
+  },
+  "cost_by_role": {
+   "builder": 0.29332879999999995,
+   "fixer": 0.43645609999999996
+  },
+  "prs": {
+   "887": {
+    "opened": "2026-11-29T09:23:25Z",
+    "merged": "2026-11-29T19:44:37Z",
+    "head": "5ecffd9972ba0d73df075ddbdcba7e266b8a7e53",
+    "verdicts": [
+     {
+      "sha": "6d4eeb1",
+      "state": "pending",
+      "at": "2026-11-29T09:26:20Z"
+     },
+     {
+      "sha": "6d4eeb1",
+      "state": "pending",
+      "at": "2026-11-29T09:27:02Z"
+     },
+     {
+      "sha": "6d4eeb1",
+      "state": "pending",
+      "at": "2026-11-29T09:36:58Z"
+     },
+     {
+      "sha": "6d4eeb1",
+      "state": "failure",
+      "at": "2026-11-29T09:49:21Z"
+     },
+     {
+      "sha": "dbde6fb",
+      "state": "pending",
+      "at": "2026-11-29T18:24:50Z"
+     },
+     {
+      "sha": "dbde6fb",
+      "state": "pending",
+      "at": "2026-11-29T18:33:55Z"
+     },
+     {
+      "sha": "dbde6fb",
+      "state": "pending",
+      "at": "2026-11-29T18:38:25Z"
+     },
+     {
+      "sha": "dbde6fb",
+      "state": "success",
+      "at": "2026-11-29T18:50:22Z"
+     },
+     {
+      "sha": "0f5e42c",
+      "state": "pending",
+      "at": "2026-11-29T18:59:43Z"
+     },
+     {
+      "sha": "0f5e42c",
+      "state": "pending",
+      "at": "2026-11-29T19:02:17Z"
+     },
+     {
+      "sha": "0f5e42c",
+      "state": "success",
+      "at": "2026-11-29T19:17:00Z"
+     },
+     {
+      "sha": "5ecffd9",
+      "state": "pending",
+      "at": "2026-11-29T19:26:46Z"
+     },
+     {
+      "sha": "5ecffd9",
+      "state": "pending",
+      "at": "2026-11-29T19:29:13Z"
+     },
+     {
+      "sha": "5ecffd9",
+      "state": "success",
+      "at": "2026-11-29T19:44:34Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 2,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 4,
+      "seconds": [
+       750,
+       543,
+       527,
+       552
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "success",
+        "seconds": 750
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 543
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 527
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 552
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 4,
+      "seconds": [
+       765,
+       810,
+       679,
+       707
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "success",
+        "seconds": 765
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 810
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 679
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 707
+       }
+      ]
+     },
+     "E4b layout stress": {
+      "count": 4,
+      "seconds": [
+       394,
+       299,
+       337,
+       264
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "success",
+        "seconds": 394
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 299
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 337
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 264
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 4,
+      "seconds": [
+       528,
+       525,
+       531,
+       490
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "success",
+        "seconds": 528
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 525
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 531
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 490
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 4,
+      "seconds": [
+       1488,
+       1528,
+       1568,
+       1624
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "failure",
+        "seconds": 1488
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 1528
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 1568
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 1624
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 4,
+      "seconds": [
+       77,
+       41,
+       52,
+       46
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "success",
+        "seconds": 77
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 41
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 52
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 46
+       }
+      ]
+     },
+     "Web demo": {
+      "count": 4,
+      "seconds": [
+       189,
+       151,
+       148,
+       157
+      ],
+      "runs": [
+       {
+        "sha": "6d4eeb1",
+        "conclusion": "success",
+        "seconds": 189
+       },
+       {
+        "sha": "dbde6fb",
+        "conclusion": "success",
+        "seconds": 151
+       },
+       {
+        "sha": "0f5e42c",
+        "conclusion": "success",
+        "seconds": 148
+       },
+       {
+        "sha": "5ecffd9",
+        "conclusion": "success",
+        "seconds": 157
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "863": {
+  "title": "A1-04: W-2: `dev.py accept` reads the task block",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:13Z",
+   "2026-11-29T08:49:09Z"
+  ],
+  "claims": [
+   "2026-11-29T08:37:59Z",
+   "2026-11-29T09:09:03Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 22,
+   "output": 8691,
+   "cache_write": 39631,
+   "cache_read": 438851
+  },
+  "cost_by_role": {
+   "builder": 0.2893631
+  },
+  "prs": {
+   "882": {
+    "opened": "2026-11-29T09:12:29Z",
+    "merged": "2026-11-29T10:31:08Z",
+    "head": "b13fc8e35cb80c45dd740c62d6b110399a42f47e",
+    "verdicts": [
+     {
+      "sha": "2d5c5a3",
+      "state": "pending",
+      "at": "2026-11-29T09:15:45Z"
+     },
+     {
+      "sha": "2d5c5a3",
+      "state": "pending",
+      "at": "2026-11-29T09:17:23Z"
+     },
+     {
+      "sha": "2d5c5a3",
+      "state": "pending",
+      "at": "2026-11-29T09:26:18Z"
+     },
+     {
+      "sha": "2d5c5a3",
+      "state": "success",
+      "at": "2026-11-29T09:27:00Z"
+     },
+     {
+      "sha": "b13fc8e",
+      "state": "pending",
+      "at": "2026-11-29T10:23:48Z"
+     },
+     {
+      "sha": "b13fc8e",
+      "state": "success",
+      "at": "2026-11-29T10:31:05Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Offline facts (non-required)": {
+      "count": 2,
+      "seconds": [
+       440,
+       463
+      ],
+      "runs": [
+       {
+        "sha": "2d5c5a3",
+        "conclusion": "success",
+        "seconds": 440
+       },
+       {
+        "sha": "b13fc8e",
+        "conclusion": "success",
+        "seconds": 463
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       829,
+       452
+      ],
+      "runs": [
+       {
+        "sha": "2d5c5a3",
+        "conclusion": "success",
+        "seconds": 829
+       },
+       {
+        "sha": "b13fc8e",
+        "conclusion": "success",
+        "seconds": 452
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "864": {
+  "title": "A1-05: W-4: Tick scenario tests: every task life converges and never repeats an action",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "architect",
+  "ready": [
+   "2026-11-29T08:35:16Z",
+   "2026-11-29T09:08:38Z"
+  ],
+  "claims": [
+   "2026-11-29T08:39:53Z",
+   "2026-11-29T09:11:47Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 24,
+   "output": 18756,
+   "cache_write": 61506,
+   "cache_read": 574488
+  },
+  "cost_by_role": {
+   "builder": 0.4910808
+  },
+  "prs": {
+   "883": {
+    "opened": "2026-11-29T09:16:50Z",
+    "merged": "2026-11-29T10:40:45Z",
+    "head": "21cfeb52e5585cc63554edf3c583afe2212bf34a",
+    "verdicts": [
+     {
+      "sha": "60d4e73",
+      "state": "pending",
+      "at": "2026-11-29T09:17:23Z"
+     },
+     {
+      "sha": "60d4e73",
+      "state": "pending",
+      "at": "2026-11-29T09:19:35Z"
+     },
+     {
+      "sha": "60d4e73",
+      "state": "pending",
+      "at": "2026-11-29T09:26:19Z"
+     },
+     {
+      "sha": "60d4e73",
+      "state": "success",
+      "at": "2026-11-29T09:27:01Z"
+     },
+     {
+      "sha": "21cfeb5",
+      "state": "pending",
+      "at": "2026-11-29T10:32:05Z"
+     },
+     {
+      "sha": "21cfeb5",
+      "state": "success",
+      "at": "2026-11-29T10:40:43Z"
+     }
+    ],
+    "approvals": [
+     "2026-11-29T09:44:34Z"
+    ],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       581,
+       537
+      ],
+      "runs": [
+       {
+        "sha": "60d4e73",
+        "conclusion": "success",
+        "seconds": 581
+       },
+       {
+        "sha": "21cfeb5",
+        "conclusion": "success",
+        "seconds": 537
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "865": {
+  "title": "A1-06: P1-h-osc: allocation and lock watch on the OSC worker thread",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "architect",
+  "ready": [
+   "2026-11-29T08:35:18Z",
+   "2026-11-29T09:08:41Z"
+  ],
+  "claims": [
+   "2026-11-29T08:41:03Z",
+   "2026-11-29T09:11:51Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 1,
+  "tokens": {
+   "input": 48,
+   "output": 11352,
+   "cache_write": 64228,
+   "cache_read": 1074023
+  },
+  "cost_by_role": {
+   "builder": 0.3805128,
+   "fixer": 0.09741749999999999
+  },
+  "prs": {
+   "889": {
+    "opened": "2026-11-29T09:40:01Z",
+    "merged": "2026-11-29T11:52:55Z",
+    "head": "17a770015530a611cd433909e00bf45b7f7a49d3",
+    "verdicts": [
+     {
+      "sha": "c0b704e",
+      "state": "pending",
+      "at": "2026-11-29T09:41:29Z"
+     },
+     {
+      "sha": "c0b704e",
+      "state": "pending",
+      "at": "2026-11-29T09:42:52Z"
+     },
+     {
+      "sha": "c0b704e",
+      "state": "failure",
+      "at": "2026-11-29T09:47:41Z"
+     },
+     {
+      "sha": "828a4ff",
+      "state": "pending",
+      "at": "2026-11-29T09:56:17Z"
+     },
+     {
+      "sha": "828a4ff",
+      "state": "pending",
+      "at": "2026-11-29T10:02:57Z"
+     },
+     {
+      "sha": "828a4ff",
+      "state": "pending",
+      "at": "2026-11-29T10:06:26Z"
+     },
+     {
+      "sha": "828a4ff",
+      "state": "pending",
+      "at": "2026-11-29T10:08:43Z"
+     },
+     {
+      "sha": "828a4ff",
+      "state": "success",
+      "at": "2026-11-29T10:13:19Z"
+     },
+     {
+      "sha": "ee0cfc5",
+      "state": "pending",
+      "at": "2026-11-29T11:19:15Z"
+     },
+     {
+      "sha": "ee0cfc5",
+      "state": "pending",
+      "at": "2026-11-29T11:23:13Z"
+     },
+     {
+      "sha": "ee0cfc5",
+      "state": "pending",
+      "at": "2026-11-29T11:27:13Z"
+     },
+     {
+      "sha": "ee0cfc5",
+      "state": "pending",
+      "at": "2026-11-29T11:32:57Z"
+     },
+     {
+      "sha": "ee0cfc5",
+      "state": "success",
+      "at": "2026-11-29T11:35:35Z"
+     },
+     {
+      "sha": "17a7700",
+      "state": "pending",
+      "at": "2026-11-29T11:37:53Z"
+     },
+     {
+      "sha": "17a7700",
+      "state": "pending",
+      "at": "2026-11-29T11:45:25Z"
+     },
+     {
+      "sha": "17a7700",
+      "state": "pending",
+      "at": "2026-11-29T11:50:02Z"
+     },
+     {
+      "sha": "17a7700",
+      "state": "success",
+      "at": "2026-11-29T11:52:50Z"
+     }
+    ],
+    "approvals": [
+     "2026-11-29T10:50:23Z"
+    ],
+    "branch_updates": 2,
+    "ci_runs": {
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 4,
+      "seconds": [
+       1117,
+       1110,
+       980,
+       997
+      ],
+      "runs": [
+       {
+        "sha": "c0b704e",
+        "conclusion": "failure",
+        "seconds": 1117
+       },
+       {
+        "sha": "828a4ff",
+        "conclusion": "success",
+        "seconds": 1110
+       },
+       {
+        "sha": "ee0cfc5",
+        "conclusion": "success",
+        "seconds": 980
+       },
+       {
+        "sha": "17a7700",
+        "conclusion": "success",
+        "seconds": 997
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 4,
+      "seconds": [
+       57,
+       137,
+       48,
+       48
+      ],
+      "runs": [
+       {
+        "sha": "c0b704e",
+        "conclusion": "success",
+        "seconds": 57
+       },
+       {
+        "sha": "828a4ff",
+        "conclusion": "success",
+        "seconds": 137
+       },
+       {
+        "sha": "ee0cfc5",
+        "conclusion": "success",
+        "seconds": 48
+       },
+       {
+        "sha": "17a7700",
+        "conclusion": "success",
+        "seconds": 48
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 4,
+      "seconds": [
+       759,
+       821,
+       825,
+       822
+      ],
+      "runs": [
+       {
+        "sha": "c0b704e",
+        "conclusion": "failure",
+        "seconds": 759
+       },
+       {
+        "sha": "828a4ff",
+        "conclusion": "success",
+        "seconds": 821
+       },
+       {
+        "sha": "ee0cfc5",
+        "conclusion": "success",
+        "seconds": 825
+       },
+       {
+        "sha": "17a7700",
+        "conclusion": "success",
+        "seconds": 822
+       }
+      ]
+     },
+     "OB-g7 hosted I/O soak (advisory draft)": {
+      "count": 4,
+      "seconds": [
+       390,
+       731,
+       452,
+       416
+      ],
+      "runs": [
+       {
+        "sha": "c0b704e",
+        "conclusion": "success",
+        "seconds": 390
+       },
+       {
+        "sha": "828a4ff",
+        "conclusion": "success",
+        "seconds": 731
+       },
+       {
+        "sha": "ee0cfc5",
+        "conclusion": "success",
+        "seconds": 452
+       },
+       {
+        "sha": "17a7700",
+        "conclusion": "success",
+        "seconds": 416
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 4,
+      "seconds": [
+       420,
+       718,
+       487,
+       557
+      ],
+      "runs": [
+       {
+        "sha": "c0b704e",
+        "conclusion": "failure",
+        "seconds": 420
+       },
+       {
+        "sha": "828a4ff",
+        "conclusion": "success",
+        "seconds": 718
+       },
+       {
+        "sha": "ee0cfc5",
+        "conclusion": "success",
+        "seconds": 487
+       },
+       {
+        "sha": "17a7700",
+        "conclusion": "success",
+        "seconds": 557
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 4,
+      "seconds": [
+       525,
+       595,
+       491,
+       523
+      ],
+      "runs": [
+       {
+        "sha": "c0b704e",
+        "conclusion": "success",
+        "seconds": 525
+       },
+       {
+        "sha": "828a4ff",
+        "conclusion": "success",
+        "seconds": 595
+       },
+       {
+        "sha": "ee0cfc5",
+        "conclusion": "success",
+        "seconds": 491
+       },
+       {
+        "sha": "17a7700",
+        "conclusion": "success",
+        "seconds": 523
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "866": {
+  "title": "A1-08: T-SHARED (Pi half): minimum-version checks, per-version launcher, uninstall",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:20Z",
+   "2026-11-29T09:08:44Z"
+  ],
+  "claims": [
+   "2026-11-29T08:41:07Z",
+   "2026-11-29T09:15:45Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 26,
+   "output": 11404,
+   "cache_write": 36304,
+   "cache_read": 478108
+  },
+  "cost_by_role": {
+   "builder": 0.3071188
+  },
+  "prs": {
+   "884": {
+    "opened": "2026-11-29T09:19:03Z",
+    "merged": "2026-11-29T10:50:09Z",
+    "head": "b1815c260d03e72b2c169dbc51660eb61dae297b",
+    "verdicts": [
+     {
+      "sha": "cfa4e35",
+      "state": "pending",
+      "at": "2026-11-29T09:19:35Z"
+     },
+     {
+      "sha": "cfa4e35",
+      "state": "pending",
+      "at": "2026-11-29T09:21:03Z"
+     },
+     {
+      "sha": "cfa4e35",
+      "state": "success",
+      "at": "2026-11-29T09:27:01Z"
+     },
+     {
+      "sha": "b1815c2",
+      "state": "pending",
+      "at": "2026-11-29T10:41:25Z"
+     },
+     {
+      "sha": "b1815c2",
+      "state": "success",
+      "at": "2026-11-29T10:50:07Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       458,
+       519
+      ],
+      "runs": [
+       {
+        "sha": "cfa4e35",
+        "conclusion": "success",
+        "seconds": 458
+       },
+       {
+        "sha": "b1815c2",
+        "conclusion": "success",
+        "seconds": 519
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "867": {
+  "title": "A1-09: Q-OBc step 1: inventory of the five OB-c device-free oracles",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:23Z",
+   "2026-11-29T09:08:46Z"
+  ],
+  "claims": [
+   "2026-11-29T08:41:45Z",
+   "2026-11-29T09:17:24Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 16,
+   "output": 3923,
+   "cache_write": 28337,
+   "cache_read": 266422
+  },
+  "cost_by_role": {
+   "builder": 0.1792522
+  },
+  "prs": {
+   "885": {
+    "opened": "2026-11-29T09:20:48Z",
+    "merged": "2026-11-29T09:30:28Z",
+    "head": "dc795f1bc8dee9cd10aa46dae5cc393661a1f3cf",
+    "verdicts": [
+     {
+      "sha": "d71e5c9",
+      "state": "pending",
+      "at": "2026-11-29T09:21:04Z"
+     },
+     {
+      "sha": "d71e5c9",
+      "state": "pending",
+      "at": "2026-11-29T09:21:49Z"
+     },
+     {
+      "sha": "d71e5c9",
+      "state": "success",
+      "at": "2026-11-29T09:26:19Z"
+     },
+     {
+      "sha": "dc795f1",
+      "state": "pending",
+      "at": "2026-11-29T09:27:02Z"
+     },
+     {
+      "sha": "dc795f1",
+      "state": "pending",
+      "at": "2026-11-29T09:27:34Z"
+     },
+     {
+      "sha": "dc795f1",
+      "state": "success",
+      "at": "2026-11-29T09:30:24Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       36,
+       59
+      ],
+      "runs": [
+       {
+        "sha": "d71e5c9",
+        "conclusion": "success",
+        "seconds": 36
+       },
+       {
+        "sha": "dc795f1",
+        "conclusion": "success",
+        "seconds": 59
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "868": {
+  "title": "A1-10: RL: \"Reload engine\" action in Studio and desktop",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T08:35:25Z",
+   "2026-11-29T09:08:49Z"
+  ],
+  "claims": [
+   "2026-11-29T08:43:34Z",
+   "2026-11-29T09:19:36Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 1,
+  "tokens": {
+   "input": 62,
+   "output": 11044,
+   "cache_write": 72680,
+   "cache_read": 1246996
+  },
+  "cost_by_role": {
+   "builder": 0.2634396,
+   "fixer": 0.26254399999999994
+  },
+  "prs": {
+   "886": {
+    "opened": "2026-11-29T09:22:50Z",
+    "merged": "2026-11-29T10:58:55Z",
+    "head": "296d77b8354336d733bdd656d5b1da32e9f7126b",
+    "verdicts": [
+     {
+      "sha": "5d190e1",
+      "state": "pending",
+      "at": "2026-11-29T09:23:28Z"
+     },
+     {
+      "sha": "5d190e1",
+      "state": "failure",
+      "at": "2026-11-29T09:37:36Z"
+     },
+     {
+      "sha": "5f0e7ef",
+      "state": "pending",
+      "at": "2026-11-29T09:43:49Z"
+     },
+     {
+      "sha": "5f0e7ef",
+      "state": "pending",
+      "at": "2026-11-29T09:49:20Z"
+     },
+     {
+      "sha": "5f0e7ef",
+      "state": "pending",
+      "at": "2026-11-29T09:52:18Z"
+     },
+     {
+      "sha": "5f0e7ef",
+      "state": "success",
+      "at": "2026-11-29T09:53:44Z"
+     },
+     {
+      "sha": "296d77b",
+      "state": "pending",
+      "at": "2026-11-29T10:50:50Z"
+     },
+     {
+      "sha": "296d77b",
+      "state": "success",
+      "at": "2026-11-29T10:58:52Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 3,
+      "seconds": [
+       832,
+       552,
+       506
+      ],
+      "runs": [
+       {
+        "sha": "5d190e1",
+        "conclusion": "failure",
+        "seconds": 832
+       },
+       {
+        "sha": "5f0e7ef",
+        "conclusion": "success",
+        "seconds": 552
+       },
+       {
+        "sha": "296d77b",
+        "conclusion": "success",
+        "seconds": 506
+       }
+      ]
+     },
+     "Studio stock cards (same-job base/head byte gate)": {
+      "count": 3,
+      "seconds": [
+       190,
+       215,
+       168
+      ],
+      "runs": [
+       {
+        "sha": "5d190e1",
+        "conclusion": "success",
+        "seconds": 190
+       },
+       {
+        "sha": "5f0e7ef",
+        "conclusion": "success",
+        "seconds": 215
+       },
+       {
+        "sha": "296d77b",
+        "conclusion": "success",
+        "seconds": 168
+       }
+      ]
+     },
+     "Web demo": {
+      "count": 3,
+      "seconds": [
+       218,
+       147,
+       143
+      ],
+      "runs": [
+       {
+        "sha": "5d190e1",
+        "conclusion": "success",
+        "seconds": 218
+       },
+       {
+        "sha": "5f0e7ef",
+        "conclusion": "success",
+        "seconds": 147
+       },
+       {
+        "sha": "296d77b",
+        "conclusion": "success",
+        "seconds": 143
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "869": {
+  "title": "A1-11: W-6: Codex worker for the owner's laptop",
+  "state": "closed",
+  "tier": "heavy",
+  "merge": "architect",
+  "ready": [
+   "2026-11-29T08:35:28Z",
+   "2026-11-29T09:08:51Z"
+  ],
+  "claims": [
+   "2026-11-29T08:44:59Z",
+   "2026-11-29T09:21:06Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 1,
+  "tokens": {
+   "input": 52,
+   "output": 53214,
+   "cache_write": 140558,
+   "cache_read": 1480682
+  },
+  "cost_by_role": {
+   "builder": 1.8027038000000002,
+   "fixer": 0.6823846
+  },
+  "prs": {
+   "888": {
+    "opened": "2026-11-29T09:29:35Z",
+    "merged": "2026-11-29T11:18:27Z",
+    "head": "d092fcb0a858b4344bb56b7c0f9d2a3c5efdd9b6",
+    "verdicts": [
+     {
+      "sha": "9f8e8a8",
+      "state": "pending",
+      "at": "2026-11-29T09:30:25Z"
+     },
+     {
+      "sha": "9f8e8a8",
+      "state": "success",
+      "at": "2026-11-29T09:39:01Z"
+     },
+     {
+      "sha": "9abfcd8",
+      "state": "pending",
+      "at": "2026-11-29T09:52:19Z"
+     },
+     {
+      "sha": "9abfcd8",
+      "state": "pending",
+      "at": "2026-11-29T09:53:44Z"
+     },
+     {
+      "sha": "9abfcd8",
+      "state": "pending",
+      "at": "2026-11-29T09:59:59Z"
+     },
+     {
+      "sha": "9abfcd8",
+      "state": "success",
+      "at": "2026-11-29T10:02:57Z"
+     },
+     {
+      "sha": "95333f3",
+      "state": "pending",
+      "at": "2026-11-29T10:59:42Z"
+     },
+     {
+      "sha": "95333f3",
+      "state": "success",
+      "at": "2026-11-29T11:08:41Z"
+     },
+     {
+      "sha": "d092fcb",
+      "state": "pending",
+      "at": "2026-11-29T11:09:18Z"
+     },
+     {
+      "sha": "d092fcb",
+      "state": "success",
+      "at": "2026-11-29T11:18:24Z"
+     }
+    ],
+    "approvals": [
+     "2026-11-29T10:50:26Z"
+    ],
+    "branch_updates": 2,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 4,
+      "seconds": [
+       536,
+       654,
+       541,
+       537
+      ],
+      "runs": [
+       {
+        "sha": "9f8e8a8",
+        "conclusion": "success",
+        "seconds": 536
+       },
+       {
+        "sha": "9abfcd8",
+        "conclusion": "success",
+        "seconds": 654
+       },
+       {
+        "sha": "95333f3",
+        "conclusion": "success",
+        "seconds": 541
+       },
+       {
+        "sha": "d092fcb",
+        "conclusion": "success",
+        "seconds": 537
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "870": {
+  "title": "A1-07: M3 contract: PROMO-n row no longer lists the three bench tests",
+  "state": "closed",
+  "tier": "light",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T10:23:50Z",
+   "2026-11-29T10:41:58Z"
+  ],
+  "claims": [
+   "2026-11-29T10:31:11Z",
+   "2026-11-29T10:41:58Z"
+  ],
+  "attempts": 2,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 12,
+   "output": 1892,
+   "cache_write": 33936,
+   "cache_read": 141209
+  },
+  "cost_by_role": {
+   "builder": 0.07851558
+  },
+  "prs": {}
+ },
+ "871": {
+  "title": "A1-R: Trial A1 report",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T19:45:07Z"
+  ],
+  "claims": [
+   "2026-11-29T19:52:16Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 42,
+   "output": 29541,
+   "cache_write": 77401,
+   "cache_read": 1324169
+  },
+  "cost_by_role": {
+   "builder": 0.7375148999999998
+  },
+  "prs": {
+   "918": {
+    "opened": "2026-11-29T19:58:03Z",
+    "merged": "2026-11-29T20:02:47Z",
+    "head": "abedf500db5be78f4dd2a1d75661ba89b53c6bc8",
+    "verdicts": [
+     {
+      "sha": "abedf50",
+      "state": "pending",
+      "at": "2026-11-29T19:58:35Z"
+     },
+     {
+      "sha": "abedf50",
+      "state": "pending",
+      "at": "2026-11-29T19:59:11Z"
+     },
+     {
+      "sha": "abedf50",
+      "state": "success",
+      "at": "2026-11-29T20:02:43Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 0,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 1,
+      "seconds": [
+       44
+      ],
+      "runs": [
+       {
+        "sha": "abedf50",
+        "conclusion": "success",
+        "seconds": 44
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "872": {
+  "title": "P-01: Device runbook P5: build the GUTTR benchmark from modules/guttr",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T20:06:03Z"
+  ],
+  "claims": [
+   "2026-11-29T20:06:41Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 1,
+  "tokens": {
+   "input": 94,
+   "output": 14735,
+   "cache_write": 74121,
+   "cache_read": 2205709
+  },
+  "cost_by_role": {
+   "builder": 0.5334397000000001,
+   "fixer": 0.1311532
+  },
+  "prs": {
+   "921": {
+    "opened": "2026-11-29T20:21:33Z",
+    "merged": "2026-11-29T21:27:10Z",
+    "head": "12d00baf2409980924bd877c101a1f92871112f2",
+    "verdicts": [
+     {
+      "sha": "73d52f0",
+      "state": "pending",
+      "at": "2026-11-29T20:22:06Z"
+     },
+     {
+      "sha": "73d52f0",
+      "state": "failure",
+      "at": "2026-11-29T20:27:41Z"
+     },
+     {
+      "sha": "105f044",
+      "state": "pending",
+      "at": "2026-11-29T20:33:14Z"
+     },
+     {
+      "sha": "105f044",
+      "state": "pending",
+      "at": "2026-11-29T20:42:38Z"
+     },
+     {
+      "sha": "105f044",
+      "state": "pending",
+      "at": "2026-11-29T20:47:03Z"
+     },
+     {
+      "sha": "105f044",
+      "state": "pending",
+      "at": "2026-11-29T20:49:47Z"
+     },
+     {
+      "sha": "105f044",
+      "state": "pending",
+      "at": "2026-11-29T20:57:47Z"
+     },
+     {
+      "sha": "105f044",
+      "state": "success",
+      "at": "2026-11-29T21:00:00Z"
+     },
+     {
+      "sha": "12d00ba",
+      "state": "pending",
+      "at": "2026-11-29T21:02:46Z"
+     },
+     {
+      "sha": "12d00ba",
+      "state": "pending",
+      "at": "2026-11-29T21:09:11Z"
+     },
+     {
+      "sha": "12d00ba",
+      "state": "pending",
+      "at": "2026-11-29T21:14:21Z"
+     },
+     {
+      "sha": "12d00ba",
+      "state": "success",
+      "at": "2026-11-29T21:27:07Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 3,
+      "seconds": [
+       1660,
+       1615,
+       1594
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "failure",
+        "seconds": 1660
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 1615
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 1594
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 3,
+      "seconds": [
+       338,
+       565,
+       520
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "failure",
+        "seconds": 338
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 565
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 520
+       }
+      ]
+     },
+     "Device harness (devices off)": {
+      "count": 3,
+      "seconds": [
+       405,
+       431,
+       383
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "failure",
+        "seconds": 405
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "failure",
+        "seconds": 431
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "failure",
+        "seconds": 383
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 3,
+      "seconds": [
+       508,
+       524,
+       539
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "success",
+        "seconds": 508
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 524
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 539
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 3,
+      "seconds": [
+       762,
+       834,
+       828
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "failure",
+        "seconds": 762
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 834
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 828
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 3,
+      "seconds": [
+       64,
+       56,
+       53
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "success",
+        "seconds": 64
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 56
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 53
+       }
+      ]
+     },
+     "Cortex-M7 portability facts (advisory)": {
+      "count": 3,
+      "seconds": [
+       97,
+       72,
+       62
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "success",
+        "seconds": 97
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 72
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 62
+       }
+      ]
+     },
+     "Web demo": {
+      "count": 3,
+      "seconds": [
+       159,
+       134,
+       142
+      ],
+      "runs": [
+       {
+        "sha": "73d52f0",
+        "conclusion": "success",
+        "seconds": 159
+       },
+       {
+        "sha": "105f044",
+        "conclusion": "success",
+        "seconds": 134
+       },
+       {
+        "sha": "12d00ba",
+        "conclusion": "success",
+        "seconds": 142
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "890": {
+  "title": "G-1: Groove STOP double press in the module (second press within 400 ms stops now; A146)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T09:45:16Z"
+  ],
+  "claims": [
+   "2026-11-29T09:46:10Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 1,
+  "tokens": {
+   "input": 52,
+   "output": 13727,
+   "cache_write": 59730,
+   "cache_read": 937110
+  },
+  "cost_by_role": {
+   "builder": 0.3032714,
+   "fixer": 0.1667336
+  },
+  "prs": {
+   "893": {
+    "opened": "2026-11-29T09:53:54Z",
+    "merged": "2026-11-29T13:46:59Z",
+    "head": "5f950fe5927efb77d08c69b04d5c49d673d03e80",
+    "verdicts": [
+     {
+      "sha": "579fc3a",
+      "state": "pending",
+      "at": "2026-11-29T09:54:33Z"
+     },
+     {
+      "sha": "579fc3a",
+      "state": "pending",
+      "at": "2026-11-29T10:02:58Z"
+     },
+     {
+      "sha": "579fc3a",
+      "state": "pending",
+      "at": "2026-11-29T10:07:30Z"
+     },
+     {
+      "sha": "579fc3a",
+      "state": "pending",
+      "at": "2026-11-29T10:08:05Z"
+     },
+     {
+      "sha": "579fc3a",
+      "state": "failure",
+      "at": "2026-11-29T10:21:05Z"
+     },
+     {
+      "sha": "99af783",
+      "state": "pending",
+      "at": "2026-11-29T10:32:06Z"
+     },
+     {
+      "sha": "99af783",
+      "state": "pending",
+      "at": "2026-11-29T10:33:49Z"
+     },
+     {
+      "sha": "99af783",
+      "state": "pending",
+      "at": "2026-11-29T10:41:25Z"
+     },
+     {
+      "sha": "99af783",
+      "state": "pending",
+      "at": "2026-11-29T10:44:53Z"
+     },
+     {
+      "sha": "99af783",
+      "state": "success",
+      "at": "2026-11-29T10:58:53Z"
+     },
+     {
+      "sha": "5131a45",
+      "state": "pending",
+      "at": "2026-11-29T11:53:30Z"
+     },
+     {
+      "sha": "5131a45",
+      "state": "pending",
+      "at": "2026-11-29T11:56:04Z"
+     },
+     {
+      "sha": "5131a45",
+      "state": "pending",
+      "at": "2026-11-29T12:04:54Z"
+     },
+     {
+      "sha": "5131a45",
+      "state": "success",
+      "at": "2026-11-29T12:24:35Z"
+     },
+     {
+      "sha": "b27617a",
+      "state": "pending",
+      "at": "2026-11-29T12:28:30Z"
+     },
+     {
+      "sha": "b27617a",
+      "state": "pending",
+      "at": "2026-11-29T12:34:19Z"
+     },
+     {
+      "sha": "b27617a",
+      "state": "pending",
+      "at": "2026-11-29T12:38:49Z"
+     },
+     {
+      "sha": "b27617a",
+      "state": "success",
+      "at": "2026-11-29T12:51:59Z"
+     },
+     {
+      "sha": "fe47da2",
+      "state": "pending",
+      "at": "2026-11-29T12:53:38Z"
+     },
+     {
+      "sha": "fe47da2",
+      "state": "pending",
+      "at": "2026-11-29T13:01:13Z"
+     },
+     {
+      "sha": "fe47da2",
+      "state": "pending",
+      "at": "2026-11-29T13:06:24Z"
+     },
+     {
+      "sha": "fe47da2",
+      "state": "success",
+      "at": "2026-11-29T13:19:03Z"
+     },
+     {
+      "sha": "5f950fe",
+      "state": "pending",
+      "at": "2026-11-29T13:28:28Z"
+     },
+     {
+      "sha": "5f950fe",
+      "state": "pending",
+      "at": "2026-11-29T13:32:27Z"
+     },
+     {
+      "sha": "5f950fe",
+      "state": "success",
+      "at": "2026-11-29T13:46:57Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 4,
+    "ci_runs": {
+     "Web demo": {
+      "count": 6,
+      "seconds": [
+       267,
+       187,
+       186,
+       137,
+       149,
+       159
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "success",
+        "seconds": 267
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 187
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 186
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 137
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 149
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 159
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 6,
+      "seconds": [
+       69,
+       56,
+       55,
+       39,
+       55,
+       61
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "success",
+        "seconds": 69
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 56
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 55
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 39
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 55
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 61
+       }
+      ]
+     },
+     "Cortex-M7 portability facts (advisory)": {
+      "count": 6,
+      "seconds": [
+       70,
+       96,
+       79,
+       62,
+       70,
+       96
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "success",
+        "seconds": 70
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 96
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 79
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 62
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 70
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 96
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 6,
+      "seconds": [
+       572,
+       543,
+       505,
+       524,
+       521,
+       536
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "success",
+        "seconds": 572
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 543
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 505
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 524
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 521
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 536
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 6,
+      "seconds": [
+       674,
+       768,
+       686,
+       819,
+       825,
+       768
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "success",
+        "seconds": 674
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 768
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 686
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 819
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 825
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 768
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 6,
+      "seconds": [
+       797,
+       560,
+       674,
+       547,
+       515,
+       524
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "success",
+        "seconds": 797
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 560
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 674
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 547
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 515
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 524
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 6,
+      "seconds": [
+       1589,
+       1600,
+       1525,
+       1611,
+       1583,
+       1635
+      ],
+      "runs": [
+       {
+        "sha": "579fc3a",
+        "conclusion": "failure",
+        "seconds": 1589
+       },
+       {
+        "sha": "99af783",
+        "conclusion": "success",
+        "seconds": 1600
+       },
+       {
+        "sha": "5131a45",
+        "conclusion": "success",
+        "seconds": 1525
+       },
+       {
+        "sha": "b27617a",
+        "conclusion": "success",
+        "seconds": 1611
+       },
+       {
+        "sha": "fe47da2",
+        "conclusion": "success",
+        "seconds": 1583
+       },
+       {
+        "sha": "5f950fe",
+        "conclusion": "success",
+        "seconds": 1635
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "891": {
+  "title": "G-2: Studio Groove Play/Stop acts on press, armed blink, tooltip (A146)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T13:47:34Z"
+  ],
+  "claims": [
+   "2026-11-29T13:54:48Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 42,
+   "output": 9763,
+   "cache_write": 59425,
+   "cache_read": 1282980
+  },
+  "cost_by_role": {
+   "builder": 0.4637120000000001
+  },
+  "prs": {
+   "914": {
+    "opened": "2026-11-29T14:12:47Z",
+    "merged": "2026-11-29T14:30:06Z",
+    "head": "7837be4a37fd0c2bfd4bcfe8cdbbd72e0d517be1",
+    "verdicts": [
+     {
+      "sha": "db4c6c1",
+      "state": "pending",
+      "at": "2026-11-29T14:13:27Z"
+     },
+     {
+      "sha": "db4c6c1",
+      "state": "success",
+      "at": "2026-11-29T14:22:22Z"
+     },
+     {
+      "sha": "7837be4",
+      "state": "pending",
+      "at": "2026-11-29T14:23:44Z"
+     },
+     {
+      "sha": "7837be4",
+      "state": "success",
+      "at": "2026-11-29T14:30:02Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Web demo": {
+      "count": 2,
+      "seconds": [
+       120,
+       143
+      ],
+      "runs": [
+       {
+        "sha": "db4c6c1",
+        "conclusion": "success",
+        "seconds": 120
+       },
+       {
+        "sha": "7837be4",
+        "conclusion": "success",
+        "seconds": 143
+       }
+      ]
+     },
+     "Studio stock cards (same-job base/head byte gate)": {
+      "count": 2,
+      "seconds": [
+       195,
+       215
+      ],
+      "runs": [
+       {
+        "sha": "db4c6c1",
+        "conclusion": "success",
+        "seconds": 195
+       },
+       {
+        "sha": "7837be4",
+        "conclusion": "success",
+        "seconds": 215
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       545,
+       424
+      ],
+      "runs": [
+       {
+        "sha": "db4c6c1",
+        "conclusion": "success",
+        "seconds": 545
+       },
+       {
+        "sha": "7837be4",
+        "conclusion": "success",
+        "seconds": 424
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "896": {
+  "title": "Q-OBc-3: basics-04 gate steps as a device-free CTest (OB-c row 3)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T10:51:36Z"
+  ],
+  "claims": [
+   "2026-11-29T11:53:30Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 20,
+   "output": 9970,
+   "cache_write": 41300,
+   "cache_read": 427301
+  },
+  "cost_by_role": {
+   "builder": 0.30767009999999995
+  },
+  "prs": {
+   "907": {
+    "opened": "2026-11-29T12:01:22Z",
+    "merged": "2026-11-29T12:18:01Z",
+    "head": "2065cad7c3ddd7dd2348613576698c9c6fd3eabb",
+    "verdicts": [
+     {
+      "sha": "2065cad",
+      "state": "pending",
+      "at": "2026-11-29T12:01:59Z"
+     },
+     {
+      "sha": "2065cad",
+      "state": "pending",
+      "at": "2026-11-29T12:04:54Z"
+     },
+     {
+      "sha": "2065cad",
+      "state": "pending",
+      "at": "2026-11-29T12:10:54Z"
+     },
+     {
+      "sha": "2065cad",
+      "state": "pending",
+      "at": "2026-11-29T12:13:27Z"
+     },
+     {
+      "sha": "2065cad",
+      "state": "success",
+      "at": "2026-11-29T12:17:59Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 0,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 1,
+      "seconds": [
+       532
+      ],
+      "runs": [
+       {
+        "sha": "2065cad",
+        "conclusion": "success",
+        "seconds": 532
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 1,
+      "seconds": [
+       520
+      ],
+      "runs": [
+       {
+        "sha": "2065cad",
+        "conclusion": "success",
+        "seconds": 520
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 1,
+      "seconds": [
+       692
+      ],
+      "runs": [
+       {
+        "sha": "2065cad",
+        "conclusion": "success",
+        "seconds": 692
+       }
+      ]
+     },
+     "SDK module drop-in": {
+      "count": 1,
+      "seconds": [
+       57
+      ],
+      "runs": [
+       {
+        "sha": "2065cad",
+        "conclusion": "success",
+        "seconds": 57
+       }
+      ]
+     },
+     "OB-g7 hosted I/O soak (advisory draft)": {
+      "count": 1,
+      "seconds": [
+       440
+      ],
+      "runs": [
+       {
+        "sha": "2065cad",
+        "conclusion": "success",
+        "seconds": 440
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 1,
+      "seconds": [
+       961
+      ],
+      "runs": [
+       {
+        "sha": "2065cad",
+        "conclusion": "success",
+        "seconds": 961
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "897": {
+  "title": "Q-OBc-4: scene-07 click events after panic as a device-free CTest (OB-c row 4)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T10:51:39Z"
+  ],
+  "claims": [
+   "2026-11-29T19:45:08Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 36,
+   "output": 17195,
+   "cache_write": 59457,
+   "cache_read": 1019780
+  },
+  "cost_by_role": {
+   "builder": 0.5118280000000001
+  },
+  "prs": {
+   "917": {
+    "opened": "2026-11-29T19:55:31Z",
+    "merged": "2026-11-29T20:49:24Z",
+    "head": "14c89c5766be20fadc863f06b598faf73e4c5ae6",
+    "verdicts": [
+     {
+      "sha": "270dbe2",
+      "state": "pending",
+      "at": "2026-11-29T19:56:08Z"
+     },
+     {
+      "sha": "270dbe2",
+      "state": "pending",
+      "at": "2026-11-29T20:02:43Z"
+     },
+     {
+      "sha": "270dbe2",
+      "state": "pending",
+      "at": "2026-11-29T20:09:45Z"
+     },
+     {
+      "sha": "270dbe2",
+      "state": "success",
+      "at": "2026-11-29T20:22:05Z"
+     },
+     {
+      "sha": "14c89c5",
+      "state": "pending",
+      "at": "2026-11-29T20:22:33Z"
+     },
+     {
+      "sha": "14c89c5",
+      "state": "pending",
+      "at": "2026-11-29T20:27:40Z"
+     },
+     {
+      "sha": "14c89c5",
+      "state": "pending",
+      "at": "2026-11-29T20:31:28Z"
+     },
+     {
+      "sha": "14c89c5",
+      "state": "pending",
+      "at": "2026-11-29T20:36:17Z"
+     },
+     {
+      "sha": "14c89c5",
+      "state": "success",
+      "at": "2026-11-29T20:49:21Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "SDK module drop-in": {
+      "count": 2,
+      "seconds": [
+       55,
+       56
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 55
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 56
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 2,
+      "seconds": [
+       818,
+       819
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 818
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 819
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       399,
+       526
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 399
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 526
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 2,
+      "seconds": [
+       558,
+       518
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 558
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 518
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 2,
+      "seconds": [
+       1566,
+       1601
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 1566
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 1601
+       }
+      ]
+     },
+     "Web demo": {
+      "count": 2,
+      "seconds": [
+       125,
+       148
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 125
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 148
+       }
+      ]
+     },
+     "E4b layout stress": {
+      "count": 2,
+      "seconds": [
+       257,
+       276
+      ],
+      "runs": [
+       {
+        "sha": "270dbe2",
+        "conclusion": "success",
+        "seconds": 257
+       },
+       {
+        "sha": "14c89c5",
+        "conclusion": "success",
+        "seconds": 276
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "901": {
+  "title": "Q-OBc-1: panic drone gap as a device-free CTest (OB-c row 1)",
+  "state": "closed",
+  "tier": "heavy",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T11:50:04Z"
+  ],
+  "claims": [
+   "2026-11-29T20:49:47Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 2,
+  "tokens": {
+   "input": 82,
+   "output": 21631,
+   "cache_write": 103166,
+   "cache_read": 2086632
+  },
+  "cost_by_role": {
+   "builder": 1.2292188000000002,
+   "fixer": 0.4463836
+  },
+  "prs": {
+   "922": {
+    "opened": "2026-11-29T21:02:17Z",
+    "merged": "2026-11-29T22:34:19Z",
+    "head": "133f521f0f04f9bf1bd51590a012f95de34620c8",
+    "verdicts": [
+     {
+      "sha": "f2d9160",
+      "state": "pending",
+      "at": "2026-11-29T21:02:47Z"
+     },
+     {
+      "sha": "f2d9160",
+      "state": "pending",
+      "at": "2026-11-29T21:03:26Z"
+     },
+     {
+      "sha": "f2d9160",
+      "state": "failure",
+      "at": "2026-11-29T21:09:39Z"
+     },
+     {
+      "sha": "24a8bfb",
+      "state": "pending",
+      "at": "2026-11-29T21:42:04Z"
+     },
+     {
+      "sha": "24a8bfb",
+      "state": "pending",
+      "at": "2026-11-29T21:51:19Z"
+     },
+     {
+      "sha": "24a8bfb",
+      "state": "pending",
+      "at": "2026-11-29T21:53:38Z"
+     },
+     {
+      "sha": "24a8bfb",
+      "state": "success",
+      "at": "2026-11-29T22:07:48Z"
+     },
+     {
+      "sha": "133f521",
+      "state": "pending",
+      "at": "2026-11-29T22:16:55Z"
+     },
+     {
+      "sha": "133f521",
+      "state": "pending",
+      "at": "2026-11-29T22:19:42Z"
+     },
+     {
+      "sha": "133f521",
+      "state": "success",
+      "at": "2026-11-29T22:34:16Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 2,
+    "ci_runs": {
+     "SDK module drop-in": {
+      "count": 3,
+      "seconds": [
+       61,
+       54,
+       60
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "success",
+        "seconds": 61
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 54
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 60
+       }
+      ]
+     },
+     "Web demo": {
+      "count": 3,
+      "seconds": [
+       144,
+       116,
+       153
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "success",
+        "seconds": 144
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 116
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 153
+       }
+      ]
+     },
+     "E4b layout stress": {
+      "count": 3,
+      "seconds": [
+       364,
+       257,
+       380
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "success",
+        "seconds": 364
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 257
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 380
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 3,
+      "seconds": [
+       404,
+       556,
+       519
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "failure",
+        "seconds": 404
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 556
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 519
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 3,
+      "seconds": [
+       502,
+       531,
+       521
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "success",
+        "seconds": 502
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 531
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 521
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 3,
+      "seconds": [
+       842,
+       693,
+       684
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "success",
+        "seconds": 842
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 693
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 684
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 3,
+      "seconds": [
+       1588,
+       1541,
+       1556
+      ],
+      "runs": [
+       {
+        "sha": "f2d9160",
+        "conclusion": "success",
+        "seconds": 1588
+       },
+       {
+        "sha": "24a8bfb",
+        "conclusion": "success",
+        "seconds": 1541
+       },
+       {
+        "sha": "133f521",
+        "conclusion": "success",
+        "seconds": 1556
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "902": {
+  "title": "Q-OBc-2: buffer-size change as a device-free CTest and fact (OB-c row 2)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T11:50:40Z"
+  ],
+  "claims": [
+   "2026-11-29T12:18:36Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 36,
+   "output": 9244,
+   "cache_write": 40852,
+   "cache_read": 810895
+  },
+  "cost_by_role": {
+   "builder": 0.33700949999999996
+  },
+  "prs": {
+   "910": {
+    "opened": "2026-11-29T12:28:58Z",
+    "merged": "2026-11-29T14:14:18Z",
+    "head": "411e657694a4afa082983409ea2799a447e94b16",
+    "verdicts": [
+     {
+      "sha": "098bc93",
+      "state": "pending",
+      "at": "2026-11-29T12:29:26Z"
+     },
+     {
+      "sha": "098bc93",
+      "state": "pending",
+      "at": "2026-11-29T12:34:20Z"
+     },
+     {
+      "sha": "098bc93",
+      "state": "pending",
+      "at": "2026-11-29T12:37:36Z"
+     },
+     {
+      "sha": "098bc93",
+      "state": "pending",
+      "at": "2026-11-29T12:41:03Z"
+     },
+     {
+      "sha": "098bc93",
+      "state": "success",
+      "at": "2026-11-29T12:46:24Z"
+     },
+     {
+      "sha": "411e657",
+      "state": "pending",
+      "at": "2026-11-29T13:57:03Z"
+     },
+     {
+      "sha": "411e657",
+      "state": "pending",
+      "at": "2026-11-29T14:06:47Z"
+     },
+     {
+      "sha": "411e657",
+      "state": "pending",
+      "at": "2026-11-29T14:08:49Z"
+     },
+     {
+      "sha": "411e657",
+      "state": "pending",
+      "at": "2026-11-29T14:11:13Z"
+     },
+     {
+      "sha": "411e657",
+      "state": "success",
+      "at": "2026-11-29T14:14:15Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 1,
+    "ci_runs": {
+     "SDK module drop-in": {
+      "count": 2,
+      "seconds": [
+       51,
+       62
+      ],
+      "runs": [
+       {
+        "sha": "098bc93",
+        "conclusion": "success",
+        "seconds": 51
+       },
+       {
+        "sha": "411e657",
+        "conclusion": "success",
+        "seconds": 62
+       }
+      ]
+     },
+     "OB-g7 hosted I/O soak (advisory draft)": {
+      "count": 2,
+      "seconds": [
+       456,
+       424
+      ],
+      "runs": [
+       {
+        "sha": "098bc93",
+        "conclusion": "success",
+        "seconds": 456
+       },
+       {
+        "sha": "411e657",
+        "conclusion": "success",
+        "seconds": 424
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       484,
+       697
+      ],
+      "runs": [
+       {
+        "sha": "098bc93",
+        "conclusion": "success",
+        "seconds": 484
+       },
+       {
+        "sha": "411e657",
+        "conclusion": "success",
+        "seconds": 697
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 2,
+      "seconds": [
+       541,
+       518
+      ],
+      "runs": [
+       {
+        "sha": "098bc93",
+        "conclusion": "success",
+        "seconds": 541
+       },
+       {
+        "sha": "411e657",
+        "conclusion": "success",
+        "seconds": 518
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 2,
+      "seconds": [
+       682,
+       833
+      ],
+      "runs": [
+       {
+        "sha": "098bc93",
+        "conclusion": "success",
+        "seconds": 682
+       },
+       {
+        "sha": "411e657",
+        "conclusion": "success",
+        "seconds": 833
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 2,
+      "seconds": [
+       999,
+       1014
+      ],
+      "runs": [
+       {
+        "sha": "098bc93",
+        "conclusion": "success",
+        "seconds": 999
+       },
+       {
+        "sha": "411e657",
+        "conclusion": "success",
+        "seconds": 1014
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "903": {
+  "title": "G-3: mapped Groove STOP test: MIDI CC, MIDI note and OSC presses reach the A146 stop (device-free)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T13:47:37Z"
+  ],
+  "claims": [
+   "2026-11-29T13:54:52Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 60,
+   "output": 20642,
+   "cache_write": 92014,
+   "cache_read": 2246829
+  },
+  "cost_by_role": {
+   "builder": 0.7992789
+  },
+  "prs": {
+   "913": {
+    "opened": "2026-11-29T14:06:06Z",
+    "merged": "2026-11-29T15:05:56Z",
+    "head": "93e16060ad982e789a6d5bbbc3ddc5a01023208c",
+    "verdicts": [
+     {
+      "sha": "4f67048",
+      "state": "pending",
+      "at": "2026-11-29T14:06:47Z"
+     },
+     {
+      "sha": "4f67048",
+      "state": "pending",
+      "at": "2026-11-29T14:16:05Z"
+     },
+     {
+      "sha": "4f67048",
+      "state": "pending",
+      "at": "2026-11-29T14:20:23Z"
+     },
+     {
+      "sha": "4f67048",
+      "state": "success",
+      "at": "2026-11-29T14:23:43Z"
+     },
+     {
+      "sha": "4a714c6",
+      "state": "pending",
+      "at": "2026-11-29T14:30:45Z"
+     },
+     {
+      "sha": "4a714c6",
+      "state": "pending",
+      "at": "2026-11-29T14:40:16Z"
+     },
+     {
+      "sha": "4a714c6",
+      "state": "pending",
+      "at": "2026-11-29T14:44:09Z"
+     },
+     {
+      "sha": "4a714c6",
+      "state": "success",
+      "at": "2026-11-29T14:48:15Z"
+     },
+     {
+      "sha": "93e1606",
+      "state": "pending",
+      "at": "2026-11-29T14:56:21Z"
+     },
+     {
+      "sha": "93e1606",
+      "state": "pending",
+      "at": "2026-11-29T14:59:44Z"
+     },
+     {
+      "sha": "93e1606",
+      "state": "success",
+      "at": "2026-11-29T15:05:54Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 2,
+    "ci_runs": {
+     "SDK module drop-in": {
+      "count": 3,
+      "seconds": [
+       60,
+       56,
+       42
+      ],
+      "runs": [
+       {
+        "sha": "4f67048",
+        "conclusion": "success",
+        "seconds": 60
+       },
+       {
+        "sha": "4a714c6",
+        "conclusion": "success",
+        "seconds": 56
+       },
+       {
+        "sha": "93e1606",
+        "conclusion": "success",
+        "seconds": 42
+       }
+      ]
+     },
+     "Web demo": {
+      "count": 3,
+      "seconds": [
+       163,
+       133,
+       145
+      ],
+      "runs": [
+       {
+        "sha": "4f67048",
+        "conclusion": "success",
+        "seconds": 163
+       },
+       {
+        "sha": "4a714c6",
+        "conclusion": "success",
+        "seconds": 133
+       },
+       {
+        "sha": "93e1606",
+        "conclusion": "success",
+        "seconds": 145
+       }
+      ]
+     },
+     "Instruction count gate (advisory)": {
+      "count": 3,
+      "seconds": [
+       549,
+       513,
+       548
+      ],
+      "runs": [
+       {
+        "sha": "4f67048",
+        "conclusion": "success",
+        "seconds": 549
+       },
+       {
+        "sha": "4a714c6",
+        "conclusion": "success",
+        "seconds": 513
+       },
+       {
+        "sha": "93e1606",
+        "conclusion": "success",
+        "seconds": 548
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 3,
+      "seconds": [
+       560,
+       572,
+       446
+      ],
+      "runs": [
+       {
+        "sha": "4f67048",
+        "conclusion": "success",
+        "seconds": 560
+       },
+       {
+        "sha": "4a714c6",
+        "conclusion": "success",
+        "seconds": 572
+       },
+       {
+        "sha": "93e1606",
+        "conclusion": "success",
+        "seconds": 446
+       }
+      ]
+     },
+     "Golden patch renders (same-runner base/head gate)": {
+      "count": 3,
+      "seconds": [
+       824,
+       811,
+       657
+      ],
+      "runs": [
+       {
+        "sha": "4f67048",
+        "conclusion": "success",
+        "seconds": 824
+       },
+       {
+        "sha": "4a714c6",
+        "conclusion": "success",
+        "seconds": 811
+       },
+       {
+        "sha": "93e1606",
+        "conclusion": "success",
+        "seconds": 657
+       }
+      ]
+     },
+     "M1 paired stage evidence (nonrequired)": {
+      "count": 3,
+      "seconds": [
+       1016,
+       1056,
+       1027
+      ],
+      "runs": [
+       {
+        "sha": "4f67048",
+        "conclusion": "success",
+        "seconds": 1016
+       },
+       {
+        "sha": "4a714c6",
+        "conclusion": "success",
+        "seconds": 1056
+       },
+       {
+        "sha": "93e1606",
+        "conclusion": "success",
+        "seconds": 1027
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "904": {
+  "title": "W-8: Tick adds needs/lead once per UNRELATED: comment, not on every tick (0027 \u00a78)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "architect",
+  "ready": [
+   "2026-11-29T11:51:18Z"
+  ],
+  "claims": [
+   "2026-11-29T11:52:14Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 16,
+   "output": 4061,
+   "cache_write": 30422,
+   "cache_read": 259833
+  },
+  "cost_by_role": {
+   "builder": 0.18831330000000002
+  },
+  "prs": {
+   "906": {
+    "opened": "2026-11-29T11:55:20Z",
+    "merged": "2026-11-29T13:56:34Z",
+    "head": "e7c55bda868b5135ecc064d52cd6906171f9fe6a",
+    "verdicts": [
+     {
+      "sha": "78527cd",
+      "state": "pending",
+      "at": "2026-11-29T11:56:04Z"
+     },
+     {
+      "sha": "78527cd",
+      "state": "pending",
+      "at": "2026-11-29T11:59:31Z"
+     },
+     {
+      "sha": "78527cd",
+      "state": "pending",
+      "at": "2026-11-29T12:01:13Z"
+     },
+     {
+      "sha": "78527cd",
+      "state": "pending",
+      "at": "2026-11-29T12:01:59Z"
+     },
+     {
+      "sha": "78527cd",
+      "state": "success",
+      "at": "2026-11-29T12:06:05Z"
+     },
+     {
+      "sha": "e7c55bd",
+      "state": "pending",
+      "at": "2026-11-29T13:47:33Z"
+     },
+     {
+      "sha": "e7c55bd",
+      "state": "pending",
+      "at": "2026-11-29T13:54:48Z"
+     },
+     {
+      "sha": "e7c55bd",
+      "state": "success",
+      "at": "2026-11-29T13:56:31Z"
+     }
+    ],
+    "approvals": [
+     "2026-11-29T12:27:56Z"
+    ],
+    "branch_updates": 1,
+    "ci_runs": {
+     "Lab CI": {
+      "count": 2,
+      "seconds": [
+       595,
+       552
+      ],
+      "runs": [
+       {
+        "sha": "78527cd",
+        "conclusion": "success",
+        "seconds": 595
+       },
+       {
+        "sha": "e7c55bd",
+        "conclusion": "success",
+        "seconds": 552
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "908": {
+  "title": "RL-2: Studio \"Restart engine\" moves next to the engine status chip; busy state, Dismiss, one name (#894 option 2)",
+  "state": "closed",
+  "tier": "standard",
+  "merge": "lead",
+  "ready": [
+   "2026-11-29T12:28:32Z"
+  ],
+  "claims": [
+   "2026-11-29T12:29:26Z"
+  ],
+  "attempts": 1,
+  "fix_rounds": 0,
+  "tokens": {
+   "input": 24,
+   "output": 6957,
+   "cache_write": 32683,
+   "cache_read": 463699
+  },
+  "cost_by_role": {
+   "builder": 0.24671990000000005
+  },
+  "prs": {
+   "911": {
+    "opened": "2026-11-29T12:35:44Z",
+    "merged": "2026-11-29T12:43:45Z",
+    "head": "a266fc5f47795212802d437dba5e7e35f4d28b40",
+    "verdicts": [
+     {
+      "sha": "a266fc5",
+      "state": "pending",
+      "at": "2026-11-29T12:36:37Z"
+     },
+     {
+      "sha": "a266fc5",
+      "state": "success",
+      "at": "2026-11-29T12:43:41Z"
+     }
+    ],
+    "approvals": [],
+    "branch_updates": 0,
+    "ci_runs": {
+     "Web demo": {
+      "count": 1,
+      "seconds": [
+       126
+      ],
+      "runs": [
+       {
+        "sha": "a266fc5",
+        "conclusion": "success",
+        "seconds": 126
+       }
+      ]
+     },
+     "Studio stock cards (same-job base/head byte gate)": {
+      "count": 1,
+      "seconds": [
+       158
+      ],
+      "runs": [
+       {
+        "sha": "a266fc5",
+        "conclusion": "failure",
+        "seconds": 158
+       }
+      ]
+     },
+     "Lab CI": {
+      "count": 1,
+      "seconds": [
+       428
+      ],
+      "runs": [
+       {
+        "sha": "a266fc5",
+        "conclusion": "success",
+        "seconds": 428
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}
