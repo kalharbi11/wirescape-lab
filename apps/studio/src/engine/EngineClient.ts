@@ -204,6 +204,8 @@ export interface EngineClient {
   loadGraph(patch: PatchV2): Promise<void>;
   /** Uses the live whole-document command when advertised, otherwise loadGraph. */
   applyGraph(patch: PatchV2): Promise<void>;
+  /** Restart the engine process; the open document is re-sent. Rejects if it does not come back. */
+  restartEngine(): Promise<void>;
   onUnapplied?(cb: (items: UnappliedParameter[]) => void): () => void;
   addModule(id: number, type: string, params?: Record<string, number>): void;
   removeModule(id: number): void;

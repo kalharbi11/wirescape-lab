@@ -125,6 +125,20 @@ test('unexpected engine exit waits for main to restart and never requests app.re
 });
 
 
+test('Reload engine sends app.restartEngine and the same document returns after hello', async ({ page }) => {
+  await page.evaluate(() => window.__wirescapeTest.addModule('essentials.output'));
+  await expect.poll(async () =>
+    (await page.evaluate(() => (window as any).__mockBridge.getGraph())).modules.length).toBe(1);
+  const before = JSON.stringify(await state(page));
+  await page.getByTestId('reload-engine').click();
+  await expect(page.getByTestId('status-engine')).toHaveText('engine: real');
+  const sent = await page.evaluate(() => (window as any).__mockBridge.sent as any[]);
+  expect(sent.some(m => m.type === 'app.restartEngine')).toBe(true);
+  await expect.poll(async () =>
+    (await page.evaluate(() => (window as any).__mockBridge.getGraph())).modules.length).toBe(1);
+  expect(JSON.stringify(await state(page))).toBe(before);
+});
+
 test('MIDI In dropdown uses enumerated endpoints without normalizing original config', async ({ page }) => {
   await page.evaluate(() => window.__wirescapeTest.load({
     format: 'wirescape.native.patch', version: 2,

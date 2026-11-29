@@ -126,6 +126,19 @@ export class FakeEngine implements EngineClient {
   /** The fake never plays a Groove pattern, so every Groove is truthfully stopped. */
   canApplyGroove(_moduleId: number): boolean { return true; }
 
+  /** Test hook: the next N restarts reject, as when the engine does not come back. */
+  restartFailures = 0;
+
+  /** Keeps the loaded graph; drops voices and cycles audio status. */
+  async restartEngine(): Promise<void> {
+    if (this.restartFailures > 0) { this.restartFailures--; throw new Error('Engine did not come back.'); }
+    this.voices = []; this.lastNote = null;
+    this.status.audio.state = 'starting'; this.pushStatus();
+    await new Promise<void>(r => window.setTimeout(r, 50));
+    this.status.audio.state = this.debug.unplugAudio ? 'no-device' : 'running';
+    this.pushStatus();
+  }
+
   async loadGraph(patch: PatchV2): Promise<void> {
     this.document = structuredClone(patch);
     this.lastApplyResult = undefined;

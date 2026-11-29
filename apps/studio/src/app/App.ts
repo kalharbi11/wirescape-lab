@@ -433,6 +433,7 @@ export class App {
       this.action('PATCHES', () => void this.openPatchBrowser(), 'open-patch-browser'),
       this.action('MAPPINGS', () => { this.mappingsPanel.toggle(); this.markMappedTargets(); }, 'mappings-btn'),
       this.mapMode.button,
+      this.action('RELOAD ENGINE', () => void this.reloadEngine(), 'reload-engine'),
       this.action('SAVE', () => void this.savePatchFile(), 'save-patch'),
       this.action('?', () => this.shortcuts.open('Keyboard shortcuts'), 'shortcuts-btn'),
     );
@@ -461,6 +462,31 @@ export class App {
       const o = document.createElement('option');
       o.value = s.id; o.textContent = s.name; o.title = s.note;
       select.append(o);
+    }
+  }
+
+  /** Restart the engine only; document, history and selection are never touched. */
+  private reloadErrorPanel: HTMLElement | null = null;
+  private async reloadEngine(): Promise<void> {
+    this.reloadErrorPanel?.remove();
+    this.reloadErrorPanel = null;
+    try {
+      await this.engine.restartEngine();
+      this.toasts.show('Engine reloaded.');
+    } catch (err) {
+      const panel = el('div', 'reload-engine-error',
+        `${err instanceof Error ? err.message : 'Engine did not come back.'} `);
+      panel.dataset.testid = 'reload-engine-error';
+      panel.setAttribute('role', 'alert');
+      Object.assign(panel.style, { position: 'fixed', inset: 'auto 1rem 1rem auto', zIndex: '10000',
+        padding: '1rem', background: '#211d1a', color: '#fff', border: '1px solid #e58b58' });
+      const retry = el('button', 'action', 'Retry') as HTMLButtonElement;
+      retry.type = 'button';
+      retry.dataset.testid = 'reload-engine-retry';
+      retry.addEventListener('click', () => void this.reloadEngine());
+      panel.append(retry);
+      document.body.append(panel);
+      this.reloadErrorPanel = panel;
     }
   }
 
@@ -2773,6 +2799,8 @@ export class App {
       paste: () => this.paste(),
       duplicate: () => this.duplicate(),
       select: (s: Selection) => this.canvas.select(s),
+      selection: () => this.canvas.currentSelection,
+      engineObject: () => this.engine,
       noteOn: (n: number, v = 0.8) => this.engine.noteOn(n, v),
       noteOff: (n: number) => this.engine.noteOff(n),
       effective: (moduleId: number, paramId: string) => {
