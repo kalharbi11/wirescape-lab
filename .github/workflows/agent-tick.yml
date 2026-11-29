@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Agent tick
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo placeholder
