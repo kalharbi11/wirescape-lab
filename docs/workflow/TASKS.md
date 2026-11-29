@@ -50,13 +50,13 @@ behaviour (parts 2–3; owner approved, now G-1/G-2), [#798](https://github.com/
 | Task | What | Tier | Merge | Notes |
 |---|---|---|---|---|
 | G-1 (order 120) | Module: second STOP press within 400 ms stops now; a late press keeps the stop queued; DESIGN and guide | standard | lead | filed this run |
-| G-2 (order 130) | Studio: act on press, every press while running sends STOP, armed blink on the beat, tooltip (`review: design`) | standard | lead | `release: architect`: released after G-1 merges |
+| G-2 (order 130) | Studio: act on press, every press while running sends STOP, armed blink on the beat, tooltip (`review: design`) | standard | lead | [#891](https://github.com/kalharbi11/wirescape-lab/issues/891); `depends: #890`, `release: auto` (run 71): Tick releases it when G-1 closes |
 
 ## Not filed yet (the Architect files these in order, while fewer than 6 tasks are ready or queued)
 | Item | Why it waits |
 |---|---|
 | PROMO Random [#844](https://github.com/kalharbi11/wirescape-lab/issues/844), then Clock Div/Mult, Rhythm Lanes (M2); M3 and M4 promotions | Each needs a pinned `wirescape-test` commit and folder in its block. One promotion in flight |
-| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)) | After the inventory #867 merges |
+| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)), rows 1, 2, 5 | Rows 3 and 4 filed in run 71 (Q-OBc-3, Q-OBc-4, orders 140/150); rows 1, 2, 5 (medium) after those merge |
 | MM-f numbers with the real Macro; fillers M12 P0, M10 S1/S5/S6 (Q3) | After Q-OBc |
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |

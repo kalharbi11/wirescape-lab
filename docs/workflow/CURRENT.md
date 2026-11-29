@@ -9,6 +9,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 71 — 2026-11-29 (automated, reason `batch`)
+- **#889 P1-h-osc:** approved `828a4ff`: 0 allocations and 0 mutex calls on the OSC worker's steady-state path, with a witness. Low only (lock count Linux-only; fixed 300 ms pause).
+- **#888 W-6 Codex worker:** approved `9abfcd8` after the fix round (worktree cleanup, `max_run_minutes`, limit tail). Low only.
+- **#887 X2 (lead item):** the `UNRELATED:` claim is rejected. M1 measures whole-process Ir as a two-length difference, so the probe's new per-block branches are in every row (chord +11.9 %, cheapest modules worst). Sent back: peel block 0, leave the no-flag loop as on `main`.
+- **#891 G-2 release:** not released; G-1 #890 is still open. Block now `depends: #890`, `release: auto`, so Tick releases it when G-1 closes.
+- **Queue:** filed Q-OBc-3 (basics-04 gate steps) and Q-OBc-4 (scene-07 clicks after panic) as device-free CTests from inventory #867; queued count back to 6.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 70 — 2026-11-29 (automated, reason `batch`)
 - **#883 W-4 Tick scenarios:** approved `60d4e73`; Low findings only (the simulator's merge check reads the approval label, not the approved sha).
 - **#888 W-6 Codex worker:** changes requested: stale worktrees block a second build of the same branch (reproduced with git); no run-time cap while claims renew. Builder points 1, 2, 4–7 accepted as written.
