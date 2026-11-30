@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `lead`, #992 path stop)
+- **#992 M8-1b J3 unblocked (A173, 0029 §9.7).** Paths gain the SR17 outputs (`apps/studio/src/engine/generated/protocol_v0.ts`, `tools/protocol/generated/**`) and, under SR7, `tools/protocol/test_protocol.py` (command count 25→26). Not granted: `validate.py`, `generate.py`, templates; `additionalProperties` is not in the schema subset, so J3 types `readouts` as `object` and checks number values in the sidecar test. Attempts reset; the attempt-1 commit was not pushed, so the next job starts over (the handoff on #992 is its map).
+- **Q-5 filed** (order 438, depends #992, `merge: architect`): add `additionalProperties` to the subset in Python, TS and C++, then tighten `telemetry.readouts`.
+- **#1011 closed** again: the `starved` run recorded it closed but it stayed open with `needs/lead`. Its content is on `main` (CURRENT `starved` entry, TASKS C-1a and A171 rows).
+- **Queue:** 13 open tasks before this run, 14 after; the next rows still need a cloud run or wait on P3/C-1b (see `starved` entry).
+
 ## Architect run — 2026-11-30 (automated, reason `starved`)
 - **#1014 M8-1b J2 approved** at `97db677` (green incl. golden and instruction count). High 0, Medium 0, Low 1: `layout.h` relies on transitive `<new>`/`<algorithm>` for the aligned store (green on all CI platforms; add them if J3 touches the file). Releases J3 #992 and unblocks M8-2 J1 #995 (path overlap).
 - **#1013 (A171 follow-up) → fixer round 2 (A172):** the scan also flagged `std::max<uint32_t>(` in `sdk/signals.h`, which the `max` macro cannot reach. Narrow the regex; no path grant. The Studio `groove-stop-presses` failure is not the PR's: fact row in `facts/tests/flaky.md`, no rerun.

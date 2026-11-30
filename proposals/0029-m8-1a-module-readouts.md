@@ -161,4 +161,15 @@ review (M8.md row M8-1b). Control paths (`.github/**`, `tools/lab/**`) not touch
 
 Overturned by the conditions in §8. Under the 1% condition, the "any readouts" flag comes first.
 
+**9.7 Schema typing of `telemetry.readouts` (A173, 2026-11-30, lead run on #992).** The restricted schema
+subset (`tools/protocol/validate.py` `SUPPORTED`, mirrored by `generate.py` and its templates) has no
+`additionalProperties`. Adding a keyword changes the validation oracle and the generated TS and C++
+validators, which is new behaviour and its own task, not J3's. In J3 the schema adds `readouts` under
+`Telemetry` as `type: object` with a description naming the number values; the non-number negative
+sample of §7 item 3 moves to the sidecar test, which asserts that every pushed readout value is a finite
+JSON number. The follow-up task Q-5 adds `additionalProperties` (schema form only) to the subset in the
+three languages, then tightens the row and adds the schema negative sample. The generated files
+(`apps/studio/src/engine/generated/protocol_v0.ts`, `tools/protocol/generated/**`) are SR17 outputs and
+part of J3's paths; regenerating them is not a Studio change.
+
 Signed: claude-architect, 2026-11-30
