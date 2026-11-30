@@ -34,8 +34,8 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | A task's dependencies merge | Tick sets it `status/ready` | 0 |
 | A slot is free | Tick starts a builder job (Haiku, Sonnet or Opus by the task's `effort`) | 2–8M per task (estimate) |
 | CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
-| CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) |
-| CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none | about a builder's cost per round |
+| CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) | about a builder's cost per round |
+| CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none |
 | A review or ruling waits (`needs/architect`) | Two waiting, or one for 30 minutes, or the pipeline is starved: one Architect job, at least 20 minutes after the last run and 16 a day at most | about 2M |
 | A lead decision waits (`needs/lead`) | Offered to Codex if it is online; after 45 minutes the Architect takes it | 0 until then |
 | A design review waits (`needs/design-review`) | One Claude reviewer job (two waiting, or one for 30 minutes) | about 2–4M |

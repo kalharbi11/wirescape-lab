@@ -81,10 +81,10 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 | W-9 (170) | Ledger lines gain `dispatched_by` and, on `no_commit`, `no_commit_reason` | standard |
 | W-10 (180) | `queue_exhausted` clears itself when the owner answers an `owner-decides` or `needs/owner` item; one owner ping per 24 h while it stays set over 6 h | standard |
 | W-11 (190) | Board: `runner: local` tasks show under "Waiting for Codex" while Codex is offline, not under Ready | standard |
-| W-12 (200) | An Architect `Merge main:` comment on a red PR makes Tick update the branch instead of starting a fixer; it counts as one fixer round | standard |
+| W-12 (200) | An Architect `Merge main:` comment on a red PR makes Tick update the branch instead of starting a fixer; it counts as one fixer round | standard; **merged** (#983) |
 | W-13 (205) | Named usage checkpoints (`usage_checkpoints`: `post-879`, `plan-0028` at 01:43:00Z), one board line each with the first `seven_day` meter (owner request #960; A159; filed run 84) | standard; **approved run 86** (#967) |
 | W-14 (163) | Task blocks reject Python-list values; the pack renders parsable blocks (#965) | light; **approved run 86** (#966) |
-| W-15 (206) | Tick: no full-ledger read on every tick when the baseline equals a checkpoint and the state has no `since` (W-13 review Low 1) | light; filed run 86, `depends: #962` |
+| W-15 (206) | Tick: no full-ledger read on every tick when the baseline equals a checkpoint and the state has no `since` (W-13 review Low 1) | light; filed run 86; **approved** (#986, `ae009a1`) |
 
 ## Owner directive 2026-11-29 (plan [0028](../../proposals/0028-owner-directive-plan.md), APPROVED; A156)
 Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scripting and workflow, W6 acceptance. Filed in batches (0028 §6). Owner tests: [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md).
