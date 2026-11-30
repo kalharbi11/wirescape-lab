@@ -106,14 +106,14 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`) | standard | architect | #950, #974 |
 | P2 (401) | [#975](https://github.com/kalharbi11/wirescape-lab/issues/975) PROMO Clock Div/Mult | standard | architect | + #844 |
 | P3 (402) | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) PROMO Rhythm Lanes | standard | architect | + #975 |
-| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`) | light | lead | #950 |
+| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run (#1009). #844 held for the same step | light | lead | #950 |
 | C-1b (420) | [#973](https://github.com/kalharbi11/wirescape-lab/issues/973) desktop main supervises the runner | standard | lead | #972 |
 
 **Batch 3 (cloud run 2, 2026-11-30, A166, A167, A169):** filed as issues with these titles; the board has the numbers.
 | Row (order) | Task | Tier | Merge | Depends |
 |---|---|---|---|---|
-| M8-1b J1 (430) | readouts in the SDK header and helper. **PR #1002 sent to fixer round 2 (A171):** Windows build broken by a bare `std::min` under `windows.h` | standard | architect | — |
-| M8-1b J2 (431) | engine copies readouts to taps, lock-free | heavy | architect | J1 |
+| M8-1b J1 (430) | readouts in the SDK header and helper. **Merged** `13e31a5` (#1002; A171) | standard | architect | — |
+| M8-1b J2 (431) | engine copies readouts to taps, lock-free. **Approved** 2026-11-30 (#1014 at `97db677`; the store lives in the layout `Slot`, shared per instance: J2's choice under A166 §9.4) | heavy | architect | J1 |
 | M8-1b J3 (432) | catalogue, `subscribeReadouts`, telemetry push (SR17) | heavy | architect | J2 |
 | M8-1b J4 (433) | `step_sequencer` witness | standard | architect | J3 |
 | M8-1b J5 (434) | GUTTR's seven readouts (LR-2) | standard | architect | J4 |
@@ -122,6 +122,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6) | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | workspace script files in desktop main | standard | lead | C-1b #973 |
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
+| A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
 
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
@@ -136,6 +137,8 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | S3 "Lock structure" toggle, Player preview | Design row S-4 done ([0030](../../proposals/0030-lock-structure-player-preview.md), A168). **Builds S-6a/S-6b parked by the owner (2026-11-30)** until the owner raises it again |
 | C1 scripts SC6 → SC7 (0028 C-2, C-3) | C-1 filed as C-1a/C-1b (batch 2). C-2 after C-1b merges |
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
+| S1 plan-order numbers (M10 acceptance 1) | #1006 merged the probe, collector and checker without a run (the build needs network); `facts/code/plan_order.md` does not exist yet. The three-platform run needs a CI or dev-run job: Architect cloud run |
+| S5, S6 (Daisy Seed and CLAP facts at pinned sources) | Need a fetched source; the trusted inputs step is broken (#1009). File after it is fixed (A170 idle slots) |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
 
