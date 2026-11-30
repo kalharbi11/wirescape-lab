@@ -47,3 +47,6 @@ rejected without changing the current state. Jitter advances on an internal fixe
 
 `abi2_chaos_lite_tests --benchmark` measures a real engine graph with two instances ×
 four voices, 48 kHz/128, 10,000 timed blocks after warmup, without opening a device.
+
+The eight Studio presets are module data in `presets.json` in this folder (A154). Each lists only the
+parameters it changes; unlisted ones keep their defaults. Names stay UI-only and are never saved in patches.
