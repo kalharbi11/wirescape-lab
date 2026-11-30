@@ -130,6 +130,18 @@ def approval_carries(compare: dict, head: str, sha7: str) -> bool:
     return True
 
 
+def usage_periods(cfg: dict) -> list[tuple[str | None, str]]:
+    """(name, start) per usage period: the named checkpoints (config "usage_checkpoints"), then the unnamed
+    "usage_baseline" unless a checkpoint starts at the same time. fold_ledger and load_snapshot both use this,
+    so the ledger is read whole only when a period it will count has not been backfilled."""
+    cps = [(str(c["name"]), c["t"]) for c in cfg.get("usage_checkpoints") or []
+           if isinstance(c, dict) and c.get("name") and c.get("t")]
+    base = cfg.get("usage_baseline")
+    if base and base not in {when for _, when in cps}:
+        cps.append((None, base))
+    return cps
+
+
 def codex_online(line: str, now: datetime, cfg) -> bool:
     """First line of the Codex issue, e.g. `codex: state=online; last_seen=2026-11-28T15:00:00Z`."""
     seen = re.search(r"last_seen\s*[:=]\s*([0-9][0-9T:.+\-Z]*)", line or "")
@@ -250,11 +262,7 @@ class _Decider:
             day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
         # Usage since named checkpoints (config "usage_checkpoints") and the unnamed "usage_baseline",
         # each backfilled once and independent of the ET week reset.
-        cps = [(str(c["name"]), c["t"]) for c in self.cfg.get("usage_checkpoints") or []
-               if isinstance(c, dict) and c.get("name") and c.get("t")]
-        base = self.cfg.get("usage_baseline")
-        if base and base not in {when for _, when in cps}:
-            cps.append((None, base))
+        cps = usage_periods(self.cfg)
         saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
         recs, fresh = {}, set()
         for name, when in cps:
@@ -1121,12 +1129,9 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                 flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
                                "status": r["status"], "created_at": r.get("created_at")})
     last_tick = ts(st.get("last_tick"))
-    # A checkpoint not yet backfilled needs the whole ledger once.
+    # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
-    wanted = [(c.get("name"), c.get("t")) for c in cfg.get("usage_checkpoints") or [] if isinstance(c, dict)]
-    if cfg.get("usage_baseline"):
-        wanted.append((None, cfg["usage_baseline"]))
-    backfill = any((saved.get(name) or {}).get("start") != when for name, when in wanted)
+    backfill = any((saved.get(name) or {}).get("start") != when for name, when in usage_periods(cfg))
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
