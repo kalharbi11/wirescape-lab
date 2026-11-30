@@ -100,7 +100,9 @@ To undo, remove `lab/verdict` from the same list.
 - Usage is reported in tokens: total, new (input + output + cache writes), cache reads and output. Cache
   reads are about 98% of all tokens and the plan may weight them differently, so compare runs with the
   same measure and do not read the total as a share of your allowance. The CLI's dollar estimate is kept
-  in the ledger but is not used for anything.
+  in the ledger but is not used for anything. The board also shows one line per named checkpoint in
+  `usage_checkpoints` (config), from its time on and not reset by the week, with `meter at start`: the
+  first `seven_day` utilization at or after it (rounded by the CLI, so ±0.01), or `not seen`.
 - Ledger lines carry an optional `dispatched_by` (`tick`, `schedule`, `workflow_dispatch:<actor>`, `codex`),
   taken from `GITHUB_EVENT_NAME` and `GITHUB_ACTOR`; it is absent when run outside Actions and on lines
   written before W-9. A job line with outcome `no_commit` also carries `no_commit_reason`: `no_handoff`, or

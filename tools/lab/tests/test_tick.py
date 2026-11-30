@@ -421,6 +421,56 @@ class CooldownTest(Base):
         self.assertEqual(new["since"], {"start": t(60), "jobs": 1, "tokens": 35, "output": 5, "cache_read": 20})
         self.assertIn("**Since", md)
 
+    def ck_lines(self):
+        def line(cid, mins, tok, util=None):
+            ln = {"_comment_id": cid, "t": t(mins), "kind": "job", "role": "builder", "issue": 3,
+                  "tokens": {"input": tok, "output": 1, "cache_read": 2}}
+            if util is not None:
+                ln["rate_limit_events"] = [
+                    {"type": "rate_limit_event", "rate_limit_info": {"rateLimitType": "five_hour", "utilization": 0.9}},
+                    {"type": "rate_limit_event", "rate_limit_info": {"rateLimitType": "seven_day", "utilization": util}}]
+            return ln
+        # checkpoints at t(100) "a" and t(50) "b"; jobs before, between and after
+        return [line(1, 200, 10), line(2, 80, 20, 0.3), line(3, 60, 30, 0.4), line(4, 20, 40, 0.5)]
+
+    CKS = lambda self: [{"name": "a", "t": t(100)}, {"name": "b", "t": t(50)}]
+
+    def test_two_checkpoints_backfill_and_meter(self):
+        snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
+        _, md, new = self.decide(snap, usage_baseline=None, usage_checkpoints=self.CKS())
+        a, b = new["checkpoints"]["a"], new["checkpoints"]["b"]
+        self.assertEqual((a["jobs"], a["tokens"], a["output"], a["cache_read"]), (3, 99, 3, 6))
+        self.assertEqual((b["jobs"], b["tokens"]), (1, 43))
+        # the meter is the first seven_day event at or after t (not the five_hour one)
+        self.assertEqual((a["meter"], b["meter"]), (0.3, 0.5))
+        self.assertIn("**Since a (", md)
+        self.assertIn("meter at start: 0.30 (±0.01)", md)
+        self.assertIn("meter at start: 0.50 (±0.01)", md)
+        self.assertNotIn("since", new)
+
+    def test_checkpoint_meter_not_seen(self):
+        snap = snapshot(issues=[issue(1)], ledger=[self.ck_lines()[0]])
+        _, md, _ = self.decide(snap, usage_baseline=None, usage_checkpoints=[{"name": "a", "t": t(100)}])
+        self.assertIn("**Since a (", md)
+        self.assertIn("meter at start: not seen", md)
+
+    def test_week_reset_leaves_checkpoints(self):
+        snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
+        _, _, first = self.decide(snap, usage_baseline=None, usage_checkpoints=self.CKS())
+        later = tick.decide(dict(snap, board=snapshot(state=first)["board"], ledger=[]),
+                            dict(self.cfg, usage_baseline=None, usage_checkpoints=self.CKS()),
+                            NOW + tick.timedelta(days=7))[2]
+        self.assertNotEqual(later["week"]["start"], first["week"]["start"])
+        self.assertEqual(later["checkpoints"], first["checkpoints"])
+
+    def test_baseline_alone_unchanged(self):
+        snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
+        _, md, new = self.decide(snap, usage_baseline=t(100), usage_checkpoints=[])
+        self.assertEqual(new["since"]["jobs"], 3)
+        self.assertNotIn("checkpoints", new)
+        self.assertEqual(md.count("**Since"), 1)
+        self.assertNotIn("meter at start", md)
+
     def test_cleared_after_reset(self):
         st = {"cooldown": {"since": t(120), "until": t(1), "reason": "x", "interrupted": [1]}, "ledger_cursor": 5}
         snap = snapshot(issues=[issue(1)], state=st, board_labels=["agents/cooldown"], ledger=[self.limit_line()])
