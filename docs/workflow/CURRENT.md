@@ -9,10 +9,18 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect cloud run — 2026-11-29 (owner-requested, #936 only)
+- **Watchdog (A155):** `agent-watchdog.yml` runs hourly at :37, 0 tokens. It starts Tick once when `last_tick` is over 30 min old and no Tick run is recent. The owner's routine in [AUTOMATION "Watchdog"](AUTOMATION.md#watchdog-a153-a155) stays as the fallback until the hourly runs are seen.
+- **App login:** model jobs read `vars.AGENT_APP_SLUG`; the owner sets it once (`wirescape-agent`). Until then they still mint the metadata-only token.
+- **Egress:** the builder's `agent` user reaches only the Anthropic API; a preflight fails the job before any tokens are spent if that is wrong. Architect job next (TASKS "Not filed yet").
+- **Design-gate item:** dropped (no recorded source; Tick enforces the gate). **Workflows permission:** owner's check; not proposed.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 81 — 2026-11-30 (automated, reason `batch`; owner-requested via #919)
 - **Trial A1 acceptance (A152):** three lines met; "started by hand" not met, with cause (two cloud chats fixed a Tick stall). §13's wrong-if conditions do not hold, so the workflow stays on; the hand line is re-measured for 48 h after W-9. Written into [0027 §12](../../proposals/0027-automatic-workflow.md).
 - **Hardening (A153):** W-9 ledger fields, W-10 flag auto-clear and ping, W-11 "waiting for Codex", W-12 merge-main rounds filed as `merge: architect` tasks. `tools/lab` changes go as builder tasks from now on; PR CI already cancels in progress; no lab-state hand edits. The watchdog workflow, App login variable and agent egress limit need a cloud run (new `needs/owner` issue).
-- **Monitor routine:** the recommended prompt is in [AUTOMATION "Watchdog routine"](AUTOMATION.md#watchdog-routine-owner-run-fallback-a153). It only restarts a stale Tick and posts a usage line on #856.
+- **Monitor routine:** the recommended prompt is in [AUTOMATION "Watchdog routine"](AUTOMATION.md#watchdog-routine-owner-run-fallback). It only restarts a stale Tick and posts a usage line on #856.
 - **#878 (A154, owner A and A):** LR-3 module presets and LR-4 panel accent filed; LR-4 is design-gated with full-patch screenshots in every look.
 - **#927 was not in this pack:** its re-review at 8ed3e2c waits for Tick's `needs/architect`. **#929** waits for a run that has it.
 - **Queue:** 7 open tasks. Everything else in "Not filed yet" is still blocked, so `queue_exhausted` stays true. W-10 will clear it automatically on owner answers.
