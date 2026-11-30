@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The ledger: one JSON line per comment on the ledger issue."""
 import json
+import os
 import re
 
 import block
@@ -14,7 +15,26 @@ def _issue() -> int:
     return int(block.load_config()["ledger_issue"])
 
 
+def dispatched_by(env=None, default: str = "tick") -> str | None:
+    """Who started this run, from the Actions environment: schedule, workflow_dispatch:<actor>, or `default`
+    for any other event (Tick's own event-driven runs). None outside Actions (no GITHUB_EVENT_NAME)."""
+    env = os.environ if env is None else env
+    event = env.get("GITHUB_EVENT_NAME") or ""
+    if not event:
+        return None
+    if event == "schedule":
+        return "schedule"
+    if event == "workflow_dispatch":
+        return f"workflow_dispatch:{env.get('GITHUB_ACTOR') or '?'}"
+    return default
+
+
 def append(gh, line: dict) -> None:
+    """Post one line. A line without `dispatched_by` gets it from the environment (omitted when unknown)."""
+    if "dispatched_by" not in line:
+        who = dispatched_by()
+        if who:
+            line = {**line, "dispatched_by": who}
     text = json.dumps(line, separators=(",", ":"), ensure_ascii=False)
     gh.post(f"/repos/{{repo}}/issues/{_issue()}/comments", {"body": "```json\n" + text + "\n```"})
 

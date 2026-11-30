@@ -141,6 +141,10 @@ def summarise(lines, tasks):
                 by_model[model][1] += float(row.get("cost_usd") or 0)
     out += ["## Per role", ""] + _table(["role", "jobs", "tokens", "CLI est. $ (not used)"],
                                         [[k, v[0], v[1], f"{v[2]:.2f}"] for k, v in sorted(by_role.items())])
+    by_who = defaultdict(int)
+    for ln in lines:
+        by_who[ln.get("dispatched_by") or "(not recorded)"] += 1
+    out += ["## Lines by dispatcher", ""] + _table(["dispatched_by", "lines"], sorted(by_who.items()))
     out += ["## Per model", ""] + _table(["model", "tokens", "CLI est. $ (not used)"],
                                          [[k, v[0], f"{v[1]:.2f}"] for k, v in sorted(by_model.items())])
     totals = dict.fromkeys(TOKEN_TYPES, 0)
