@@ -230,8 +230,13 @@ the lab unless the owner asks. Each bullet names its row. The module has no code
   `wstest app` and `wstest shot`; [PR #54](https://github.com/kalharbi11/wirescape-test/pull/54)). The panel uses grid cells, horizontal sliders, a band and the parameter
   rail +/-, which the pinned Studio lacks. Without the overlay it does not render as designed. IDs, flags and DSP
   do not depend on it. [LR-1](../../LAB_REQUESTS.md).
-- **No module-to-UI telemetry in the lab ABI.** The package's live readouts (active throats, f0, Rd,
-  jitter and shimmer %, low-mid cut, limiter reduction) have no channel to Studio, so they were dropped. [LR-2](../../LAB_REQUESTS.md).
+- **Live readouts: done (LR-2, [0029](../../proposals/0029-m8-1a-module-readouts.md)).** The module declares the
+  seven values of the package's display and writes them with the SDK helper: `throats` (active throats),
+  `f0` (Hz), `rd`, `jitter` (%), `shimmer` (%), `lowmid_cut` (dB) and `limiter` (dB of reduction). f0, Rd,
+  jitter and shimmer are means over the active throats (0 with none); jitter and shimmer are the effective
+  percentages and read 0 while "grit after" is on. They refresh every 4th block (`kReadoutEvery`); a slot
+  not written keeps its value. They do not touch the audio path. The panel does not show them yet (that is
+  S-5), and `panel.json` is unchanged.
 - **Presets ship as module data (A154).** The 11 texture presets are in `presets.json`; README.md "Presets"
   lists the same values. [LR-3](../../LAB_REQUESTS.md) is closed by this.
 - **No per-module panel colour.** `PanelOverride` has no colour or accent key, so `panel.json` cannot give

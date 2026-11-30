@@ -89,6 +89,7 @@ struct Rig {
     std::vector<Scheduled> schedule;
     std::vector<ws2_event> events;
     ws2_signal notes_view{sizeof(ws2_signal), nullptr, 0, 0};  // the engine passes a 0-channel view
+    float readouts[WS2_MAX_READOUTS]{};  // host-owned readout slots (0029 section 3)
     ws2_process ctx{};
     uint64_t position = 0;
     uint64_t allocations = 0;
@@ -119,6 +120,8 @@ struct Rig {
         ctx.param_count = kParams;
         ctx.outputs = outs;
         ctx.params = params.data();
+        ctx.readout_count = d->readout_count;
+        ctx.readouts = readouts;
     }
     ~Rig() { d->destroy(state); }
     Rig(const Rig &) = delete;
@@ -673,8 +676,41 @@ void bench() {
 }
 }  // namespace
 
+// 0029 / LR-2: seven readouts, each finite and inside its declared range, idle and with a loud chord.
+void readouts_in_range() {
+    REQUIRE(Guttr::readouts.size() == 7 && Guttr::readouts.size() <= WS2_MAX_READOUTS);
+    Rig r;
+    REQUIRE(r.d->readout_count == 7);
+    auto check = [&](const char *what) {
+        for (uint32_t i = 0; i < 7; ++i) {
+            const auto &d = r.d->readouts[i];
+            if (!std::isfinite(r.readouts[i]) || r.readouts[i] < d.minimum || r.readouts[i] > d.maximum) {
+                std::fprintf(stderr, "guttr readout %s (%s) = %g outside [%g, %g]\n", d.id, what, r.readouts[i],
+                             d.minimum, d.maximum);
+                std::abort();
+            }
+        }
+    };
+    r.run(128 * 8);
+    check("idle");
+    REQUIRE(r.readouts[0] == 0.f && r.readouts[1] == 0.f);
+    for (int k : {48, 55, 60, 64}) r.at(r.position, note(WS2_NOTE_ON, k));
+    r.set(g::jitter, 2.2f);
+    r.set(g::shimmer, 6.f);
+    r.set(g::level, 12.f);  // push the limiter
+    r.run(48000 / 2);
+    check("chord");
+    REQUIRE(r.readouts[0] >= 1.f);
+    REQUIRE(r.readouts[1] > 20.f);
+    REQUIRE(r.readouts[2] > 0.f);
+    REQUIRE(r.readouts[3] > 0.f && r.readouts[4] > 0.f);
+    for (int k : {48, 55, 60, 64}) r.at(r.position, note(WS2_NOTE_OFF, k));
+    for (int n = 0; n < 40; ++n) { r.run(128 * 4); check("release"); }
+}
+
 int main() {
     descriptor();
+    readouts_in_range();
     memory_and_latency();
     silence_without_notes();
     one_note();
