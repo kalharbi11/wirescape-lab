@@ -9,6 +9,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `lead`, parked facts tasks)
+- **#999 S1 plan-order facts and #1000 P0 panel-frame facts:** filed without a `## Task block`, so Tick refused them. Blocks added: paths `bench/plan_order/**` + `facts/code/plan_order*` and `bench/panel_frames/**` + `facts/app/panel_frames*`; standard, `merge: lead`, no depends, order 900/901 so they run only in idle slots (A170). `needs/lead` removed.
+- **#958 LR-4 held**, no fixer round: #981 (A162) still not on `main`. Plan unchanged (fixer with run 84's findings plus merge `main` once #981 merges; re-plan 2026-12-05).
+- **Queue:** 15 queued, 0 ready; nothing filed.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `lead`, after W-12 merged)
 - **#986 W-15 approved** at `ae009a1` (High 0, Medium 0, Low 1: `since_lines` keeps its own checkpoint filter and can still differ from `usage_periods` for a checkpoint with a time but no name; board display only, no task). Lab suite 218 OK at the head.
 - **W-12 follow-up done:** AUTOMATION.md "What runs when": the fixer row has its Tokens cell back; the `Merge main:` row reads `none`.
