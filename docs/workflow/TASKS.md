@@ -126,18 +126,30 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
 | J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); #1023 approved at `ab95039` (2026-11-30) | light | architect | M8-1b J3 #992 |
 
+**Batch 4 (cloud run 3, 2026-11-30, A177):** #972 and #844 now also depend on #1009 (fixed by #1038) and are `status/queued`, so they release automatically.
+| Row (order) | Task | Tier | Merge | Depends |
+|---|---|---|---|---|
+| M7-fix (300) | [#1034](https://github.com/kalharbi11/wirescape-lab/issues/1034) SDK `Readouts` `(std::min)` types: every Cortex-M7 module compile fails on `main` (#1025; High, portability) | light | lead | — |
+| P8 (399) | [#1047](https://github.com/kalharbi11/wirescape-lab/issues/1047) `promote.py --verify` dry runs for P4a, P4b, P5 as a facts row (`inputs: wirescape-test`) | light | lead | #1009 |
+| P4a (403) | [#1040](https://github.com/kalharbi11/wirescape-lab/issues/1040) PROMO Function Envelope | standard | architect | #976 |
+| P4b (404) | [#1041](https://github.com/kalharbi11/wirescape-lab/issues/1041) PROMO ADSR upgrade (override; goldens byte-identical) | standard | architect | #1040 |
+| P5 (405) | [#1042](https://github.com/kalharbi11/wirescape-lab/issues/1042) PROMO LFO; held until `wirescape-test` #97 drops its private `beat_clock.h` | standard | architect | #1041 |
+| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) link, Sync now, unlink in the OSC In editor (SC6 part 2; `review: design`) | heavy | lead | #973, #998 |
+| SC5b (442) | [#1044](https://github.com/kalharbi11/wirescape-lab/issues/1044) a script save runs the sync (one test) | light | lead | #1043, #998 |
+| SC7 (443) | [#1045](https://github.com/kalharbi11/wirescape-lab/issues/1045) script controls and run state in the generic panel (`review: design`) | standard | lead | #1043 |
+
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
 |---|---|
-| M3 and M4 promotions (0028 P4–P7) | P1–P3 filed (batch 2). Filed after P3 merges; the trusted fetch step (A162) serves them. Path overlap (SR16) still serialises catalogue PRs |
+| M3 and M4 promotions (0028 P6–P7) | P4a, P4b, P5 filed as a chain (batch 4). P6/P7 flag batches need their module lists checked against `wirescape-test` (0028 §3 W1); the trusted fetch step (A162) serves them. Path overlap (SR16) still serialises catalogue PRs |
 | Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)), row 5 (Echo knob gestures) | Rows 1–4 filed (see Lanes). Row 5 needs a Studio cadence-trace fixture (`WIRESCAPE_OB_C_STUDIO_TRACE`) designed first |
 | Fillers M12 P0, M10 S1/S5/S6 (Q3) | Parked (0028 §1). MM-f real rows filed as S-1 (GC-6) |
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
 | S3 "Lock structure" toggle, Player preview | Design row S-4 done ([0030](../../proposals/0030-lock-structure-player-preview.md), A168). **Builds S-6a/S-6b parked by the owner (2026-11-30)** until the owner raises it again |
-| C1 scripts SC6 → SC7 (0028 C-2, C-3) | C-1 filed as C-1a/C-1b (batch 2). C-2 after C-1b merges |
+| C1 scripts SC6 → SC7 (0028 C-2, C-3) | Filed as chains in batch 4 (C-2b #1043, SC5b #1044, SC7 #1045) |
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | S1 plan-order numbers (M10 acceptance 1) | #1006 merged the probe, collector and checker without a run (the build needs network); `facts/code/plan_order.md` does not exist yet. The three-platform run needs a CI or dev-run job: Architect cloud run |
 | S5, S6 (Daisy Seed and CLAP facts at pinned sources) | Need a fetched source; the trusted inputs step is broken (#1009). File after it is fixed (A170 idle slots) |
