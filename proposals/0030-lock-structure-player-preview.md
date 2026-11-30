@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 0030: Lock structure and Player preview (design row S-4)
 
-**Status:** design row, ruled by the Architect (A168, 2026-11-30) except the open points in section 7, which are the owner's (GC-4). The Claude reviewer reads it under `needs/design-review`. Sections 2–4 and 6 stand, and task 1 is built with the recommended answers unless the owner says otherwise. The card-drag and config-editor guards are located by task 1 (tests first).
+**Status:** design row, ruled by the Architect (A168, 2026-11-30) except the open points in section 7, which are the owner's (GC-4). The Claude reviewer reads it under `needs/design-review`. Sections 2–4 and 6 stand. **Builds parked (owner, 2026-11-30: "lock is not a priority, push it later").** S-6a and S-6b are not filed until the owner raises it again; the §7 points stay open until then. The card-drag and config-editor guards are located by task 1 (tests first).
 **Builds on:** [0028](0028-owner-directive-plan.md) rows S-4, S-6, GC-4; [0025](0025-player-osc-scripts-tools.md) section 2.9.
 
 ## 1. Problem

@@ -118,8 +118,6 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-1b J4 (433) | `step_sequencer` witness | standard | architect | J3 |
 | M8-1b J5 (434) | GUTTR's seven readouts (LR-2) | standard | architect | J4 |
 | SC5a (440) | workspace script files in desktop main | standard | lead | C-1b #973 |
-| S-6a (450) | Lock structure toggle (`review: design`, `owner-reviews`) | standard | lead | — |
-| S-6b (451) | Player view of Macro pages (`review: design`, `owner-reviews`) | standard | lead | S-6a |
 
 **Next (after batch 3):** S-5 Studio readouts after J4; SC5b after SC6; M8-2 design row; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
@@ -131,7 +129,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | Fillers M12 P0, M10 S1/S5/S6 (Q3) | Parked (0028 §1). MM-f real rows filed as S-1 (GC-6) |
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
-| S3 "Lock structure" toggle, Player preview | One design row S-4 (0028, GC-4) in run B, then `needs/design-review` |
+| S3 "Lock structure" toggle, Player preview | Design row S-4 done ([0030](../../proposals/0030-lock-structure-player-preview.md), A168). **Builds S-6a/S-6b parked by the owner (2026-11-30)** until the owner raises it again |
 | C1 scripts SC6 → SC7 (0028 C-2, C-3) | C-1 filed as C-1a/C-1b (batch 2). C-2 after C-1b merges |
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
