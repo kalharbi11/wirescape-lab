@@ -116,7 +116,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-1b J2 (431) | engine copies readouts to taps, lock-free. **Approved** 2026-11-30 (#1014 at `97db677`; the store lives in the layout `Slot`, shared per instance: J2's choice under A166 §9.4) | heavy | architect | J1 |
 | M8-1b J3 (432) | catalogue, `subscribeReadouts`, telemetry push (SR17). **Attempt 1 out of path (2026-11-30); A173:** generated outputs and `test_protocol.py` added to paths, `readouts` typed `object` in the schema, attempts reset | heavy | architect | J2 |
 | Q-5 (438) | `additionalProperties` (schema form) in the restricted protocol subset (`validate.py`, `generate.py`, templates); tighten `telemetry.readouts` to numbers, schema negative sample (A173, 0029 §9.7). Filed 2026-11-30 (lead run). **Approved** `60d7c75` (#1022) | standard | architect | M8-1b J3 #992 |
-| M8-1b J4 (433) | `step_sequencer` witness | standard | architect | J3 |
+| M8-1b J4 (433) | `step_sequencer` witness. #993 / PR #1029 **approved** at `04abdae` 2026-11-30 (A175 fixture) | standard | architect | J3 |
 | M8-1b J5 (434) | GUTTR's seven readouts (LR-2) | standard | architect | J4 |
 | M8-2 J1 (435) | scratch fields in `ws2_memory`/`ws2_config`, `Setup::scratch()`. #1016 approved at `cc42f23` (2026-11-30); legacy-size config/memory stay accepted (0031 §7 test 1) | standard | architect | M8-1b J1 |
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
