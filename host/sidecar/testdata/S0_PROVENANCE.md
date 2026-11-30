@@ -56,5 +56,9 @@ carries their GPL-3.0-only SPDX statement.
   `f54c7691a528ddcd1aedab5e2fa6e73ba762fffb46c759a343bb69580eec0a74`; pure
   insertion of the `readouts` array in `example.step_sequencer`, no other byte
   changes. Architect ruling A175.
+- M8-1b J5 (#994, A175): `s0_catalogue.ndjson` 69720 -> 70407 bytes, sha256
+  `ad04a00e540412934c5cb24214cd36b4561e9de3ae06f636291b92e33e833a76`; pure
+  insertion of the seven-entry `readouts` array in `guttr`, no other byte
+  changes. Architect ruling A175.
 
 Signed: gpt-builder4, 2026-11-16
