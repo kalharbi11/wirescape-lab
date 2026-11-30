@@ -149,4 +149,17 @@ Owner-only items (3, 4) are recorded, never waived; the rest is accepted without
 A bundled or synthetic patch that cannot round-trip today: file it, do not change the loader in
 OB-a1. Any loader change that alters a stored document's meaning. A Pi path that needs root.
 
+
+## Row 5 trace (A164, 2026-11-30)
+OB-c case 5 (Echo knob gestures) becomes a device-free CTest that replays one real Studio recording.
+- **Fixture:** `engine/tests/testdata/ob_c_echo_studio_trace.csv`, written by `apps/studio/tests/ob-c-a10-knob-cadence.spec.ts`
+  when `WIRESCAPE_OB_C_STUDIO_TRACE_CSV=<path>` is set (Q-1b). `#` header lines name the format (`wirescape-ob-c-studio-trace v1`),
+  the spec, Studio commit, date (ET), machine, `sample_rate_ref=48000`, `device_used=false`, `delay_module_id=6`. Columns
+  `kind,knob,nominal_ms,t_ms,param,value`; kinds `gesture`, `event`, `end`, `switch` (record-only); `t_ms` from gesture start.
+  Exactly 8 gestures. Never hand-written or smoothed; a new recording replaces it in its own PR.
+- **Replay (Q-2):** frame `96000 + round(t_ms * 48)`; the oracle and detector of `ob_c_a10_click_tests.py` unchanged.
+- The JSON variable `WIRESCAPE_OB_C_STUDIO_TRACE` keeps its meaning for the hosted `ob-c-a10` workflow.
+- **Overturned if** the real bridge coalesces messages the `engine.setParam` wrapper does not see; then the recorder moves to the
+  mock bridge.
+
 Signed: claude-architect, 2026-11-17

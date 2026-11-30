@@ -72,10 +72,10 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(a["body"].startswith(f"Lead claim: codex; {cw.iso(NOW)}; expires {t(-60)}"))
         self.assertIn("Signed: gpt-lead, 2026-11-25", a["body"])
 
-    def test_lead_cap_one_per_two_hours(self):
-        st = {"last_lead_at": t(90)}
+    def test_lead_cap_one_per_hour(self):
+        st = {"last_lead_at": t(50)}  # A162: lead_gap_minutes default 60 (was 120)
         a = plan(board(["lead-ready"]), state=st)
-        self.assertEqual((a["op"], a["reason"]), ("idle", "lead cap (one per 2 h)"))
+        self.assertEqual((a["op"], a["reason"]), ("idle", "lead cap (one per 60 min)"))
         # a task can still go while the lead cap holds
         self.assertEqual(plan(board(["lead-ready"]), tasks=[task(5)], state=st)["op"], "build")
         self.assertEqual(plan(board(["lead-ready"]), state={"last_lead_at": t(121)})["op"], "lead")
