@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `batch`, J1 and J3b)
+- **#1016 M8-2 J1 approved** at `cc42f23` (Lab CI, golden, SDK drop-in green). Round 2 fixed the Medium: `legacy_config_size`/`legacy_memory_size`, field-wise `memory()` writes, `copy_config` (no read past an old-size config), canary tests through the descriptor. Low 3: `Instance::config` keeps the scratch pointer after `prepare` (never read; clear it in J2 if convenient); a module's `memory_requirements` must set `struct_size` for its scratch to count (J3 GUTTR notes it); `-Wextra` field-initializer warnings in old test lines. The Cortex-M7 advisory still fails on this head; its local unit tests pass and no ARM compile is possible here, so it stays unattributed: cloud-run issue filed to read the log (a diff-caused SDK error overturns this approval into a fix task).
+- **#1023 M8-1b J3b approved** at `ab95039` (green incl. PV1 drift). `readout_table_ok` matches `engine/build.cpp` `readout_table` rule for rule. Low 2: the two copies are kept in step by comment only; invalid UTF-8 in a catalogue string makes `dump()` throw in `hello` (pre-existing, all strings).
+- **#1011:** `needs/lead` removed again; it stays `needs/owner` (owner closes it by hand).
+- **Queue:** 13 open; nothing new can be filed (Not filed table unchanged).
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `batch`, after J3)
 - **#1022 Q-5 approved** at `60d7c75` (green incl. PV1 drift, which runs the TS and C++ corpus). High 0, Medium 0, Low 2: TS skips a non-object `additionalProperties` (refused at generation); the sidecar A173 check stays (finiteness, digit node IDs).
 - **#1016 M8-2 J1 → fixer round 2.** Round 1's frozen `_v0` asserts are right. New Medium (0031 §7 test 1, missed at round 1): `configure`/`memory`/`prepare` check `sizeof(ws2_config)`/`sizeof(ws2_memory)`, so every pre-0031 host now gets `WS2_INVALID`, and `memory()`'s whole-struct assignment would write past an old-size struct. Fix: `legacy_config_size`/`legacy_memory_size` like `legacy_process_size`, field-wise writes, and descriptor-level tests with canaries. The Cortex-M7 advisory failure stays unattributed (jobs cannot read logs); it is checked on the next head, with no rerun.
