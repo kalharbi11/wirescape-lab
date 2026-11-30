@@ -82,3 +82,69 @@ test('base vs base stays strict: an extra file fails even when its ID is listed'
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /MISSING/);
 });
+
+// A158: declared stock-card changes.
+const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const entry = (id, expires = day(30)) => ({ id, task: 931, expires, why: 'contract change' });
+function runDeclared(list, baseHashes, headHashes, headCards = { ...existing, 'light/x.one.png': 'changed' }) {
+  const root = mkdtempSync(join(tmpdir(), 'cards-'));
+  try {
+    const base = tree(root, 'base', existing, ['x.one']), head = tree(root, 'head', headCards, ['x.one']);
+    if (baseHashes) writeFileSync(join(base, 'panel-hashes.txt'), baseHashes);
+    if (headHashes) writeFileSync(join(head, 'panel-hashes.txt'), headHashes);
+    const lf = join(root, 'list.json');
+    writeFileSync(lf, typeof list === 'string' ? list : JSON.stringify({ format: 1, changes: list }));
+    const r = spawnSync(process.execPath, [script, base, head], { encoding: 'utf8', env: { ...process.env, WS_CARD_CHANGES: lf } });
+    return { code: r.status, out: r.stdout };
+  } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+test('declared ID with changed panel hash and differing card passes', () => {
+  const r = runDeclared([entry('x.one')], 'x.one aaa\n', 'x.one bbb\n');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /DECLARED light\/x\.one\.png \(#931, expires \d{4}-\d{2}-\d{2}\)/);
+  assert.match(r.out, /0 differences/);
+});
+test('declared ID with unchanged panel hash fails', () => {
+  const r = runDeclared([entry('x.one')], 'x.one aaa\n', 'x.one aaa\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF light\/x\.one\.png/);
+});
+test('undeclared ID with changed panel hash fails', () => {
+  const r = runDeclared([entry('x.other')], 'x.one aaa\n', 'x.one bbb\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF/);
+});
+test('an expired entry fails even with no differences', () => {
+  const r = runDeclared([entry('x.one', day(-2))], 'x.one aaa\n', 'x.one bbb\n', existing);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /EXPIRED x\.one/);
+});
+test('more than 3 entries fails', () => {
+  const r = runDeclared(['a', 'b', 'c', 'd'].map(i => entry(`x.${i}`)), null, null, existing);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /TOO MANY DECLARED/);
+});
+test('malformed lists and entries fail', () => {
+  for (const bad of ['{not json', JSON.stringify({ format: 1, changes: [{ id: 'x.one' }] }),
+    JSON.stringify({ format: 1, changes: [entry('x.one', 'soon')] }), JSON.stringify({ changes: [] })]) {
+    const r = runDeclared(bad, null, null, existing);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /BAD LIST/);
+  }
+});
+test('missing panel-hashes.txt in one directory fails a declared differing card', () => {
+  for (const [bh, hh] of [['x.one aaa\n', null], [null, 'x.one bbb\n']]) {
+    const r = runDeclared([entry('x.one')], bh, hh);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /DIFF/);
+  }
+});
+test('a missing list file means no declared changes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cards-'));
+  try {
+    const r = spawnSync(process.execPath, [script, tree(root, 'base', existing, ['x.one']), tree(root, 'head', existing, ['x.one'])],
+      { encoding: 'utf8', env: { ...process.env, WS_CARD_CHANGES: join(root, 'none.json') } });
+    assert.equal(r.status, 0, r.stdout);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

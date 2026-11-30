@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot, settle } from './helpers.ts';
 
@@ -40,6 +41,13 @@ for (const theme of ['light', 'dark']) {
     const rendered = catalogue.modules.filter(c => !only || only.includes(c.id));
     // A136: the sorted IDs this run renders, so compare-cards.mjs can tell a newly promoted module from a stray file.
     writeFileSync(join(OUT, 'catalogue-ids.txt'), rendered.map(c => c.id).sort().join('\n') + '\n');
+    // A158: hash of each module's panel file, so compare-cards.mjs can tell a declared panel change from drift.
+    const panelHash = id => {
+      const f = new URL(`../public/panels/${id}.json`, import.meta.url);
+      return existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : 'none';
+    };
+    writeFileSync(join(OUT, 'panel-hashes.txt'),
+      rendered.map(c => c.id).sort().map(id => `${id} ${panelHash(id)}`).join('\n') + '\n');
     for (const m of rendered) {
       await page.evaluate(id => window.__wirescapeTest.load({
         format: 'wirescape.native.patch', version: 2,
