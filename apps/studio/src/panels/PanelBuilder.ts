@@ -17,6 +17,7 @@ import { NumberBox } from './widgets/NumberBox';
 import { Fader } from './widgets/Fader';
 import { Slider } from './widgets/Slider';
 import { buildPane, type Pane } from './panes';
+import { ReadoutsPane, readoutsOf } from './widgets/Readouts';
 import type { GrooveHost } from './widgets/GroovePane';
 
 export interface PanelHost {
@@ -53,6 +54,7 @@ export class Panel {
   readonly headerEls: HTMLElement[] = [];
   private widgets = new Map<string, Widget>();
   private panes: Pane[] = [];
+  private readouts?: ReadoutsPane;
   private sections: { row: HTMLElement; label?: HTMLElement; params: string[] }[] = [];
 
   constructor(
@@ -175,6 +177,11 @@ export class Panel {
     }
 
     this.root.append(controls);
+    // Declared readouts (0029 §5): rows appear only once a value arrives, so a static card is unchanged.
+    const decls = readoutsOf(d);
+    if (decls.length) {
+      this.readouts = new ReadoutsPane(moduleId, decls, host.ticker, this.root);
+    }
     this.refreshVisibility();
   }
 
@@ -268,6 +275,7 @@ export class Panel {
   destroy(): void {
     for (const w of this.widgets.values()) w.destroy();
     for (const p of this.panes) p.destroy();
+    this.readouts?.destroy();
   }
 
   private value(id: string): number {
