@@ -140,7 +140,18 @@ def pr_block(commit, folder, files, removed, generated, s0):
                   + ", ".join(f"`modules/{folder}/{name}`" for name in removed)]
     lines += ["", "Generated files changed: " + (", ".join(f"`{name}`" for name in generated) or "none"),
               "", s0, "",
-              f"Verify: `python3 tools/promote.py --verify --commit {commit} --module {folder}`"]
+              f"Verify: `python3 tools/promote.py --verify --commit {commit} --module {folder}`",
+              "", "### Findings",
+              "- SDK: ",
+              "- Registration: ",
+              "- Tests (lab / wirescape-test): ",
+              f"- wirescape-test SHA used: {commit}",
+              "- Manual steps: ",
+              "- CI: ",
+              "### First touch",
+              "- Defaults on first drop-in (useful sound or pattern / silence / screech): ",
+              "- Names and units read: ",
+              "- Presets: "]
     return "\n".join(lines)
 
 

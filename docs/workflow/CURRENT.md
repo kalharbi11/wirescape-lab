@@ -9,6 +9,89 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect cloud run 2 — 2026-11-30 (owner `architect:run`)
+- **#981 reviewed** independently (High 0, Medium 0, Low 3), `main` merged in, and merged on the owner's instruction: #950 and #963 closed. Promotions wait only for #974.
+- **wirescape-test agent loop (A165):** two cloud sessions build it in that repo. One does #974 (pin and `beat_clock.h`), the other the loop, and each reviews the other. Owner: add the `CLAUDE_CODE_OAUTH_TOKEN` secret to `wirescape-test`.
+- **M8-1a ruled (A166):** 0029 §9; J1–J5 filed. **M8-2 ruled (A169):** 0031; J1–J3 filed behind M8-1b. **C-4 (A167):** SC r3; SC5a filed. **S-4 (A168):** design row 0030 written; the owner parked the builds ("lock is not a priority"), so nothing is filed.
+- **Idle slots (owner, A170):** parked work fills free slots. #873 is now `runner: any`; M8 J1–J5 (#990–#994), M8-2 J1–J3 (#995–#997) and SC5a #998 are filed, and so are facts rows #999 and #1000 (their task blocks were cut off when filed; the automated run restored them).
+- **#931** paths narrowed to its five `src` files so that C-2a #977 can run. **#958:** fixer sent with run 84's findings plus `main`. #798 closed (LR-3 done), #799 `needs/owner` removed (A154). #859 closed (superseded).
+
+## Architect run — 2026-11-30 (automated, reason `lead`, parked facts tasks)
+- **#999 S1 plan-order facts and #1000 P0 panel-frame facts:** filed without a `## Task block`, so Tick refused them. Blocks added: paths `bench/plan_order/**` + `facts/code/plan_order*` and `bench/panel_frames/**` + `facts/app/panel_frames*`; standard, `merge: lead`, no depends, order 900/901 so they run only in idle slots (A170). `needs/lead` removed.
+- **#958 LR-4 held**, no fixer round: #981 (A162) still not on `main`. Plan unchanged (fixer with run 84's findings plus merge `main` once #981 merges; re-plan 2026-12-05).
+- **Queue:** 15 queued, 0 ready; nothing filed.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run — 2026-11-30 (automated, reason `lead`, after W-12 merged)
+- **#986 W-15 approved** at `ae009a1` (High 0, Medium 0, Low 1: `since_lines` keeps its own checkpoint filter and can still differ from `usage_periods` for a checkpoint with a time but no name; board display only, no task). Lab suite 218 OK at the head.
+- **W-12 follow-up done:** AUTOMATION.md "What runs when": the fixer row has its Tokens cell back; the `Merge main:` row reads `none`.
+- **#958 LR-4 held**, no fixer round and no `Merge main:`: CARD-1 #970 merged; #981 (A162, root `package.json`) has not, so a fixer still cannot run `npm test` or the screenshot spec. A `Merge main:` now would spend the last fix round on a head that still cannot meet `done_when` (no screenshots, `npm test` not run). When #981 merges: fixer with run 84's three findings plus merge `main`. The 2026-12-05 re-plan date stands.
+- **Queue:** 8 of 12; the next TASKS rows are still Architect design rows (as last run). Nothing filed.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run — 2026-11-30 (automated, reason `lead`)
+- **#983 W-12 approved** at `197adec` (High 0, Medium 0, Low 3). Follow-up for the next Architect docs PR after it merges: in AUTOMATION.md's "What runs when" table, give the fixer row back its Tokens cell (`about a builder's cost per round`) and leave the `Merge main:` row with `none`.
+- **#958 LR-4 held**, no fixer round: #970 (CARD-1) and #981 (A162) are still unmerged. When both merge: fixer with run 84's three findings plus merge `main`. If it is not green by 2026-12-05, the Architect re-plans LR-4; the GUTTR card declaration (expires 2026-12-07) is not extended.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run — 2026-11-30 06:30 ET (automated, reason `batch`)
+- **#970 CARD-1 approved** at `b1a7eca` (High 0, Medium 0, Low 3: `Date.parse` accepts impossible dates such as `2026-02-31`; the list path uses `URL.pathname`, not `fileURLToPath`; duplicate IDs in the list are not rejected). A158 holds: an undeclared card, or a declared card whose panel hash is unchanged, still fails.
+- **#958 LR-4 held**, no fixer round: it needs CARD-1 merged **and** #981 (A162, root `package.json` fix) merged, so `npm test` and the screenshot spec can run in a fixer job. Then the Architect sends it with run 84's three findings plus "merge `main`". A157 stands.
+- **#950, #963:** done in the cloud run (PR #981, A162). Both close when the owner merges #981; `needs/architect` removed.
+- **Queue:** 11 of 12. The next rows in order (M8-1a note, C-4, S-4) are Architect design rows; Q-4 needs #939's text, which is not in the pack. Nothing filed this run.
+
+## Architect cloud run — 2026-11-30 (owner-requested `architect:run`)
+- **Limits (A162, owner):** 6 builder slots; Architect runs at least 30 min apart, 20 a day; one item alone waits 45 min; `queue_low` 18. Tick also runs from the owner's cron-job.org call every 15 min.
+- **#963 fixed:** builder jobs get a valid untracked root `package.json`, so Studio `npm test` runs in a job. Unblocks #958's fixer once CARD-1 merges.
+- **#950 done:** trusted read-only fetch of `wirescape-test` / `wirescape-headless` for blocks with `inputs:`; the egress limit stays.
+- **Codex triage (A162):** LEAD.md "Architect triage"; while Codex is online it gets 30 min on each `needs/architect` item. Offline, nothing changes.
+- **Queue (A163, A164):** P0 #974 (workshop: drop private `beat_clock.h`), P1 #844 → P2 #975 → P3 #976; C-1a #972 → C-1b #973; C-2a #977; Q-1b #979 → Q-2 #980; headless #978. M8-1a draft kept, not ruled (`proposals/0029-…-DRAFT.md`).
+- **#942** closed (superseded by #951).
+- **Held:** M8-1a ruling and M8-1b split; C-4, S-4 design rows; headless UI-guide contract; W6 A-1 to A-3.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run 86 — 2026-11-30 (automated, reason `batch`)
+- **#966 W-14 approved** at `0e537c7` (High 0, Medium 0, Low 1: the `must_pass` error says "comma-separated" though it is one command per line; cosmetic).
+- **#967 W-13 approved** at `18a5fe8` (High 0, Medium 0, Low 1 → **W-15**: with `usage_baseline` equal to a checkpoint's time, a state without `since` makes `load_snapshot` read the whole ledger on every tick).
+- **#958 LR-4 / CARD-1 deadlock** (A160): the open #958 blocked CARD-1 #961 by path overlap. #931's paths narrowed to its own files; #958 stays held until CARD-1 merges and #963 is fixed.
+- **M8-0 done** (A161): M8 r2, need-driven named rows M8-1a/b telemetry, M8-2 scratch, M8-3 helpers; ROADMAP updated.
+- **#950:** owner said yes; an automated run cannot touch `.github/**`. Back to `needs/owner`: open one cloud `architect:run` for #950 and #963.
+- **#942:** closed again as superseded by #951 (run 84's close did not take); labels removed.
+- **Held for run B:** Q-1, C-4, S-4 design rows, M8-1a note; W6 A-1 to A-3.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run 84 — 2026-11-30 (automated, reason `batch`)
+- **#959 W-11 approved** at `2babbf5`: High 0, Medium 0, Low 0.
+- **#958 LR-4 held** (A157, A158): arm64 `abi2_sidecar_apply_gate_edge_tests` failure is a fact row (no rerun); the stock-cards gate gets a bounded declared-change path, **CARD-1** (`merge: architect`), with GUTTR declared in `docs/workflow/stock-card-changes.json` until 2026-12-07. When the Architect reviews CARD-1, it sends #958 to a fixer (Studio suite, screenshots, stronger colour assertion).
+- **#960 usage checkpoints** → **W-13** (A159), `plan-0028` at `2026-11-30T01:43:00Z`, after run 83's ledger line (01:42:10Z).
+- **#942** closed as superseded by #951 (run 83). Its two Low items are applied now: H-10's SHA `d31ff88` and the GC-2 fetch-step wording in 0028. C-1 waits for the #950 fetch step too.
+- **Builder jobs:** empty placeholder files (`package.json`, `.npmrc`, lockfiles) in the repo root break `npm test` (vite reads `../../package.json`). New `needs/owner` issue for a cloud run.
+- **Held for run B:** M8-0, Q-1, C-4, S-4 design rows; W6 A-1 to A-3.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run 83 — 2026-11-30 (automated, reason `batch`)
+- **#929:** owner approved 0028 ("1-yes, 2-yes") → **A156**, plan APPROVED. Run 82's docs (0028, OWNER_TEST_PLAN, its CURRENT entry) are carried in this run's docs PR, with run 82's A155 renumbered A156 (A155 was the #936 cloud run's). #942 is superseded.
+- **Batch 1 filed** (TASKS "Owner directive"): M6-1, S-1, S-2, S-3, Q-3, LP-1. M3 gains the Findings and first-touch rule.
+- **P1 Random held:** GC-2 needs builder jobs to read `wirescape-test`; the #936 egress limit stops that. New `needs/owner` issue: cloud run for a trusted pre-model fetch step.
+- **#943 W-10:** changes requested once (owner-close path relies on `closed_by` from the issues list).
+- **Held for run B:** W6 A-1 to A-3 acceptance, M8-0, Q-1, C-4, S-4 design rows.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run 82 — 2026-11-30 (automated, reason `batch`)
+- **#938 W-9 approved** at `a6e5af4`: High 0, Medium 0, Low 1 (a one-line `**Status:** done **PR:** …` handoff puts the PR and Head text into `no_commit_reason`; cosmetic).
+- **#929 owner directive (A156, written as A155 in #942):** plan written as [0028](../../proposals/0028-owner-directive-plan.md) (reconciliation per section, about 30 tasks in six workstreams, gate changes GC-1 to GC-7). The owner approved it in run 83's window.
+- **Owner test plan:** [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md), one candidate `3f9efb9` for every lab row: unattended U1–U5, Pi session I1, Windows session I2, listening (pending the LP-1 package). Not held for the approval.
+- **#936 (owner said yes):** an automated run cannot start a cloud session. `needs/owner`: open `architect:run` for #936; three checks for 0028 added (builder access to `wirescape-test`, H-10's merge SHA, headless test rows).
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect cloud run — 2026-11-29 (owner-requested, #936 only)
 - **Watchdog (A155):** `agent-watchdog.yml` runs hourly at :37, 0 tokens. It starts Tick once when `last_tick` is over 30 min old and no Tick run is recent. The owner's routine in [AUTOMATION "Watchdog"](AUTOMATION.md#watchdog-a153-a155) stays as the fallback until the hourly runs are seen.
 - **App login:** model jobs read `vars.AGENT_APP_SLUG`; the owner sets it once (`wirescape-agent`). Until then they still mint the metadata-only token.

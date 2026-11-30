@@ -1,0 +1,439 @@
+{
+ "format": "wirescape.native.patch",
+ "version": 2,
+ "settings": {},
+ "modules": [
+  {
+   "id": 1,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 2,
+   "module": "essentials.macro",
+   "version": 1,
+   "parameters": {
+    "knob1": 0.2
+   }
+  },
+  {
+   "id": 3,
+   "module": "essentials.output",
+   "version": 2
+  },
+  {
+   "id": 4,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 5,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 6,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 7,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 8,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 9,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 10,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 11,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 12,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 13,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 14,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 15,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 16,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 17,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 18,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 19,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 20,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 21,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 22,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 23,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 24,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 25,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 26,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 27,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 28,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 29,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 30,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 31,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 32,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 33,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 34,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 35,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 36,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 37,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 38,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 39,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 40,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 41,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 42,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 43,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 44,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 45,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 46,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 47,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 48,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 49,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 50,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 51,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 52,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 53,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 54,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 55,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 56,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 57,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 58,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 59,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 60,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 61,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 62,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 63,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 64,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 65,
+   "module": "essentials.macro",
+   "version": 1
+  }
+ ],
+ "connections": [
+  {
+   "kind": "modulation",
+   "from": {
+    "module": 1,
+    "port": "out1"
+   },
+   "to": {
+    "module": 2,
+    "port": "knob1"
+   },
+   "amount": 0.6
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "out1"
+   },
+   "to": {
+    "module": 3,
+    "port": "audio"
+   }
+  }
+ ],
+ "outputs": [
+  {
+   "module": 3,
+   "port": "audio",
+   "bus_channel": 0
+  },
+  {
+   "module": 3,
+   "port": "audio",
+   "bus_channel": 1
+  }
+ ],
+ "ui": {
+  "mappingNodes": [
+   1,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60,
+   61,
+   62,
+   63,
+   64,
+   65
+  ]
+ }
+}

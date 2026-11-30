@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import copy
 import unittest
+from unittest import mock
 
 from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
                      labels_added, ops, pr, run, snapshot, t)
@@ -119,6 +120,17 @@ class DispatchTest(Base):
         actions, _, _ = self.decide(snap)
         self.assertEqual(self.dispatches(actions), [])
         self.assertEqual(labels_added(actions, 2), ["needs/architect"])
+
+    def test_board_waiting_for_codex(self):
+        snap = lambda line: snapshot(issues=[issue(1, runner="local"), issue(2, paths="a/**")],  # noqa: E731
+                                     codex_line=line)
+        _, md, _ = self.decide(snap(""), slots=0)
+        self.assertIn("### Ready: 1", md)
+        self.assertIn("### Waiting for Codex: 1", md)
+        self.assertLess(md.index("### Waiting for Codex"), md.index("**Codex:**"))
+        _, md, _ = self.decide(snap(CODEX_ON), slots=0)
+        self.assertIn("### Ready: 2", md)
+        self.assertNotIn("Waiting for Codex", md)
 
     def test_interrupted_first(self):
         st = {"cooldown": {"since": None, "interrupted": [9]}}
@@ -357,6 +369,60 @@ class FixerTest(Base):
         self.assertFalse(ops(actions, "rerun_failed"))
         self.assertEqual(labels_added(actions, 10), ["needs/lead"])
 
+    def test_merge_main_updates_branch_without_fixer(self):
+        mm = comment("Merge main: no conflicts expected.\n\nSigned: claude-architect, 2026-11-30", 2)
+        actions, _, new = self.decide(self.snap(comments=[mm]))
+        self.assertEqual(ops(actions, "update_branch"),
+                         [{"op": "update_branch", "pr": 10, "expected_head_sha": HEAD}])
+        self.assertEqual((self.dispatches(actions), labels_added(actions, 10)), ([], ["fix-round/1"]))
+        self.assertEqual(new["merge_main"]["10"]["head"], HEAD)
+        # Next tick, head not moved yet: wait, no second update and no fixer.
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1"], comments=[mm], state=new))
+        self.assertEqual((ops(actions, "update_branch"), self.dispatches(actions), labels_added(actions, 10)),
+                         ([], [], []))
+
+    def test_second_red_head_after_merge_main_spends_next_round(self):
+        mm = comment("Merge main: go", 2)
+        _, _, new = self.decide(self.snap(comments=[mm]))
+        snap = self.snap(labels=["fix-round/1"], comments=[mm], state=new)
+        snap["prs"][0]["head_sha"] = "c" * 40
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual((self.dispatches(actions)[0]["attempt"], labels_added(actions, 10)), ("2", ["fix-round/2"]))
+
+    def test_merge_main_conflict_falls_back_to_fixer(self):
+        mm = comment("Merge main: go", 2)
+        st = {"fix_dispatched": {"10": HEAD}}
+        snap = self.snap(comments=[mm], state=st)
+        actions, md, new = self.decide(snap)
+        new_state = copy.deepcopy(new)
+
+        class GH:
+            def get(self, path):
+                return {"body": snap["board"]["body"]}
+
+            def patch(self, *a, **k):
+                pass
+        cfg = self.cfg
+        tick.write_board(GH(), {**cfg, "board_issue": BOARD}, snap, md, new_state,
+                         [(ops(actions, "update_branch")[0], "HTTP 422 conflict")])
+        self.assertNotIn("10", new_state["merge_main"])
+        self.assertNotIn("10", new_state["fix_dispatched"])
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1"], comments=[mm], state=new_state))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(self.dispatches(actions)[0]["attempt"], "2")
+
+    def test_merge_main_from_untrusted_author_ignored(self):
+        mm = comment("Merge main: go", 2, author="stranger")
+        actions, _, _ = self.decide(self.snap(comments=[mm]))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(len(self.dispatches(actions)), 1)
+
+    def test_merge_main_with_rounds_used_up_goes_to_lead(self):
+        mm = comment("Merge main: go", 2)
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1", "fix-round/2"], comments=[mm]))
+        self.assertEqual((ops(actions, "update_branch"), labels_added(actions, 10)), ([], ["needs/lead"]))
+
     def test_unrelated_goes_to_lead(self):
         actions, _, _ = self.decide(self.snap(comments=[comment("UNRELATED: flaky host test", 5)]))
         self.assertEqual(self.dispatches(actions), [])
@@ -409,6 +475,56 @@ class CooldownTest(Base):
         _, md, new = self.decide(snap, usage_baseline=t(60))
         self.assertEqual(new["since"], {"start": t(60), "jobs": 1, "tokens": 35, "output": 5, "cache_read": 20})
         self.assertIn("**Since", md)
+
+    def ck_lines(self):
+        def line(cid, mins, tok, util=None):
+            ln = {"_comment_id": cid, "t": t(mins), "kind": "job", "role": "builder", "issue": 3,
+                  "tokens": {"input": tok, "output": 1, "cache_read": 2}}
+            if util is not None:
+                ln["rate_limit_events"] = [
+                    {"type": "rate_limit_event", "rate_limit_info": {"rateLimitType": "five_hour", "utilization": 0.9}},
+                    {"type": "rate_limit_event", "rate_limit_info": {"rateLimitType": "seven_day", "utilization": util}}]
+            return ln
+        # checkpoints at t(100) "a" and t(50) "b"; jobs before, between and after
+        return [line(1, 200, 10), line(2, 80, 20, 0.3), line(3, 60, 30, 0.4), line(4, 20, 40, 0.5)]
+
+    CKS = lambda self: [{"name": "a", "t": t(100)}, {"name": "b", "t": t(50)}]
+
+    def test_two_checkpoints_backfill_and_meter(self):
+        snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
+        _, md, new = self.decide(snap, usage_baseline=None, usage_checkpoints=self.CKS())
+        a, b = new["checkpoints"]["a"], new["checkpoints"]["b"]
+        self.assertEqual((a["jobs"], a["tokens"], a["output"], a["cache_read"]), (3, 99, 3, 6))
+        self.assertEqual((b["jobs"], b["tokens"]), (1, 43))
+        # the meter is the first seven_day event at or after t (not the five_hour one)
+        self.assertEqual((a["meter"], b["meter"]), (0.3, 0.5))
+        self.assertIn("**Since a (", md)
+        self.assertIn("meter at start: 0.30 (±0.01)", md)
+        self.assertIn("meter at start: 0.50 (±0.01)", md)
+        self.assertNotIn("since", new)
+
+    def test_checkpoint_meter_not_seen(self):
+        snap = snapshot(issues=[issue(1)], ledger=[self.ck_lines()[0]])
+        _, md, _ = self.decide(snap, usage_baseline=None, usage_checkpoints=[{"name": "a", "t": t(100)}])
+        self.assertIn("**Since a (", md)
+        self.assertIn("meter at start: not seen", md)
+
+    def test_week_reset_leaves_checkpoints(self):
+        snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
+        _, _, first = self.decide(snap, usage_baseline=None, usage_checkpoints=self.CKS())
+        later = tick.decide(dict(snap, board=snapshot(state=first)["board"], ledger=[]),
+                            dict(self.cfg, usage_baseline=None, usage_checkpoints=self.CKS()),
+                            NOW + tick.timedelta(days=7))[2]
+        self.assertNotEqual(later["week"]["start"], first["week"]["start"])
+        self.assertEqual(later["checkpoints"], first["checkpoints"])
+
+    def test_baseline_alone_unchanged(self):
+        snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
+        _, md, new = self.decide(snap, usage_baseline=t(100), usage_checkpoints=[])
+        self.assertEqual(new["since"]["jobs"], 3)
+        self.assertNotIn("checkpoints", new)
+        self.assertEqual(md.count("**Since"), 1)
+        self.assertNotIn("meter at start", md)
 
     def test_cleared_after_reset(self):
         st = {"cooldown": {"since": t(120), "until": t(1), "reason": "x", "interrupted": [1]}, "ledger_cursor": 5}
@@ -497,18 +613,18 @@ class WakeTest(Base):
         self.assertEqual((new["architect"]["dispatched_at"], new["day"]["architect_runs"]), (tick.iso(NOW), 1))
         snap["issues"].pop()
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap["issues"][0]["label_since"] = {"needs/architect": t(29)}  # architect_wait_minutes is 30
+        snap["issues"][0]["label_since"] = {"needs/architect": t(44)}  # architect_wait_minutes is 45
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap["issues"][0]["label_since"] = {"needs/architect": t(31)}
+        snap["issues"][0]["label_since"] = {"needs/architect": t(46)}
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "waited"}])
 
-    def test_two_waiting_start_a_run_after_20_minutes(self):
-        """Owner, 2026-11-29: two items waiting and more than 20 minutes since the last run start a run."""
+    def test_two_waiting_start_a_run_after_30_minutes(self):
+        """Owner, 2026-11-30 (A162): two items waiting and more than 30 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
                 "lead_wait_minutes", "max_fix_rounds", "slots")
-        self.assertEqual([self.cfg[k] for k in keys], [20, 30, 16, 12, 45, 2, 5])
+        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 20, 18, 45, 2, 6])
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
-        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(21)}})
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(31)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
 
     def test_unchanged_keys_do_not_rewake(self):
@@ -535,12 +651,29 @@ class WakeTest(Base):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy + [flight("architect batch", tick.ARCH_WF)])
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(19)}})
-        self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 20
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 15}}
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(29)}})
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 30
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 19}}
         self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
-        st["day"]["architect_runs"] = 16  # architect_max_runs_per_day is 16
+        st["day"]["architect_runs"] = 20  # architect_max_runs_per_day is 20
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+
+    def test_codex_online_gets_the_first_look(self):
+        """A162: while Codex is online, needs/architect items younger than codex_first_look_minutes wait."""
+        self.assertEqual(self.cfg["codex_first_look_minutes"], 30)
+        items = [issue(n, None, labels=["needs/architect"], label_since={"needs/architect": t(5)}) for n in (1, 2)]
+        st = {"architect": {"last_run_at": t(300)}}
+        actions, _, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st, codex_line=CODEX_ON))
+        self.assertEqual(self.wake(actions), [])
+        self.assertIn("lead-ready", labels_added(actions, BOARD))  # Codex is offered the triage
+        # Offline: no delay, the batch fires at once.
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]),
+                         [{"role": "architect", "reason": "batch"}])
+        for i in items:
+            i["label_since"] = {"needs/architect": t(31)}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st,
+                                                        codex_line=CODEX_ON))[0]),
+                         [{"role": "architect", "reason": "batch"}])
 
     def test_lead_ready_offered_then_falls_back(self):
         lead = issue(1, None, labels=["needs/lead"], label_since={"needs/lead": t(5)})
@@ -721,6 +854,46 @@ class IdempotenceTest(Base):
         _, _, new = self.decide(snap)
         self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"],
                           list(new["unrelated_seen"])), ({"10": HEAD}, ["10"], {}, ["10"]))
+
+class LedgerGh:
+    """Board and codex issues only: load_snapshot reads nothing else that these tests need."""
+
+    def __init__(self, board_state):
+        self.board = {"number": BOARD, "body": tick.render_body("board", board_state), "labels": []}
+
+    def get(self, path, **kw):
+        return self.board if path.endswith(f"/issues/{BOARD}") else {"body": "", "labels": [], "workflow_runs": []}
+
+    def get_all(self, path, **kw):
+        return []
+
+
+class LedgerWindowTest(unittest.TestCase):
+    """W-15: the whole ledger is read only while a usage period has not been backfilled yet."""
+    PRE, POST = t(900), t(300)  # checkpoints "pre-879" and "post-879"
+
+    def ledger_since(self, state, **cfg_over):
+        c = dict(cfg(), **cfg_over)
+        with mock.patch.object(tick.ledger, "read", return_value=[]) as read:
+            tick.load_snapshot(LedgerGh(state), c, NOW)
+        return read.call_args[0][1]
+
+    def test_baseline_equal_to_checkpoint_without_since_uses_window(self):
+        # fold_ledger does not add the baseline when it equals a checkpoint's time, so it never writes `since`.
+        # load_snapshot must not ask for the whole ledger for it, every tick.
+        state = {"last_tick": t(5), "checkpoints": {
+            "pre-879": {"start": self.PRE, "jobs": 0}, "post-879": {"start": self.POST, "jobs": 0}}}
+        since = self.ledger_since(state, usage_baseline=self.POST,
+                                  usage_checkpoints=[{"name": "pre-879", "t": self.PRE},
+                                                     {"name": "post-879", "t": self.POST}])
+        self.assertEqual(since, tick.iso(NOW - tick.timedelta(hours=6, minutes=5)))
+
+    def test_baseline_matching_no_checkpoint_reads_whole_ledger_once(self):
+        state = {"last_tick": t(5), "checkpoints": {"post-879": {"start": self.POST, "jobs": 0}}}
+        since = self.ledger_since(state, usage_baseline=self.PRE,
+                                  usage_checkpoints=[{"name": "post-879", "t": self.POST}])
+        self.assertIsNone(since)
+
 
 if __name__ == "__main__":
     unittest.main()

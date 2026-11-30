@@ -24,8 +24,10 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    `UNRELATED:` failure, a dependency closed as not planned. Fix the block, grant SR7 paths, re-tier,
    split into new tasks, or `reset_attempts`. A flaky test becomes a fact row and a task (SR5); it is
    never re-run to green.
-4. **The queue.** While fewer than 12 tasks (`queue_low`) are ready or queued, file the next ones in
-   `docs/workflow/TASKS.md` order. Each new issue: a valid Task block; a body that stands alone (What,
+4. **The queue.** While fewer than 18 tasks (`queue_low`, owner 2026-11-30, A162) are ready or queued, file
+   the next ones in `docs/workflow/TASKS.md` order. Six builders run at once: prefer tasks with disjoint
+   `paths`, and file whole chains ahead with `depends:` so Tick releases each step without a run. A design
+   row that blocks several tasks is worth writing in this run rather than the next. Each new issue: a valid Task block; a body that stands alone (What,
    Why, Tests first, Not allowed); small enough for one Sonnet job (about 300 changed lines, one
    concern); `merge: architect` for control paths and contract-review rows; `review: design` when the
    result is something a player sees, touches or hears. When the plan holds nothing more, set the flag
@@ -37,6 +39,9 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    `.lab-out/summary.md`: one line for the PR title.
 
 ## Rules
+- **Codex triage (A162).** An item with a `Codex triage:` comment was read by Codex; start from its note.
+  Codex settles the mechanical kinds itself (LEAD.md "Architect triage"); its pre-review findings are
+  input, not approval. If Codex settled an item wrongly, undo it and say why in one line.
 - Every item you were given ends one of three ways: resolved; sent back to a builder; or
   `needs/owner` with the question written so the owner can answer in one line. Say which, per item.
 - "Fixed" items in CONSTRAINTS, the required-check list (SR3) and `release: owner` tasks are the owner's.

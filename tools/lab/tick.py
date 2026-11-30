@@ -64,6 +64,18 @@ def _number(value) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
 
 
+def _seven_day(line: dict):
+    """The first seven_day utilization among a ledger line's rate_limit_events, or None."""
+    events = line.get("rate_limit_events") if isinstance(line.get("rate_limit_events"), list) else []
+    for ev in events:
+        info = ev.get("rate_limit_info") if isinstance(ev, dict) else None
+        if isinstance(info, dict) and info.get("rateLimitType") == "seven_day":
+            u = info.get("utilization")
+            if isinstance(u, (int, float)) and not isinstance(u, bool):
+                return round(float(u), 2)
+    return None
+
+
 def et_label(value) -> str:
     t = ts(value)
     return t.astimezone(ET).strftime("%a %H:%M ET") if t else "?"
@@ -116,6 +128,18 @@ def approval_carries(compare: dict, head: str, sha7: str) -> bool:
             return False
         cur = c["parents"][0]["sha"]
     return True
+
+
+def usage_periods(cfg: dict) -> list[tuple[str | None, str]]:
+    """(name, start) per usage period: the named checkpoints (config "usage_checkpoints"), then the unnamed
+    "usage_baseline" unless a checkpoint starts at the same time. fold_ledger and load_snapshot both use this,
+    so the ledger is read whole only when a period it will count has not been backfilled."""
+    cps = [(str(c["name"]), c["t"]) for c in cfg.get("usage_checkpoints") or []
+           if isinstance(c, dict) and c.get("name") and c.get("t")]
+    base = cfg.get("usage_baseline")
+    if base and base not in {when for _, when in cps}:
+        cps.append((None, base))
+    return cps
 
 
 def codex_online(line: str, now: datetime, cfg) -> bool:
@@ -236,28 +260,38 @@ class _Decider:
         day = st.get("day") or {}
         if day.get("date") != today:
             day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
-        # Usage since a fixed baseline (config "usage_baseline"), independent of the ET week reset.
-        base = self.cfg.get("usage_baseline")
-        since = st.get("since") or {}
-        backfill = bool(base) and since.get("start") != base
-        if backfill:
-            since = {"start": base, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0}
+        # Usage since named checkpoints (config "usage_checkpoints") and the unnamed "usage_baseline",
+        # each backfilled once and independent of the ET week reset.
+        cps = usage_periods(self.cfg)
+        saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
+        recs, fresh = {}, set()
+        for name, when in cps:
+            rec = saved.get(name) or {}
+            if rec.get("start") != when:
+                rec = {"start": when, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0,
+                       **({"meter": None} if name else {})}
+                fresh.add(name)
+            recs[name] = rec
         cursor = st.get("ledger_cursor") or 0
         for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
             old = line["_comment_id"] <= cursor
-            if old and not backfill:
+            if old and not fresh:
                 continue
             if not old:
                 cursor = line["_comment_id"]
             if line.get("kind") not in ("job", "architect"):
                 continue
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
-            if base and iso(t) >= base:
+            for name, rec in recs.items():
+                if (old and name not in fresh) or iso(t) < rec["start"]:
+                    continue
                 tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
-                since["tokens"] += int(sum(_number(v) for v in tk.values()))
-                since["output"] += int(_number(tk.get("output")))
-                since["cache_read"] += int(_number(tk.get("cache_read")))
-                since["jobs"] += 1
+                rec["tokens"] += int(sum(_number(v) for v in tk.values()))
+                rec["output"] += int(_number(tk.get("output")))
+                rec["cache_read"] += int(_number(tk.get("cache_read")))
+                rec["jobs"] += 1
+                if name and rec.get("meter") is None:
+                    rec["meter"] = _seven_day(line)
             if old:
                 continue
             if iso(t) >= ws:
@@ -295,8 +329,28 @@ class _Decider:
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
-        if base:
-            st["since"] = since
+        if None in recs:
+            st["since"] = recs.pop(None)
+        if recs:
+            st["checkpoints"] = recs
+
+    def since_lines(self, st: dict) -> list[str]:
+        """One board line per usage checkpoint (named ones, then the unnamed baseline)."""
+        recs = [(n["name"], (st.get("checkpoints") or {}).get(n["name"])) for n in self.cfg.get("usage_checkpoints") or []
+                if isinstance(n, dict) and n.get("name")]
+        base = self.cfg.get("usage_baseline")
+        if base and base not in {c.get("t") for c in self.cfg.get("usage_checkpoints") or [] if isinstance(c, dict)}:
+            recs.append((None, st.get("since")))
+        out = []
+        for name, rec in recs:
+            if not rec:
+                continue
+            label = f"{name} ({rec['start']} UTC)" if name else et_label(rec["start"])
+            meter = f"{rec['meter']:.2f} (±0.01)" if rec.get("meter") is not None else "not seen"
+            out.append(f"**Since {label}:** {rec.get('jobs', 0)} jobs, {rec.get('tokens', 0):,} tokens "
+                       f"({rec.get('tokens', 0) - rec.get('cache_read', 0):,} new, {rec.get('cache_read', 0):,} cache read, "
+                       f"{rec.get('output', 0):,} output)" + (f"; meter at start: {meter}" if name else ""))
+        return out
 
     def clear_cooldown(self) -> None:
         cd = self.state.get("cooldown") or {}
@@ -525,6 +579,25 @@ class _Decider:
             return
         sent = st.setdefault("fix_dispatched", {})
         sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        if reason == "red":
+            mm = st.setdefault("merge_main", {})
+            cur = mm.get(str(n))
+            if cur and cur.get("head") == head and (minutes(self.now, cur.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
+                self.pr_next[n] = "branch update (Merge main:)"
+                return
+            # A trusted `Merge main:` newer than the last fixer dispatch updates the branch with no model job
+            # (#935). It spends one fix round, so it cannot loop; a failed update falls back to a fixer.
+            sent_t0 = ts(sent_at)
+            asked = any(c["body"].startswith("Merge main:") and (sent_t0 is None or (ts(c["created_at"]) or sent_t0) > sent_t0)
+                        for c in self.comments(pr))
+            used = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in self.labels[n])
+            if asked and used < self.cfg["max_fix_rounds"]:
+                self.add(n, f"fix-round/{used + 1}")
+                self.act("update_branch", pr=n, expected_head_sha=head)
+                st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
+                mm[str(n)] = {"head": head, "at": self.nowiso}
+                self.pr_next[n] = f"branch update (Merge main:, round {used + 1})"
+                return
         # A trusted `Changes requested:` newer than the last fixer dispatch is new information, even on the same
         # head (#899): it gets a review round. max_fix_rounds still caps the rounds below.
         sent_t = ts(sent_at)
@@ -720,7 +793,15 @@ class _Decider:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
-        lead = self.lead_counts(L, codex_online(self.snap.get("codex_line", ""), self.now, cfg))
+        online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
+        # A162: while Codex is online it gets the first look at each needs/architect item (LEAD.md
+        # "Architect triage"): a younger item offers `lead-ready` instead and counts toward batch/waited
+        # once it is codex_first_look_minutes old. Offline: no delay, no change.
+        first = cfg.get("codex_first_look_minutes", 0) if online else 0
+        young = [i for i in A if (minutes(self.now, i["since"]) or 0) < first]
+        lead = self.lead_counts(L + young, online)
+        if young:
+            A = [i for i in A if i not in young]
         locked = "architect-ready" in self.labels[self.board]
         if locked and age(self.now, arch.get("dispatched_at"), 1e9) >= cfg["architect_lock_minutes"]:
             self.remove(self.board, "architect-ready")
@@ -779,6 +860,44 @@ class _Decider:
                 st["day"]["reviewer_runs"] = st["day"].get("reviewer_runs", 0) + 1
                 return
 
+    # --- rule 9b: queue_exhausted (W-10) ---
+    def queue_flag(self) -> None:
+        """The flag clears when the owner answers an `owner-decides` / `needs/owner` item; once it has stood for
+        more than `queue_flag_remind_hours` the owner gets one board mention, at most once per 24 hours."""
+        st, cfg = self.state, self.cfg
+        flags = st.setdefault("flags", {})
+        if not flags.get("queue_exhausted"):
+            st.pop("queue_exhausted_since", None)
+            st.pop("queue_exhausted_reminded_at", None)
+            if not flags:
+                st.pop("flags")
+            return
+        since = st.setdefault("queue_exhausted_since", self.nowiso)
+        owner = self.owner.lower()
+        watched = (NO, "owner-decides")
+        answered = bool(owner) and any(
+            (c.get("closed_by") or "").lower() == owner and (c.get("closed_at") or "") > since
+            for c in self.snap.get("owner_closed", []))
+        for item in list(self.issues.values()) + list(self.prs.values()):
+            last = item.get("last_comment") or {}
+            if (owner and any(lb in self.labels[item["number"]] for lb in watched)
+                    and (last.get("author") or "").lower() == owner and (last.get("created_at") or "") > since):
+                answered = True
+        if answered:
+            flags["queue_exhausted"] = False
+            st.pop("queue_exhausted_since", None)
+            st.pop("queue_exhausted_reminded_at", None)
+            return
+        pending = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
+        if (pending and "agents/paused" not in self.labels[self.board]
+                and age(self.now, since, 0) > cfg.get("queue_flag_remind_hours", 6) * 60
+                and age(self.now, st.get("queue_exhausted_reminded_at"), 1e9) >= 24 * 60):
+            title = lambda n: (self.issues.get(n) or self.prs.get(n))["title"]  # noqa: E731
+            self.act("comment", number=self.board,
+                     body=f"@{self.owner or 'owner'} the queue is exhausted and waiting for you: "
+                     + ", ".join(f"#{n} ({safe_title(title(n))})" for n in pending))
+            st["queue_exhausted_reminded_at"] = self.nowiso
+
     # --- rule 9 ---
     def owner_rule(self, hold: bool) -> None:
         for n, item in sorted(list(self.issues.items()) + list(self.prs.items())):
@@ -822,9 +941,16 @@ class _Decider:
             out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {self.pr_next.get(n, 'wait')}")
         ready = sorted((n for n in self.issues if self.status(n) == "status/ready" and self.task(n)),
                        key=lambda n: (self.task(n).order, n))
+        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
+        line = lambda n: (f"- #{n} {t(n)} ({self.task(n).effort})"  # noqa: E731
+                          + (f": {self.ready_note[n]}" if n in self.ready_note else ""))
+        waiting = [] if online else [n for n in ready if self.task(n).runner == "local"]
+        ready = [n for n in ready if n not in waiting]
         out.append(f"### Ready: {len(ready)}")
-        out += [f"- #{n} {t(n)} ({self.task(n).effort})" + (f": {self.ready_note[n]}" if n in self.ready_note else "")
-                for n in ready[:10]]
+        out += [line(n) for n in ready[:10]]
+        if waiting:
+            out.append(f"### Waiting for Codex: {len(waiting)}")
+            out += [line(n) for n in waiting[:5]]
         queued = sorted((n for n in self.issues if self.status(n) == "status/queued"),
                         key=lambda n: ((self.task(n) or block.Block(paths=[])).order, n))
         out.append(f"### Queued: {len(queued)}")
@@ -838,15 +964,12 @@ class _Decider:
                 for who, lb in (("A", NA), ("L", NL)) for i in self.items(lb)][:8]
         out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
                                                for i in self.items(ND)[:5]]
-        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
         week, arch = st.get("week") or {}, st.get("architect") or {}
         out += [f"**Codex:** {'online' if online else 'offline'}",
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
                 f"{week.get('output', 0):,} output)",
-                *([f"**Since {et_label(since['start'])}:** {since.get('jobs', 0)} jobs, {since.get('tokens', 0):,} tokens "
-                   f"({since.get('tokens', 0) - since.get('cache_read', 0):,} new, {since.get('cache_read', 0):,} cache read, "
-                   f"{since.get('output', 0):,} output)"] if (since := st.get("since")) else []),
+                *self.since_lines(st),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"]:
@@ -874,10 +997,12 @@ class _Decider:
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
+            self.queue_flag()
             self.owner_rule(hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
-        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen"):
+        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
+                    "merge_main"):
             if isinstance(self.state.get(key), dict):
                 self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
         md = self.board_md(paused, hold)
@@ -913,6 +1038,24 @@ def _timeline(gh, n: int) -> tuple[dict, list[dict], dict | None, str | None]:
     return since, trusted, last, ready_actor
 
 
+def _closer(gh, number: int) -> str:
+    """Who closed the issue. The issues list does not carry `closed_by`; the single-issue GET does."""
+    info = gh.get(f"/repos/{{repo}}/issues/{number}")
+    return ((info.get("closed_by") or {}).get("login")) or ""
+
+
+def _owner_closed(gh, since: str) -> list[dict]:
+    out, seen = [], set()
+    for lb in ("owner-decides", "needs/owner"):
+        for raw in gh.get_all("/repos/{repo}/issues", state="closed", labels=lb, since=since):
+            if "pull_request" in raw or not raw.get("closed_at") or raw["number"] in seen:
+                continue
+            seen.add(raw["number"])
+            out.append({"number": raw["number"], "closed_at": raw["closed_at"],
+                        "closed_by": _closer(gh, raw["number"])})
+    return out
+
+
 def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     board_n, codex_n = cfg["board_issue"], cfg["codex_issue"]
     special = {board_n, cfg["ledger_issue"], codex_n}
@@ -931,7 +1074,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
         issue = {"number": raw["number"], "title": raw["title"], "body": raw.get("body") or "", "labels": labels,
                  "author": raw["user"]["login"], "updated_at": raw["updated_at"], "comments": [],
                  "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
-        if "status/ready" in labels or "status/in-progress" in labels or any(lb.startswith("needs/") for lb in labels):
+        if ("status/ready" in labels or "status/in-progress" in labels or "owner-decides" in labels
+                or any(lb.startswith("needs/") for lb in labels)):
             issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, raw["number"])
             issue["comments_loaded"] = True
         issues.append(issue)
@@ -983,6 +1127,9 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                     if e.status not in (404, 410):
                         raise
                     deps[str(d)] = {"state": "missing", "state_reason": None}
+    owner_closed = []
+    if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
+        owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)))
     flight = []
     for wf in (BUILD_WF, ARCH_WF):
         for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
@@ -990,10 +1137,13 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                 flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
                                "status": r["status"], "created_at": r.get("created_at")})
     last_tick = ts(st.get("last_tick"))
-    lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick else None)
+    # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
+    saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
+    backfill = any((saved.get(name) or {}).get("start") != when for name, when in usage_periods(cfg))
+    lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
-            "board_comments": board_comments, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
+            "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
             "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
 
 
@@ -1110,6 +1260,9 @@ def write_board(gh, cfg: dict, snap: dict, md: str, new_state: dict, results) ->
                 fails.pop(key, None)
         elif a["op"] == "update_branch" and err:
             new_state["updating"] = {}
+            if (new_state.get("merge_main") or {}).pop(key, None) is not None:
+                # A `Merge main:` update that failed (a conflict): the next tick sends a fixer.
+                (new_state.get("fix_dispatched") or {}).pop(key, None)
     fresh = gh.get(f"/repos/{{repo}}/issues/{cfg['board_issue']}").get("body") or ""
     merge_external(read_state(snap["board"]["body"]), read_state(fresh), new_state)
     body = render_body(md, new_state)

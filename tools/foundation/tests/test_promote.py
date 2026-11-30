@@ -115,6 +115,36 @@ class PromoteTests(unittest.TestCase):
         self.assertIn(f'| `modules/fixture/blob.bin` | `{digest}` |', block)
         self.assertIn('S0 `host/sidecar/testdata/s0_catalogue.ndjson`', block)
 
+    def test_pr_block_ends_with_findings_and_first_touch_skeleton(self):
+        files, removed = promote.copy_module(self.lab, self.test, self.sha, 'fixture')
+        s0 = promote.s0_change(self.lab)
+        block = promote.pr_block(self.sha, 'fixture', files, removed, [], s0)
+        verify_line = f'Verify: `python3 tools/promote.py --verify --commit {self.sha} --module fixture`'
+        skeleton = '\n'.join([
+            '', '### Findings',
+            '- SDK: ',
+            '- Registration: ',
+            '- Tests (lab / wirescape-test): ',
+            f'- wirescape-test SHA used: {self.sha}',
+            '- Manual steps: ',
+            '- CI: ',
+            '### First touch',
+            '- Defaults on first drop-in (useful sound or pattern / silence / screech): ',
+            '- Names and units read: ',
+            '- Presets: ',
+        ])
+        self.assertIn('### Findings', block)
+        self.assertIn('### First touch', block)
+        self.assertIn(f'- wirescape-test SHA used: {self.sha}', block.splitlines())
+        self.assertTrue(block.endswith(verify_line + '\n' + skeleton), block)
+        self.assertEqual(block.count('### Findings'), 1)
+        self.assertEqual(block.count('### First touch'), 1)
+        # The existing block is unchanged and keeps its order: the skeleton only follows the Verify line.
+        old_block = block[:block.index(verify_line) + len(verify_line)]
+        self.assertTrue(old_block.startswith(f'**Promotion:** `modules/fixture/` from `kalharbi11/wirescape-test@{self.sha}`'))
+        self.assertLess(block.index(s0), block.index(verify_line))
+        self.assertLess(block.index(verify_line), block.index('### Findings'))
+
     def test_verify_passes_for_a_byte_copy_of_a_new_module(self):
         promote.copy_module(self.lab, self.test, self.sha, 'fixture')
         self.assertEqual(self.verify(), [])

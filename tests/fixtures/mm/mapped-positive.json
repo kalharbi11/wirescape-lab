@@ -1,0 +1,67 @@
+{
+ "format": "wirescape.native.patch",
+ "version": 2,
+ "settings": {},
+ "modules": [
+  {
+   "id": 1,
+   "module": "essentials.macro",
+   "version": 1
+  },
+  {
+   "id": 2,
+   "module": "essentials.macro",
+   "version": 1,
+   "parameters": {
+    "knob1": 0.2
+   }
+  },
+  {
+   "id": 3,
+   "module": "essentials.output",
+   "version": 2
+  }
+ ],
+ "connections": [
+  {
+   "kind": "modulation",
+   "from": {
+    "module": 1,
+    "port": "out1"
+   },
+   "to": {
+    "module": 2,
+    "port": "knob1"
+   },
+   "amount": 0.6
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "out1"
+   },
+   "to": {
+    "module": 3,
+    "port": "audio"
+   }
+  }
+ ],
+ "outputs": [
+  {
+   "module": 3,
+   "port": "audio",
+   "bus_channel": 0
+  },
+  {
+   "module": 3,
+   "port": "audio",
+   "bus_channel": 1
+  }
+ ],
+ "ui": {
+  "mappingNodes": [
+   1
+  ]
+ }
+}

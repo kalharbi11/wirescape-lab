@@ -86,6 +86,18 @@ int main(int argc, char** argv) {
             const auto* d = graph.descriptor(m["id"].get<uint32_t>());
             need(d && m["module"].get<std::string>() == d->id,"prepared graph differs from authored");
         }
+        if (full) {
+            unsigned n_midi = 0, n_cc = 0, n_osc = 0, n_macro = 0;
+            for (const auto& m : patch["modules"]) {
+                const auto* d = graph.descriptor(m["id"].get<uint32_t>());
+                const std::string id = d ? std::string(d->id) : std::string();
+                n_midi += id == "midi.in"; n_cc += id == "midi.cc_to_cv";
+                n_osc += id == "osc.in"; n_macro += id == "essentials.macro";
+            }
+            need(n_macro >= 1 && n_midi >= 1 && n_cc >= 1 && n_osc >= 1,
+                 "refuse to report full: loaded graph lacks essentials.macro or one of "
+                 "midi.in, midi.cc_to_cv, osc.in");
+        }
         auto render = [&] {
             return app_engine_render_channels(engine.get(), rows, 2, 128);
         };
