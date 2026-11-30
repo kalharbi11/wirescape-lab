@@ -81,6 +81,13 @@ function matches(shape: Shape, value: unknown, depth: number): boolean {
     if (record(shape.properties) && !Object.entries(shape.properties).every(
       ([k, sub]) => !(k in value) || (record(sub) && matches(sub, value[k], depth + 1))
     )) return false;
+    if (record(shape.additionalProperties)) {
+      const extra = shape.additionalProperties as Shape;
+      const known = record(shape.properties) ? shape.properties : {};
+      for (const [k, v] of Object.entries(value)) {
+        if (!Object.prototype.hasOwnProperty.call(known, k) && !matches(extra, v, depth + 1)) return false;
+      }
+    }
     // Deliberately never deletes or rejects unknown document keys (P1/P2/Q3).
   }
   return true;

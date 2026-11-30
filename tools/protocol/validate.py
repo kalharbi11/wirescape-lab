@@ -14,6 +14,7 @@ SUPPORTED = {
     "$schema", "$id", "title", "description", "$defs", "$ref", "oneOf", "type",
     "required", "properties", "const", "enum", "minimum", "maximum",
     "minLength", "maxLength", "minItems", "maxItems", "items", "pattern",
+    "additionalProperties",
 }
 
 
@@ -31,6 +32,9 @@ def check_schema_subset(node: object, *, map_keys: bool = False) -> None:
         for key, value in node.items():
             if not map_keys and key not in SUPPORTED:
                 raise ValueError(f"Unsupported schema keyword: {key}")
+            if not map_keys and key == "additionalProperties" and not isinstance(value, dict):
+                # Q-5 (A173): schema form only; true/false are not supported.
+                raise ValueError("additionalProperties must be a schema object")
             check_schema_subset(value, map_keys=key in ("$defs", "properties"))
 
 
@@ -130,6 +134,12 @@ def validate(value: object, schema: dict | None = None) -> bool:
             if any(key in instance and not match(child, instance[key], depth + 1)
                    for key, child in shape.get("properties", {}).items()):
                 return False
+            extra = shape.get("additionalProperties")
+            if extra is not None:
+                known = shape.get("properties", {})
+                if any(key not in known and not match(extra, child, depth + 1)
+                       for key, child in instance.items()):
+                    return False
             # Deliberate P2/Q3: unknown patch/document properties are allowed and untouched.
         return True
 

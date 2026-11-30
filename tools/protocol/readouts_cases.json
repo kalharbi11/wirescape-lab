@@ -1,0 +1,70 @@
+[
+  {
+    "name": "number-values",
+    "readouts": {
+      "5": {
+        "step": 3,
+        "gate": 1.0
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "empty-map",
+    "readouts": {},
+    "valid": true
+  },
+  {
+    "name": "empty-node",
+    "readouts": {
+      "5": {}
+    },
+    "valid": true
+  },
+  {
+    "name": "string-value",
+    "readouts": {
+      "5": {
+        "step": "3"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "null-value",
+    "readouts": {
+      "5": {
+        "step": null
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "bool-value",
+    "readouts": {
+      "5": {
+        "step": true
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "node-not-object",
+    "readouts": {
+      "5": 3
+    },
+    "valid": false
+  },
+  {
+    "name": "second-node-bad",
+    "readouts": {
+      "5": {
+        "a": 1
+      },
+      "6": {
+        "b": "x"
+      }
+    },
+    "valid": false
+  }
+]
