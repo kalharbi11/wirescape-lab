@@ -860,9 +860,16 @@ class _Decider:
             out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {self.pr_next.get(n, 'wait')}")
         ready = sorted((n for n in self.issues if self.status(n) == "status/ready" and self.task(n)),
                        key=lambda n: (self.task(n).order, n))
+        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
+        line = lambda n: (f"- #{n} {t(n)} ({self.task(n).effort})"  # noqa: E731
+                          + (f": {self.ready_note[n]}" if n in self.ready_note else ""))
+        waiting = [] if online else [n for n in ready if self.task(n).runner == "local"]
+        ready = [n for n in ready if n not in waiting]
         out.append(f"### Ready: {len(ready)}")
-        out += [f"- #{n} {t(n)} ({self.task(n).effort})" + (f": {self.ready_note[n]}" if n in self.ready_note else "")
-                for n in ready[:10]]
+        out += [line(n) for n in ready[:10]]
+        if waiting:
+            out.append(f"### Waiting for Codex: {len(waiting)}")
+            out += [line(n) for n in waiting[:5]]
         queued = sorted((n for n in self.issues if self.status(n) == "status/queued"),
                         key=lambda n: ((self.task(n) or block.Block(paths=[])).order, n))
         out.append(f"### Queued: {len(queued)}")
@@ -876,7 +883,6 @@ class _Decider:
                 for who, lb in (("A", NA), ("L", NL)) for i in self.items(lb)][:8]
         out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
                                                for i in self.items(ND)[:5]]
-        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
         week, arch = st.get("week") or {}, st.get("architect") or {}
         out += [f"**Codex:** {'online' if online else 'offline'}",
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
