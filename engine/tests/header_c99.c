@@ -22,10 +22,24 @@ AFTER(ws2_config,bytes,scratch);
 AFTER(ws2_config,scratch,scratch_bytes);
 AFTER(ws2_memory,alignment,scratch_bytes);
 AFTER(ws2_memory,scratch_bytes,scratch_alignment);
-typedef char config_data_end_is_scratch_start[(offsetof(ws2_config,scratch)>=OFFSET_OF_END(ws2_config,bytes)&&offsetof(ws2_config,scratch)<OFFSET_OF_END(ws2_config,bytes)+sizeof(void*))?1:-1];
+/* Frozen copies of the pre-0031 structs: every old field keeps its offset (any ABI). */
+typedef struct { uint32_t struct_size; double sample_rate; uint32_t max_block_frames,max_channels; uint64_t seed; const uint8_t *data; uint32_t bytes; } ws2_config_v0;
+typedef struct { uint32_t struct_size; size_t fast_bytes,large_bytes,alignment; } ws2_memory_v0;
+#define SAME_OFF(T, V, F) typedef char T##_##F##_same_offset[(offsetof(T,F)==offsetof(V,F))?1:-1]
+SAME_OFF(ws2_config,ws2_config_v0,struct_size);
+SAME_OFF(ws2_config,ws2_config_v0,sample_rate);
+SAME_OFF(ws2_config,ws2_config_v0,max_block_frames);
+SAME_OFF(ws2_config,ws2_config_v0,max_channels);
+SAME_OFF(ws2_config,ws2_config_v0,seed);
+SAME_OFF(ws2_config,ws2_config_v0,data);
+SAME_OFF(ws2_config,ws2_config_v0,bytes);
+SAME_OFF(ws2_memory,ws2_memory_v0,struct_size);
+SAME_OFF(ws2_memory,ws2_memory_v0,fast_bytes);
+SAME_OFF(ws2_memory,ws2_memory_v0,large_bytes);
+SAME_OFF(ws2_memory,ws2_memory_v0,alignment);
+typedef char config_scratch_past_v0[(offsetof(ws2_config,scratch)>=OFFSET_OF_END(ws2_config_v0,bytes))?1:-1];
 typedef char memory_alignment_end_is_scratch_start[(offsetof(ws2_memory,scratch_bytes)==OFFSET_OF_END(ws2_memory,alignment))?1:-1];
-typedef char config_old_offsets[(offsetof(ws2_config,sample_rate)==8&&offsetof(ws2_config,seed)==24&&offsetof(ws2_config,data)==32&&offsetof(ws2_config,bytes)==40)?1:-1];
-typedef char memory_old_offsets[(offsetof(ws2_memory,fast_bytes)==8&&offsetof(ws2_memory,large_bytes)==16&&offsetof(ws2_memory,alignment)==24)?1:-1];
+typedef char memory_scratch_past_v0[(offsetof(ws2_memory,scratch_bytes)>=sizeof(ws2_memory_v0))?1:-1];
 typedef char readout_max[(WS2_MAX_READOUTS==8u)?1:-1];
 int main(void) {
     ws2_signal s={0}; ws2_event e={0}; ws2_process p={0}; ws2_descriptor d={0}; ws2_readout r={0}; ws2_config c={0}; ws2_memory m={0};
