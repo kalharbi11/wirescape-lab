@@ -82,6 +82,9 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 | W-11 (190) | Board: `runner: local` tasks show under "Waiting for Codex" while Codex is offline, not under Ready | standard |
 | W-12 (200) | An Architect `Merge main:` comment on a red PR makes Tick update the branch instead of starting a fixer; it counts as one fixer round | standard |
 
+## Owner directive 2026-11-29 (plan [0028](../../proposals/0028-owner-directive-plan.md), PROPOSED; A155)
+Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scripting and workflow, W6 acceptance. Filed in batches after the owner approves on #929. Owner tests: [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md).
+
 ## Not filed yet (the Architect files these in order, while fewer than 12 tasks (`queue_low`) are ready or queued)
 | Item | Why it waits |
 |---|---|
