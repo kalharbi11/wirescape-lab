@@ -53,6 +53,8 @@ bool valid_tap(const Node *node, const Tap &tap) {
            node->instance.outputs[tap.index].kind == (tap.kind == Tap::EventOut ? WS2_EVENT : WS2_SIGNAL);
 }
 
+static constexpr size_t scratch_cap_bytes = size_t(64) << 20;
+
 bool Engine::Impl::setup(Node &n) {
     n.instance.clear_instance();
     n.instance.allocations.reserve(64);
@@ -62,7 +64,9 @@ bool Engine::Impl::setup(Node &n) {
                       cfg.max_channels,
                       cfg.seed + n.instance.id,
                       n.instance.config.data(),
-                      static_cast<uint32_t>(n.instance.config.size())};
+                      static_cast<uint32_t>(n.instance.config.size()),
+                      nullptr,
+                      0};
     auto host = n.instance.host();
     n.instance.instance = n.instance.d->create(&host);
     if (!n.instance.instance) return fail("ABI2 create failed");
@@ -75,7 +79,30 @@ bool Engine::Impl::setup(Node &n) {
     n.instance.outputs.clear();
     if (ports.input_count) n.instance.inputs.assign(ports.inputs, ports.inputs + ports.input_count);
     if (ports.output_count) n.instance.outputs.assign(ports.outputs, ports.outputs + ports.output_count);
-    if (n.instance.d->prepare(n.instance.instance, &config, &host) != WS2_OK) return fail("ABI2 prepare failed");
+    // 0031 §4 / A169 §9: scratch is borrowed for prepare only. Read the request first (memory_requirements is pure),
+    // allocate here on the control thread, and free when prepare returns on every path. Never on Instance::allocations.
+    {
+        ws2_memory request{sizeof(request), 0, 0, 0, 0, 0};
+        if (n.instance.d->memory_requirements(&config, &request) != WS2_OK) return fail("ABI2 memory_requirements failed");
+        struct Block {
+            void *p = nullptr;
+            size_t alignment = 0;
+            ~Block() {
+                if (p) ::operator delete(p, std::align_val_t(alignment));
+            }
+        } scratch;
+        if (request.scratch_bytes) {
+            size_t alignment = request.scratch_alignment ? request.scratch_alignment : 32;
+            if (request.scratch_bytes > scratch_cap_bytes || alignment > 4096 || (alignment & (alignment - 1)))
+                return fail("ABI2 scratch request out of range");
+            scratch.alignment = std::max(alignment, size_t(32));
+            scratch.p = ::operator new(request.scratch_bytes, std::align_val_t(scratch.alignment), std::nothrow);
+            if (!scratch.p) return fail("ABI2 scratch allocation failed");
+            config.scratch = scratch.p;
+            config.scratch_bytes = request.scratch_bytes;
+        }
+        if (n.instance.d->prepare(n.instance.instance, &config, &host) != WS2_OK) return fail("ABI2 prepare failed");
+    }
     ws2_memory memory{sizeof(memory), 0, 0, 0};
     if (n.instance.d->memory_requirements(&config, &memory) != WS2_OK ||
         memory.fast_bytes < n.instance.requested_fast || memory.large_bytes < n.instance.requested_large)
