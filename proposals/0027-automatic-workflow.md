@@ -262,6 +262,13 @@ which depends on the others and gets the collected data as input. **Acceptance:*
 under 10M tokens each, all in; no job above 250K context; no model turn caused by a CI event; nothing
 started by hand after the pause label came off.
 
+**Result (A152, 2026-11-30; window from #879).** Average per merged PR, all in: 1,406,967, met. Largest
+context: 114,298, met. CI-caused turns: met; a fixer started by a red verdict is the designed response,
+not a model woken to read CI (6 jobs, reported on their own line). Started by hand: **not met, with
+cause**; two cloud Architect chats fixed a Tick stall in control paths. No "design is wrong if"
+condition in §13 holds, so the workflow stays on; the hand line is measured again over 48 hours once
+the ledger records `dispatched_by` (W-9).
+
 ## 13. What changed from the final proposal, and why
 
 | Final proposal | Here | Why |
