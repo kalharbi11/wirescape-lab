@@ -66,6 +66,7 @@ def descriptor_index(describe):
 
 SIDECAR = Path('apps/studio/public/catalogue-presentation.json')
 PANELS = Path('apps/studio/public/panels')
+PRESETS = Path('apps/studio/public/presets')
 INFO_RE = re.compile(r'ws::Info\s+info\s*\{\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,\s*(\d+)\s*\}')
 # A123 (#786): the stock panels are frozen like the stock sidecar. A module ships an optional
 # modules/<folder>/panel.json instead; its ID follows these in panels/index.json, sorted.
@@ -178,6 +179,47 @@ def panel_outputs(root, descriptors):
     return outputs
 
 
+def preset_outputs(root, descriptors):
+    """{relative path: bytes}: each modules/<folder>/presets.json byte-for-byte, and presets/index.json.
+
+    Presets are module data (A154). Parameter IDs must exist in the module's descriptor; the
+    value ranges are checked by Studio's tests against the catalogue.
+    """
+    found = {}
+    for path in sorted((root / 'modules').glob('*/presets.json')):
+        where = path.relative_to(root).as_posix()
+        identity = folder_identity(path.parent)
+        if identity is None or identity not in descriptors:
+            raise ValueError(f'{where}: folder has no listed module descriptor')
+        if identity in found:
+            raise ValueError(f'{where}: duplicate presets ID {identity}')
+        data = path.read_bytes()
+        try:
+            doc = json.loads(data.decode('utf-8'))
+        except ValueError as error:
+            raise ValueError(f'{where}: not JSON: {error}')
+        if not isinstance(doc, dict) or doc.get('format') != 1 or not isinstance(doc.get('presets'), list):
+            raise ValueError(f'{where}: must be {{"format": 1, "presets": [...]}}')
+        known = set(descriptors[identity][0].get('parameters', {}))
+        names = set()
+        for preset in doc['presets']:
+            name = preset.get('name') if isinstance(preset, dict) else None
+            params = preset.get('params') if isinstance(preset, dict) else None
+            if not isinstance(name, str) or not name or name in names or not isinstance(params, dict):
+                raise ValueError(f'{where}: each preset needs a unique name and a params object')
+            names.add(name)
+            for key, value in params.items():
+                if key not in known:
+                    raise ValueError(f'{where}: preset {name!r} names unknown parameter {key!r}')
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ValueError(f'{where}: preset {name!r} parameter {key!r} is not a number')
+        found[identity] = data
+    outputs = {(PRESETS / f'{identity}.json').as_posix(): data for identity, data in found.items()}
+    outputs[(PRESETS / 'index.json').as_posix()] = (
+        json.dumps(sorted(found), separators=(',', ':')) + '\n').encode('utf-8')
+    return outputs
+
+
 def same_text(data):
     return data.replace(b'\r\n', b'\n')
 
@@ -191,8 +233,10 @@ def write_outputs(root, descriptors):
             known_ids_content(descriptors, fixture.read_text(encoding='utf-8')).encode('utf-8'),
         INVENTORY.as_posix(): projection_content(descriptors).encode('utf-8'),
         **panel_outputs(root, descriptors),
+        **preset_outputs(root, descriptors),
     }
     for name, data in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_bytes(data)
     return sorted(files)
 
@@ -224,7 +268,7 @@ def main():
         content = generate(descriptors=native)
         known = known_ids_content(native, fixture.read_text(encoding='utf-8'))
         projected = projection_content(native)
-        panels = panel_outputs(ROOT, native)
+        panels = {**panel_outputs(ROOT, native), **preset_outputs(ROOT, native)}
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f'{error}\n')
     if args.check:
@@ -239,7 +283,7 @@ def main():
             # Like the text checks above, ignore checkout line endings (Windows autocrlf).
             if not path.is_file() or same_text(path.read_bytes()) != same_text(data):
                 parser.exit(1, f'{name} drift; run python tools/gen_ui_catalogue.py\n')
-        print('UI catalogue, native projection, known IDs and panels match ' +
+        print('UI catalogue, native projection, known IDs, panels and presets match ' +
               ('live descriptors' if describe is not None else 'discovered source identities') +
               ', the presentation sidecar and module-folder presentation')
     else:
@@ -247,6 +291,7 @@ def main():
         fixture.write_text(known, encoding='utf-8', newline='\n')
         inventory.write_text(projected, encoding='utf-8', newline='\n')
         for name, data in panels.items():
+            (ROOT / name).parent.mkdir(parents=True, exist_ok=True)
             (ROOT / name).write_bytes(data)
 
 
