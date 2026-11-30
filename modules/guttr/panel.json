@@ -2,6 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "code": "GUTTR",
   "layout": "tall",
+  "accent": "teal",
   "sections": [
     {
       "label": "VOICE",

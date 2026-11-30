@@ -47,6 +47,14 @@ export function sectionRows(s: PanelSection): string[][] {
 }
 
 /**
+ * Panel accent tokens (A154, LR-4). A panel names one; Studio defines each as a CSS custom
+ * property per look (`--accent-<name>` in theme/tokens.css). No free colour values.
+ */
+export const ACCENT_TOKENS = ['blue', 'olive', 'plum', 'ochre', 'slate', 'teal'] as const;
+export type AccentToken = typeof ACCENT_TOKENS[number];
+export const isAccentToken = (v: unknown): v is AccentToken => (ACCENT_TOKENS as readonly unknown[]).includes(v);
+
+/**
  * A `panels/<module-id>.json` override. Everything is optional: a module
  * with no override still gets a complete working panel.
  */
@@ -55,6 +63,8 @@ export interface PanelOverride {
   /** Header code, e.g. `VCF` (DESIGN §7 header A). Derived from the id when absent. */
   code?: string;
   layout?: CardShape;
+  /** Optional accent for the header strip, code badge and hero knob only. One of ACCENT_TOKENS. */
+  accent?: AccentToken;
   sections?: PanelSection[];
   /** Shorter labels for cramped controls. */
   short?: Record<string, string>;
@@ -77,6 +87,8 @@ export interface ResolvedLayout {
   /** Minimum height so the side-rail ports keep their pitch. The real height is measured once. */
   minHeight: number;
   shape: CardShape;
+  /** A known accent token, or undefined. */
+  accent?: AccentToken;
   gutterIn: number;
   gutterOut: number;
   sections: PanelSection[];
@@ -241,7 +253,7 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
   const minHeight = HEADER_H + (portRows + 1) * portMinPitch;
 
   return {
-    width, minHeight, shape, gutterIn, gutterOut, sections, short, roles, widgets, tiers,
+    width, minHeight, shape, accent: isAccentToken(ov?.accent) ? ov!.accent : undefined, gutterIn, gutterOut, sections, short, roles, widgets, tiers,
     panes, paneOptions: ov?.paneOptions ?? {},
   };
 }
@@ -288,7 +300,14 @@ export class PanelOverrides {
       await Promise.all(list.map(async id => {
         try {
           const r = await fetch(`${base}/${id}.json`);
-          if (r.ok) o.map.set(id, (await r.json()) as PanelOverride);
+          if (r.ok) {
+            const ov = (await r.json()) as PanelOverride;
+            if (ov.accent !== undefined && !isAccentToken(ov.accent)) {
+              console.warn(`panel ${id}: unknown accent "${String(ov.accent)}" ignored`);
+              delete ov.accent;
+            }
+            o.map.set(id, ov);
+          }
         } catch { /* a missing override is not an error */ }
       }));
     } catch { /* no overrides at all is fine */ }

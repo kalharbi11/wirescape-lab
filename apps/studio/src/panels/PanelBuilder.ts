@@ -312,7 +312,7 @@ export class Panel {
         const t = this.host.ticker;
         const musical = this.d.id === 'essentials.vco' && p.id === 'frequency' ? 'vco'
           : this.d.id === 'ports.macro_oscillator' && p.id === 'coarse' ? 'macro-coarse' : undefined;
-        return new Knob({
+        const knob = new Knob({
           param: named, moduleId, tier, ticker: t, musical,
           pitchConnected: musical === 'vco' ? () => this.host.doc.connections.some(c =>
             c.to.module === moduleId && c.to.port === 'pitch') : undefined,
@@ -323,6 +323,8 @@ export class Panel {
           cableColor: c => this.host.cableColor(c),
           sourceValue: c => t.last?.outputs?.[`${c.from.module}:${c.from.port}`] ?? 0,
         });
+        if (L.accent && L.roles[p.id] === 'hero') knob.root.dataset.accent = L.accent;
+        return knob;
       }
     }
   }
