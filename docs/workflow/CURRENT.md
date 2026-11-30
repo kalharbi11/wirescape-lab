@@ -9,6 +9,21 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `lead`, parked facts tasks)
+- **#999 S1 plan-order facts and #1000 P0 panel-frame facts:** filed without a `## Task block`, so Tick refused them. Blocks added: paths `bench/plan_order/**` + `facts/code/plan_order*` and `bench/panel_frames/**` + `facts/app/panel_frames*`; standard, `merge: lead`, no depends, order 900/901 so they run only in idle slots (A170). `needs/lead` removed.
+- **#958 LR-4 held**, no fixer round: #981 (A162) still not on `main`. Plan unchanged (fixer with run 84's findings plus merge `main` once #981 merges; re-plan 2026-12-05).
+- **Queue:** 15 queued, 0 ready; nothing filed.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run — 2026-11-30 (automated, reason `lead`, after W-12 merged)
+- **#986 W-15 approved** at `ae009a1` (High 0, Medium 0, Low 1: `since_lines` keeps its own checkpoint filter and can still differ from `usage_periods` for a checkpoint with a time but no name; board display only, no task). Lab suite 218 OK at the head.
+- **W-12 follow-up done:** AUTOMATION.md "What runs when": the fixer row has its Tokens cell back; the `Merge main:` row reads `none`.
+- **#958 LR-4 held**, no fixer round and no `Merge main:`: CARD-1 #970 merged; #981 (A162, root `package.json`) has not, so a fixer still cannot run `npm test` or the screenshot spec. A `Merge main:` now would spend the last fix round on a head that still cannot meet `done_when` (no screenshots, `npm test` not run). When #981 merges: fixer with run 84's three findings plus merge `main`. The 2026-12-05 re-plan date stands.
+- **Queue:** 8 of 12; the next TASKS rows are still Architect design rows (as last run). Nothing filed.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `lead`)
 - **#983 W-12 approved** at `197adec` (High 0, Medium 0, Low 3). Follow-up for the next Architect docs PR after it merges: in AUTOMATION.md's "What runs when" table, give the fixer row back its Tokens cell (`about a builder's cost per round`) and leave the `Merge main:` row with `none`.
 - **#958 LR-4 held**, no fixer round: #970 (CARD-1) and #981 (A162) are still unmerged. When both merge: fixer with run 84's three findings plus merge `main`. If it is not green by 2026-12-05, the Architect re-plans LR-4; the GUTTR card declaration (expires 2026-12-07) is not extended.
