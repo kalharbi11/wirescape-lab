@@ -2,7 +2,10 @@
 import { expect, test } from '@playwright/test';
 import catalogue from '../public/wirescape_modules.json' with { type: 'json' };
 import type { ModuleDescriptor } from '../src/modules/types';
-import { MODULE_PRESETS, matchingPreset, resolvePreset } from '../src/app/modulePresets';
+import { matchingPreset, parsePresets, resolvePreset } from '../src/app/modulePresets';
+import { loadPresetFiles } from './presetData';
+
+const MODULE_PRESETS = loadPresetFiles();
 
 const descriptor = catalogue.modules.find(m => m.id === 'essentials.chaos_lite') as ModuleDescriptor | undefined;
 if (!descriptor) throw new Error('CHAOS descriptor is missing from generated catalogue');
@@ -35,13 +38,42 @@ test.describe('module preset data validation (#539)', () => {
   test('changing any single parameter of a named preset produces Custom', () => {
     for (const preset of presets) {
       const values = resolvePreset(descriptor, preset);
-      expect(matchingPreset(descriptor, values), preset.name).toBe(preset.name);
+      expect(matchingPreset(descriptor, values, presets), preset.name).toBe(preset.name);
       for (const param of descriptor.parameters) {
         if (param.minimum === param.maximum) continue;
         const changed = param.minimum === values[param.id] ? param.maximum : param.minimum;
-        expect(matchingPreset(descriptor, { ...values, [param.id]: changed }),
+        expect(matchingPreset(descriptor, { ...values, [param.id]: changed }, presets),
           preset.name + '/' + param.id).toBeNull();
       }
     }
+  });
+});
+
+test.describe('presets.json data (A154)', () => {
+  test('every loaded presets file names known parameters with in-range values', () => {
+    const ids = Object.keys(MODULE_PRESETS);
+    expect(ids.sort()).toEqual(['essentials.chaos_lite', 'guttr']);
+    for (const id of ids) {
+      const d = catalogue.modules.find(m => m.id === id) as ModuleDescriptor | undefined;
+      expect(d, id).toBeTruthy();
+      expect(MODULE_PRESETS[id]!.length, id).toBeGreaterThan(0);
+      for (const preset of MODULE_PRESETS[id]!) expect(() => resolvePreset(d!, preset), id + ':' + preset.name).not.toThrow();
+    }
+  });
+
+  test('an unknown id or an out-of-range value in a presets file fails', () => {
+    const guttr = catalogue.modules.find(m => m.id === 'guttr') as ModuleDescriptor;
+    const first = MODULE_PRESETS['guttr']![0]!;
+    expect(() => resolvePreset(guttr, { ...first, params: { ...first.params, nope: 1 } }))
+      .toThrow('Unknown preset parameter: guttr:nope');
+    expect(() => resolvePreset(guttr, { ...first, params: { ...first.params, pressure: 5 } }))
+      .toThrow('Invalid preset value: guttr:pressure');
+  });
+
+  test('GUTTR ships 11 presets and the file ignores description and tags', () => {
+    expect(MODULE_PRESETS['guttr']).toHaveLength(11);
+    expect(parsePresets({ format: 1, presets: [{ name: 'A', params: { x: 1 }, description: 'd', tags: ['t'] }] }))
+      .toEqual([{ name: 'A', params: { x: 1 } }]);
+    expect(() => parsePresets({ format: 2, presets: [] })).toThrow();
   });
 });
