@@ -1,0 +1,8 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "note": "Architect-owned (A158). Declared stock-card changes the stock-cards gate accepts: module ID, task, expiry (YYYY-MM-DD, ET). At most 3 entries; an expired entry fails the gate.",
+  "format": 1,
+  "changes": [
+    { "id": "guttr", "task": 931, "expires": "2026-12-07", "why": "LR-4: teal panel accent on header strip, code badge and hero knobs" }
+  ]
+}
