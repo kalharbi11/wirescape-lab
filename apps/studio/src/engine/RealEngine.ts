@@ -5,7 +5,7 @@ import { connKey } from '../patch/types';
 import { ioObject, mergeSlotValue } from '../patch/ioProjection';
 import type { ModuleDescriptor } from '../modules/types';
 import type { ModuleRegistry } from '../modules/registry';
-import { EngineRefusal, type ControllerEvent, type ControllerKind, type ControllerStreamSetting, type EngineClient, type DataAuthoring, type EngineError, type Device, type SystemStatus, type Telemetry, type TransportCommand, type UnappliedParameter } from './EngineClient';
+import { EngineRefusal, readoutWatch, type ControllerEvent, type ControllerKind, type ControllerStreamSetting, type EngineClient, type DataAuthoring, type EngineError, type Device, type SystemStatus, type Telemetry, type TransportCommand, type UnappliedParameter } from './EngineClient';
 
 /** The complete five-member Electron preload surface; never expose Node to the renderer. */
 export interface WirescapeBridge {
@@ -133,10 +133,18 @@ export class RealEngine implements EngineClient {
     if (this.started) return;
     this.started = true;
     this.unsubscribe = this.bridge.onMessage(m => this.receive(m));
+    this.readoutOff = readoutWatch.onChange(ids => this.sendReadouts(ids));
     this.setState('restarting');
   }
 
-  stop(): void { this.unsubscribe?.(); this.unsubscribe = undefined; this.started = false; }
+  private readoutOff?: () => void;
+  private readoutsEnabled = false;
+  /** Capability-gated (`telemetry.readouts`); old engines never see the command. */
+  private sendReadouts(ids: readonly number[]): void {
+    if (this.readoutsEnabled) this.control('subscribeReadouts', { moduleIds: [...ids] });
+  }
+
+  stop(): void { this.readoutOff?.(); this.readoutOff = undefined; this.unsubscribe?.(); this.unsubscribe = undefined; this.started = false; }
 
   supportsGroovePattern(): boolean {
     const slots = this.registry.get('sequencing.groove')?.data_slots;
@@ -430,6 +438,9 @@ export class RealEngine implements EngineClient {
       const capabilities = Array.isArray(message.capabilities) ? message.capabilities : [];
       this.playheadEnabled = capabilities.includes('telemetry.playhead');
       this.monitorEnabled = capabilities.includes('telemetry.monitor');
+      this.readoutsEnabled = capabilities.includes('telemetry.readouts');
+      // The engine clears subscriptions with its session: re-send after every hello.
+      if (this.readoutsEnabled && readoutWatch.ids.length) this.sendReadouts(readoutWatch.ids);
       this.applyGraphEnabled = capabilities.includes('applyGraph');
       this.setSampleRate = capabilities.includes('setSampleRate')
         ? hz => this.control('setSampleRate', { hz }) : undefined;

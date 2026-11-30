@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Module readouts in the generic panel (0029 §5): one compact row per declared value. */
+.readouts-pane { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 0; }
+.readout-row { display: flex; align-items: center; gap: 8px; min-height: 16px; }
+.readout-name { flex: 0 0 auto; min-width: 56px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.readout-value { margin-left: auto; font-family: var(--mono, 'IBM Plex Mono', monospace); font-size: 11px; font-variant-numeric: tabular-nums; }
+.readout-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: currentColor; opacity: .15; position: relative; }
+.readout-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: currentColor; }
+.readout-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid currentColor; box-sizing: border-box; margin-left: auto; }
+.readout-dot[data-on="true"] { background: currentColor; }
