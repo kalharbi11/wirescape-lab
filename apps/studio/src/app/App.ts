@@ -38,7 +38,7 @@ import { GrooveSession } from '../groove/GrooveSession';
 import type { GrooveConfig } from '../groove/pattern';
 import { GROOVE, newGrooveConfig } from '../groove/pattern';
 import { MidiLearn } from './MidiLearn';
-import { MODULE_PRESETS } from './modulePresets';
+import { MODULE_PRESETS, loadModulePresets } from './modulePresets';
 import { commitLearn, forgetLearn, learnedCables, type LearnCapture, type LearnServices, type LearnTarget } from './ccLearn';
 import demoChaos from '../../../../host/examples/class_demo_1_chaos.json' with { type: 'json' };
 import demoSub from '../../../../host/examples/class_demo_2_subtractive.json' with { type: 'json' };
@@ -171,6 +171,7 @@ export class App {
     const [registry, overrides] = await Promise.all([
       ModuleRegistry.load(),
       PanelOverrides.load(),
+      loadModulePresets(),
       // Card heights are measured once, so the faces must be ready first.
       Promise.all(['400 11px "IBM Plex Mono"', '500 11px "IBM Plex Mono"', '600 10px "IBM Plex Mono"',
         '400 13px "IBM Plex Sans"', '500 11px "IBM Plex Sans"'].map(f => document.fonts.load(f))).catch(() => undefined),
