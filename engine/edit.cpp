@@ -401,6 +401,9 @@ bool Engine::replan(Engine &candidate, uint64_t timeout_ns, BeforePublish before
     std::vector<uint32_t> retained, introduced;
     std::map<Instance *, Node *> transition_nodes, target_nodes;
     std::map<uint32_t, Instance *> target_instances;
+    std::map<const Instance *, const Slot *> readout_owner;
+    for (const auto *layout : {old.layout.get(), fresh.layout.get()})
+        for (const auto &n : layout->nodes) readout_owner.emplace(&n->instance, &n->slot);
     auto add_entry = [&](Layout &l, auto &index, Instance &instance, bool retired) {
         auto entry = std::make_unique<Node>(instance);
         entry->retired = retired;
@@ -408,6 +411,8 @@ bool Engine::replan(Engine &candidate, uint64_t timeout_ns, BeforePublish before
         for (auto &buffer : entry->slot.in) buffer.prepare(old.cfg.max_channels, old.cfg.max_block);
         entry->slot.in_view.resize(instance.inputs.size());
         entry->slot.param_view.resize(instance.parameters.size());
+        // A166 9.4: every layout entry of one instance shares its readout floats.
+        if (auto it = readout_owner.find(&instance); it != readout_owner.end()) entry->slot.readouts = it->second->readouts;
         auto *result = entry.get();
         l.setup_bytes += instance.requested_fast + instance.requested_large;
         l.nodes.push_back(std::move(entry));

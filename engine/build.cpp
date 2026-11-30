@@ -25,10 +25,25 @@ bool pitch_layout(const Node *node, Instance::Pitch &pitch) {
     return pitch.input < node->slot.in.size() && pitch.tune < node->instance.param.size() &&
            (pitch.vco || (pitch.trigger < node->slot.in.size() && pitch.gate < node->slot.in.size()));
 }
+// 0029 section 2 / A166 9.2: read the readout table only when struct_size covers it.
+bool readout_table(const ws2_descriptor &d, uint32_t &count) {
+    count = 0;
+    if (d.struct_size < offsetof(ws2_descriptor, readouts) + sizeof(d.readouts)) return true;
+    if (d.readout_count > WS2_MAX_READOUTS || (d.readout_count && !d.readouts)) return false;
+    for (uint32_t i = 0; i < d.readout_count; ++i) {
+        const auto &r = d.readouts[i];
+        if (r.struct_size < sizeof(ws2_readout) || !r.id || !*r.id || !r.name) return false;
+        for (uint32_t j = 0; j < i; ++j)
+            if (!std::strcmp(d.readouts[j].id, r.id)) return false;
+    }
+    count = d.readout_count;
+    return true;
+}
 } // namespace
 
 bool valid_tap(const Node *node, const Tap &tap) {
-    if (!node || tap.kind > Tap::OscPitch) return false;
+    if (!node || tap.kind > Tap::Readout) return false;
+    if (tap.kind == Tap::Readout) return tap.index < node->slot.readouts.count;
     if (tap.kind == Tap::OscPitch) {
         Instance::Pitch layout;
         return tap.index == 0 && pitch_layout(node, layout);
@@ -353,6 +368,8 @@ bool Engine::add_node(uint32_t id, const ws2_descriptor *d, const std::vector<ui
         d->output_count > WS2_MAX_PORTS || d->param_count > WS2_MAX_PARAMS || (d->input_count && !d->inputs) ||
         (d->output_count && !d->outputs) || (d->param_count && !d->params))
         return p.fail("Invalid ABI2 node");
+    uint32_t readout_count = 0;
+    if (!readout_table(*d, readout_count)) return p.fail("Invalid/duplicate readout descriptor");
     auto instance = std::make_unique<Instance>();
     auto n = std::make_unique<Node>(*instance);
     n->instance.id = id;
@@ -365,6 +382,7 @@ bool Engine::add_node(uint32_t id, const ws2_descriptor *d, const std::vector<ui
     for (const auto &info : n->instance.parameters) n->instance.state.emplace_back(info);
     // Resolve configuration-dependent ports quiescently before cable authoring.
     if (!p.setup(*n)) return false;
+    n->slot.readouts.create(readout_count);
     p.instances.emplace(id, std::move(instance));
     p.layout->nodes.push_back(std::move(n));
     return true;
