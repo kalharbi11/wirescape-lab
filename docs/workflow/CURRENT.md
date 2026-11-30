@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `batch`)
+- **#1046 (CN-5) approved at `a4e5015`.** Four rows (`setData` Groove `pattern`, OSC In `routes`, CC to CV `mapping`; `setTransport bpm` 121), each gated on hello `data_slots`/`transport` with a recorded skip; existing rows, metrics and windows unchanged. Low: the Groove payload sets `length_2` 32 where the v2 adapter gives the unused track 2 its own length; the capture shows whether the engine accepts each payload. Next: the capture cloud run (#1036, owner).
+- **#1009 → `needs/owner`.** Cause found by the owner's cloud run; fix in #1038 (control path, owner merges). When it lands, close #1009; that releases #972, #844, #1047 and the first trusted-input build verifies it.
+- **#1048 closed (stale).** Q-OBc row 5's trace was designed in A164 and merged in #989 (CSV fixture, CTest `ob_c_echo_gesture_tests`). Only its eight click counts in `facts/tests/ob_c_row5_echo_gestures.md` are left; they need a CI log (network). TASKS row updated.
+- **Queue:** 14, nothing fileable; every Not-filed row waits on #1038/#1009, a cloud run, P3, C-1b or the owner.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `starved`, W6 A-1)
 - **No waiting items.** J4 #1029 and S-5 #1033 merged; J5 PR #1032 is with its fixer (round 2); #1011 stays `needs/owner`.
 - **W6 A-1 (M4 acceptance) read, A176: not accepted.** Met on numbers: E4b 282/282 unaffected comparisons identical, latency probe, buffer smaller 15/15 and larger within A83. Not shown: voice-count held-note silence 0 (only row 12.479 ms, before E5v); data-edit subject `restarted` (not testable); `setData`/`setTransport` rows not measured; every row predates M8-1b/M8-2. Written in M4.md Acceptance.
