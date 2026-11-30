@@ -38,7 +38,7 @@
   --hint-ev_notes: var(--hint-events);
   --hint-ev_midi: var(--hint-events);
 
-  /* ---- panel accents (A154): header strip, code badge, hero knob only ---- */
+  /* ---- panel accents (LR-4, #931): header strip, code badge, hero knob only ---- */
   --accent-blue: #2e5f80; --accent-olive: #6d7a35; --accent-plum: #7b4a8c;
   --accent-ochre: #a87a14; --accent-slate: #5d6a73; --accent-teal: #1f7a74;
 

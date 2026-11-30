@@ -213,7 +213,7 @@ button { cursor: pointer; }
   font: 400 11px var(--sans); color: var(--graph);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-/* Panel accent (A154): header strip, code badge and hero knob only. */
+/* Panel accent (LR-4, #931): header strip, code badge and hero knob only. */
 [data-accent='blue'] { --ax: var(--accent-blue); } [data-accent='olive'] { --ax: var(--accent-olive); }
 [data-accent='plum'] { --ax: var(--accent-plum); } [data-accent='ochre'] { --ax: var(--accent-ochre); }
 [data-accent='slate'] { --ax: var(--accent-slate); } [data-accent='teal'] { --ax: var(--accent-teal); }

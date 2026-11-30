@@ -2,7 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { boot, settle } from './helpers';
 
-// LR-4 (#931, A154): optional panel accent token. Fixture is served by route over an
+// LR-4 (#931): optional panel accent token. Fixture is served by route over an
 // existing module (essentials.lfo); no module ID lives in Studio code.
 const patch = {
   format: 'wirescape.native.patch', version: 2,
@@ -29,16 +29,23 @@ test('accent sets the token on header strip, code badge and hero knob only', asy
   const marked = await accented(page);
   expect(marked).toHaveLength(3);
   expect(await card.evaluate(c => c.hasAttribute('data-accent'))).toBe(false);
-  // The colour reaches the header code in the light and dark look.
+  // In each look the code badge's computed colour equals the resolved --accent-teal.
+  const resolved: string[] = [];
   for (const theme of ['light', 'dark']) {
     await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-    const [code, token] = await card.locator('.module-code').evaluate(e => [
-      getComputedStyle(e).color,
-      getComputedStyle(document.documentElement).getPropertyValue('--accent-teal').trim(),
-    ]);
-    expect(token).not.toBe('');
-    expect(code).not.toBe('');
+    const [code, token] = await card.locator('.module-code').evaluate(e => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--accent-teal)';
+      document.body.append(probe);
+      const t = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(e).color, t];
+    });
+    expect(token).toMatch(/^rgb/);
+    expect(code, `${theme} look`).toBe(token);
+    resolved.push(token);
   }
+  expect(resolved[0]).not.toBe(resolved[1]);
 });
 
 test('no accent: the card carries no accent marks', async ({ page }) => {

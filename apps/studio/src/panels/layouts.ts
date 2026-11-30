@@ -47,7 +47,7 @@ export function sectionRows(s: PanelSection): string[][] {
 }
 
 /**
- * Panel accent tokens (A154, LR-4). A panel names one; Studio defines each as a CSS custom
+ * Panel accent tokens (LR-4, #931). A panel names one; Studio defines each as a CSS custom
  * property per look (`--accent-<name>` in theme/tokens.css). No free colour values.
  */
 export const ACCENT_TOKENS = ['blue', 'olive', 'plum', 'ochre', 'slate', 'teal'] as const;
