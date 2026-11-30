@@ -202,3 +202,17 @@ new acceptance thresholds. Record marked reply and freshModules absence/presence
 instance identity per repeat. Successful version-only hooks may still clear state
 (e.g. Delay tails); distinguish that inventory from the host list in the facts.
 Device-off evidence only; physical MIDI gap remains owner-only.
+
+## M4 A176 extension — `setData` per data user and `setTransport` (task #1035)
+
+Rows added after the existing ones (names and order of those unchanged); metrics, windows and
+repeats are the same. The capture runs later at a main pin; no facts rows here.
+
+- `setData Groove pattern`: module 60, slot `pattern`, complete value, one step's key changed; subject channel 7, `changes_subject`.
+- `setData OSC In routes`: module 70, slot `routes`, complete rows, the row pattern `/probe/a` → `/probe/b`; no subject.
+- `setData CC to CV mapping`: module 71, slot `mapping`, complete rows, one row's controller 21 → 22; no subject.
+- `setTransport bpm`: `bpm` 120 → 121, `playing` true; no subject; the clock witness reports slip.
+
+The runner reads the sidecar `hello` once. A `setData` row whose module has no matching
+`data_slots` entry in the catalogue, or a `setTransport` row without the `transport` capability,
+is skipped with its reason in the JSON `skipped` list and the Markdown "Not measured" section.
