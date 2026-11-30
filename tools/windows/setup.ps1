@@ -14,10 +14,8 @@ $asioSha = 'D5EBF0C20DD2C5F43771FD0C1418F4B361BF52434EE670097CFA6B3A335E2ECA'
 # BEGIN OUTPUT GUARD (also executed directly by the filesystem regressions)
 function Assert-GeneratedOutputs {
     $base = [IO.Path]::GetFullPath($root).TrimEnd('\','/')
+    # '.tools' stays listed: older versions kept caches there; never write through a redirect.
     foreach ($relative in @('.tools', '.tools/windows-setup',
-        '.tools/windows-setup/npm-cache', '.tools/windows-setup/electron-cache',
-        '.tools/windows-setup/portaudio-src', '.tools/windows-setup/portaudio-build',
-        '.tools/windows-setup/asiosdk',
         'build_reports', 'build_reports/windows-setup', 'build_reports/windows-setup/electron-smoke',
         'build', 'build/native',
         'apps/studio/node_modules', 'apps/studio/dist',
@@ -40,28 +38,51 @@ function Run([string]$exe, [string[]]$parameters) {
     & $exe @parameters
     if ($LASTEXITCODE -ne 0) { throw "$exe failed (exit $LASTEXITCODE). Do not reuse old build outputs." }
 }
-# Prefer the pinned pip CMake (often not first on PATH, e.g. behind a system
-# CMake 4.4). Process-local PATH only; changes no files. Owner report 2026-11-11.
+# BEGIN VERSION CHECKS (also executed directly by the version-check regressions)
+# Minimums, not pins: below the minimum fails; a tested version passes silently;
+# a newer untested one passes with a warning. Tested: Node 22.x, CMake 4.2.3.
+function ConvertTo-ToolVersion([string]$text) {
+    if ($text -match '^v?(\d+)\.(\d+)(?:\.(\d+))?') {
+        $patch = 0
+        if ($Matches[3]) { $patch = [int]$Matches[3] }
+        return [version]::new([int]$Matches[1], [int]$Matches[2], $patch)
+    }
+    return $null
+}
+function Get-MinVersionStatus([string]$found, [string]$minimum, [string]$tested) {
+    $have = ConvertTo-ToolVersion $found
+    $floor = ConvertTo-ToolVersion ($minimum + '.0')
+    if (-not $have -or -not $floor -or $have -lt $floor) { return 'fail' }
+    $plain = $found.TrimStart('v')
+    if ($plain -eq $tested -or $plain.StartsWith($tested + '.')) { return 'ok' }
+    return 'warn'
+}
+function Get-CMakeMinimum([string]$vsVersion) {
+    # VS 2026 (18.x) needs CMake 4.2 for its generator; VS 2022 needs 3.21.
+    $parsed = ConvertTo-ToolVersion $vsVersion
+    if ($parsed -and $parsed.Major -ge 18) { return '4.2' }
+    return '3.21'
+}
+# END VERSION CHECKS
+
+# Prefer a pip CMake that is new enough when the one on PATH is older or missing
+# (often not first on PATH). Process-local PATH only; changes no files. Owner report 2026-11-11.
 function Use-PinnedCMake {
-    $want = 'cmake version 4.2.3'
     $found = ''
-    if (Get-Command cmake -ErrorAction SilentlyContinue) { $found = [string]@(& cmake --version)[0] }
-    if ($found -eq $want) { return }
+    if (Get-Command cmake -ErrorAction SilentlyContinue) { $found = [string]@(& cmake --version)[0] -replace '^cmake version ', '' }
+    if ((Get-MinVersionStatus $found '4.2' '4.2.3') -ne 'fail') { return }
     if (-not (Get-Command py -ErrorAction SilentlyContinue)) { return }
     foreach ($kind in @('nt_user', 'nt')) {
         $dir = [string](& py -3.12 -c "import sysconfig;print(sysconfig.get_path('scripts','$kind'))")
         if ($dir -and (Test-Path -LiteralPath (Join-Path $dir.Trim() 'cmake.exe'))) {
             $env:Path = $dir.Trim() + ';' + $env:Path
-            if ([string]@(& cmake --version)[0] -eq $want) {
-                Write-Host "Using pinned CMake 4.2.3 from $($dir.Trim()) (this run only)."
+            $now = ([string]@(& cmake --version)[0] -replace '^cmake version ', '').Trim()
+            if ((Get-MinVersionStatus $now '4.2' '4.2.3') -ne 'fail') {
+                Write-Host "Using CMake $now from $($dir.Trim()) (this run only)."
                 return
             }
         }
     }
-    Write-Warning "CMake 4.2.3 is the tested version; found '$found'. Install it: py -3.12 -m pip install cmake==4.2.3 ninja==1.13.0"
-}
-function Test-PinnedNinja([string]$v) {
-    return $v -match '^1\.13\.0(\.git\.kitware\.jobserver-pipe-\d+)?$'
 }
 function Preflight {
     Assert-GeneratedOutputs
@@ -70,9 +91,11 @@ function Preflight {
     # Recover an x64 shell in this process only, without changing the machine.
     $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
     $vs = ''
+    $vsVersion = ''
     if (Test-Path -LiteralPath $vswhere) {
         $vs = & $vswhere -latest -version '[17.0,19.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if ($LASTEXITCODE -ne 0) { $vs = '' }
+        if ($vs) { $vsVersion = [string]@(& $vswhere -latest -version '[17.0,19.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion)[0] }
     }
     $devShellError = ''
     if ($vs -and ((-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) -or
@@ -95,18 +118,14 @@ function Preflight {
         if ($LASTEXITCODE -ne 0 -or -not $pyVersion) { $pyVersion = 'missing' }
     }
     $cmakeCmd = Get-Command cmake -ErrorAction SilentlyContinue
-    $ninjaCmd = Get-Command ninja -ErrorAction SilentlyContinue
     $cmakeVersion = if ($cmakeCmd) { ([string]@(& cmake --version 2>$null)[0] -replace '^cmake version ', '').Trim() } else { 'missing' }
-    $ninjaVersion = if ($ninjaCmd) { ([string]@(& ninja --version 2>$null)[0]).Trim() } else { 'missing' }
-    if ($pyVersion -eq '3.12 True' -and ($cmakeVersion -ne '4.2.3' -or -not (Test-PinnedNinja $ninjaVersion))) {
-        # Pinned pip tools may exist outside PATH. Only this process changes.
+    if ($pyVersion -eq '3.12 True' -and $cmakeVersion -eq 'missing') {
+        # A pip CMake may exist outside PATH. Only this process changes.
         $scripts = & py -3.12 -c "import sysconfig; print(sysconfig.get_path('scripts','nt_user'))" 2>$null
         if ($LASTEXITCODE -eq 0 -and $scripts -and (Test-Path -LiteralPath $scripts)) {
             $env:Path = "$scripts;$env:Path"
             $cmakeCmd = Get-Command cmake -ErrorAction SilentlyContinue
-            $ninjaCmd = Get-Command ninja -ErrorAction SilentlyContinue
             $cmakeVersion = if ($cmakeCmd) { ([string]@(& cmake --version 2>$null)[0] -replace '^cmake version ', '').Trim() } else { 'missing' }
-            $ninjaVersion = if ($ninjaCmd) { ([string]@(& ninja --version 2>$null)[0]).Trim() } else { 'missing' }
         }
     }
     $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
@@ -123,6 +142,12 @@ function Preflight {
     } catch { }
     if ($elevated) { Write-Warning 'An elevated window is not recommended: build outputs may become Administrator-owned.' }
 
+    $cmakeMin = Get-CMakeMinimum $vsVersion
+    $cmakeStatus = Get-MinVersionStatus $cmakeVersion $cmakeMin '4.2.3'
+    $nodeStatus = Get-MinVersionStatus $nodeVersion '22' '22'
+    if ($cmakeStatus -eq 'warn') { Write-Warning "CMake $cmakeVersion is newer than the tested 4.2.3; continuing." }
+    if ($nodeStatus -eq 'warn') { Write-Warning "Node $nodeVersion is newer than the tested 22.x; continuing." }
+
     function CheckRow([string]$tool, [string]$found, [string]$required, [bool]$ok) {
         [pscustomobject]@{ Tool = $tool; Found = $found; Required = $required; OK = $ok }
     }
@@ -134,9 +159,8 @@ function Preflight {
         (CheckRow 'Windows SDK' $sdk 'active WindowsSDKVersion' ($sdk -ne 'missing' -and [bool]$env:WindowsSdkDir))
         (CheckRow 'rc.exe' $(if ($rc) { $rc.Source } else { 'missing' }) 'Windows SDK resource compiler' ([bool]$rc))
         (CheckRow 'Python' $pyVersion '3.12 x64' ($pyVersion -eq '3.12 True'))
-        (CheckRow 'CMake' $cmakeVersion '4.2.3' ($cmakeVersion -eq '4.2.3'))
-        (CheckRow 'Ninja' $ninjaVersion '1.13.0' (Test-PinnedNinja $ninjaVersion))
-        (CheckRow 'Node' "$nodeVersion ($nodeArch)" '22.x x64' ($nodeVersion -match '^v22\.' -and $nodeArch -eq 'x64'))
+        (CheckRow 'CMake' $cmakeVersion ">= $cmakeMin (4.2.3 tested)" ($cmakeStatus -ne 'fail'))
+        (CheckRow 'Node' "$nodeVersion ($nodeArch)" '>= 22 x64 (22.x tested)' ($nodeStatus -ne 'fail' -and $nodeArch -eq 'x64'))
         (CheckRow 'npm' $(if (Get-Command npm -ErrorAction SilentlyContinue) { 'found' } else { 'missing' }) 'installed' ([bool](Get-Command npm -ErrorAction SilentlyContinue)))
     )
     Write-Host ($checks | Format-Table Tool, Found, Required, OK -AutoSize | Out-String)
@@ -187,64 +211,53 @@ foreach ($name in @('CMAKE_PREFIX_PATH', 'WIRESCAPE_PORTAUDIO', 'ELECTRON_RUN_AS
 $env:Path = (($env:Path -split ';') | Where-Object {
     $_ -and $_ -notmatch '(?i)wirescape'
 }) -join ';'
-$tools = Join-Path $root '.tools\windows-setup'
 $logs = Join-Path $root 'build_reports\windows-setup'
-foreach ($dir in @((Join-Path $root '.tools'),$tools,(Join-Path $root 'build_reports'),$logs)) {
+foreach ($dir in @((Join-Path $root 'build_reports'),$logs)) {
     if ((Test-Path -LiteralPath $dir) -and
         ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Refusing redirected output path: $dir"
     }
 }
-New-Item -Force -ItemType Directory $tools,$logs | Out-Null
-$env:npm_config_cache = Join-Path $tools 'npm-cache'
-$env:ELECTRON_CACHE = Join-Path $tools 'electron-cache'
-$summary = Join-Path $logs 'summary.txt'
-@("source=$Ref","portaudio=$paSha","status=incomplete") | Set-Content -LiteralPath $summary
-try {
-    $paSrc = Join-Path $tools 'portaudio-src'
-    $paBuild = Join-Path $tools 'portaudio-build'
-    foreach ($dir in @($paSrc,$paBuild)) {
-        if ((Test-Path -LiteralPath $dir) -and
-            ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Refusing redirected dependency/build directory: $dir"
-        }
+New-Item -Force -ItemType Directory $logs | Out-Null
+# npm and Electron use their default per-user caches (shared by every version folder).
+# PortAudio and the ASIO SDK live in a shared cache keyed by pin. Each entry is built in a
+# temporary sibling folder and renamed into place, so a half-finished build is never reused.
+# The cache is not on PATH (PATH entries matching 'wirescape' were stripped above).
+$localAppData = $env:LOCALAPPDATA
+if (-not $localAppData) { throw 'LOCALAPPDATA is not set; cannot place the shared dependency cache.' }
+$depsRoot = Join-Path $localAppData 'wirescape-deps'
+function Assert-NotRedirected([string]$dir) {
+    if ((Test-Path -LiteralPath $dir) -and
+        ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Refusing redirected dependency/build directory: $dir"
     }
-    if (-not (Test-Path -LiteralPath $paSrc)) {
-        Run git @('clone','https://github.com/PortAudio/portaudio.git',$paSrc)
-        Run git @('-C',$paSrc,'checkout','--detach',$paSha)
+}
+function New-CacheTemp([string]$name) {
+    Assert-NotRedirected $depsRoot
+    New-Item -Force -ItemType Directory $depsRoot | Out-Null
+    Assert-NotRedirected $depsRoot
+    return (Join-Path $depsRoot ('.tmp-' + $name + '-' + [Guid]::NewGuid().ToString('N')))
+}
+function Publish-CacheDir([string]$temp, [string]$final) {
+    try { [IO.Directory]::Move($temp, $final) }
+    catch {
+        if (-not (Test-Path -LiteralPath $final)) { throw }
+        Write-Host "Another run published $final first; its copy is verified below. Unused temporary folder (safe to delete): $temp"
     }
-    $paHead = (& git -C $paSrc rev-parse HEAD).Trim()
-    $paDirty = & git -C $paSrc status --porcelain
-    if ($LASTEXITCODE -ne 0 -or $paHead -ne $paSha -or $paDirty) {
-        throw 'PortAudio source pin/cleanliness mismatch; do not reuse old DLL.'
+}
+function Assert-AsioCache([string]$cache) {
+    Assert-NotRedirected $cache
+    $zip = Join-Path $cache 'asiosdk.zip'
+    if (-not (Test-Path -LiteralPath $zip) -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $asioSha) {
+        throw "ASIO SDK cache checksum mismatch; delete $cache and retry, or run with -NoAsio."
     }
-    # ASIO host API: lists installed ASIO drivers (interface drivers, FlexASIO,
-    # ASIO4ALL) beside WASAPI/MME. Download only; nothing is installed.
-    $asioArgs = @('-DPA_USE_ASIO=OFF')
-    if (-not $NoAsio) {
-        $asioDir = Join-Path $tools 'asiosdk'
-        $asioZip = Join-Path $tools 'asiosdk.zip'
-        if (-not (Test-Path -LiteralPath $asioZip)) {
-            Invoke-WebRequest -UseBasicParsing -Uri $asioUrl -OutFile $asioZip
-        }
-        if ((Get-FileHash -LiteralPath $asioZip -Algorithm SHA256).Hash -ne $asioSha) {
-            throw "ASIO SDK checksum mismatch; delete $asioZip and retry, or run with -NoAsio."
-        }
-        $asioRoot = Join-Path $asioDir 'ASIOSDK'
-        if (-not (Test-Path -LiteralPath (Join-Path $asioRoot 'common\asio.h'))) {
-            Expand-Archive -LiteralPath $asioZip -DestinationPath $asioDir -Force
-        }
-        if (-not (Test-Path -LiteralPath (Join-Path $asioRoot 'host\pc\asiolist.cpp'))) {
-            throw 'ASIO SDK layout unexpected; run with -NoAsio.'
-        }
-        $asioArgs = @('-DPA_USE_ASIO=ON',"-DASIOSDK_ROOT_DIR=$($asioRoot -replace '\\','/')")
+    $sdkDir = Join-Path $cache 'asiosdk\ASIOSDK'
+    if (-not (Test-Path -LiteralPath (Join-Path $sdkDir 'common\asio.h')) -or
+        -not (Test-Path -LiteralPath (Join-Path $sdkDir 'host\pc\asiolist.cpp'))) {
+        throw "ASIO SDK layout unexpected in $cache; delete it and retry, or run with -NoAsio."
     }
-    Run cmake (@('-S',$paSrc,'-B',$paBuild,'-G',$script:generator,'-A','x64',
-        '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DPA_BUILD_SHARED=ON','-DPA_BUILD_STATIC=OFF',
-        '-DPA_BUILD_TESTS=OFF','-DPA_BUILD_EXAMPLES=OFF') + $asioArgs)
-    Assert-GeneratedOutputs
-    Run cmake @('--build',$paBuild,'--config','Release','--parallel','2')
-    $dll = Join-Path $paBuild 'Release\portaudio_x64.dll'
+}
+function Assert-PortAudioDll([string]$dll) {
     if (-not (Test-Path -LiteralPath $dll)) { throw 'Pinned PortAudio DLL missing.' }
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($dll))
     try {
@@ -257,6 +270,72 @@ try {
             throw 'PortAudio DLL is not x64.'
         }
     } finally { $reader.Dispose() }
+}
+function Assert-PortAudioCache([string]$cache, [string]$expectedPin) {
+    Assert-NotRedirected $cache
+    $paSrc = Join-Path $cache 'src'
+    $paHead = (& git -C $paSrc rev-parse HEAD).Trim()
+    $paDirty = & git -C $paSrc status --porcelain
+    if ($LASTEXITCODE -ne 0 -or $paHead -ne $paSha -or $paDirty) {
+        throw 'PortAudio source pin/cleanliness mismatch; do not reuse old DLL.'
+    }
+    $pinFile = Join-Path $cache 'pin.txt'
+    if (-not (Test-Path -LiteralPath $pinFile) -or
+        ((Get-Content -LiteralPath $pinFile -Raw).Trim() -ne $expectedPin)) {
+        throw "PortAudio cache pin mismatch in $cache; delete it and retry."
+    }
+    Assert-PortAudioDll (Join-Path $cache 'build\Release\portaudio_x64.dll')
+}
+$summary = Join-Path $logs 'summary.txt'
+@("source=$Ref","portaudio=$paSha","status=incomplete") | Set-Content -LiteralPath $summary
+try {
+    # ASIO host API: lists installed ASIO drivers (interface drivers, FlexASIO,
+    # ASIO4ALL) beside WASAPI/MME. Download only; nothing is installed.
+    $asioArgs = @('-DPA_USE_ASIO=OFF')
+    $asioFlag = 0
+    $asioKey = ''
+    if (-not $NoAsio) {
+        $asioFlag = 1
+        $asioKey = $asioSha.Substring(0,16).ToLowerInvariant()
+        $asioCache = Join-Path $depsRoot "asiosdk-$asioKey"
+        Assert-NotRedirected $depsRoot
+        Assert-NotRedirected $asioCache
+        if (-not (Test-Path -LiteralPath $asioCache)) {
+            $temp = New-CacheTemp "asiosdk-$asioKey"
+            New-Item -ItemType Directory $temp | Out-Null
+            $zipTemp = Join-Path $temp 'asiosdk.zip'
+            Invoke-WebRequest -UseBasicParsing -Uri $asioUrl -OutFile $zipTemp
+            if ((Get-FileHash -LiteralPath $zipTemp -Algorithm SHA256).Hash -ne $asioSha) {
+                throw "ASIO SDK checksum mismatch (download kept in $temp); retry, or run with -NoAsio."
+            }
+            Expand-Archive -LiteralPath $zipTemp -DestinationPath (Join-Path $temp 'asiosdk') -Force
+            Publish-CacheDir $temp $asioCache
+        }
+        Assert-AsioCache $asioCache
+        $asioRoot = Join-Path $asioCache 'asiosdk\ASIOSDK'
+        $asioArgs = @('-DPA_USE_ASIO=ON',"-DASIOSDK_ROOT_DIR=$($asioRoot -replace '\\','/')")
+    }
+    $paKey = "portaudio-$paSha-asio$asioFlag"
+    $paPin = "portaudio=$paSha;asio=$asioFlag;asiosdk=$asioKey"
+    $paCache = Join-Path $depsRoot $paKey
+    Assert-NotRedirected $paCache
+    if (-not (Test-Path -LiteralPath $paCache)) {
+        $temp = New-CacheTemp $paKey
+        New-Item -ItemType Directory $temp | Out-Null
+        $paSrc = Join-Path $temp 'src'
+        $paBuild = Join-Path $temp 'build'
+        Run git @('clone','https://github.com/PortAudio/portaudio.git',$paSrc)
+        Run git @('-C',$paSrc,'checkout','--detach',$paSha)
+        Run cmake (@('-S',$paSrc,'-B',$paBuild,'-G',$script:generator,'-A','x64',
+            '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DPA_BUILD_SHARED=ON','-DPA_BUILD_STATIC=OFF',
+            '-DPA_BUILD_TESTS=OFF','-DPA_BUILD_EXAMPLES=OFF') + $asioArgs)
+        Run cmake @('--build',$paBuild,'--config','Release','--parallel','2')
+        Assert-PortAudioDll (Join-Path $paBuild 'Release\portaudio_x64.dll')
+        Set-Content -LiteralPath (Join-Path $temp 'pin.txt') -Value $paPin
+        Publish-CacheDir $temp $paCache
+    }
+    Assert-PortAudioCache $paCache $paPin
+    $dll = Join-Path $paCache 'build\Release\portaudio_x64.dll'
     Assert-GeneratedOutputs
     Run cmake @('-S',(Join-Path $root 'native'),'-B',(Join-Path $root 'build\native'),
         '-G',$script:generator,'-A','x64')
