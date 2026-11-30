@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 06:30 ET (automated, reason `batch`)
+- **#970 CARD-1 approved** at `b1a7eca` (High 0, Medium 0, Low 3: `Date.parse` accepts impossible dates such as `2026-02-31`; the list path uses `URL.pathname`, not `fileURLToPath`; duplicate IDs in the list are not rejected). A158 holds: an undeclared card, or a declared card whose panel hash is unchanged, still fails.
+- **#958 LR-4 held**, no fixer round: it needs CARD-1 merged **and** #981 (A162, root `package.json` fix) merged, so `npm test` and the screenshot spec can run in a fixer job. Then the Architect sends it with run 84's three findings plus "merge `main`". A157 stands.
+- **#950, #963:** done in the cloud run (PR #981, A162). Both close when the owner merges #981; `needs/architect` removed.
+- **Queue:** 11 of 12. The next rows in order (M8-1a note, C-4, S-4) are Architect design rows; Q-4 needs #939's text, which is not in the pack. Nothing filed this run.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run 86 — 2026-11-30 (automated, reason `batch`)
 - **#966 W-14 approved** at `0e537c7` (High 0, Medium 0, Low 1: the `must_pass` error says "comma-separated" though it is one command per line; cosmetic).
 - **#967 W-13 approved** at `18a5fe8` (High 0, Medium 0, Low 1 → **W-15**: with `usage_baseline` equal to a checkpoint's time, a state without `since` makes `load_snapshot` read the whole ledger on every tick).
