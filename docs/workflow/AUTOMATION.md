@@ -99,6 +99,40 @@ To undo, remove `lab/verdict` from the same list.
   reads are about 98% of all tokens and the plan may weight them differently, so compare runs with the
   same measure and do not read the total as a share of your allowance. The CLI's dollar estimate is kept
   in the ledger but is not used for anything.
+- Ledger lines carry an optional `dispatched_by` (`tick`, `schedule`, `workflow_dispatch:<actor>`, `codex`),
+  taken from `GITHUB_EVENT_NAME` and `GITHUB_ACTOR`; it is absent when run outside Actions and on lines
+  written before W-9. A job line with outcome `no_commit` also carries `no_commit_reason`: `no_handoff`, or
+  `<Status value>: <first 160 characters of Done>`. `collect.py` passes both through and counts lines by
+  `dispatched_by` in `summary.md`. A job started by the Tick app's own dispatch shows
+  `workflow_dispatch:<the app's login>`; any other actor is a hand start.
 - A cloud Architect session cannot read its own token use. Prefer the automated Architect job when
   you want numbers.
-- Agents cannot change `.github/**`. Workflow changes are Architect cloud runs.
+- Builder model jobs reach only the Anthropic API (`160.79.104.0/23`, `2607:6bc0::/48`): an
+  `iptables` owner rule on the `agent` user, checked before any model tokens are spent (A155). An
+  `apps/` task installs its packages before the limit applies. The Architect job has no limit yet.
+- The model jobs learn the App's login from the variable `AGENT_APP_SLUG` (value: the App's slug, without
+  `[bot]`). While it is unset they fall back to minting a metadata-only App token (A155).
+- Agents cannot change `.github/**`. Workflow changes are Architect cloud runs. `tools/lab/**` changes
+  are `merge: architect` builder tasks that the Architect files and approves (A153).
+- Nobody hand-edits the lab-state JSON: a running tick overwrites it. Use a command Tick reads
+  (`Released: reset`); if none covers the case, the Architect files a task for one (A153).
+- PR CI (`ci.yml`) already cancels an older run of the same PR. If an old run holds a PR's group again,
+  note the run id and workflow name for the Architect before cancelling it.
+
+## Watchdog (A153, A155)
+`agent-watchdog.yml` runs hourly at :37 with no model and no App key (`tools/lab/watchdog.py`). It starts
+`agent-tick.yml` once when `last_tick` is over 30 minutes old **and** no Tick run was created in the last
+30 minutes or is queued or running, and never while #855 carries `agents/paused`. Tick refreshes
+`last_tick` only on a change or every 30 minutes, so the run check keeps a quiet, healthy Tick from being
+started twice. To see its decision without acting, start it by hand with mode `dry-run`.
+
+### Watchdog routine (owner-run fallback)
+Until `agent-watchdog.yml` has merged and shown hourly runs in the Actions tab, the owner may run this routine
+every 3–4 hours until 2026-12-02 ET. It never dispatches the Architect or a builder, and never edits
+labels or state; Tick does that once it runs.
+
+> Read the board issue #855 of kalharbi11/wirescape-lab. If its lab-state `last_tick` is more than 30
+> minutes old, start the `agent-tick.yml` workflow on `main` once (`gh workflow run agent-tick.yml`),
+> and nothing else. Do not change labels, comments or the state. Then post one line on #856:
+> `monitor <YYYY-MM-DD HH:MM> ET: last_tick <age> min, tick started yes/no, <tokens> tokens`. Stop
+> for good if #855 carries `agents/paused`, or after 2026-12-02 23:59 ET.

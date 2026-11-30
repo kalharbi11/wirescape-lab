@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Watchdog (A153, issue #936). No model and no App key: it starts agent-tick.yml once when the board's
+# last_tick is over 30 minutes old and no Tick run is recent. It never dispatches the Architect or a
+# builder and never writes labels, comments or the board state. Tick does that once it runs.
+name: Agent watchdog
+run-name: watchdog (${{ github.event_name }})
+
+on:
+  schedule:
+    # Off the :00/:10 marks and off Tick's own minutes (4, 14, ... 54).
+    - cron: "37 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run = start a stale Tick; dry-run = print the decision only"
+        type: choice
+        options: [run, dry-run]
+        default: run
+
+permissions: {}
+
+concurrency:
+  group: agent-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write   # workflow_dispatch of agent-tick.yml only
+      issues: read     # the board issue
+    steps:
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Watchdog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'run' }}
+        run: python tools/lab/watchdog.py --mode "$MODE"
