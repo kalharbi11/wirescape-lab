@@ -68,6 +68,20 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 |---|---|---|---|---|
 | RL-2 (order 140) | "Restart engine" moves next to the engine status chip; busy state, Dismiss, one name (`review: design`) | standard | lead | filed run 74 |
 
+## Module presets and accent (#878, owner chose A and A; ruling A154; filed run 81)
+| Task (order) | What | Tier | Merge | Notes |
+|---|---|---|---|---|
+| LR-3 (150) | `modules/<folder>/presets.json`, generated into Studio; card-header dropdown reads it; Chaos Lite's presets move out of core code; GUTTR's 11 from its README (`review: design`) | standard | lead | Studio paths overlap LR-4, so Tick runs them one after the other |
+| LR-4 (160) | Optional `accent` theme token in `panel.json`: header strip, code badge, hero knob; full-patch screenshots in every look (`review: design-gate`) | standard | lead | the owner reviews after the gate |
+
+## Workflow hardening (Trial A1 report §7.3; ruling A153; filed run 81; all `tools/lab/**`, `merge: architect`)
+| Task (order) | What | Tier |
+|---|---|---|
+| W-9 (170) | Ledger lines gain `dispatched_by` and, on `no_commit`, `no_commit_reason` | standard |
+| W-10 (180) | `queue_exhausted` clears itself when the owner answers an `owner-decides` or `needs/owner` item; one owner ping per 24 h while it stays set over 6 h | standard |
+| W-11 (190) | Board: `runner: local` tasks show under "Waiting for Codex" while Codex is offline, not under Ready | standard |
+| W-12 (200) | An Architect `Merge main:` comment on a red PR makes Tick update the branch instead of starting a fixer; it counts as one fixer round | standard |
+
 ## Not filed yet (the Architect files these in order, while fewer than 12 tasks (`queue_low`) are ready or queued)
 | Item | Why it waits |
 |---|---|
@@ -78,7 +92,7 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
 | S3 "Lock structure" toggle, Player preview | Design row first; give it `needs/design-review` |
 | C1 scripts SC3 → SC6 → SC7 | Gate: headless H-10 merged |
-| Hardening (0027 §8 residual risks): App login as a variable; egress limit for the `agent` user; a design-gate item the reviewer skipped (the `UNRELATED:` re-add is W-8 #904) | After the trial report; Architect cloud run for the workflow parts |
+| Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
 

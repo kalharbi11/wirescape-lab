@@ -67,6 +67,8 @@ jobs:
       # Only to learn the App's login for the trust check. This token can read metadata and nothing else.
       - name: Agent App identity (metadata-only token)
         id: appid
+        # Fallback until the owner sets the variable; with AGENT_APP_SLUG set, no App key reaches this machine.
+        if: vars.AGENT_APP_SLUG == ''
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.AGENT_APP_ID }}
@@ -78,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
-          APP_SLUG: ${{ steps.appid.outputs.app-slug }}
+          APP_SLUG: ${{ vars.AGENT_APP_SLUG || steps.appid.outputs.app-slug }}
           REASON: ${{ inputs.reason }}
         run: |
           set -euo pipefail

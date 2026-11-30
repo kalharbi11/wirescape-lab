@@ -97,6 +97,8 @@ jobs:
       # Only to learn the App's login for the trust check. This token can read metadata and nothing else.
       - name: Agent App identity (metadata-only token)
         id: appid
+        # Fallback until the owner sets the variable; with AGENT_APP_SLUG set, no App key reaches this machine.
+        if: vars.AGENT_APP_SLUG == ''
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.AGENT_APP_ID }}
@@ -108,7 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
-          APP_SLUG: ${{ steps.appid.outputs.app-slug }}
+          APP_SLUG: ${{ vars.AGENT_APP_SLUG || steps.appid.outputs.app-slug }}
           MODE: ${{ inputs.mode }}
           TIER: ${{ inputs.tier }}
           ATTEMPT: ${{ inputs.attempt }}
@@ -150,7 +152,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
-          APP_SLUG: ${{ steps.appid.outputs.app-slug }}
+          APP_SLUG: ${{ vars.AGENT_APP_SLUG || steps.appid.outputs.app-slug }}
         run: |
           set -euo pipefail
           python trusted/tools/lab/collect.py --out "$RUNNER_TEMP/work/facts/workflow/run-data"
@@ -193,6 +195,29 @@ jobs:
             sudo -u agent -H env "PATH=$PATH" bash -c 'cd "$0/apps/studio" && npm ci --no-audit --no-fund && npx --yes playwright install chromium' "$WORK"
           fi
 
+      # 0027 §8 residual risk (A153, #936): the model's own process can reach only the Anthropic API.
+      # Every install is done above. The sandbox already gives the model's shell no network; this
+      # limits the claude process and anything that escapes the sandbox. Ranges: Anthropic's published
+      # API addresses (160.79.104.0/23, 2607:6bc0::/48). DNS goes through the local resolver on lo.
+      - name: Egress limit for the agent user (Anthropic API only)
+        run: |
+          set -euo pipefail
+          for t in iptables ip6tables; do
+            sudo "$t" -A OUTPUT -m owner --uid-owner agent -o lo -j ACCEPT
+          done
+          sudo iptables  -A OUTPUT -m owner --uid-owner agent -p tcp --dport 443 -d 160.79.104.0/23 -j ACCEPT
+          sudo ip6tables -A OUTPUT -m owner --uid-owner agent -p tcp --dport 443 -d 2607:6bc0::/48 -j ACCEPT
+          for t in iptables ip6tables; do
+            sudo "$t" -A OUTPUT -m owner --uid-owner agent -j REJECT
+          done
+          # Fail now, before any model tokens are spent, if the API is unreachable or the limit is not in force.
+          sudo -u agent curl -sS -o /dev/null --max-time 20 https://api.anthropic.com/ \
+            || { echo "egress limit blocks the Anthropic API"; exit 1; }
+          if sudo -u agent curl -sS -o /dev/null --max-time 10 https://github.com/ 2>/dev/null; then
+            echo "egress limit not in force"; exit 1
+          fi
+          echo "egress limit ok"
+
       - name: Model run (as the agent user)
         id: model
         timeout-minutes: 70
@@ -205,12 +230,13 @@ jobs:
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
           CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200000"
           CLAUDE_CODE_SUBAGENT_MODEL: haiku
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"   # no telemetry or error-report hosts (egress limit)
         run: |
           # The transcript goes to a file that is never printed or uploaded (public logs).
           set +e
           export TOOLPATH="$PATH"
           sudo -u agent -H \
-            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK \
+            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK \
             bash -c '
               export PATH="$HOME/.local/bin:$TOOLPATH"
               cd "$WORK" || exit 97
