@@ -23,12 +23,51 @@ class ProtocolV0Tests(unittest.TestCase):
     def test_schema_uses_restricted_keywords(self):
         check_schema_subset(self.schema)
         self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
-        self.assertEqual(len(self.schema["$defs"]["command"]["oneOf"]), 25)
+        self.assertEqual(len(self.schema["$defs"]["command"]["oneOf"]), 26)
         self.assertEqual(self.schema["$defs"]["requestId"], {
             "type": "string", "minLength": 1, "maxLength": 64,
             "pattern": PRINTABLE_ASCII_PATTERN,
         })
         validate_schema_patterns(self.schema)
+
+    def test_readouts_contract(self):
+        # 0029 section 5 (A166, A173): subscribeReadouts, catalogue readouts, telemetry readouts.
+        cmd = {"v": 0, "id": "r1", "type": "subscribeReadouts", "moduleIds": [1, 2]}
+        self.assertTrue(validate(cmd, self.schema))
+        self.assertTrue(validate({**cmd, "moduleIds": []}, self.schema))
+        self.assertTrue(validate({**cmd, "moduleIds": list(range(1, 9))}, self.schema))
+        for bad in ({**cmd, "moduleIds": list(range(1, 10))}, {**cmd, "moduleIds": [0]},
+                    {**cmd, "moduleIds": ["1"]}, {**cmd, "moduleIds": 1},
+                    {k: v for k, v in cmd.items() if k != "moduleIds"}):
+            self.assertFalse(validate(bad, self.schema), bad)
+        self.assertTrue(validate({"v": 0, "session": "s1", "re": "r1", "ok": True, "gen": "3"}, self.schema))
+        readout = {"id": "step", "name": "Step", "unit": "", "minimum": 0, "maximum": 15,
+                   "hint": 2, "decimals": 0}
+        module = {"id": "test.readouts", "name": "Readouts", "category": "Native",
+                  "ports": [], "parameters": [], "readouts": [readout]}
+        hello = {"v": 0, "session": "s1", "type": "hello", "protocol": 0,
+                 "engine": {"version": "1.0.0", "sha": "abc1234"},
+                 "capabilities": ["telemetry.readouts"], "catalogue": {"modules": [module]},
+                 "audio": {"state": "no-device", "deviceId": None, "deviceName": None,
+                           "sampleRate": 48000, "bufferFrames": 256, "latencyMs": 10.6,
+                           "cpuPercent": 0, "dropouts": 0},
+                 "midi": {"devices": [], "activity": {}}}
+        self.assertTrue(validate(hello, self.schema))
+        no_readouts = {k: v for k, v in module.items() if k != "readouts"}
+        self.assertTrue(validate({**hello, "catalogue": {"modules": [no_readouts]}}, self.schema))
+        for bad in ({**module, "readouts": []}, {**module, "readouts": [readout] * 9},
+                    {**module, "readouts": [{**readout, "hint": 4}]},
+                    {**module, "readouts": [{**readout, "minimum": "0"}]},
+                    {**module, "readouts": [{k: v for k, v in readout.items() if k != "unit"}]}):
+            self.assertFalse(validate({**hello, "catalogue": {"modules": [bad]}}, self.schema), bad)
+        push = {"v": 0, "session": "s1", "type": "telemetry", "gen": "4",
+                "telemetry": {"tick": 1, "readouts": {"5": {"step": 3, "gate": 1.0}}}}
+        self.assertTrue(validate(push, self.schema))
+        self.assertFalse(validate({**push, "telemetry": {"readouts": [1]}}, self.schema))
+        # A173: the schema types the map only; a non-number value is refused by the sidecar
+        # test (host/sidecar/protocol_tests.py), not here (Q-5, no additionalProperties).
+        self.assertIn("number", self.schema["$defs"]["push"]["oneOf"][2]["properties"]
+                      ["telemetry"]["properties"]["readouts"]["description"])
 
     def test_controller_stream_contract(self):
         cmd = {"v": 0, "id": "c1", "type": "controllerStream",

@@ -12,6 +12,13 @@
 #include <map>
 #include <string>
 #include <vector>
+namespace {
+// Test seam (0029 J3): descriptors a test process registers before it creates any engine.
+std::vector<const ws2_descriptor *> &test_modules() {
+    static std::vector<const ws2_descriptor *> modules;
+    return modules;
+}
+} // namespace
 struct AppEngine {
  struct Entry { const ws2_descriptor* native=nullptr; std::map<std::string,uint32_t,std::less<>> by_id; };
  std::deque<Entry> entries;std::map<uint32_t,const Entry*> nodes;
@@ -36,7 +43,9 @@ struct AppEngine {
      engine.register_producer();
      engine.register_producer(); // producer 0 host keys, 1 MIDI service
      engine.register_producer(); // producer 2 OSC worker; idle without osc.in
-     for (auto *d : wirescape::app::builtin_modules()) {
+     auto modules = wirescape::app::builtin_modules();
+     modules.insert(modules.end(), test_modules().begin(), test_modules().end());
+     for (auto *d : modules) {
          entries.emplace_back();
          entries.back().native = d;
          for (uint32_t i=0; i<d->param_count; ++i) entries.back().by_id.emplace(d->params[i].id,i);
@@ -53,6 +62,11 @@ AppEngine* app_engine_create_config(const wirescape::engine2::Config*c,const wir
  try{return new AppEngine(*c,n);}catch(...){return nullptr;}
 }
 void app_engine_destroy(AppEngine*e){delete e;}
+void app_engine_add_test_module(const ws2_descriptor *d) {
+    if (d && !std::any_of(test_modules().begin(), test_modules().end(),
+                          [&](const ws2_descriptor *m) { return std::strcmp(m->id, d->id) == 0; }))
+        test_modules().push_back(d);
+}
 uint32_t app_engine_abi_version(){return 2;}
 const char* app_engine_error(const AppEngine*e){return e->error.empty()?e->engine.error().c_str():e->error.c_str();}
 wirescape::engine2::Engine& app_engine_native(AppEngine*e){return e->engine;}
