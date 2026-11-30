@@ -78,7 +78,7 @@ public:
             }
             double fraction = 0;
             if (held_) fraction = held_fraction_;
-            else if (period_) fraction = std::min(static_cast<double>(since_) / static_cast<double>(period_), kMaxFraction);
+            else if (period_) fraction = (std::min)(static_cast<double>(since_) / static_cast<double>(period_), kMaxFraction);
             // A reset between edges is beat 0 now; the next edge lands at (1 - fraction) x per_edge.
             if (reset_edge && !edge) base_ = -fraction * per_edge;
             held_fraction_ = fraction;

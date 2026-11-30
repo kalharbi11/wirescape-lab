@@ -75,7 +75,7 @@ struct RandomSource {
         const uint32_t frames = b.frames();
         // The source decides the channel count from its parameter (read once per block).
         const long wanted = std::lround(b.param(0).value(0, 0));
-        const uint32_t n = static_cast<uint32_t>(std::clamp<long>(wanted, 1, std::min(kMaxVoices, max_channels)));
+        const uint32_t n = static_cast<uint32_t>(std::clamp<long>(wanted, 1, (std::min)(kMaxVoices, max_channels)));
         b.out(0).set_channels(n);
         b.out(1).set_channels(n);
 
