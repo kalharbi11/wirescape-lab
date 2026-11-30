@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Checker for facts/code/plan_order (S1, 0013 section 8). Run: python bench/plan_order/test_plan_order.py"""
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def check_record(record, text):
+    """Return a list of problems for one linux-x64.json style record."""
+    problems = []
+    if "SPDX-License-Identifier" not in record:
+        problems.append("missing SPDX-License-Identifier")
+    for key in ("commit", "date_et", "machine"):
+        if not record.get(key):
+            problems.append("missing " + key)
+    patches = record.get("patches")
+    if not isinstance(patches, list) or not patches:
+        return problems + ["missing patches list"]
+    for row in patches:
+        name = row.get("patch", "?")
+        if row.get("status") == "ok":
+            if not HEX64.match(str(row.get("hash", ""))):
+                problems.append(name + ": hash is not 64 hex")
+            if not row.get("order"):
+                problems.append(name + ": empty order")
+        elif row.get("status") == "refused":
+            if not row.get("error"):
+                problems.append(name + ": refused without first error")
+        else:
+            problems.append(name + ": bad status")
+    return problems
+
+
+def md_rows_without_json(md_text, json_dir):
+    """A platform row (first cell like linux-x64) that is measured or has a hash needs its JSON."""
+    problems = []
+    for line in md_text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if not re.match(r"^[a-z]+-[a-z0-9]+$", cells[0]):
+            continue
+        if (len(cells) > 1 and cells[1] == "measured") or HEX64.search(line):
+            if not (json_dir / (cells[0] + ".json")).is_file():
+                problems.append("row for " + cells[0] + " has numbers but no JSON")
+    return problems
+
+
+SAMPLE = {
+    "SPDX-License-Identifier": "GPL-3.0-only", "commit": "abc1234", "date_et": "2026-11-30",
+    "machine": {"cpu": "x"}, "patches": [
+        {"patch": "a.json", "status": "ok", "order": [1, 2], "hash": "0" * 64},
+        {"patch": "b.json", "status": "refused", "error": "bad"}]}
+
+
+class PlanOrder(unittest.TestCase):
+    def test_sample_ok(self):
+        self.assertEqual(check_record(SAMPLE, ""), [])
+
+    def test_sample_bad(self):
+        bad = json.loads(json.dumps(SAMPLE))
+        bad["patches"][0]["hash"] = "xyz"
+        del bad["commit"]
+        del bad["SPDX-License-Identifier"]
+        self.assertEqual(len(check_record(bad, "")), 3)
+
+    def test_md_row_without_json(self):
+        md = "| platform | n |\n|---|---|\n| nowhere-x | " + "a" * 64 + " |\n"
+        self.assertTrue(md_rows_without_json(md, ROOT / "facts/code/plan_order"))
+
+    def test_real_file(self):
+        path = ROOT / "facts/code/plan_order/linux-x64.json"
+        self.assertTrue(path.is_file(), "facts/code/plan_order/linux-x64.json missing")
+        text = path.read_text()
+        self.assertEqual(check_record(json.loads(text), text), [])
+        md = (ROOT / "facts/code/plan_order.md").read_text()
+        self.assertIn("SPDX-License-Identifier", md)
+        self.assertEqual(md_rows_without_json(md, ROOT / "facts/code/plan_order"), [])
+        for platform in ("windows-x64", "linux-arm64"):
+            self.assertRegex(md, platform + r"[^\n]*unmeasured")
+
+
+if __name__ == "__main__":
+    sys.exit(0 if unittest.main(exit=False).result.wasSuccessful() else 1)
