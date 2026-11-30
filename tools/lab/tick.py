@@ -571,6 +571,25 @@ class _Decider:
             return
         sent = st.setdefault("fix_dispatched", {})
         sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        if reason == "red":
+            mm = st.setdefault("merge_main", {})
+            cur = mm.get(str(n))
+            if cur and cur.get("head") == head and (minutes(self.now, cur.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
+                self.pr_next[n] = "branch update (Merge main:)"
+                return
+            # A trusted `Merge main:` newer than the last fixer dispatch updates the branch with no model job
+            # (#935). It spends one fix round, so it cannot loop; a failed update falls back to a fixer.
+            sent_t0 = ts(sent_at)
+            asked = any(c["body"].startswith("Merge main:") and (sent_t0 is None or (ts(c["created_at"]) or sent_t0) > sent_t0)
+                        for c in self.comments(pr))
+            used = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in self.labels[n])
+            if asked and used < self.cfg["max_fix_rounds"]:
+                self.add(n, f"fix-round/{used + 1}")
+                self.act("update_branch", pr=n, expected_head_sha=head)
+                st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
+                mm[str(n)] = {"head": head, "at": self.nowiso}
+                self.pr_next[n] = f"branch update (Merge main:, round {used + 1})"
+                return
         # A trusted `Changes requested:` newer than the last fixer dispatch is new information, even on the same
         # head (#899): it gets a review round. max_fix_rounds still caps the rounds below.
         sent_t = ts(sent_at)
@@ -966,7 +985,8 @@ class _Decider:
             self.owner_rule(hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
-        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen"):
+        for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
+                    "merge_main"):
             if isinstance(self.state.get(key), dict):
                 self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
         md = self.board_md(paused, hold)
@@ -1227,6 +1247,9 @@ def write_board(gh, cfg: dict, snap: dict, md: str, new_state: dict, results) ->
                 fails.pop(key, None)
         elif a["op"] == "update_branch" and err:
             new_state["updating"] = {}
+            if (new_state.get("merge_main") or {}).pop(key, None) is not None:
+                # A `Merge main:` update that failed (a conflict): the next tick sends a fixer.
+                (new_state.get("fix_dispatched") or {}).pop(key, None)
     fresh = gh.get(f"/repos/{{repo}}/issues/{cfg['board_issue']}").get("body") or ""
     merge_external(read_state(snap["board"]["body"]), read_state(fresh), new_state)
     body = render_body(md, new_state)

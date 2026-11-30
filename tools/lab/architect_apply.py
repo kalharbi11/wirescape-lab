@@ -139,6 +139,8 @@ def check_action(a, role, pack, ctx, done):
         body = _body(a.get("body"))
         if body is None or _control(body):
             return None, "comment: bad body (empty, too long, or a control prefix)"
+        if role != "architect" and body.lstrip().lower().startswith("merge main:"):
+            return None, "comment: `Merge main:` is the Architect's"
         return {"op": op, "number": info["number"], "body": body}, None
     if op == "set_labels":
         info, err = target("number", in_pack=role == "reviewer")
