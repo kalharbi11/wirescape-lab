@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `starved`, W6 A-1)
+- **No waiting items.** J4 #1029 and S-5 #1033 merged; J5 PR #1032 is with its fixer (round 2); #1011 stays `needs/owner`.
+- **W6 A-1 (M4 acceptance) read, A176: not accepted.** Met on numbers: E4b 282/282 unaffected comparisons identical, latency probe, buffer smaller 15/15 and larger within A83. Not shown: voice-count held-note silence 0 (only row 12.479 ms, before E5v); data-edit subject `restarted` (not testable); `setData`/`setTransport` rows not measured; every row predates M8-1b/M8-2. Written in M4.md Acceptance.
+- **Filed:** CN-5 (order 448, `merge: architect`): `setData` per data user and `setTransport bpm` rows in `bench/continuity` (no metric or load change). **Owner question filed:** an Architect cloud run dispatches `continuity.yml` at main after CN-5 and records the capture; then gap (2) is ruled and items 1–3 recorded.
+- **Queue:** still starved; every other Not-filed row waits on #1009, a cloud run, P3, C-1b or the owner. A-2 (M7) and A-3 (OB1) next for a run with room.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `starved`, J4 approved)
 - **#1029 M8-1b J4 approved** at `04abdae` (Lab CI, golden, SDK drop-in green; Cortex-M7 advisory is #1025's). The fixture is exactly A175 (190-byte pure insertion, sha256 `f54c7691…0a74`) with its provenance bullet. Low 2: the e2e gate check depends on null-audio timing (a flake becomes a fact row and a task under SR5); the step readout shows `step + 1` even while the sequencer is stopped (documented).
 - **#994 J5:** the A175 grant of the two S0 files is recorded on the issue. This run couldn't rewrite the block, so if the path check stops a builder there, the next run adds the files and runs `reset_attempts`.
