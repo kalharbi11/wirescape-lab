@@ -27,7 +27,8 @@ shared tool.
 | Compilers, Git, Python, CMake, Ninja, Node.js | system or user tool folders (step 1 of each platform) | yes |
 | ALSA, PortAudio, GTK and other libraries (Pi) | `/usr/lib`, installed with apt | yes |
 | npm and Electron download caches (Pi) | `~/.npm`, `~/.cache/electron` | yes |
-| npm and Electron caches, pinned PortAudio + ASIO SDK build (Windows) | `.tools\windows-setup\` inside the version folder (moving to shared caches is planned) | no |
+| npm and Electron download caches (Windows) | `%LOCALAPPDATA%\npm-cache`, `%LOCALAPPDATA%\electron\Cache` (the tools' defaults) | yes |
+| Pinned PortAudio + ASIO SDK build (Windows) | `%LOCALAPPDATA%\wirescape-deps\portaudio-<sha>-asio<0\|1>\` and `...\asiosdk-<sha256-prefix>\`; built in a temporary sibling folder and renamed into place; the DLL is copied next to the engine | yes |
 | `node_modules`, `build`, `build_reports`, `user_data/settings.json` | inside the version folder | no |
 | Window size and the default patch folder | Pi `~/.config/wirescape-desktop`, Windows `%APPDATA%\wirescape-desktop` | **yes** |
 | `wirescape-<sha7>` command and menu entry (Pi, optional) | `~/.local/bin/wirescape-<sha7>`, `~/.local/share/applications/wirescape-<sha7>.desktop` | no, one per version |
@@ -50,8 +51,8 @@ shared tool.
 | Git | any recent | |
 | Visual Studio 2022 or 2026 | C++ x64 workload + Windows SDK | Build Tools edition is enough |
 | Python | **3.12 x64** with the `py` launcher | `py -3.12 --version` |
-| Node.js | **22 LTS x64** (npm included) | `node --version` must print `v22.*` |
-| CMake + Ninja | CMake 4.2.3, Ninja 1.13.0 | `py -3.12 -m pip install cmake==4.2.3 ninja==1.13.0` |
+| Node.js | **22 or newer, x64** (npm included; 22 LTS is tested) | `node --version` must print `v22` or higher |
+| CMake | 3.21 or newer with VS 2022; 4.2 or newer with VS 2026 (4.2.3 is tested) | `py -3.12 -m pip install cmake==4.2.3` |
 
 Visual Studio Code is **not** Visual Studio; you need the Visual Studio C++
 build tools above.
@@ -70,17 +71,16 @@ Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-ar
 
 ```powershell
 $env:WindowsSDKVersion          # must print e.g. 10.0.26100.0\ ; empty = add a Windows SDK in VS Installer -> Modify -> Desktop development with C++
-where.exe cl cmake ninja node   # the FIRST cmake listed is the one used
-cmake --version                 # must be 4.2.3
-node --version                  # must be v22.*
+where.exe cl cmake node         # the FIRST cmake listed is the one used
+cmake --version                 # 3.21+ (VS 2022) or 4.2+ (VS 2026)
+node --version                  # v22 or newer
 ```
 
-- **CMake shows another version (e.g. 4.4):** pip installed 4.2.3 into a folder
-  that isn't on PATH. For this shell, put it first:
+- **CMake is missing or too old:** a pip-installed CMake may sit in a folder that isn't
+  on PATH. For this shell, put it first:
   `$env:Path = (py -3.12 -c "import sysconfig;print(sysconfig.get_path('scripts','nt_user'))") + ';' + $env:Path`
-- **Node 24 is installed:** 1.0 is tested on Node 22 only. Install nvm-windows
-  (`winget install CoreyButler.NVMforWindows`), open a **new** PowerShell, run
-  `nvm install 22` then `nvm use 22`, and enter the developer shell again.
+- **Newer Node or CMake than tested** (for example Node 24 or CMake 4.4): setup passes and
+  prints a warning. Only versions below the minimum fail.
 - A normal (non-Administrator) window is recommended, so later runs don't hit
   permission errors on files created as Administrator.
 - `npm` prints vulnerability and deprecation warnings during setup. They come
@@ -90,9 +90,10 @@ node --version                  # must be v22.*
 The setup script prints a **Tool / Found / Required / OK** table for all
 prerequisites, then reports every missing or incompatible tool together. If
 `cl.exe` is missing but Visual Studio C++ tools are installed, setup attempts
-an x64 developer-shell import in its own process. It also prefers pinned CMake 4.2.3 from Python 3.12's user or global
-Scripts directory, and checks the pinned CMake/Ninja versions before reporting
-a mismatch. Toolchain version ranges remain unchanged pending CI evidence. Neither step changes your machine-wide PATH or installs software.
+an x64 developer-shell import in its own process. It also prefers a CMake of 4.2 or newer from Python 3.12's user or global
+Scripts directory when the one on PATH is older. Node and CMake are checked against
+minimum versions: a tested version passes silently, a newer one passes with a warning,
+and only an older one fails. Ninja is not needed. Neither step changes your machine-wide PATH or installs software.
 An elevated shell produces a warning; use a normal user shell when possible.
 
 ### 2. Get a clean checkout of the version
@@ -123,7 +124,7 @@ Re-running later in the same folder (detached checkout): use
 `$Ref = (git rev-parse HEAD).Trim()`, not `origin/main`.
 
 The script:
-- builds pinned PortAudio and puts `libportaudio64bit.dll` next to the engine;
+- builds pinned PortAudio once into the shared `%LOCALAPPDATA%\wirescape-deps` cache (re-checked on every run) and puts `libportaudio64bit.dll` next to the engine;
 - builds the engine (`build\native\Release\wirescape-engine.exe`);
 - runs the engine protocol tests;
 - builds Studio and the desktop app;
@@ -393,7 +394,7 @@ stay for the next version. To remove those too, for every version, copy your pat
 | Message | Fix |
 |---|---|
 | `Use Windows x64 Developer PowerShell…` / `cl.exe missing` | Open the VS x64 Developer PowerShell, not plain PowerShell. |
-| `Node.js 22 LTS x64 required.` | Install Node 22 LTS x64. Node 24/26 are not supported on Windows yet. |
+| `Node.js 22 LTS x64 required.` | Install Node 22 LTS x64 or newer. |
 | `Python 3.12 x64 with py launcher required.` | Install Python 3.12 x64 and tick "py launcher". |
 | `Stale/Qt-enabled CMake cache.` | You reused an old folder. Do step 2 again in a new folder. |
 | `Source worktree is dirty` | Setup builds only an exact commit. Move stray files (logs) out of the folder; for edited repo files, `git stash` them. To try a local hotfix, commit it locally and pass that commit: `git commit -am "local fix"`, then `$Ref = (git rev-parse HEAD).Trim()`. Report the fix so it lands on `main`. |

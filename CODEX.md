@@ -3,7 +3,10 @@
 
 Read [AGENTS.md](AGENTS.md) and [docs/roles/LEAD.md](docs/roles/LEAD.md).
 
-- Codex never takes the Architect role. It never releases tasks, rules or reviews.
+- Codex never takes the Architect role: no rulings, no contract changes, no `Approved for merge`.
+  Since A162 it settles the mechanical kinds of `needs/architect` items listed in LEAD.md
+  "Architect triage" (answers already in the docs, broken task blocks, `release: auto` releases,
+  merge-main, superseded PRs, `UNRELATED:` fact rows, pre-reviews). Everything else it hands over.
 - It works only on the owner's laptop.
 - While a Codex session works, it keeps the first line of issue #857 fresh every 5 minutes.
   When that line goes stale, Codex stops being used.
