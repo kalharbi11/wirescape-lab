@@ -7,6 +7,9 @@
 #include <chrono>
 #include <cstring>
 #include <thread>
+#ifdef __SANITIZE_ADDRESS__
+#include <sanitizer/asan_interface.h>
+#endif
 using namespace wirescape::engine2;
 template<uint32_t Delay>struct LatencyTap {
  static constexpr ws::Info info{"test.latency","Latency",1};
@@ -198,6 +201,54 @@ static void feedback_continuity(){
  auto block=[&]{allocation_watch::ThreadScope watch;VERIFY(a.render(xo,1,17)==0);VERIFY(b.render(yo,1,17)==0);VERIFY(std::memcmp(x,y,sizeof(x))==0);VERIFY(watch.allocations()==0);};
  for(int i=0;i<10;++i){if(i==3)staged_replan(a,candidate,block);block();}
 }
+// 0031 §4: the engine lends prepare-time scratch and takes it back when prepare returns.
+template<size_t Bytes,size_t Align>struct ScratchProbe {
+ static constexpr ws::Info info{"test.scratch","Scratch",1};
+ static constexpr std::array inputs{ws::port("in","In")};static constexpr std::array outputs{ws::port("out","Out")};static constexpr std::array<ws2_param,0>params{};
+ static inline int prepares=0;static inline bool fail=false;static inline void*ptr=nullptr;static inline size_t bytes=0;
+ static ws2_memory memory_requirements(const ws2_config&){ws2_memory m{};m.struct_size=sizeof(m);m.scratch_bytes=Bytes;m.scratch_alignment=Align;return m;}
+ bool prepare(const ws::Setup&s){++prepares;auto v=s.scratch();ptr=v.ptr;bytes=v.bytes;if(v.ptr)std::memset(v.ptr,0xA5,v.bytes);return !fail;}
+ void reset(){}
+ void process(ws::Block&b){b.out(0).set_channels(1);b.out(0).mark_constant();b.out(0).ch(0)[0]=0;}
+};
+static void scratch_provided(){
+ using M=ScratchProbe<4096,64>;
+ {Engine e;VERIFY(e.add_node(1,ws::Module<M>::descriptor()));VERIFY(e.output(1,0,0));VERIFY(e.prepare());
+  VERIFY(M::ptr&&M::bytes==4096&&reinterpret_cast<uintptr_t>(M::ptr)%64==0);
+#ifdef __SANITIZE_ADDRESS__
+  VERIFY(__asan_address_is_poisoned(M::ptr)); // freed before prepare() returned
+#endif
+  {using Z=ScratchProbe<0,0>;Engine z;VERIFY(z.add_node(1,ws::Module<Z>::descriptor()));VERIFY(z.output(1,0,0));VERIFY(z.prepare());
+   VERIFY(e.meter().setup_bytes==z.meter().setup_bytes);} // never on Instance::allocations
+  float out[17]{};float*o[]={out};allocation_watch::Scope watch;VERIFY(e.render(o,1,17)==WS2_OK);VERIFY(watch.allocations()==0);}
+ // Default alignment is 32 (raised from 0); a small alignment is raised to 32.
+ {using D=ScratchProbe<100,0>;Engine e;VERIFY(e.add_node(1,ws::Module<D>::descriptor()));VERIFY(e.output(1,0,0));VERIFY(e.prepare());VERIFY(D::ptr&&reinterpret_cast<uintptr_t>(D::ptr)%32==0&&D::bytes==100);}
+ {using D=ScratchProbe<100,4096>;Engine e;VERIFY(e.add_node(1,ws::Module<D>::descriptor()));VERIFY(e.output(1,0,0));VERIFY(e.prepare());VERIFY(reinterpret_cast<uintptr_t>(D::ptr)%4096==0);}
+ // A failing prepare still frees (leak sanitizer / ASan would report otherwise).
+ M::fail=true;{Engine e;bool ok=e.add_node(1,ws::Module<M>::descriptor())&&e.output(1,0,0)&&e.prepare();VERIFY(!ok);
+#ifdef __SANITIZE_ADDRESS__
+  VERIFY(__asan_address_is_poisoned(M::ptr));
+#endif
+ }M::fail=false;
+ // Over the 64 MiB cap, a non-power-of-two alignment, and alignment above 4096 are refused.
+ {using D=ScratchProbe<(size_t(64)<<20)+1,32>;Engine e;bool ok=e.add_node(1,ws::Module<D>::descriptor())&&e.output(1,0,0)&&e.prepare();VERIFY(!ok&&D::prepares==0);}
+ {using D=ScratchProbe<64,48>;Engine e;bool ok=e.add_node(1,ws::Module<D>::descriptor())&&e.output(1,0,0)&&e.prepare();VERIFY(!ok&&D::prepares==0);}
+ {using D=ScratchProbe<64,8192>;Engine e;bool ok=e.add_node(1,ws::Module<D>::descriptor())&&e.output(1,0,0)&&e.prepare();VERIFY(!ok&&D::prepares==0);}
+ // Exactly the cap is accepted.
+ {using D=ScratchProbe<(size_t(64)<<20),32>;Engine e;VERIFY(e.add_node(1,ws::Module<D>::descriptor())&&e.output(1,0,0)&&e.prepare()&&D::bytes==(size_t(64)<<20));}
+}
+// An edit that keeps a node does not prepare it again.
+static void scratch_kept_node(){
+ using M=ScratchProbe<4096,64>;
+ auto build=[](Engine&e,bool extra){VERIFY(e.add_node(1,ws::Module<M>::descriptor()));if(extra)VERIFY(e.add_node(2,ws::Module<LatencyTap<0>>::descriptor()));VERIFY(e.output(1,0,0));VERIFY(e.register_producer()==0);VERIFY(e.prepare());};
+ Engine live;build(live,false);
+ float x[17]{};float*xo[]={x};auto block=[&]{VERIFY(live.render(xo,1,17)==WS2_OK);};
+ block();
+ Engine candidate;build(candidate,true);
+ M::ptr=nullptr;const int before=M::prepares;
+ staged_replan(live,candidate,block);
+ VERIFY(M::prepares==before&&M::ptr==nullptr);
+}
 int main() {
     latency();
     dynamic_latency();
@@ -205,5 +256,7 @@ int main() {
         for (uint32_t channels : {1u, 4u, 16u}) continuity(frames, channels);
     telemetry_replacement();
     feedback_continuity();
+    scratch_provided();
+    scratch_kept_node();
     std::puts("PASS per-bus signal latency, SCC delays, staged continuity/rollback/callbacks/noalloc");
 }
