@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -43,11 +44,46 @@ struct Plan {
 };
 
 // 0029 section 2 / A166 9.2: the readout table exists only when struct_size covers it.
-// The engine refuses a malformed table at build, so this only bounds the read.
+inline bool readout_table_present(const ws2_descriptor *d) noexcept {
+    return d && d->struct_size >= offsetof(ws2_descriptor, readouts) + sizeof(d->readouts);
+}
+// Same rules as the engine's readout_table (engine/build.cpp), which refuses a build on a
+// failure: keep the two in step. True for a descriptor with no table (count 0).
+inline bool readout_table_ok(const ws2_descriptor *d) noexcept {
+    if (!d) return false;
+    if (!readout_table_present(d)) return true;
+    if (d->readout_count > WS2_MAX_READOUTS || (d->readout_count && !d->readouts)) return false;
+    for (uint32_t i = 0; i < d->readout_count; ++i) {
+        const auto &r = d->readouts[i];
+        if (r.struct_size < sizeof(ws2_readout) || !r.id || !*r.id || !r.name) return false;
+        for (uint32_t j = 0; j < i; ++j)
+            if (!std::strcmp(d->readouts[j].id, r.id)) return false;
+    }
+    return true;
+}
+// The readouts the engine taps and the catalogue lists: 0 when absent or refused.
 inline uint32_t readout_count(const ws2_descriptor *d) noexcept {
-    if (!d || d->struct_size < offsetof(ws2_descriptor, readouts) + sizeof(d->readouts) || !d->readouts)
-        return 0;
-    return (std::min)(d->readout_count, WS2_MAX_READOUTS);
+    return readout_table_present(d) && readout_table_ok(d) ? d->readout_count : 0;
+}
+// 0029 section 5 / protocol section 7: the catalogue's readouts. Empty when the table is absent
+// or refused. A string over the schema bound (id 256, name 256, unit 128) omits the whole table.
+// Hints: decimals is sent at most 16; a non-finite minimum is sent as 0, maximum as 1.
+inline Json readout_catalogue(const ws2_descriptor *d) {
+    auto out = Json::array();
+    const auto count = readout_count(d);
+    for (uint32_t i = 0; i < count; ++i) {
+        const auto &r = d->readouts[i];
+        if (std::strlen(r.id) > 256 || std::strlen(r.name) > 256 || (r.unit && std::strlen(r.unit) > 128))
+            return Json::array();
+        out.push_back({{"id", r.id},
+                       {"name", r.name},
+                       {"unit", r.unit ? r.unit : ""},
+                       {"minimum", std::isfinite(r.minimum) ? r.minimum : 0.f},
+                       {"maximum", std::isfinite(r.maximum) ? r.maximum : 1.f},
+                       {"hint", r.hint <= 3 ? r.hint : 0u}, // unknown hint shows as a number
+                       {"decimals", (std::min)(r.decimals, 16u)}});
+    }
+    return out;
 }
 
 // The map is deliberately host-owned: only cabled parameters, the two envelope

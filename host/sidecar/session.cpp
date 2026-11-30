@@ -215,21 +215,10 @@ Json catalogue(AppEngine *engine) {
                 slots.push_back(d->data_slots[slot].id);
             entry["data_slots"] = std::move(slots);
         }
-        // 0029 section 2: optional, generated from the descriptor's readout table.
-        if (const auto count = document::telemetry::readout_count(d)) {
-            Json readouts = Json::array();
-            for (uint32_t slot = 0; slot < count; ++slot) {
-                const auto &r = d->readouts[slot];
-                readouts.push_back({{"id", r.id},
-                                    {"name", r.name},
-                                    {"unit", r.unit ? r.unit : ""},
-                                    {"minimum", r.minimum},
-                                    {"maximum", r.maximum},
-                                    {"hint", r.hint <= 3 ? r.hint : 0u}, // unknown hint shows as a number
-                                    {"decimals", r.decimals}});
-            }
+        // 0029 section 2: optional, generated from the descriptor's readout table, which is
+        // listed only when the engine would accept it, with bounds (telemetry_taps.h).
+        if (auto readouts = document::telemetry::readout_catalogue(d); !readouts.empty())
             entry["readouts"] = std::move(readouts);
-        }
         result.push_back(std::move(entry));
     }
     return {{"modules", result}};
