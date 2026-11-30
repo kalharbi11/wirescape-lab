@@ -61,6 +61,25 @@ class ParseTest(unittest.TestCase):
         self.assertError(body("paths: a/**", "effort: light", "merge: lead", "order: soon"), "bad order")
         self.assertError(body("paths: a/**", "paths: b/**", "effort: light", "merge: lead"), "duplicate key")
 
+    def test_python_list_values_are_rejected(self):
+        # The run-85 form (#961, #962): a Python list in a list key split on commas into "['a".
+        self.assertError(body("paths: ['a/b.py', 'c/d.py']", "effort: light", "merge: lead"), "bad paths")
+        self.assertError(body("paths: a/**, 'c/d.py'", "effort: light", "merge: lead"), "bad paths")
+        self.assertError(body("paths: a/**", "read_first: [\"docs/x.md\"]", "effort: light", "merge: lead"),
+                         "bad read_first")
+        self.assertError(body("paths: a/**", "inputs: 'ledger'", "effort: light", "merge: lead"), "bad inputs")
+        self.assertError(body("paths: a/**", "must_pass: ['cmd']", "effort: light", "merge: lead"), "bad must_pass")
+        self.assertError(body("paths: a/**", "must_pass: [\"cmd\"]", "effort: light", "merge: lead"), "bad must_pass")
+        self.assertError(body("paths: ['a']", "effort: light", "merge: lead"),
+                         "bad paths: write plain comma-separated values, not a list")
+
+    def test_plain_values_still_parse(self):
+        b, errors = parse_block(body("paths: a/b.py, 'x' y/z, c", "must_pass: ctest -R [a]", "effort: light",
+                                     "merge: lead"))
+        self.assertEqual(errors, [])
+        self.assertEqual(b.paths, ["a/b.py", "'x' y/z", "c"])
+        self.assertEqual(b.must_pass, ["ctest -R [a]"])
+
     def test_control_paths_need_architect_merge(self):
         self.assertError(body("paths: tools/lab/tick.py", "effort: light", "merge: lead"), "control paths")
         self.assertError(body("paths: CLAUDE.md", "effort: light", "merge: lead"), "control paths")

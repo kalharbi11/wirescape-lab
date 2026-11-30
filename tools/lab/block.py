@@ -73,6 +73,12 @@ def _block_lines(body: str) -> list[str] | None:
     return None
 
 
+def _python_list(value: str) -> bool:
+    """A Python-list form for a list key: '[...]' or quoted items (#965; run 85 stuck #961 and #962 on it)."""
+    items = [v.strip() for v in value.split(",")]
+    return value.strip().startswith("[") or any(len(v) > 1 and v[0] in "'\"" and v[-1] == v[0] for v in items)
+
+
 def parse_block(body: str) -> tuple[Block | None, list[str]]:
     lines = _block_lines(body)
     if lines is None:
@@ -88,6 +94,9 @@ def parse_block(body: str) -> tuple[Block | None, list[str]]:
             errors.append(f"unknown key: {raw.strip()[:60]}")
             continue
         if key == "must_pass":
+            if value.strip().startswith(("['", '["')):
+                errors.append(f"bad {key}: write plain comma-separated values, not a list")
+                continue
             if value.strip():
                 values["must_pass"].append(value.strip())
             continue
@@ -101,6 +110,9 @@ def parse_block(body: str) -> tuple[Block | None, list[str]]:
                 errors.append(f"bad {key}: {value!r} (one of {', '.join(ENUMS[key])})")
                 continue
         elif key in LIST_KEYS:
+            if _python_list(value):
+                errors.append(f"bad {key}: write plain comma-separated values, not a list")
+                continue
             value = [v.strip() for v in value.split(",") if v.strip()]
         elif key == "depends":
             deps = []

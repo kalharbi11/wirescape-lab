@@ -63,7 +63,18 @@ def block_text(body):
     blk, errors = block.parse_block(body or "")
     if not blk:
         return "invalid task block: " + "; ".join(errors)
-    return "\n".join(f"{k}: {v}" for k, v in vars(blk).items())
+    rows = []
+    for k, v in vars(blk).items():  # the form block.parse_block reads back (#965)
+        if k == "must_pass":
+            rows += [f"must_pass: {cmd}" for cmd in v]
+        elif k == "depends":
+            rows.append("depends: " + (", ".join(f"#{d}" for d in v) or "none"))
+        elif isinstance(v, list):
+            if v:
+                rows.append(f"{k}: {', '.join(v)}")
+        elif v != "":
+            rows.append(f"{k}: {v}")
+    return "\n".join(rows)
 
 
 def render_item(item, data):
