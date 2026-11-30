@@ -357,6 +357,13 @@ target_link_libraries(ob_c_panic_gap_tests PRIVATE wirescape_runtime_document wi
 add_test(NAME ob_c_panic_gap_tests COMMAND ob_c_panic_gap_tests)
 set_tests_properties(ob_c_panic_gap_tests PROPERTIES TIMEOUT 120)
 
+# S-2 (#946): MM mapping rows on the real Macro, offline, no sidecar, no device.
+add_executable(mm_real_macro_tests tests/mm_real_macro_tests.cpp)
+target_link_libraries(mm_real_macro_tests PRIVATE wirescape_runtime_document wirescape_app_engine)
+target_compile_definitions(mm_real_macro_tests PRIVATE WS_MM_FIXTURES="${PROJECT_SOURCE_DIR}/../tests/fixtures/mm")
+add_test(NAME mm_real_macro_tests COMMAND mm_real_macro_tests)
+set_tests_properties(mm_real_macro_tests PROPERTIES TIMEOUT 120)
+
 if(WIN32)
   target_link_libraries(wirescape_audio_service PRIVATE advapi32)
 endif()

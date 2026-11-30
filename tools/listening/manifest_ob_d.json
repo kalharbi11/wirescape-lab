@@ -1,0 +1,95 @@
+{
+  "_note": "Draft cues for the Claude reviewer. Paths for before/after WAVs are placeholders under a local wav/ folder (render with --render or place WAVs; never commit audio). Source: facts/sound/ob_d_patches.md.",
+  "items": [
+    {
+      "patch": "apps/studio/patches/basics-02-fm-filter-lfo.json",
+      "before": "wav/basics-02-fm-filter-lfo-before.wav",
+      "after": "wav/basics-02-fm-filter-lfo-after.wav",
+      "cue": "DRAFT: Which clip has the fuller, stronger body as the filter LFO sweeps?"
+    },
+    {
+      "patch": "apps/studio/patches/basics-06-chaos-keys.json",
+      "before": "wav/basics-06-chaos-keys-before.wav",
+      "after": "wav/basics-06-chaos-keys-after.wav",
+      "cue": "DRAFT: Which clip sounds smoother on the high notes, with less metallic aliasing fizz?"
+    },
+    {
+      "patch": "apps/studio/patches/chaos-01-ember-veil-pad.json",
+      "before": "wav/chaos-01-ember-veil-pad-before.wav",
+      "after": "wav/chaos-01-ember-veil-pad-after.wav",
+      "cue": "DRAFT: Which pad has the cleaner, less gritty top end?"
+    },
+    {
+      "patch": "apps/studio/patches/chaos-02-wireglass-lead.json",
+      "before": "wav/chaos-02-wireglass-lead-before.wav",
+      "after": "wav/chaos-02-wireglass-lead-after.wav",
+      "cue": "DRAFT: Which lead sounds less harsh or aliased at the top?"
+    },
+    {
+      "patch": "apps/studio/patches/chaos-03-orbiting-iron-fx.json",
+      "before": "wav/chaos-03-orbiting-iron-fx-before.wav",
+      "after": "wav/chaos-03-orbiting-iron-fx-after.wav",
+      "cue": "DRAFT: Which clip has less inharmonic fizz in the high partials?"
+    },
+    {
+      "patch": "apps/studio/patches/chaos-04-radio-static-fx.json",
+      "before": "wav/chaos-04-radio-static-fx-before.wav",
+      "after": "wav/chaos-04-radio-static-fx-after.wav",
+      "cue": "DRAFT: Which clip has less ringing alias noise in the static?"
+    },
+    {
+      "patch": "apps/studio/patches/chaos-05-moonlit-drift-pad.json",
+      "before": "wav/chaos-05-moonlit-drift-pad-before.wav",
+      "after": "wav/chaos-05-moonlit-drift-pad-after.wav",
+      "cue": "DRAFT: Which pad is calmer and cleaner in the upper range?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-01-hollow-chapel.json",
+      "before": "wav/scene-01-hollow-chapel-before.wav",
+      "after": "wav/scene-01-hollow-chapel-after.wav",
+      "cue": "DRAFT: Which clip rings more at the filter cutoff, and which has a cleaner top?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-02-breathing-walls.json",
+      "before": "wav/scene-02-breathing-walls-before.wav",
+      "after": "wav/scene-02-breathing-walls-after.wav",
+      "cue": "DRAFT: Which clip has the more pronounced resonant peak as the walls breathe?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-03-black-ice-choir.json",
+      "before": "wav/scene-03-black-ice-choir-before.wav",
+      "after": "wav/scene-03-black-ice-choir-after.wav",
+      "cue": "DRAFT: Which choir sounds smoother, with less aliasing in the high voices?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-04-vowel-apparitions.json",
+      "before": "wav/scene-04-vowel-apparitions-before.wav",
+      "after": "wav/scene-04-vowel-apparitions-after.wav",
+      "cue": "DRAFT: Which clip keeps the vowel shapes more present and open?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-05-glass-cathedrals.json",
+      "before": "wav/scene-05-glass-cathedrals-before.wav",
+      "after": "wav/scene-05-glass-cathedrals-after.wav",
+      "cue": "DRAFT: Which clip has the clearer resonant peak at the cutoff?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-06-dust-reactor.json",
+      "before": "wav/scene-06-dust-reactor-before.wav",
+      "after": "wav/scene-06-dust-reactor-after.wav",
+      "cue": "DRAFT: Which clip has a fuller low end and a more pronounced resonant peak?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-07-witching-hour.json",
+      "before": "wav/scene-07-witching-hour-before.wav",
+      "after": "wav/scene-07-witching-hour-after.wav",
+      "cue": "DRAFT: Which clip has the fuller, more open filter passband?"
+    },
+    {
+      "patch": "apps/studio/patches/scene-08-neon-elegy.json",
+      "before": "wav/scene-08-neon-elegy-before.wav",
+      "after": "wav/scene-08-neon-elegy-after.wav",
+      "cue": "DRAFT: Which clip has the stronger resonant singing at the cutoff?"
+    }
+  ]
+}
