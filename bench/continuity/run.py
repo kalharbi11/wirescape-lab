@@ -21,6 +21,7 @@ import json
 import math
 import platform
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -369,6 +370,46 @@ def provenance(binary: str | None = None, built_head: str | None = None,
                 date_utc=now.strftime('%Y-%m-%dT%H:%MZ'), rate=RATE, block=BLOCK)
 
 
+def hello_of(binary: str) -> dict:
+    """The sidecar's hello (capabilities and catalogue), read once from a short-lived process."""
+    with tempfile.TemporaryDirectory(prefix='continuity-hello-') as d:
+        engine = eng.Engine(binary, Path(d), RATE, BLOCK)
+        try:
+            return engine.hello
+        finally:
+            try:
+                engine.close()
+            except Exception:
+                engine.process.kill()
+
+
+def unmet(hello: dict, requires: dict) -> str | None:
+    """Why a sidecar cannot take an edit (`capability`, or `module_type` + `slot` in the hello
+    catalogue's data_slots), else None. A refused row is recorded as skipped, never dropped."""
+    cap = requires.get('capability')
+    if cap and cap not in hello.get('capabilities', []):
+        return f'sidecar does not advertise {cap}'
+    mtype = requires.get('module_type')
+    if mtype:
+        entry = next((m for m in hello.get('catalogue', {}).get('modules', []) if m.get('id') == mtype), None)
+        if entry is None:
+            return f'catalogue has no module {mtype}'
+        if requires['slot'] not in (entry.get('data_slots') or []):
+            return f'catalogue declares no data_slots {requires["slot"]} for {mtype}'
+    return None
+
+
+def split_skipped(edits: list[dict], hello: dict) -> tuple[list[dict], list[dict]]:
+    run_, skipped = [], []
+    for e in edits:
+        reason = unmet(hello, e['requires']) if e.get('requires') else None
+        if reason:
+            skipped.append(dict(name=e['name'], command=e['cmd'][0], reason=reason))
+        else:
+            run_.append(e)
+    return run_, skipped
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--engine', required=True)
@@ -391,6 +432,11 @@ def main(argv=None):
         ap.error('--repeats must be positive')
     source = provenance(a.engine, a.built_head, a.engine_source)
     edits = [e for e in cases if not a.only or e['name'] in a.only]
+    skipped = []
+    if any(e.get('requires') for e in edits):
+        edits, skipped = split_skipped(edits, hello_of(a.engine))
+        for s in skipped:
+            print(f'skipped {s["name"]}: {s["reason"]}', flush=True)
     per_edit = {e['name']: [] for e in edits}
     artifact_rows = {}
 
@@ -444,7 +490,7 @@ def main(argv=None):
             rows.append(row)
     doc = dict(provenance=source, repeats=a.repeats,
                method='proposals/0005 sections 4–5, R7 and A50; bench/continuity/DESIGN.md',
-               rows=rows, unsupported=probe.UNSUPPORTED, artifacts=artifact_rows)
+               rows=rows, unsupported=probe.UNSUPPORTED, skipped=skipped, artifacts=artifact_rows)
     out = Path(a.out)
     if out.with_suffix('.json').exists() or out.with_suffix('.md').exists():
         raise ValueError('refusing to overwrite historical facts: supply a new --out path; '
@@ -509,6 +555,7 @@ def markdown(doc: dict) -> str:
                 lines.append('| ' + ' | '.join(map(fmt, fields)) + ' |')
     lines += ['', '## Not measured (not supported today)', '']
     lines += [f'- {u["name"]}: {u["reason"]}' for u in doc['unsupported']]
+    lines += [f'- {s["name"]}: skipped, {s["reason"]}' for s in doc.get('skipped', [])]
     return '\n'.join(lines) + '\n'
 
 

@@ -152,7 +152,7 @@ def edits() -> list[dict]:
              setup=_without(B, 90)),
         dict(name='setBufferFrames', cmd=('setBufferFrames', dict(frames=128)), subject=None),
         dict(name='panic', cmd=('panic', {}), subject=3),
-    ] + applygraph_edits(B, groove_steps, groove_length, voices, osc_row, param)
+    ] + applygraph_edits(B, groove_steps, groove_length, voices, osc_row, param) + data_edits() + transport_edits()
 
 
 def buffer_edits():
@@ -216,3 +216,42 @@ def applygraph_edits(B, groove_steps, groove_length, voices, osc_row, param):
 # M2 E1a implements these edit forms. A device-free runner refuses a sidecar
 # lacking hello.capabilities.applyGraph rather than silently omitting them.
 UNSUPPORTED = []
+
+
+def groove_pattern_slot(step2_key=67) -> dict:
+    """Complete Groove `pattern` slot value for the probe's GROOVE (track 1 only)."""
+    track = GROOVE['tracks'][0]
+    steps = []
+    for s in track['steps']:
+        if s['kind'] == 'note':
+            key = step2_key if s['key'] == 67 else s['key']
+            steps.append({'kind': 'note', 'key': key, 'velocity': s['velocity'], 'gate_q': 2})
+        else:
+            steps.append({'kind': 'rest'})
+    return {'length_1': track['length'], 'length_2': 32, 'count_1': len(steps), 'count_2': 0,
+            'tempo_source': 'internal', 'steps_1': steps, 'steps_2': []}
+
+
+# One `setData` per data user in the probe patch (M4 A176 gap 3). `requires` names the catalogue
+# module type and slot the sidecar must declare in hello `data_slots`, else the runner records a skip.
+def data_edits() -> list[dict]:
+    osc_rows = lambda pat: {'rows': [{'pattern': pat, 'kind': 'cv'}]}
+    cc_rows = lambda ctl: {'rows': [{'channel': 0, 'controller': ctl}]}
+    return [
+        dict(name='setData Groove pattern', changes_subject=True, subject=7,
+             cmd=('setData', dict(moduleId=60, slot='pattern', value=groove_pattern_slot(64))),
+             requires=dict(module_type='sequencing.groove', slot='pattern')),
+        dict(name='setData OSC In routes', subject=None,
+             cmd=('setData', dict(moduleId=70, slot='routes', value=osc_rows('/probe/b'))),
+             requires=dict(module_type='osc.in', slot='routes')),
+        dict(name='setData CC to CV mapping', subject=None,
+             cmd=('setData', dict(moduleId=71, slot='mapping', value=cc_rows(22))),
+             requires=dict(module_type='midi.cc_to_cv', slot='mapping')),
+    ]
+
+
+def transport_edits() -> list[dict]:
+    """bpm 120 -> 121 while playing (the document default is {120, playing})."""
+    return [dict(name='setTransport bpm', subject=None,
+                 cmd=('setTransport', dict(bpm=121, playing=True)),
+                 requires=dict(capability='transport'))]

@@ -23,8 +23,8 @@ import run
 class ApplyGraphVariants(unittest.TestCase):
     def test_all_eight_a2_edit_forms_and_historical_cases(self):
         edits = probe.edits()
-        self.assertEqual(len(edits), 29)
-        self.assertEqual(len({e['name'] for e in edits}), 29)
+        self.assertEqual(len(edits), 33)
+        self.assertEqual(len({e['name'] for e in edits}), 33)
         self.assertEqual(len([e for e in edits if e['cmd'][0] == 'loadGraph']), 8)
         variant = {e['name']: e for e in edits if e['cmd'][0] == 'applyGraph'}
         self.assertEqual(set(variant), {'applyGraph ' + k for k in probe.APPLYGRAPH_KINDS})
