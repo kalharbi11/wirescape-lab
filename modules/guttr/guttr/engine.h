@@ -8,10 +8,11 @@
 
 namespace wsmod::guttr {
 
-// Where everything lives inside the one WS2_LARGE allocation; a pure function of the sample rate.
+// Where everything lives inside the one permanent WS2_LARGE allocation; a pure function of the sample rate.
 struct Layout {
     uint32_t line_len = 0, pre_len = 0;
-    size_t lines = 0, pre = 0, scratch = 0, total = 0;
+    size_t lines = 0, pre = 0, total = 0;
+    size_t scratch_bytes = 0;  // prepare scratch (FFT tables), borrowed from the host; not part of `total`
     static constexpr size_t align = 64;
     static size_t up(size_t x) noexcept { return (x + align - 1) / align * align; }
     static Layout of(double rate) noexcept;
@@ -71,12 +72,13 @@ struct Core {
 
     // ------------------------------------------------------------------ prepare and reset
     // `memory` holds Layout::of(rate).total bytes (64-byte aligned); the Core sits at its start.
-    void prepare(double rate, uint64_t seed_, unsigned char *memory, const Layout &layout) noexcept {
+    // `scratch` holds layout.scratch_bytes (8-byte aligned at least), valid for this call only.
+    void prepare(double rate, uint64_t seed_, unsigned char *memory, void *scratch_mem, const Layout &layout) noexcept {
         sr = rate;
         seed = seed_;
         for (uint32_t k = 0; k < kParamCount; ++k) G[k] = kParams[k].initial;
         for (auto &p : chP) p = G;
-        auto *scratch = reinterpret_cast<double *>(memory + layout.scratch);
+        auto *scratch = static_cast<double *>(scratch_mem);
         pulses.build(scratch, scratch + M, scratch + 2 * M, scratch + 2 * M + MAX_LEVEL);
         grid.build();
         lnRef = expected_power(160, L_REF, 1.2);
@@ -675,8 +677,8 @@ inline Layout Layout::of(double rate) noexcept {
     l.pre_len = Room::pre_length(rate);
     l.lines = up(sizeof(Core));
     l.pre = l.lines + up(size_t(l.line_len) * 8 * sizeof(float));
-    l.scratch = l.pre + up(size_t(l.pre_len) * sizeof(float));
-    l.total = l.scratch + up(size_t(2 * M + 2 * MAX_LEVEL) * sizeof(double));
+    l.total = l.pre + up(size_t(l.pre_len) * sizeof(float));
+    l.scratch_bytes = up(size_t(2 * M + 2 * MAX_LEVEL) * sizeof(double));
     return l;
 }
 

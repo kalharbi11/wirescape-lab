@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
+#include <cstddef>
+#include <vector>
 #include <time.h>
 
 namespace g = wsmod::guttr;
@@ -44,6 +46,9 @@ bool run_case(int throats, int blocks, double *us) {
     ws2_memory memory{sizeof(ws2_memory), 0, 0, 0};
     if (d->memory_requirements(&cfg, &memory) != WS2_OK) return false;
     pool.size = memory.fast_bytes + memory.large_bytes + 4096;
+    std::vector<std::max_align_t> scratch(memory.scratch_bytes / sizeof(std::max_align_t) + 4);
+    cfg.scratch = scratch.data();
+    cfg.scratch_bytes = memory.scratch_bytes;
     pool.mem = static_cast<unsigned char *>(std::calloc(pool.size, 1));
     if (!pool.mem) return false;
     void *state = d->create(&host);

@@ -114,17 +114,19 @@ per-sample paths, idle bus), `dsp.h` (descriptor, parameter reading, events, pro
   most 256 frames), with no release.
 
 ## Memory
-- The module struct holds three pointers and a size (24 bytes). Everything else sits in **one WS2_LARGE
-  allocation** made in `prepare`. `memory_requirements` reports exactly its size, `Layout::of(rate)`,
-  and `tests.cpp` checks that the two are equal.
+- The module struct holds three pointers and a size (24 bytes). Everything permanent sits in **one
+  WS2_LARGE allocation** made in `prepare`. `memory_requirements` reports exactly its size,
+  `Layout::of(rate).total`, and `tests.cpp` checks that the two are equal. The FFT scratch is declared
+  separately as **prepare scratch** (`scratch_bytes`, 0031): the host lends it for the `prepare` call and
+  takes it back when `prepare` returns.
 
   | Part | Size |
   |---|---|
   | Core: pulse tables 3.35 MB, tube grid 76 KB, 16 throats 42 KB, limiter 32 KB, snapshots 4.7 KB, poly-grit scratch/cache 3,328 B | 3,518,720 B |
   | Room lines, 8 × 8192 floats (16384 at 96 kHz) | 256 KB (512 KB) |
   | Early-reflection buffer, 4096 floats (8192 at 96 kHz) | 16 KB (32 KB) |
-  | FFT scratch, used only while `prepare` builds the tables | 768 KB |
-  | **Total** at 44.1 and 48 kHz (96 kHz) | **4,583,680 B** (4,862,208 B) |
+  | **Permanent total** at 44.1 and 48 kHz (96 kHz) | **3,815,680 B** (4,094,208 B) |
+  | FFT scratch, prepare scratch only, returned when `prepare` ends | 768 KB (786,432 B) |
 - Room line length is the next power of two at or above `2861 × rate / 48000 × 1.6 + 16`. Line 8 at
   `room` 1 is the longest, and the margin covers modulation and interpolation, so a delay never clamps at
   any rate up to the SDK's 384 kHz. The package's fixed 8192-sample lines clamped at 8000 samples above
@@ -243,8 +245,8 @@ the lab unless the owner asks. Each bullet names its row. The module has no code
   GUTTR its own colour. [LR-4](../../LAB_REQUESTS.md).
 - **The lab CPU probe sends no notes,** so for an instrument it times only the idle path. The active cost
   above is historical; active poly-grit cost remains unmeasured. [LR-5](../../LAB_REQUESTS.md).
-- **FFT scratch stays allocated.** The SDK has no prepare-time scratch that can be returned, so 768 KB of
-  each instance's allocation is used only during `prepare`. [LR-6](../../LAB_REQUESTS.md).
+- **FFT scratch stays allocated.** Done (M8-2 J3, 0031): the 768 KB FFT scratch is prepare scratch and
+  is no longer in the permanent allocation. [LR-6](../../LAB_REQUESTS.md) is closed.
 - **Render cases send velocity 1 on channel 0 only**, and `evidence.py` requires equal left and right.
   The demos therefore sum `left` and `right` through `essentials.mixer` at 0.5 each. Distinct voice
   channels need `host.keyboard` in the patch (the third demo). The evidence checks cannot tell whether each
