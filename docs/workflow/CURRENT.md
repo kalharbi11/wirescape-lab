@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `starved`, J4 fixture)
+- **#1029 M8-1b J4 sent back** (fix round 2). The red `abi2_sidecar_snapshot_tests` is the contracted catalogue change. A175 grants `s0_catalogue.ndjson` and `S0_PROVENANCE.md` to #993 under SR7, and the fixer gets the exact 190-byte insertion and the new sha256. The rest of the diff was read and holds: readouts are written once per block, sound and state are untouched, and the end-to-end test checks the 30 Hz cap.
+- **#994 J5 (GUTTR)** will hit the same tripwire. Its paths need the two S0 files before release (A175); the next run that can edit #994 adds them.
+- **#1011:** `needs/lead` removed again; it stays `needs/owner`.
+- **Queue starved:** nothing new can be filed (the Not filed table is unchanged).
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `starved`, J2)
 - **#1027 M8-2 J2 approved** at `04fb84c` (Lab CI with `abi2_staged_tests`, golden, SDK drop-in green). Matches 0031 §4: request read before `prepare`, cap 64 MiB, alignment power of two ≤4096 raised to 32, scope-guard free on every path, off `Instance::allocations`. Low 3: "freed" checks bite only under ASan; the local `ws2_config` still holds the freed pointer at the second `memory_requirements` call (null it on a later touch); tests in `staged_tests.cpp`, not `sdk_tests.cpp` (that target does not link the engine; accepted). The J1 Low "clear the config scratch pointer" is therefore still open, harmless.
 - **#1011:** `needs/lead` removed again; stays `needs/owner`.
