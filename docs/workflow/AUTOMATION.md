@@ -39,6 +39,7 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | A lead decision waits (`needs/lead`) | Offered to Codex if it is online; after 45 minutes the Architect takes it | 0 until then |
 | A design review waits (`needs/design-review`) | One Claude reviewer job (two waiting, or one for 30 minutes) | about 2–4M |
 | Claude hits a limit | Board shows COOLDOWN; merges continue; work resumes by itself at the reset | 0 |
+| The Architect sets `queue_exhausted` | Tick records when it first saw the flag. Your comment on, or closing of, an `owner-decides` or `needs/owner` issue clears it. While it stays set for more than 6 hours (and `agents/paused` is off), Tick mentions you once on the board with the open `needs/owner` items, at most once per 24 hours | 0 |
 | An optional cap you set is reached | Board shows BUDGET HOLD and asks you; merges continue | 0 |
 
 ## What still needs you
