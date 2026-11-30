@@ -64,6 +64,18 @@ def _number(value) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
 
 
+def _seven_day(line: dict):
+    """The first seven_day utilization among a ledger line's rate_limit_events, or None."""
+    events = line.get("rate_limit_events") if isinstance(line.get("rate_limit_events"), list) else []
+    for ev in events:
+        info = ev.get("rate_limit_info") if isinstance(ev, dict) else None
+        if isinstance(info, dict) and info.get("rateLimitType") == "seven_day":
+            u = info.get("utilization")
+            if isinstance(u, (int, float)) and not isinstance(u, bool):
+                return round(float(u), 2)
+    return None
+
+
 def et_label(value) -> str:
     t = ts(value)
     return t.astimezone(ET).strftime("%a %H:%M ET") if t else "?"
@@ -236,28 +248,42 @@ class _Decider:
         day = st.get("day") or {}
         if day.get("date") != today:
             day = {"date": today, "jobs": 0, "architect_runs": 0, "reviewer_runs": 0}
-        # Usage since a fixed baseline (config "usage_baseline"), independent of the ET week reset.
+        # Usage since named checkpoints (config "usage_checkpoints") and the unnamed "usage_baseline",
+        # each backfilled once and independent of the ET week reset.
+        cps = [(str(c["name"]), c["t"]) for c in self.cfg.get("usage_checkpoints") or []
+               if isinstance(c, dict) and c.get("name") and c.get("t")]
         base = self.cfg.get("usage_baseline")
-        since = st.get("since") or {}
-        backfill = bool(base) and since.get("start") != base
-        if backfill:
-            since = {"start": base, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0}
+        if base and base not in {when for _, when in cps}:
+            cps.append((None, base))
+        saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
+        recs, fresh = {}, set()
+        for name, when in cps:
+            rec = saved.get(name) or {}
+            if rec.get("start") != when:
+                rec = {"start": when, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0,
+                       **({"meter": None} if name else {})}
+                fresh.add(name)
+            recs[name] = rec
         cursor = st.get("ledger_cursor") or 0
         for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
             old = line["_comment_id"] <= cursor
-            if old and not backfill:
+            if old and not fresh:
                 continue
             if not old:
                 cursor = line["_comment_id"]
             if line.get("kind") not in ("job", "architect"):
                 continue
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
-            if base and iso(t) >= base:
+            for name, rec in recs.items():
+                if (old and name not in fresh) or iso(t) < rec["start"]:
+                    continue
                 tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
-                since["tokens"] += int(sum(_number(v) for v in tk.values()))
-                since["output"] += int(_number(tk.get("output")))
-                since["cache_read"] += int(_number(tk.get("cache_read")))
-                since["jobs"] += 1
+                rec["tokens"] += int(sum(_number(v) for v in tk.values()))
+                rec["output"] += int(_number(tk.get("output")))
+                rec["cache_read"] += int(_number(tk.get("cache_read")))
+                rec["jobs"] += 1
+                if name and rec.get("meter") is None:
+                    rec["meter"] = _seven_day(line)
             if old:
                 continue
             if iso(t) >= ws:
@@ -295,8 +321,28 @@ class _Decider:
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
-        if base:
-            st["since"] = since
+        if None in recs:
+            st["since"] = recs.pop(None)
+        if recs:
+            st["checkpoints"] = recs
+
+    def since_lines(self, st: dict) -> list[str]:
+        """One board line per usage checkpoint (named ones, then the unnamed baseline)."""
+        recs = [(n["name"], (st.get("checkpoints") or {}).get(n["name"])) for n in self.cfg.get("usage_checkpoints") or []
+                if isinstance(n, dict) and n.get("name")]
+        base = self.cfg.get("usage_baseline")
+        if base and base not in {c.get("t") for c in self.cfg.get("usage_checkpoints") or [] if isinstance(c, dict)}:
+            recs.append((None, st.get("since")))
+        out = []
+        for name, rec in recs:
+            if not rec:
+                continue
+            label = f"{name} ({rec['start']} UTC)" if name else et_label(rec["start"])
+            meter = f"{rec['meter']:.2f} (±0.01)" if rec.get("meter") is not None else "not seen"
+            out.append(f"**Since {label}:** {rec.get('jobs', 0)} jobs, {rec.get('tokens', 0):,} tokens "
+                       f"({rec.get('tokens', 0) - rec.get('cache_read', 0):,} new, {rec.get('cache_read', 0):,} cache read, "
+                       f"{rec.get('output', 0):,} output)" + (f"; meter at start: {meter}" if name else ""))
+        return out
 
     def clear_cooldown(self) -> None:
         cd = self.state.get("cooldown") or {}
@@ -888,9 +934,7 @@ class _Decider:
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
                 f"{week.get('output', 0):,} output)",
-                *([f"**Since {et_label(since['start'])}:** {since.get('jobs', 0)} jobs, {since.get('tokens', 0):,} tokens "
-                   f"({since.get('tokens', 0) - since.get('cache_read', 0):,} new, {since.get('cache_read', 0):,} cache read, "
-                   f"{since.get('output', 0):,} output)"] if (since := st.get("since")) else []),
+                *self.since_lines(st),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"]:
@@ -1057,7 +1101,13 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                 flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
                                "status": r["status"], "created_at": r.get("created_at")})
     last_tick = ts(st.get("last_tick"))
-    lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick else None)
+    # A checkpoint not yet backfilled needs the whole ledger once.
+    saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
+    wanted = [(c.get("name"), c.get("t")) for c in cfg.get("usage_checkpoints") or [] if isinstance(c, dict)]
+    if cfg.get("usage_baseline"):
+        wanted.append((None, cfg["usage_baseline"]))
+    backfill = any((saved.get(name) or {}).get("start") != when for name, when in wanted)
+    lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
