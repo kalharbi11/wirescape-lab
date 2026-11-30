@@ -630,7 +630,79 @@ void controller_stream_control_port() {
     check(capture.drain(8).empty() && capture.status().is_null());
 }
 
+// A174 / 0029 J3b: the catalogue lists a readout table only when the engine accepts it, and
+// sends only schema-valid display hints. Test-only static descriptors.
+void readout_catalogue_bounds() {
+    using wirescape::document::telemetry::readout_catalogue;
+    using wirescape::document::telemetry::readout_count;
+    using wirescape::document::telemetry::Json;
+    const auto make = [](ws2_descriptor &d, const ws2_readout *table, uint32_t count) {
+        d = {};
+        d.struct_size = static_cast<uint32_t>(sizeof(ws2_descriptor));
+        d.readouts = table;
+        d.readout_count = count;
+    };
+    static const ws2_readout valid[] = {
+        {sizeof(ws2_readout), "level", "Level", "", 0.f, 1.f, 1, 2},
+        {sizeof(ws2_readout), "blocks", "Blocks", "", 0.f, 1e9f, 2, 0},
+    };
+    // A valid table: the same list as before the bounds (exact values).
+    ws2_descriptor d{};
+    make(d, valid, 2);
+    const Json expected = Json::array({{{"id", "level"}, {"name", "Level"}, {"unit", ""}, {"minimum", 0.0},
+                                        {"maximum", 1.0}, {"hint", 1}, {"decimals", 2}},
+                                       {{"id", "blocks"}, {"name", "Blocks"}, {"unit", ""}, {"minimum", 0.0},
+                                        {"maximum", 1e9}, {"hint", 2}, {"decimals", 0}}});
+    check(readout_count(&d) == 2);
+    check(readout_catalogue(&d) == expected);
+
+    // Refused tables: no readouts, and the same count for plan().
+    static const char *const ids[] = {"r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"};
+    ws2_readout nine[9];
+    for (uint32_t i = 0; i < 9; ++i) nine[i] = {sizeof(ws2_readout), ids[i], "N", "", 0.f, 1.f, 0, 0};
+    const ws2_readout null_id[] = {{sizeof(ws2_readout), nullptr, "Name", "", 0.f, 1.f, 0, 0}};
+    const ws2_readout duplicate[] = {{sizeof(ws2_readout), "level", "A", "", 0.f, 1.f, 0, 0},
+                                     {sizeof(ws2_readout), "level", "B", "", 0.f, 1.f, 0, 0}};
+    const ws2_readout short_entry[] = {{sizeof(ws2_readout) - 1, "level", "Level", "", 0.f, 1.f, 0, 0}};
+    static const std::string long_name(257, 'x');
+    const ws2_readout long_id[] = {{sizeof(ws2_readout), long_name.c_str(), "Level", "", 0.f, 1.f, 0, 0}};
+    const struct {
+        const char *name;
+        const ws2_readout *table;
+        uint32_t count;
+    } refused[] = {{"count 9", nine, 9},           {"null id", null_id, 1},
+                   {"duplicate id", duplicate, 2}, {"short struct_size", short_entry, 1},
+                   {"id over the schema bound", long_id, 1}};
+    for (const auto &c : refused) {
+        make(d, c.table, c.count);
+        check(readout_count(&d) == 0);
+        check(readout_catalogue(&d).empty());
+    }
+    // A descriptor whose struct_size stops before the table has no readouts at all.
+    make(d, valid, 2);
+    d.struct_size = static_cast<uint32_t>(offsetof(ws2_descriptor, readouts));
+    check(readout_count(&d) == 0);
+    check(readout_catalogue(&d).empty());
+
+    // Out-of-range display hints: decimals at most 16; non-finite minimum/maximum become 0 and 1.
+    const ws2_readout hints[] = {
+        {sizeof(ws2_readout), "wide", "Wide", "Hz", std::numeric_limits<float>::quiet_NaN(),
+         std::numeric_limits<float>::infinity(), 7, 20},
+    };
+    make(d, hints, 1);
+    check(readout_count(&d) == 1);
+    const Json bounded = readout_catalogue(&d);
+    check(bounded.size() == 1);
+    check(bounded[0]["minimum"] == 0.0);
+    check(bounded[0]["maximum"] == 1.0);
+    check(bounded[0]["hint"] == 0);
+    check(bounded[0]["decimals"] == 16);
+    check(bounded[0]["unit"] == "Hz");
+    for (const auto &r : bounded) check(r.dump().find("null") == std::string::npos);
+}
+
 int run_tests() {
+    readout_catalogue_bounds();
     controller_stream_control_port();
     midi_learn_observation();
     controller_stream_midi_observation();
