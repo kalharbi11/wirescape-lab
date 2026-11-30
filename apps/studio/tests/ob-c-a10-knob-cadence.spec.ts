@@ -6,6 +6,14 @@
 import { test, expect } from '@playwright/test';
 import patch from '../patches/basics-03-echo-and-reverb.json' with { type: 'json' };
 import { boot } from './helpers';
+// @ts-expect-error Node is provided by Playwright; Studio's app tsconfig is browser-only.
+import { execSync } from 'node:child_process';
+// @ts-expect-error Node is provided by Playwright; Studio's app tsconfig is browser-only.
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+// @ts-expect-error Node is provided by Playwright; Studio's app tsconfig is browser-only.
+import { dirname } from 'node:path';
+
+declare const process: { env: Record<string, string | undefined> };
 
 type ParamEvent = { t_ms: number; moduleId: number; paramId: string; value: number };
 
@@ -95,4 +103,51 @@ test('OB-c A10 Echo: actual 100 ms / 1 s knob gestures emit measured setParam tr
   });
   console.log('OB-C-A10-CADENCE-FACT ' + JSON.stringify(evidence));
   expect(data).toHaveLength(8);
+
+  // A164 row 5 trace: written only when the variable is set (Node side).
+  const csvPath = process.env.WIRESCAPE_OB_C_STUDIO_TRACE_CSV;
+  if (csvPath) {
+    const sig = (v: number): string => String(Number(v.toPrecision(6)));
+    const ms = (v: number): string => v.toFixed(3);
+    const commit = process.env.WIRESCAPE_STUDIO_COMMIT
+      ?? execSync('git rev-parse --short=7 HEAD').toString().trim();
+    const recorded = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+    const machine = process.env.WIRESCAPE_TRACE_MACHINE
+      ?? (process.env.GITHUB_ACTIONS ? 'hosted runner' : 'local');
+    const lines = [
+      '# wirescape-ob-c-studio-trace v1',
+      `# source=apps/studio/tests/ob-c-a10-knob-cadence.spec.ts studio_commit=${commit} recorded=${recorded} machine=${machine}`,
+      '# sample_rate_ref=48000 device_used=false engine=FakeEngine delay_module_id=6',
+      'kind,knob,nominal_ms,t_ms,param,value',
+    ];
+    for (const g of data) {
+      lines.push(`gesture,${g.knob},${g.duration_nominal_ms},${ms(0)},${g.knob},`);
+      for (const e of g.events) {
+        lines.push(`event,${g.knob},${g.duration_nominal_ms},${ms(e.t_ms)},${e.paramId},${sig(e.value)}`);
+      }
+      lines.push(`end,${g.knob},${g.duration_nominal_ms},${ms(g.gesture_end_ms - g.gesture_start_ms)},${g.knob},`);
+    }
+    // Record-only step switches: t_ms from the first switch call.
+    const t0 = switches.length ? switches[0].t_ms : 0;
+    for (const e of switches) {
+      lines.push(`switch,${e.paramId},0,${ms(e.t_ms - t0)},${e.paramId},${sig(e.value)}`);
+    }
+    mkdirSync(dirname(csvPath), { recursive: true });
+    writeFileSync(csvPath, lines.join('\n') + '\n');
+
+    // Parse back: 8 gestures, finite and non-decreasing t_ms within each.
+    const rows = readFileSync(csvPath, 'utf8').split('\n')
+      .filter((l: string) => l && !l.startsWith('#')).slice(1).map((l: string) => l.split(','));
+    expect(rows.filter((r: string[]) => r[0] === 'gesture')).toHaveLength(8);
+    let last = -Infinity;
+    for (const r of rows) {
+      if (r[0] === 'gesture') last = -Infinity;
+      if (r[0] === 'switch') continue;
+      const t = Number(r[3]);
+      expect(Number.isFinite(t)).toBe(true);
+      expect(t).toBeGreaterThanOrEqual(last);
+      last = t;
+    }
+    expect(statSync(csvPath).size).toBeLessThan(50 * 1024);
+  }
 });
