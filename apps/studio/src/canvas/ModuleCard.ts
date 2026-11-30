@@ -142,6 +142,8 @@ export class ModuleCard {
       this.body.style.paddingLeft = `${this.panel.layout.gutterIn}px`;
       this.body.style.paddingRight = `${this.panel.layout.gutterOut}px`;
       for (const h of this.panel.headerEls) slot.before(h);
+      const accent = this.panel.layout.accent;
+      if (accent) { header.dataset.accent = accent; code.dataset.accent = accent; }
     } else {
       coreEl = this.buildMissingCore();
       this.width = 420;

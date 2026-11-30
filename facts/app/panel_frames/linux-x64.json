@@ -1,0 +1,16 @@
+{
+  "spdx": "GPL-3.0-only",
+  "status": "not run: the builder sandbox had no Playwright, no apps/studio/node_modules, no built Studio and no /opt/pw-browsers Chromium. Every row is unmeasured. Run `node bench/panel_frames/panel_frames.cjs` to replace this file.",
+  "commit": "9a970f9",
+  "date_et": "2026-11-30",
+  "machine": { "os": "linux", "arch": "x64", "cpu": "unmeasured", "chromium": "unmeasured", "audio_devices": "not accessed" },
+  "method": "see bench/panel_frames/panel_frames.cjs",
+  "caveats": ["Stand-in iframes, not the P3 panel runtime.", "Hosted-runner timings are diagnostics."],
+  "results": [
+    { "frames": 0, "heap_bytes": "unmeasured", "heap_per_frame_bytes": "unmeasured", "raf_p50_ms": "unmeasured", "raf_p95_ms": "unmeasured", "raf_max_ms": "unmeasured" },
+    { "frames": 1, "heap_bytes": "unmeasured", "heap_per_frame_bytes": "unmeasured", "raf_p50_ms": "unmeasured", "raf_p95_ms": "unmeasured", "raf_max_ms": "unmeasured" },
+    { "frames": 8, "heap_bytes": "unmeasured", "heap_per_frame_bytes": "unmeasured", "raf_p50_ms": "unmeasured", "raf_p95_ms": "unmeasured", "raf_max_ms": "unmeasured" },
+    { "frames": 32, "heap_bytes": "unmeasured", "heap_per_frame_bytes": "unmeasured", "raf_p50_ms": "unmeasured", "raf_p95_ms": "unmeasured", "raf_max_ms": "unmeasured" }
+  ],
+  "other_platforms": { "windows-x64": "unmeasured", "linux-arm64": "unmeasured" }
+}
