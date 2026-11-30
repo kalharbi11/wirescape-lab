@@ -118,13 +118,13 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | Q-5 (438) | `additionalProperties` (schema form) in the restricted protocol subset (`validate.py`, `generate.py`, templates); tighten `telemetry.readouts` to numbers, schema negative sample (A173, 0029 §9.7). Filed 2026-11-30 (lead run). **Approved** `60d7c75` (#1022) | standard | architect | M8-1b J3 #992 |
 | M8-1b J4 (433) | `step_sequencer` witness | standard | architect | J3 |
 | M8-1b J5 (434) | GUTTR's seven readouts (LR-2) | standard | architect | J4 |
-| M8-2 J1 (435) | scratch fields in `ws2_memory`/`ws2_config`, `Setup::scratch()`. #1016 in fix round 2: legacy-size config/memory must stay accepted (0031 §7 test 1) | standard | architect | M8-1b J1 |
+| M8-2 J1 (435) | scratch fields in `ws2_memory`/`ws2_config`, `Setup::scratch()`. #1016 approved at `cc42f23` (2026-11-30); legacy-size config/memory stay accepted (0031 §7 test 1) | standard | architect | M8-1b J1 |
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6) | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | workspace script files in desktop main | standard | lead | C-1b #973 |
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
-| J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); filed 2026-11-30 (batch run) | light | architect | M8-1b J3 #992 |
+| J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); #1023 approved at `ab95039` (2026-11-30) | light | architect | M8-1b J3 #992 |
 
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
