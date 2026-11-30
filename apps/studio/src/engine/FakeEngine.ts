@@ -3,7 +3,7 @@ import type {
   EngineClient, DataAuthoring, OscStatus, Telemetry, SystemStatus, Device, EngineError, MonitorEntry, UnavailableAudioDriver,
   UnappliedParameter, ControllerEvent, ControllerStreamSetting,
 } from './EngineClient';
-import { EngineRefusal, type TransportCommand } from './EngineClient';
+import { EngineRefusal, readoutWatch, type TransportCommand } from './EngineClient';
 import type { PatchV2, Connection } from '../patch/types';
 import { ioObject, mergeSlotValue, ioRows, oscProjection, ioConstruction } from '../patch/ioProjection';
 import type { ModuleRegistry } from '../modules/registry';
@@ -98,15 +98,26 @@ export class FakeEngine implements EngineClient {
     if (!window.wirescape && !registry.has('essentials.macro'))
       registry.replace([...registry.all, fakeMacroDescriptor()]);
     // Browser Web mode cannot host UDP or advertise the osc.out capability.
-    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport', 'controllerStream'];
+    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport', 'controllerStream', 'telemetry.readouts'];
     this.status.midi.devices = this.midiDevices.map(d => ({ ...d }));
     this.recomputeLatency();
   }
 
   // ---- lifecycle --------------------------------------------------------
 
+  /**
+   * Test hooks for module readouts (0029 §5): values a fake module "publishes", and every
+   * `subscribeReadouts` list received. Only subscribed modules' values are pushed.
+   */
+  readoutValues: Record<number, Record<string, number>> = {};
+  readonly readoutSubscriptions: number[][] = [];
+  private readoutOff?: () => void;
+
   start(): void {
     if (this.timer !== undefined) return;
+    this.readoutOff ??= readoutWatch.onChange(ids => {
+      if (this.capabilities.includes('telemetry.readouts')) this.readoutSubscriptions.push([...ids]);
+    });
     this.t0 = performance.now();
     this.timer = window.setInterval(() => this.step(), 1000 / TICK_HZ);
     // The real engine auto-starts audio at launch; imitate the short delay.
@@ -118,6 +129,7 @@ export class FakeEngine implements EngineClient {
   }
 
   stop(): void {
+    this.readoutOff?.(); this.readoutOff = undefined;
     if (this.timer !== undefined) { clearInterval(this.timer); this.timer = undefined; }
   }
 
@@ -713,6 +725,14 @@ export class FakeEngine implements EngineClient {
           .map(([k, x]) => [k, x.map(e => ({ ...e, args: [...e.args] }))])) } : {}),
       heldNotes: this.voices.filter(v => v.on).map(v => v.note),
     };
+    if (this.capabilities.includes('telemetry.readouts')) {
+      const readouts: Record<number, Record<string, number>> = {};
+      for (const id of readoutWatch.ids) {
+        const v = this.readoutValues[id];
+        if (v && this.nodes.has(id)) readouts[id] = { ...v };
+      }
+      if (Object.keys(readouts).length) t.readouts = readouts;
+    }
     for (const cb of this.telemetryCbs) cb(t);
 
     if (this.tick % 15 === 0) this.pushStatus();

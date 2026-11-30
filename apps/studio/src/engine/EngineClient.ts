@@ -130,6 +130,31 @@ export interface MonitorEntry {
   args: number[];
 }
 
+/** Most instances one `subscribeReadouts` may name (0029 §5). */
+export const MAX_READOUT_SUBSCRIPTIONS = 8;
+
+/**
+ * Which module instances want live readouts. Panels set it; an engine client
+ * forwards it as `subscribeReadouts` (replace semantics). Session state only:
+ * never written to the document (0029 §2).
+ */
+export class ReadoutWatch {
+  private list: number[] = [];
+  private cbs = new Set<(ids: number[]) => void>();
+  get ids(): readonly number[] { return this.list; }
+  set(ids: Iterable<number>): void {
+    const next = [...new Set(ids)].sort((a, b) => a - b).slice(0, MAX_READOUT_SUBSCRIPTIONS);
+    if (next.length === this.list.length && next.every((v, i) => v === this.list[i])) return;
+    this.list = next;
+    for (const cb of this.cbs) cb([...next]);
+  }
+  onChange(cb: (ids: number[]) => void): () => void {
+    this.cbs.add(cb);
+    return () => { this.cbs.delete(cb); };
+  }
+}
+export const readoutWatch = new ReadoutWatch();
+
 export interface Telemetry {
   /** Actual outer wire generation, attached by RealEngine. */
   gen?: string;
@@ -150,6 +175,11 @@ export interface Telemetry {
    * triggered voice per VCO/Macro instance, never a measured post-FM fundamental.
    */
   effective_pitch?: Record<number, number>;
+  /**
+   * Module readouts (0029 §5): `readouts[moduleId][readoutId] = value`, only for
+   * subscribed modules. An absent module or id means "not available".
+   */
+  readouts?: Record<number, Record<string, number>>;
   /** LFO-ish phase 0..1 per module, for phase dots. */
   phase: Record<number, number>;
   /** Envelope position 0..1 per module (the loudest live voice). */
