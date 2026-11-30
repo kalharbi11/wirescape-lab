@@ -9,6 +9,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 84 — 2026-11-30 (automated, reason `batch`)
+- **#959 W-11 approved** at `2babbf5`: High 0, Medium 0, Low 0.
+- **#958 LR-4 held** (A157, A158): arm64 `abi2_sidecar_apply_gate_edge_tests` failure is a fact row (no rerun); the stock-cards gate gets a bounded declared-change path, **CARD-1** (`merge: architect`), with GUTTR declared in `docs/workflow/stock-card-changes.json` until 2026-12-07. When the Architect reviews CARD-1, it sends #958 to a fixer (Studio suite, screenshots, stronger colour assertion).
+- **#960 usage checkpoints** → **W-13** (A159), `plan-0028` at `2026-11-30T01:43:00Z`, after run 83's ledger line (01:42:10Z).
+- **#942** closed as superseded by #951 (run 83). Its two Low items are applied now: H-10's SHA `d31ff88` and the GC-2 fetch-step wording in 0028. C-1 waits for the #950 fetch step too.
+- **Builder jobs:** empty placeholder files (`package.json`, `.npmrc`, lockfiles) in the repo root break `npm test` (vite reads `../../package.json`). New `needs/owner` issue for a cloud run.
+- **Held for run B:** M8-0, Q-1, C-4, S-4 design rows; W6 A-1 to A-3.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run 83 — 2026-11-30 (automated, reason `batch`)
 - **#929:** owner approved 0028 ("1-yes, 2-yes") → **A156**, plan APPROVED. Run 82's docs (0028, OWNER_TEST_PLAN, its CURRENT entry) are carried in this run's docs PR, with run 82's A155 renumbered A156 (A155 was the #936 cloud run's). #942 is superseded.
 - **Batch 1 filed** (TASKS "Owner directive"): M6-1, S-1, S-2, S-3, Q-3, LP-1. M3 gains the Findings and first-touch rule.
