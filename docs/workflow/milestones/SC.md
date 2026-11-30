@@ -30,7 +30,10 @@ lab vendors them (SC3). The Player is not in this contract (`wirescape-headless`
 | **SC2** | Per-row indicator | `host/osc/`, `host/sidecar/` (status), schema, spec, Studio row list, tests | §4.2 indicator: `status.osc.routes[i].rows` (≤8 `{received, ageMs}`), four colours; counters on the worker (S3) | B2, after P1-e [#672](https://github.com/kalharbi11/wirescape-lab/issues/672) | Claude contract review |
 | **SC3** | Runner in desktop | `apps/desktop/scripting/` (vendored), `apps/desktop/main.ts`, `preload.ts`, tests | `wsrun.py serve` supervised by main over NDJSON stdio; Python discovery with a clear missing-interpreter message (S6) | B1, after headless H-10 merges | lead |
 | **SC4** | Bundle export | Studio export, `apps/desktop/main.ts` (folder write), tests | writes `patches/`, `player.json` (one entry per patch, macro pages, scripts from links) and `scripts/`; passes headless `python -m player check` | B1, Stage 2 | lead |
-| **SC5** | Tool host and Python editor | per the §8 decision | §8 boundaries: 0015's panel sandbox, another permission profile; Studio only; owner-approved local pages; **r2:** one test that a script save in the editor triggers SC6's sync | Stage 3; **design first**, waits on the §9 trigger (H-10 exists) | Claude contract review |
+| **SC5a** | Workspace script files | `apps/desktop/main.ts` (list, read, atomic save of `*.py` in the workspace only), `preload.ts`, tests | confined to the workspace folder (S5); the path is built in main, never taken from the renderer; no run, no exec, no network | B1, after SC3 | lead |
+| **SC5b** | Script save runs sync | Studio script-link code, tests | **r2:** one test that a script save triggers SC6's sync (§4.4 rules unchanged); the editor calls it later | B1, after SC6 and SC5a | lead |
+| **SC5c** | Tool host | design note first (`proposals/`), then per the note | §8 boundaries: 0015's panel sandbox with another permission profile; Studio only; owner-approved local pages; Tool API, grants and approval storage decided in the note (§9) | Stage 3; note after M12 P3's contract review | Claude contract review |
+| **SC5d** | Python editor, the first tool page | per the SC5c note | runs in the SC5c host; saves through SC5a; fires SC5b | after SC5c | Claude contract review |
 | **SC6** | Auto-sync | Studio OSC In editor, `ui.scriptLinks`, tests | §4.4 rules, each with a test: rename, add, remove, 9th row, unlink. Triggers: link and "Sync now" (the "on each script save in the editor" trigger moves to SC5's row as one test) | after SC3 (**r2**, 0026 D2: no longer after SC5) | lead |
 | **SC7** | Script controls in the generic panel | Studio panel, tests | §4.3 control types drawn by the 0015 generic panel | after SC6 | lead |
 
@@ -46,9 +49,11 @@ is present. No golden change.
 
 **r2 (Architect, 2026-11-28; transcribes [0026](../../../proposals/0026-post-ob1-replan.md) D2, final as a planner ruling):** SC6 depends on SC3 only. Link and "Sync now" need only the runner's `--print-config` and `ui.scriptLinks` (0025 §4.3, §4.4); sync-on-save arrives with SC5. Owner acknowledgement of the reordered 0025 §4.5 phase list is asked in 0026 §8 item 0; the default is to proceed. Overturned if an auto-sync rule needs a tool-host grant: then SC6 returns behind SC5's design. SC3, SC6 and SC7 are track C bundle C1 (opens when headless H-10 merges).
 
+**r3 (Architect, 2026-11-30, A167; 0028 C-4):** SC5 is split by whether it needs the M12 sandbox (M12 P3). SC5a (workspace file API in desktop main) and SC5b (save runs sync) need none and join bundle C1 after SC3 and SC6. SC5c and SC5d wait for M12 P3 (0025 §8: one sandbox technology), and SC5c's note is written after P3's contract review. Script run state (`heartbeat`, `stalled`, 0025 §4.5) is drawn by SC7 with the generic panel, not by SC5. No built-in Studio text editor outside the tool host (0025 §8); only the owner can ask for that shortcut. Overturned if SC5a's file API needs the tool host's grant model: then it merges into SC5c.
+
 ## Acceptance
-SC is accepted when SC1–SC4 and SC6–SC7 are merged with their evidence. SC5 is accepted against its own
-design note.
+SC is accepted when SC1–SC4 and SC6–SC7 are merged with their evidence. SC5a and SC5b are accepted with SC. SC5c and SC5d are
+accepted against SC5c's design note.
 
 ## What would overturn this
 0025 §4.6, unchanged: fragile label matching → a stable `key` per output; read-only rows block real work →

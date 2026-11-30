@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 0029 — Module readouts (M8-1a): a module publishes a few values per block, the UI reads them
 
-> **Status: DRAFT, not ruled** (cloud Architect run 2026-11-30, A163: a Sonnet draft kept so the next run starts from it; the Architect reviews the open questions in §9 before M8-1b is filed). Nothing here is ruled. Items marked **TO VERIFY** name the file to check.
+> **Status: RULED (A166, cloud Architect run 2026-11-30).** Sections 1–8 are the design, as amended by §9. Items still marked **TO VERIFY** are checked by the named build job, which records what it found in its PR.
 > Source: `docs/workflow/milestones/M8.md` rows M8-1a/M8-1b; `proposals/0028-owner-directive-plan.md` W2 row M8-1
 > (line 63); limitation LR-2 (`modules/guttr/DESIGN.md:233-234`).
 
@@ -140,4 +140,25 @@ review (M8.md row M8-1b). Control paths (`.github/**`, `tools/lab/**`) not touch
 - The owner choosing `wire/module.h` (H1) first: re-spell the structs, same shape.
 - A portable-tier check (`tools/module/check.py`) that flags the new pointer field: then the field moves into a
   fixed-size array inside `ws2_process`.
-Signed: draft for claude-architect (unsigned), 2026-11-30
+## 9. Rulings (A166)
+1. **Always tap; filter at JSON time.** Every declared readout of every instance is a tap from build on.
+   `subscribeReadouts` is control-thread state only and filters the `telemetry` push. It never changes the
+   tap list, so it never rebuilds a layout or touches render. The cost is at most 8 relaxed float stores
+   per declaring instance per block, and modules without readouts pay nothing. W2's instruction-count row
+   guards this.
+2. **ABI:** `abi_version` stays 2. The host reads the new descriptor fields and fills the new `ws2_process`
+   fields only when `struct_size` covers them, as with data slots. An older module sees the same bytes as
+   before.
+3. **Non-finite values:** the host copies the raw float. The JSON push omits a non-finite value for that
+   readout; it is not replaced with 0. This supersedes the "replaces with 0" sentence in §3.
+4. **State across edits (M4):** a kept instance keeps its last readout values across a graph edit with no
+   restart. J2 proves it with a test. Whether the array lives in `Instance` or is copied per `Layout`
+   like taps (`render.cpp:855`) is J2's choice, recorded in its PR.
+5. **Witness:** acceptance uses `sdk/examples/step_sequencer` (current step and gate) as the witness (J4).
+   GUTTR (J5) closes LR-2 #797 and keeps golden unchanged.
+6. **Split:** J1–J5 as in §7. They run one at a time in `engine/` (M8 "Writers"), merge `architect`, and
+   get a contract review. S-5 (the Studio readouts UI, `review: design`) is filed after J4.
+
+Overturned by the conditions in §8. Under the 1% condition, the "any readouts" flag comes first.
+
+Signed: claude-architect, 2026-11-30

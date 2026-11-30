@@ -9,6 +9,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect cloud run 2 — 2026-11-30 (owner `architect:run`)
+- **#981 reviewed** independently (High 0, Medium 0, Low 3), `main` merged in, and merged on the owner's instruction: #950 and #963 closed. Promotions wait only for #974.
+- **wirescape-test agent loop (A165):** two cloud sessions build it in that repo. One does #974 (pin and `beat_clock.h`), the other the loop, and each reviews the other. Owner: add the `CLAUDE_CODE_OAUTH_TOKEN` secret to `wirescape-test`.
+- **M8-1a ruled (A166):** 0029 §9; J1–J5 filed. **M8-2 ruled (A169):** 0031; J1–J3 filed behind M8-1b. **C-4 (A167):** SC r3; SC5a filed. **S-4 (A168):** design row 0030 written; the owner parked the builds ("lock is not a priority"), so nothing is filed.
+- **Idle slots (owner, A170):** parked work fills free slots. #873 is now `runner: any`; M8 J1–J5 (#990–#994), M8-2 J1–J3 (#995–#997) and SC5a #998 are filed, and so are facts rows #999 and #1000 (their task blocks were cut off when filed; the automated run restored them).
+- **#931** paths narrowed to its five `src` files so that C-2a #977 can run. **#958:** fixer sent with run 84's findings plus `main`. #798 closed (LR-3 done), #799 `needs/owner` removed (A154). #859 closed (superseded).
+
 ## Architect run — 2026-11-30 (automated, reason `lead`, parked facts tasks)
 - **#999 S1 plan-order facts and #1000 P0 panel-frame facts:** filed without a `## Task block`, so Tick refused them. Blocks added: paths `bench/plan_order/**` + `facts/code/plan_order*` and `bench/panel_frames/**` + `facts/app/panel_frames*`; standard, `merge: lead`, no depends, order 900/901 so they run only in idle slots (A170). `needs/lead` removed.
 - **#958 LR-4 held**, no fixer round: #981 (A162) still not on `main`. Plan unchanged (fixer with run 84's findings plus merge `main` once #981 merges; re-plan 2026-12-05).
