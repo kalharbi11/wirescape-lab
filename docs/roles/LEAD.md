@@ -14,10 +14,12 @@ When you stop, write `state: offline`. If you just vanish, the line goes stale i
 drops you. If Codex shows limit text, write `state: cooldown until <time>` and stop.
 
 ## Lead run (`lead:run`)
-1. Read the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855). If it does not carry
-   the label `lead-ready`, end: there is nothing for you.
-2. Claim: comment on the board `Lead claim: codex; <UTC ISO>; expires <UTC ISO + 60 min>` and remove
-   `lead-ready`.
+1. Read the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855). Go on if it carries
+   `lead-ready` **or** its newest `Lead claim: codex; …` comment has not expired. The worker
+   (`codex_worker.py`) posts that claim and removes `lead-ready` before it starts you, so an unexpired claim
+   means the run is yours. Otherwise end: there is nothing for you.
+2. Claim, only if no unexpired `Lead claim: codex` exists (a session you started by hand): comment on the
+   board `Lead claim: codex; <UTC ISO>; expires <UTC ISO + 60 min>` and remove `lead-ready`.
 3. Take each `needs/lead` item the board lists. Within the standing rules (STANDING.md, SR1–SR19) you may:
    - **re-tier** a stuck task (edit `effort` in its block);
    - **fix its block** (`paths` within SR7: at most 3 extra files; `must pass`; `done when`);
