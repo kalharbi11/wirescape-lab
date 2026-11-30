@@ -20,7 +20,7 @@ class UiCatalogueTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h', 'modules/*/presentation.json',
-                        'modules/*/panel.json',
+                        'modules/*/panel.json', 'modules/*/presets.json', 'apps/studio/public/presets/*.json',
                         'sdk/examples/*/module.cpp', 'sdk/examples/*/dsp.h',
                         'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/*.json',
                         'apps/studio/public/*catalogue*.json', 'apps/studio/public/wirescape_modules.json',
@@ -206,6 +206,7 @@ FROZEN_STOCK_IDS = (
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
 PROMOTED_PRESENTATION = ['guttr', 'macro']
 PROMOTED_PANELS = ['guttr']
+PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
 PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
 GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
              'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
@@ -257,7 +258,7 @@ class FolderPresentationTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h', 'modules/*/presentation.json',
-                        'modules/*/panel.json',
+                        'modules/*/panel.json', 'modules/*/presets.json', 'apps/studio/public/presets/*.json',
                         'sdk/examples/*/module.cpp', 'sdk/examples/*/dsp.h',
                         'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/*.json',
                         'apps/studio/public/*catalogue*.json', 'apps/studio/public/wirescape_modules.json',
@@ -301,6 +302,8 @@ class FolderPresentationTests(unittest.TestCase):
                              for i in PROMOTED_PANEL_IDS}})
         written = generator.write_outputs(self.root, native)
         promoted = {f'apps/studio/public/panels/{i}.json' for i in PROMOTED_PANEL_IDS}
+        promoted |= {f'apps/studio/public/presets/{i}.json' for i in PROMOTED_PRESET_IDS}
+        promoted.add('apps/studio/public/presets/index.json')
         self.assertEqual(set(written) | {'host/sidecar/testdata/s0_catalogue.ndjson'}, set(GENERATED) | promoted)
         for name in (*GENERATED, *sorted(promoted)):
             self.assertEqual((self.root / name).read_bytes(), (ROOT / name).read_bytes(), name)
@@ -417,3 +420,63 @@ class FolderPresentationTests(unittest.TestCase):
         (folder / 'panel.json').write_text('{}', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'orphan/panel.json'):
             generator.panel_outputs(self.root, generator.source_descriptor_index(self.root))
+
+
+class FolderPresetsTests(unittest.TestCase):
+    """A154: modules/<folder>/presets.json is copied byte-for-byte into public/presets with an index."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for pattern in ('modules/*/module.cpp', 'modules/*/dsp.h', 'modules/*/presentation.json',
+                        'modules/*/panel.json', 'modules/*/presets.json', 'apps/studio/public/presets/*.json',
+                        'sdk/examples/*/module.cpp', 'sdk/examples/*/dsp.h',
+                        'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/*.json',
+                        'apps/studio/public/*catalogue*.json', 'apps/studio/public/wirescape_modules.json',
+                        'tools/gen_ui_catalogue.py', 'tools/foundation/fixtures/known_module_ids.txt'):
+            for path in ROOT.glob(pattern):
+                target = self.root / path.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, target)
+        self.native = generator.source_descriptor_index(self.root)
+
+    def run_check(self):
+        return subprocess.run([sys.executable, str(self.root / 'tools/gen_ui_catalogue.py'), '--check'],
+                              capture_output=True, text=True)
+
+    def test_committed_presets_are_current_and_indexed(self):
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = generator.preset_outputs(self.root, self.native)
+        self.assertEqual(json.loads(out['apps/studio/public/presets/index.json']), PROMOTED_PRESET_IDS)
+
+    def test_stale_generated_presets_file_fails_the_check(self):
+        (self.root / 'apps/studio/public/presets/guttr.json').write_bytes(b'{"format":1,"presets":[]}\n')
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('presets/guttr.json', result.stderr)
+
+    def test_missing_generated_presets_file_fails_the_check(self):
+        (self.root / 'apps/studio/public/presets/essentials.chaos_lite.json').unlink()
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('presets/essentials.chaos_lite.json', result.stderr)
+
+    def test_edited_source_without_regenerating_fails_the_check(self):
+        path = self.root / 'modules/guttr/presets.json'
+        doc = json.loads(path.read_text(encoding='utf-8'))
+        doc['presets'][0]['params']['pressure'] = 0.51
+        path.write_text(json.dumps(doc), encoding='utf-8')
+        self.assertNotEqual(self.run_check().returncode, 0)
+
+    def test_unknown_parameter_or_bad_shape_is_refused(self):
+        path = self.root / 'modules/guttr/presets.json'
+        doc = json.loads(path.read_text(encoding='utf-8'))
+        doc['presets'][0]['params']['no_such_knob'] = 1
+        path.write_text(json.dumps(doc), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'unknown parameter'):
+            generator.preset_outputs(self.root, self.native)
+        path.write_text('{"format": 2, "presets": []}', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'format'):
+            generator.preset_outputs(self.root, self.native)
