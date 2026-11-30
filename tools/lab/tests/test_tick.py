@@ -613,18 +613,18 @@ class WakeTest(Base):
         self.assertEqual((new["architect"]["dispatched_at"], new["day"]["architect_runs"]), (tick.iso(NOW), 1))
         snap["issues"].pop()
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap["issues"][0]["label_since"] = {"needs/architect": t(29)}  # architect_wait_minutes is 30
+        snap["issues"][0]["label_since"] = {"needs/architect": t(44)}  # architect_wait_minutes is 45
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap["issues"][0]["label_since"] = {"needs/architect": t(31)}
+        snap["issues"][0]["label_since"] = {"needs/architect": t(46)}
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "waited"}])
 
-    def test_two_waiting_start_a_run_after_20_minutes(self):
-        """Owner, 2026-11-29: two items waiting and more than 20 minutes since the last run start a run."""
+    def test_two_waiting_start_a_run_after_30_minutes(self):
+        """Owner, 2026-11-30 (A162): two items waiting and more than 30 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
                 "lead_wait_minutes", "max_fix_rounds", "slots")
-        self.assertEqual([self.cfg[k] for k in keys], [20, 30, 16, 12, 45, 2, 5])
+        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 20, 18, 45, 2, 6])
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
-        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(21)}})
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(31)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
 
     def test_unchanged_keys_do_not_rewake(self):
@@ -651,12 +651,29 @@ class WakeTest(Base):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy + [flight("architect batch", tick.ARCH_WF)])
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
-        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(19)}})
-        self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 20
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 15}}
+        snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(29)}})
+        self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 30
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 19}}
         self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
-        st["day"]["architect_runs"] = 16  # architect_max_runs_per_day is 16
+        st["day"]["architect_runs"] = 20  # architect_max_runs_per_day is 20
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+
+    def test_codex_online_gets_the_first_look(self):
+        """A162: while Codex is online, needs/architect items younger than codex_first_look_minutes wait."""
+        self.assertEqual(self.cfg["codex_first_look_minutes"], 30)
+        items = [issue(n, None, labels=["needs/architect"], label_since={"needs/architect": t(5)}) for n in (1, 2)]
+        st = {"architect": {"last_run_at": t(300)}}
+        actions, _, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st, codex_line=CODEX_ON))
+        self.assertEqual(self.wake(actions), [])
+        self.assertIn("lead-ready", labels_added(actions, BOARD))  # Codex is offered the triage
+        # Offline: no delay, the batch fires at once.
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]),
+                         [{"role": "architect", "reason": "batch"}])
+        for i in items:
+            i["label_since"] = {"needs/architect": t(31)}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st,
+                                                        codex_line=CODEX_ON))[0]),
+                         [{"role": "architect", "reason": "batch"}])
 
     def test_lead_ready_offered_then_falls_back(self):
         lead = issue(1, None, labels=["needs/lead"], label_since={"needs/lead": t(5)})
