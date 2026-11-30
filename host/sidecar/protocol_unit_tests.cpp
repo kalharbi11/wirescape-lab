@@ -670,14 +670,17 @@ void readout_catalogue_bounds() {
         const char *name;
         const ws2_readout *table;
         uint32_t count;
-    } refused[] = {{"count 9", nine, 9},           {"null id", null_id, 1},
-                   {"duplicate id", duplicate, 2}, {"short struct_size", short_entry, 1},
-                   {"id over the schema bound", long_id, 1}};
+    } refused[] = {{"count 9", nine, 9}, {"null id", null_id, 1}, {"duplicate id", duplicate, 2},
+                   {"short struct_size", short_entry, 1}};
     for (const auto &c : refused) {
         make(d, c.table, c.count);
         check(readout_count(&d) == 0);
         check(readout_catalogue(&d).empty());
     }
+    // An id over the schema bound: the engine accepts the table (taps stay), the catalogue omits it.
+    make(d, long_id, 1);
+    check(readout_count(&d) == 1);
+    check(readout_catalogue(&d).empty());
     // A descriptor whose struct_size stops before the table has no readouts at all.
     make(d, valid, 2);
     d.struct_size = static_cast<uint32_t>(offsetof(ws2_descriptor, readouts));
