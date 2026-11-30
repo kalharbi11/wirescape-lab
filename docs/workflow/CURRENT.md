@@ -9,6 +9,11 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `lead`, after cloud run 2)
+- **#1002 M8-1b J1 → fixer round 2 (A171).** Diff matches 0029 §2–§3 and A166. The Windows build fails in `sidecar_audio_recovery_tests`: it includes `winsock2.h` (no `NOMINMAX`) before the SDK, and the new non-template `Readouts` constructor calls bare `std::min`, which the `min` macro breaks. Fix: `(std::min)` in both SDK call sites, merge `main`, green head. This is not the A150 flake. The fixer's `INFRA:` claim is rejected.
+- **#958 LR-4 → fixer round 2.** Cloud run 2's `Changes requested:` (13:22) dispatched no fixer, because `needs/lead` stayed on the PR. The same four findings are re-issued through the action. A157 stands.
+- **Queue:** S-5 (Studio readouts, order 445, depends J4 #993, `review: design`) filed. Q-4 (#939 split) and P4+ still wait: #939 needs a cloud read, and P4 waits for P3.
+
 ## Architect cloud run 2 — 2026-11-30 (owner `architect:run`)
 - **#981 reviewed** independently (High 0, Medium 0, Low 3), `main` merged in, and merged on the owner's instruction: #950 and #963 closed. Promotions wait only for #974.
 - **wirescape-test agent loop (A165):** two cloud sessions build it in that repo. One does #974 (pin and `beat_clock.h`), the other the loop, and each reviews the other. Owner: add the `CLAUDE_CODE_OAUTH_TOKEN` secret to `wirescape-test`.
