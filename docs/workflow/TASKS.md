@@ -106,7 +106,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`) | standard | architect | #950, #974 |
 | P2 (401) | [#975](https://github.com/kalharbi11/wirescape-lab/issues/975) PROMO Clock Div/Mult | standard | architect | + #844 |
 | P3 (402) | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) PROMO Rhythm Lanes | standard | architect | + #975 |
-| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run (#1009). #844 held for the same step | light | lead | #950 |
+| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run (#1009). #844 held for the same step. **Cause found (cloud run, 2026-11-30):** `safe.directory` step could not stat the runner work dir; fix in #1038 (`cd /`, plus `WIRESCAPE_CHROMIUM`), owner merges; then #1009 closes and releases #972, #844, #1047 | light | lead | #950 |
 | C-1b (420) | [#973](https://github.com/kalharbi11/wirescape-lab/issues/973) desktop main supervises the runner | standard | lead | #972 |
 
 **Batch 3 (cloud run 2, 2026-11-30, A166, A167, A169):** filed as issues with these titles; the board has the numbers.
@@ -125,7 +125,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
 | J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); #1023 approved at `ab95039` (2026-11-30) | light | architect | M8-1b J3 #992 |
-| CN-5 (448) | continuity harness rows: `setData` per data user, `setTransport bpm` (M4 A-1 gap 3, A176). Filed 2026-11-30. The capture itself is an Architect cloud run (owner question filed) | standard | architect | none |
+| CN-5 (448) | continuity harness rows: `setData` per data user, `setTransport bpm` (M4 A-1 gap 3, A176). Filed 2026-11-30. **PR #1046 approved at `a4e5015` (2026-11-30).** The capture itself is an Architect cloud run (#1036, `needs/owner`) | standard | architect | none |
 
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
@@ -133,7 +133,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | Item | Why it waits |
 |---|---|
 | M3 and M4 promotions (0028 P4–P7) | P1–P3 filed (batch 2). Filed after P3 merges; the trusted fetch step (A162) serves them. Path overlap (SR16) still serialises catalogue PRs |
-| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)), row 5 (Echo knob gestures) | Rows 1–4 filed (see Lanes). Row 5 needs a Studio cadence-trace fixture (`WIRESCAPE_OB_C_STUDIO_TRACE`) designed first |
+| Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)), row 5 (Echo knob gestures) | **Built (2026-11-30, #1048 closed as stale):** A164 designed the trace and #989 merged it: CSV fixture `engine/tests/testdata/ob_c_echo_studio_trace.csv` (written by `apps/studio/tests/ob-c-a10-knob-cadence.spec.ts` when `WIRESCAPE_OB_C_STUDIO_TRACE_CSV` is set), CTest `ob_c_echo_gesture_tests`, row-4 detector port. Left: the eight `OB-C-A10-ECHO-CLICK-FACT` counts are `unmeasured` in `facts/tests/ob_c_row5_echo_gestures.md`; copying them from a Lab CI log at main needs network (cloud run or owner). Nothing to file |
 | Fillers M12 P0, M10 S1/S5/S6 (Q3) | Parked (0028 §1). MM-f real rows filed as S-1 (GC-6) |
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
