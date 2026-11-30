@@ -16,6 +16,9 @@
 namespace ws {
 // 0012: the old process prefix stays usable by modules which declare no slots.
 constexpr size_t legacy_process_size = offsetof(ws2_process, data_count);
+// 0031: hosts built before scratch pass these sizes; they stay valid and get no scratch.
+constexpr size_t legacy_config_size = offsetof(ws2_config, scratch);
+constexpr size_t legacy_memory_size = offsetof(ws2_memory, scratch_bytes);
 struct DataFieldRules {
     uint32_t length_field = WS2_NO_FIELD;
     uint32_t option_count = 0;
@@ -287,6 +290,8 @@ template<class T>class Module {
         else return nullptr;
     }
     struct Instance {T dsp;ws2_config config{};uint32_t inputs=0,outputs=0;};
+    // Copies only the bytes the caller's struct has; the rest stays zero (no scratch). Keeps the caller's size.
+    static ws2_config copy_config(const ws2_config&c)noexcept{ws2_config r{};std::memcpy(&r,&c,c.struct_size<sizeof(r)?c.struct_size:sizeof(r));return r;}
     template<class F>static int guarded(F f)noexcept {
 #if defined(__cpp_exceptions)||defined(_CPPUNWIND)
         try{return f();}catch(...){return WS2_EXCEPTION;}
@@ -303,33 +308,36 @@ template<class T>class Module {
     }
     static void WS2_CALL destroy(void*p){if(p)guarded([&](){static_cast<Instance*>(p)->~Instance();return WS2_OK;});}
     static int WS2_CALL query(void*p,const ws2_config*c,ws2_ports*ports) {
-        if(!p||!c||c->struct_size<sizeof(ws2_config)||!ports||ports->struct_size<sizeof(ws2_ports))return WS2_INVALID;
+        if(!p||!c||c->struct_size<legacy_config_size||!ports||ports->struct_size<sizeof(ws2_ports))return WS2_INVALID;
         return guarded([&](){
             if constexpr(HasQuery<T>::value)return static_cast<Instance*>(p)->dsp.query_ports(*c,*ports);
             else {*ports={sizeof(ws2_ports),static_cast<uint32_t>(T::inputs.size()),static_cast<uint32_t>(T::outputs.size()),T::inputs.data(),T::outputs.data()};return WS2_OK;}
         });
     }
     static int WS2_CALL memory(const ws2_config*c,ws2_memory*m) {
-        if(!c||!m||c->struct_size<sizeof(ws2_config)||m->struct_size<sizeof(ws2_memory))return WS2_INVALID;
-        return guarded([&](){*m={sizeof(ws2_memory),sizeof(Instance),0,32,0,0};
-            if constexpr(HasMemory<T>::value){auto extra=T::memory_requirements(*c);m->fast_bytes+=extra.fast_bytes;m->large_bytes+=extra.large_bytes;
-                if(extra.struct_size>=offsetof(ws2_memory,scratch_alignment)+sizeof(size_t)&&m->struct_size>=sizeof(ws2_memory)){m->scratch_bytes=extra.scratch_bytes;m->scratch_alignment=extra.scratch_alignment;}}
+        if(!c||!m||c->struct_size<legacy_config_size||m->struct_size<legacy_memory_size)return WS2_INVALID;
+        return guarded([&](){const bool full=m->struct_size>=sizeof(ws2_memory);
+            // Old-size structs: write only the fields they have, and keep their size.
+            if(full){m->struct_size=sizeof(ws2_memory);m->scratch_bytes=0;m->scratch_alignment=0;}
+            m->fast_bytes=sizeof(Instance);m->large_bytes=0;m->alignment=32;
+            if constexpr(HasMemory<T>::value){const ws2_config config=copy_config(*c);auto extra=T::memory_requirements(config);m->fast_bytes+=extra.fast_bytes;m->large_bytes+=extra.large_bytes;
+                if(full&&extra.struct_size>=sizeof(ws2_memory)){m->scratch_bytes=extra.scratch_bytes;m->scratch_alignment=extra.scratch_alignment;}}
             return int(WS2_OK);});
     }
     static int WS2_CALL prepare(void*p,const ws2_config*c,const ws2_host*h) {
-        if(!p||!c||!h||c->struct_size<sizeof(ws2_config)||h->struct_size<sizeof(ws2_host)||
+        if(!p||!c||!h||c->struct_size<legacy_config_size||h->struct_size<sizeof(ws2_host)||
            !std::isfinite(c->sample_rate)||c->sample_rate<1||c->sample_rate>384000||!c->max_block_frames||
            !c->max_channels||c->max_channels>WS2_MAX_CHANNELS||T::params.size()>WS2_MAX_PARAMS)return WS2_INVALID;
         for(const auto&v:T::params)if(v.struct_size<sizeof(ws2_param)||!v.id||!std::isfinite(v.minimum)||!std::isfinite(v.maximum)||
             v.maximum<v.minimum||!std::isfinite(v.initial)||v.initial<v.minimum||v.initial>v.maximum||
             !std::isfinite(v.curve)||!std::isfinite(v.step)||v.step<0||v.taper>WS2_EXP||
             (v.taper==WS2_LOG&&v.minimum<=0))return WS2_INVALID;
-        auto&x=*static_cast<Instance*>(p);x.config=*c;
-        return guarded([&](){ws2_ports ports{sizeof(ports),0,0,nullptr,nullptr};int r=query(p,c,&ports);if(r!=WS2_OK)return r;
+        auto&x=*static_cast<Instance*>(p);x.config=copy_config(*c);
+        return guarded([&](){ws2_ports ports{sizeof(ports),0,0,nullptr,nullptr};int r=query(p,&x.config,&ports);if(r!=WS2_OK)return r;
             if(ports.input_count>WS2_MAX_PORTS||ports.output_count>WS2_MAX_PORTS)return int(WS2_INVALID);
             x.inputs=ports.input_count;x.outputs=ports.output_count;
-            if constexpr(std::is_same_v<decltype(x.dsp.prepare(Setup{*c,*h})),bool>){if(!x.dsp.prepare(Setup{*c,*h}))return int(WS2_INVALID);}
-            else x.dsp.prepare(Setup{*c,*h});
+            if constexpr(std::is_same_v<decltype(x.dsp.prepare(Setup{x.config,*h})),bool>){if(!x.dsp.prepare(Setup{x.config,*h}))return int(WS2_INVALID);}
+            else x.dsp.prepare(Setup{x.config,*h});
             x.dsp.reset();return int(WS2_OK);});
     }
     static void WS2_CALL reset(void*p){if(p)guarded([&](){static_cast<Instance*>(p)->dsp.reset();return WS2_OK;});}

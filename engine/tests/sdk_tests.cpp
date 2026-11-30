@@ -52,7 +52,9 @@ static void readout_tests(){
  c.struct_size=offsetof(ws2_process,readout_count);b.readouts().set(0,5.f);CHECK(slots[0]==3.f);
 }
 struct MiniScratch : Mini {
+ static inline ws::Scratch seen{reinterpret_cast<void*>(1),1};static inline int prepares=0;
  static ws2_memory memory_requirements(const ws2_config&){ws2_memory m{};m.struct_size=sizeof(m);m.scratch_bytes=4096;m.scratch_alignment=64;return m;}
+ void prepare(const ws::Setup&s){seen=s.scratch();++prepares;}
 };
 static void scratch_tests(){
  // No scratch declared: reports 0 and the view is empty.
@@ -68,6 +70,24 @@ static void scratch_tests(){
  alignas(64) static char block[4096];cfg.scratch=block;cfg.scratch_bytes=sizeof(block);
  ws::Setup with{cfg,host};CHECK(with.scratch().ptr==block&&with.scratch().bytes==sizeof(block));
  cfg.struct_size=offsetof(ws2_config,scratch);ws::Setup old{cfg,host};CHECK(old.scratch().ptr==nullptr&&old.scratch().bytes==0);
+ // 0031 §7 test 1, through the descriptor: an old-size ws2_memory and config get WS2_OK, 0 scratch, no write past the end.
+ static_assert(ws::legacy_config_size==offsetof(ws2_config,scratch)&&ws::legacy_memory_size==offsetof(ws2_memory,scratch_bytes));
+ cfg.struct_size=ws::legacy_config_size;
+ alignas(ws2_memory) unsigned char raw[sizeof(ws2_memory)+16];std::memset(raw,0xA5,sizeof(raw));
+ ws2_memory*legacy=reinterpret_cast<ws2_memory*>(raw);legacy->struct_size=uint32_t(ws::legacy_memory_size);
+ CHECK(s->memory_requirements(&cfg,legacy)==WS2_OK&&legacy->struct_size==ws::legacy_memory_size&&legacy->fast_bytes>0&&legacy->alignment==32);
+ for(size_t i=ws::legacy_memory_size;i<sizeof(raw);++i)CHECK(raw[i]==0xA5);
+ // Legacy-size config through query and prepare: WS2_OK, and prepare sees an empty scratch view.
+ struct Pool {alignas(64) unsigned char arena[4096];size_t used=0;} pool;
+ ws2_host h{sizeof(h),&pool,[](void*p,size_t n,size_t align,uint32_t)->void*{auto&v=*static_cast<Pool*>(p);v.used=(v.used+align-1)&~(align-1);if(v.used+n>4096)return nullptr;void*r=v.arena+v.used;v.used+=n;return r;}};
+ void*instance=s->create(&h);CHECK(instance);
+ ws2_ports ports{};ports.struct_size=sizeof(ports);CHECK(s->query_ports(instance,&cfg,&ports)==WS2_OK&&ports.output_count==1);
+ MiniScratch::prepares=0;CHECK(s->prepare(instance,&cfg,&h)==WS2_OK&&MiniScratch::prepares==1);
+ CHECK(MiniScratch::seen.ptr==nullptr&&MiniScratch::seen.bytes==0);
+ // Full-size config with a 64-aligned block: prepare sees that pointer and size.
+ cfg.struct_size=sizeof(cfg);CHECK(s->prepare(instance,&cfg,&h)==WS2_OK&&MiniScratch::prepares==2);
+ CHECK(MiniScratch::seen.ptr==block&&MiniScratch::seen.bytes==sizeof(block));
+ s->destroy(instance);
 }
 // A116: the codegen pin must preserve exact finite-sample semantics.
 static void finite_samples_tests(){
