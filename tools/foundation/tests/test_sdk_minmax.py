@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""SDK headers never use a bare std::min( / std::max( or std::min< / std::max<.
+"""SDK headers never use a bare std::min( / std::max( (A171, A172).
 
 windows.h defines min/max macros, so a module that includes it before an SDK
 header fails to build under MSVC unless the call is written (std::min)(...).
@@ -11,9 +11,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 SDK = REPO / "sdk"
 
-# std::min or std::max immediately followed by "(" or "<"; a parenthesised
-# form "(std::min)" has ")" right after the name, so it does not match.
-BARE = re.compile(r"std::(?:min|max)(?=[(<])")
+# Bare means std::min or std::max followed by optional whitespace and "(".
+# "(std::min)(...)" has ")" after the name, so it does not match. Calls with
+# explicit template arguments (std::max<int>(...)) are allowed: the windows.h
+# function-like macros expand only when the next token is "(".
+BARE = re.compile(r"std::(?:min|max)\s*\(")
 
 
 def _strip_line_comment(line: str) -> str:
@@ -44,13 +46,13 @@ class SdkMinMaxTest(unittest.TestCase):
         )
 
     def test_scan_detects_bare_use(self):
-        # The rule must fire on a bare call and on the template form.
         self.assertTrue(BARE.search("x = std::min(a, b);"))
-        self.assertTrue(BARE.search("x = std::max<int>(a, b);"))
+        self.assertTrue(BARE.search("x = std::max (a, b);"))
 
     def test_scan_ignores_parenthesised_and_comments(self):
         self.assertIsNone(BARE.search("x = (std::min)(a, b);"))
         self.assertIsNone(BARE.search("x = (std::max)(a, b);"))
+        self.assertIsNone(BARE.search("x = std::max<int>(a, b);"))
         self.assertEqual(_strip_line_comment("// std::min(a,b)"), "")
 
 
