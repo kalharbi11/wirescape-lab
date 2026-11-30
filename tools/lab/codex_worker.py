@@ -39,7 +39,7 @@ except Exception:  # Windows without the tzdata package: times are shown in UTC 
 DEFAULTS = {
     "slots": 1, "runs_per_5h": 3, "runs_per_week": 30,  # a cap of 0 is off
     "poll_seconds": 120, "heartbeat_seconds": 300, "claim_minutes": 90,
-    "lead_claim_minutes": 60, "lead_gap_minutes": 120, "renew_minutes": 15,
+    "lead_claim_minutes": 60, "lead_gap_minutes": 60, "renew_minutes": 15,
     "start_retry_minutes": 15, "default_cooldown_hours": 5,
     "max_run_minutes": 120,  # builds only; lead runs end with their 60-minute claim. 0 is off
     "limit_tail_lines": 20,  # a limit counts only in the last lines of the output (the final error)
@@ -383,7 +383,7 @@ def plan(board: dict, codex_issue: dict, tasks: list[dict], local_state: dict, c
         if live:
             note = "lead claimed elsewhere"
         elif last and now - last < timedelta(minutes=cfg["lead_gap_minutes"]):
-            note = "lead cap (one per 2 h)"
+            note = f"lead cap (one per {cfg['lead_gap_minutes']} min)"
         else:
             expires = iso(now + timedelta(minutes=cfg["lead_claim_minutes"]))
             return {"op": "lead", "body": signed(f"Lead claim: codex; {iso(now)}; expires {expires}", now),
