@@ -168,6 +168,19 @@ public:
     const ws2_event*end()const{return list_&&list_->count?list_->items+list_->count:begin();}
     uint32_t size()const{return list_?list_->count:0;}
 };
+// 0029 section 3: write-only view of the host's readout slots. Out of range, or an old-size context, does nothing.
+class Readouts {
+    float*slots_=nullptr;uint32_t count_=0;
+public:
+    Readouts()=default;
+    Readouts(float*slots,uint32_t count)noexcept:slots_(slots),count_(slots?std::min(count,WS2_MAX_READOUTS):0){}
+    uint32_t size()const noexcept{return count_;}
+    void set(uint32_t i,float v)noexcept{if(i<count_)slots_[i]=v;}
+};
+constexpr ws2_readout readout(const char*id,const char*name,float low,float high,const char*unit="",
+                             uint32_t hint=0,uint32_t decimals=2){
+    return {sizeof(ws2_readout),id,name,unit,low,high,hint,decimals};
+}
 class Block {
     ws2_process&c_;
 public:
@@ -186,6 +199,10 @@ public:
             c_.event_outputs[port].push(c_.event_outputs[port].ctx,port,&e)==WS2_OK;
     }
     const ws2_transport*transport()const{return c_.transport;}
+    Readouts readouts()const noexcept {
+        if(c_.struct_size<offsetof(ws2_process,readouts)+sizeof(c_.readouts))return {};
+        return Readouts(c_.readouts,c_.readout_count);
+    }
     // Borrowed for this process call only; old-size contexts have no slots.
     const ws2_data *data_slot(uint32_t i) const noexcept {
         if (c_.struct_size < offsetof(ws2_process, data) + sizeof(c_.data) ||
@@ -239,7 +256,20 @@ template<class T>struct HasLatency<T,std::void_t<decltype(std::declval<T>().late
 template<class T,class=void>struct HasDataSlots:std::false_type{};
 template<class T>struct HasDataSlots<T,std::void_t<decltype(T::data_slots)>>:std::true_type{};
 
+template<class T,class=void>struct HasReadouts:std::false_type{};
+template<class T>struct HasReadouts<T,std::void_t<decltype(T::readouts)>>:std::true_type{};
+
 template<class T>class Module {
+    static constexpr uint32_t readout_count() noexcept {
+        if constexpr (HasReadouts<T>::value) {
+            static_assert(T::readouts.size() <= WS2_MAX_READOUTS);
+            return static_cast<uint32_t>(T::readouts.size());
+        } else return 0;
+    }
+    static constexpr const ws2_readout *readout_table() noexcept {
+        if constexpr (HasReadouts<T>::value) return T::readouts.data();
+        else return nullptr;
+    }
     static constexpr uint32_t slot_count() noexcept {
         if constexpr (HasDataSlots<T>::value) {
             static_assert(T::data_slots.size() <= WS2_MAX_DATA_SLOTS);
@@ -354,7 +384,7 @@ public:
         static const ws2_descriptor d={sizeof(ws2_descriptor),WS_ABI2_VERSION,T::info.id,T::info.name,T::info.version,
             static_cast<uint32_t>(T::inputs.size()),static_cast<uint32_t>(T::outputs.size()),static_cast<uint32_t>(T::params.size()),
             T::inputs.data(),T::outputs.data(),T::params.data(),create,destroy,query,memory,prepare,reset,process,save,load,latency,
-            slot_count(),slots(),nullptr,0};
+            slot_count(),slots(),nullptr,0,readout_count(),readout_table()};
         return &d;
     }
 };

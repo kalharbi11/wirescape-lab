@@ -5,6 +5,7 @@ struct Gain {
  static constexpr std::array inputs{ws::port("audio","Audio",WS2_AUDIO)};
  static constexpr std::array outputs{ws::port("audio","Audio",WS2_AUDIO)};
  static constexpr std::array params{ws::param("gain","Gain",0,2,1)};
+ // Live values (0029): static constexpr std::array readouts{ws::readout("level","Level",0,1)}; then b.readouts().set(0,v);
  float*scratch=nullptr;uint32_t stride=0;
  static ws2_memory memory_requirements(const ws2_config&c){return {sizeof(ws2_memory),2*sizeof(float)*c.max_block_frames,0,32};}
  bool prepare(const ws::Setup&s){stride=s.max_block();scratch=static_cast<float*>(s.alloc(2*sizeof(float)*stride));return scratch!=nullptr;}
