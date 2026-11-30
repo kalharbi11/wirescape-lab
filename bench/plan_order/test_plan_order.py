@@ -46,7 +46,7 @@ def md_rows_without_json(md_text, json_dir):
         cells = [c.strip() for c in line.strip("|").split("|")]
         if not re.match(r"^[a-z]+-[a-z0-9]+$", cells[0]):
             continue
-        if (len(cells) > 1 and cells[1] == "measured") or HEX64.search(line):
+        if (len(cells) > 1 and cells[1] == "measured") or re.search(r"[0-9a-f]{64}", line):
             if not (json_dir / (cells[0] + ".json")).is_file():
                 problems.append("row for " + cells[0] + " has numbers but no JSON")
     return problems
