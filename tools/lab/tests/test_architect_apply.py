@@ -65,6 +65,7 @@ class ValidateTest(unittest.TestCase):
         self.ok({"op": "comment", "number": 13, "body": "noted"})
         for body in ("Approved for merge cccccc", "  Released: reset", "INFRA: x", "Lead claim: me", "", "x" * 20001):
             self.bad({"op": "comment", "number": 12, "body": body})
+        self.ok({"op": "comment", "number": 13, "body": "Merge main: please"})
         self.bad({"op": "comment", "number": 856, "body": "```json\n{}\n```"}, text="ledger")
         self.bad({"op": "comment", "number": 13, "body": "x"}, role="reviewer", text="not an item")
 
@@ -212,6 +213,21 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(gh.calls[-1], ("PATCH", "/repos/{repo}/issues/12", {"state": "closed",
                                                                             "state_reason": "completed"}))
 
+
+    def test_block_text_round_trips(self):
+        body = ("## Task block\n```\npaths: engine/**, docs/x.md\nread first: docs/a.md, docs/b.md\n"
+                "must_pass: python -m a\nmust_pass: ctest -R a\ndone when: it passes\neffort: heavy\n"
+                "merge: lead\ndepends: #12, #13\norder: 100\ninputs: ledger\n```\n")
+        blk, errors = architect_pack.block.parse_block(body)
+        self.assertEqual(errors, [])
+        text = architect_pack.block_text(body)
+        self.assertIn("must_pass: python -m a\nmust_pass: ctest -R a", text)
+        self.assertIn("depends: #12, #13", text)
+        back, errors = architect_pack.block.parse_block("## Task block\n```\n" + text + "\n```\n")
+        self.assertEqual(errors, [])
+        self.assertEqual(back, blk)
+        none_deps = body.replace("depends: #12, #13", "depends: none")
+        self.assertIn("depends: none", architect_pack.block_text(none_deps))
 
     def test_docs_pr_body_names_files_without_mentions_or_closing_keywords(self):
         gh, cfg = FakeGitHub(), aa.block.load_config()

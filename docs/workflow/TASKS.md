@@ -73,7 +73,7 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 |---|---|---|---|---|
 | LR-3 (150) | `modules/<folder>/presets.json`, generated into Studio; card-header dropdown reads it; Chaos Lite's presets move out of core code; GUTTR's 11 from its README (`review: design`) | standard | lead | Studio paths overlap LR-4, so Tick runs them one after the other |
 | LR-4 (160) | Optional `accent` theme token in `panel.json`: header strip, code badge, hero knob; full-patch screenshots in every look (`review: design-gate`) | standard | lead | the owner reviews after the gate. **Held (run 84):** PR #958 waits for CARD-1 (A158) and a green new head (A157); then a fixer runs the Studio suite and adds the screenshots. **Run 86 (A160):** #931's paths narrowed so CARD-1 can dispatch while #958 is open; the fixer also needs #963 (empty `package.json` in the job root) |
-| CARD-1 (165) | Stock-cards gate accepts a declared card change: ID in `docs/workflow/stock-card-changes.json` (Architect-owned, cap 3, expiry) **and** a changed panel hash (A158) | standard | architect | filed run 84; LR-4's GUTTR entry expires 2026-12-07 |
+| CARD-1 (165) | Stock-cards gate accepts a declared card change: ID in `docs/workflow/stock-card-changes.json` (Architect-owned, cap 3, expiry) **and** a changed panel hash (A158) | standard | architect | filed run 84; **approved 2026-11-30** (#970 at `b1a7eca`); LR-4's GUTTR entry expires 2026-12-07 |
 
 ## Workflow hardening (Trial A1 report §7.3; ruling A153; filed run 81; all `tools/lab/**`, `merge: architect`)
 | Task (order) | What | Tier |

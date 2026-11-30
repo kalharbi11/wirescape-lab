@@ -35,6 +35,7 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | A slot is free | Tick starts a builder job (Haiku, Sonnet or Opus by the task's `effort`) | 2–8M per task (estimate) |
 | CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
 | CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) | about a builder's cost per round |
+| CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none |
 | A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and 20 a day at most (owner, 2026-11-30, A162). While Codex is online, an item counts only once it is 30 minutes old and Codex is offered it first (LEAD.md "Architect triage") | about 2M |
 | A lead decision waits (`needs/lead`) | Offered to Codex if it is online; after 45 minutes the Architect takes it | 0 until then |
 | Tick itself | GitHub schedule (`agent-tick.yml`, every 10 minutes off the :00 marks), merge and label events, and the owner's external cron-job.org call every 15 minutes (owner, 2026-11-30: the schedule alone was missing runs). The watchdog below is the last fallback | 0 |
@@ -101,7 +102,9 @@ To undo, remove `lab/verdict` from the same list.
 - Usage is reported in tokens: total, new (input + output + cache writes), cache reads and output. Cache
   reads are about 98% of all tokens and the plan may weight them differently, so compare runs with the
   same measure and do not read the total as a share of your allowance. The CLI's dollar estimate is kept
-  in the ledger but is not used for anything.
+  in the ledger but is not used for anything. The board also shows one line per named checkpoint in
+  `usage_checkpoints` (config), from its time on and not reset by the week, with `meter at start`: the
+  first `seven_day` utilization at or after it (rounded by the CLI, so ±0.01), or `not seen`.
 - Ledger lines carry an optional `dispatched_by` (`tick`, `schedule`, `workflow_dispatch:<actor>`, `codex`),
   taken from `GITHUB_EVENT_NAME` and `GITHUB_ACTOR`; it is absent when run outside Actions and on lines
   written before W-9. A job line with outcome `no_commit` also carries `no_commit_reason`: `no_handoff`, or
