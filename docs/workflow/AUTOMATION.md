@@ -90,6 +90,7 @@ To undo, remove `lab/verdict` from the same list.
 | A task sits in `status/in-progress` with no job | The job died; Tick releases it after the claim's grace time and tries once more | nobody |
 | `status/blocked` + `needs/lead` | Two attempts failed, a file was out of path, or two fixer rounds did not get green | Codex lead if online, else the Architect within 45 minutes |
 | A PR is green but not merged | It waits for a branch update (one at a time), an Architect approval, or a design gate. The board says which | nobody |
+| A `runner: local` task is not under "Ready" on the board | While Codex is offline (#857 status line) Tick lists it under "Waiting for Codex"; it still counts toward `queue_low`. When Codex is online it is under "Ready" again | nobody |
 | Board says COOLDOWN with no time | The reset time could not be read; Tick probes hourly | nobody |
 | Nothing happens at all | Check the board's last tick time; run `doctor`; look at Actions → Agent tick | you |
 

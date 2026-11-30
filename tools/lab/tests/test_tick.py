@@ -120,6 +120,17 @@ class DispatchTest(Base):
         self.assertEqual(self.dispatches(actions), [])
         self.assertEqual(labels_added(actions, 2), ["needs/architect"])
 
+    def test_board_waiting_for_codex(self):
+        snap = lambda line: snapshot(issues=[issue(1, runner="local"), issue(2, paths="a/**")],  # noqa: E731
+                                     codex_line=line)
+        _, md, _ = self.decide(snap(""), slots=0)
+        self.assertIn("### Ready: 1", md)
+        self.assertIn("### Waiting for Codex: 1", md)
+        self.assertLess(md.index("### Waiting for Codex"), md.index("**Codex:**"))
+        _, md, _ = self.decide(snap(CODEX_ON), slots=0)
+        self.assertIn("### Ready: 2", md)
+        self.assertNotIn("Waiting for Codex", md)
+
     def test_interrupted_first(self):
         st = {"cooldown": {"since": None, "interrupted": [9]}}
         snap = snapshot(issues=[issue(1, paths="a/**", order=1), issue(9, paths="b/**", order=900)], state=st)
