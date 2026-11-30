@@ -3,6 +3,8 @@
 // A136: a file present only in the second (head) directory is allowed when its card belongs to a module ID that
 // is in head's catalogue-ids.txt and not in base's (a newly promoted module). Everything else stays strict:
 // a base-only file, a head-only file of an existing ID, any byte difference, a missing manifest.
+// A158: a differing common file is accepted only for an ID listed in docs/workflow/stock-card-changes.json
+// (max 3, unexpired, ET date) whose public/panels/<id>.json hash differs between the two panel-hashes.txt files.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -16,17 +18,51 @@ const ids = d => {
 };
 // <theme>/<module id>.png|json
 const cardId = f => f.slice(f.lastIndexOf('/') + 1).replace(/\.(png|json)$/, '');
+const listPath = process.env.WS_CARD_CHANGES
+  ?? new URL('../../../docs/workflow/stock-card-changes.json', import.meta.url).pathname;
+const badList = why => { console.log(`BAD LIST ${why}`); process.exit(1); };
+let declared = [];
+if (existsSync(listPath)) {
+  let list;
+  try { list = JSON.parse(readFileSync(listPath, 'utf8')); } catch (e) { badList(`not JSON: ${e.message}`); }
+  if (!list || typeof list !== 'object' || list.format !== 1 || !Array.isArray(list.changes)) badList('need {"format":1,"changes":[...]}');
+  for (const c of list.changes) {
+    const ok = c && typeof c === 'object' && typeof c.id === 'string' && c.id
+      && (typeof c.task === 'number' || (typeof c.task === 'string' && c.task))
+      && typeof c.expires === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.expires)
+      && !Number.isNaN(Date.parse(c.expires)) && typeof c.why === 'string' && c.why;
+    if (!ok) badList(`bad entry ${JSON.stringify(c)}`);
+  }
+  if (list.changes.length > 3) { console.log(`TOO MANY DECLARED ${list.changes.length} (max 3)`); process.exit(1); }
+  declared = list.changes;
+}
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const expired = declared.filter(c => today > c.expires);
+for (const c of expired) console.log(`EXPIRED ${c.id} (#${c.task}, expired ${c.expires})`);
+if (expired.length) process.exit(1);
+const panelHashes = d => {
+  const f = join(d, 'panel-hashes.txt');
+  if (!existsSync(f)) return null;
+  return new Map(readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => l.split(' ')));
+};
 const baseIds = ids(a), headIds = ids(b);
 const newIds = [...headIds].filter(id => !baseIds.has(id)).sort();
 const fa = files(a), fb = files(b);
 let diff = 0;
+const hashA = declared.length ? panelHashes(a) : null, hashB = declared.length ? panelHashes(b) : null;
 for (const f of new Set([...fa, ...fb])) {
   const pa = join(a, f), pb = join(b, f);
   if (!fa.includes(f) || !fb.includes(f)) {
     if (!fa.includes(f) && newIds.includes(cardId(f))) { console.log(`NEW ${f}`); continue; }
     console.log(`MISSING ${f}`); diff++; continue;
   }
-  if (!readFileSync(pa).equals(readFileSync(pb))) { console.log(`DIFF ${f}`); diff++; }
+  if (!readFileSync(pa).equals(readFileSync(pb))) {
+    const d = declared.find(c => c.id === cardId(f));
+    if (d && hashA && hashB && hashA.get(d.id) !== undefined && hashA.get(d.id) !== hashB.get(d.id)) {
+      console.log(`DECLARED ${f} (#${d.task}, expires ${d.expires})`); continue;
+    }
+    console.log(`DIFF ${f}`); diff++;
+  }
 }
 if (newIds.length) console.log(`new IDs: ${newIds.join(', ')}`);
 console.log(`${new Set([...fa, ...fb]).size} files compared, ${diff} differences`);
