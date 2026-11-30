@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `lead`)
+- **#983 W-12 approved** at `197adec` (High 0, Medium 0, Low 3). Follow-up for the next Architect docs PR after it merges: in AUTOMATION.md's "What runs when" table, give the fixer row back its Tokens cell (`about a builder's cost per round`) and leave the `Merge main:` row with `none`.
+- **#958 LR-4 held**, no fixer round: #970 (CARD-1) and #981 (A162) are still unmerged. When both merge: fixer with run 84's three findings plus merge `main`. If it is not green by 2026-12-05, the Architect re-plans LR-4; the GUTTR card declaration (expires 2026-12-07) is not extended.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 06:30 ET (automated, reason `batch`)
 - **#970 CARD-1 approved** at `b1a7eca` (High 0, Medium 0, Low 3: `Date.parse` accepts impossible dates such as `2026-02-31`; the list path uses `URL.pathname`, not `fileURLToPath`; duplicate IDs in the list are not rejected). A158 holds: an undeclared card, or a declared card whose panel hash is unchanged, still fails.
 - **#958 LR-4 held**, no fixer round: it needs CARD-1 merged **and** #981 (A162, root `package.json` fix) merged, so `npm test` and the screenshot spec can run in a fixer job. Then the Architect sends it with run 84's three findings plus "merge `main`". A157 stands.
