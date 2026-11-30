@@ -125,6 +125,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
 | J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); #1023 approved at `ab95039` (2026-11-30) | light | architect | M8-1b J3 #992 |
+| CN-5 (448) | continuity harness rows: `setData` per data user, `setTransport bpm` (M4 A-1 gap 3, A176). Filed 2026-11-30. The capture itself is an Architect cloud run (owner question filed) | standard | architect | none |
 
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
@@ -141,6 +142,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | S1 plan-order numbers (M10 acceptance 1) | #1006 merged the probe, collector and checker without a run (the build needs network); `facts/code/plan_order.md` does not exist yet. The three-platform run needs a CI or dev-run job: Architect cloud run |
 | S5, S6 (Daisy Seed and CLAP facts at pinned sources) | Need a fetched source; the trusted inputs step is broken (#1009). File after it is fixed (A170 idle slots) |
+| W6 A-1 M4 acceptance | A176: not accepted on numbers (four gaps). CN-5 adds the rows; then a cloud-run capture at main (`continuity.yml` dispatch), then the Architect records items 1–3. A-2 (M7) and A-3 (OB1) are next for a run with room |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
 
