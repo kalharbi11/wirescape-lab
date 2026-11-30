@@ -214,12 +214,38 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
     return outcome, pr
 
 
-def ledger_line(task, usage, outcome, pr, head):
+def handoff_field(handoff, name):
+    """The text of `**<name>:**` in a handoff note, up to the next `**Label:**` line; None when absent."""
+    out, found = [], False
+    for ln in handoff.splitlines():
+        m = re.match(r"^\s*\*\*([^*:]+):\*\*\s*(.*)$", ln)
+        if m:
+            if found:
+                break
+            if m.group(1).strip().lower() == name.lower():
+                found = True
+                out.append(m.group(2))
+        elif found:
+            out.append(ln)
+    return " ".join(" ".join(out).split()) if found else None
+
+
+def no_commit_reason(handoff):
+    """`no_handoff` without a note, else `<Status value>: <first 160 characters of Done>`."""
+    if not (handoff or "").strip():
+        return "no_handoff"
+    status = handoff_field(handoff, "Status") or "no_status"
+    return f"{status}: {(handoff_field(handoff, 'Done') or '')[:160]}"
+
+
+def ledger_line(task, usage, outcome, pr, head, handoff=None):
     line = {"t": now_iso(), "kind": "job", "role": ROLES[task["mode"]], "engine": "claude",
             "issue": task.get("issue"), "pr": pr, "tier": task.get("tier"), "model": usage.get("model") or task.get("model"),
             "attempt": task.get("attempt"), "mode": task["mode"], "reason": task.get("reason"),
             "outcome": outcome, "head": head, "run": os.environ.get("GITHUB_RUN_ID") or None}
     line.update({k: v for k, v in usage.items() if k != "model"})
+    if outcome == "no_commit":
+        line["no_commit_reason"] = no_commit_reason(handoff)
     return line
 
 
@@ -262,7 +288,7 @@ def main(argv=None):
         files = changed_files(args.work)
         decision = decide_outcome(task, usage, new, files, handoff)
         outcome, pr = execute(gh, task, usage, decision, handoff, args.work, os.environ.get("GH_TOKEN", ""), head)
-        ledger.append(gh, ledger_line(task, usage, outcome, pr, head))
+        ledger.append(gh, ledger_line(task, usage, outcome, pr, head, handoff))
     except Exception as exc:  # every unexpected error: one ledger line with outcome error, exit 1
         summary(f"❌ publish: {type(exc).__name__}: {str(exc)[:300]}")
         try:

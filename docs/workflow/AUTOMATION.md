@@ -99,6 +99,12 @@ To undo, remove `lab/verdict` from the same list.
   reads are about 98% of all tokens and the plan may weight them differently, so compare runs with the
   same measure and do not read the total as a share of your allowance. The CLI's dollar estimate is kept
   in the ledger but is not used for anything.
+- Ledger lines carry an optional `dispatched_by` (`tick`, `schedule`, `workflow_dispatch:<actor>`, `codex`),
+  taken from `GITHUB_EVENT_NAME` and `GITHUB_ACTOR`; it is absent when run outside Actions and on lines
+  written before W-9. A job line with outcome `no_commit` also carries `no_commit_reason`: `no_handoff`, or
+  `<Status value>: <first 160 characters of Done>`. `collect.py` passes both through and counts lines by
+  `dispatched_by` in `summary.md`. A job started by the Tick app's own dispatch shows
+  `workflow_dispatch:<the app's login>`; any other actor is a hand start.
 - A cloud Architect session cannot read its own token use. Prefer the automated Architect job when
   you want numbers.
 - Agents cannot change `.github/**`. Workflow changes are Architect cloud runs.
