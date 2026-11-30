@@ -9,6 +9,23 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 83 — 2026-11-30 (automated, reason `batch`)
+- **#929:** owner approved 0028 ("1-yes, 2-yes") → **A156**, plan APPROVED. Run 82's docs (0028, OWNER_TEST_PLAN, its CURRENT entry) are carried in this run's docs PR, with run 82's A155 renumbered A156 (A155 was the #936 cloud run's). #942 is superseded.
+- **Batch 1 filed** (TASKS "Owner directive"): M6-1, S-1, S-2, S-3, Q-3, LP-1. M3 gains the Findings and first-touch rule.
+- **P1 Random held:** GC-2 needs builder jobs to read `wirescape-test`; the #936 egress limit stops that. New `needs/owner` issue: cloud run for a trusted pre-model fetch step.
+- **#943 W-10:** changes requested once (owner-close path relies on `closed_by` from the issues list).
+- **Held for run B:** W6 A-1 to A-3 acceptance, M8-0, Q-1, C-4, S-4 design rows.
+
+Signed: claude-architect, 2026-11-30
+
+## Architect run 82 — 2026-11-30 (automated, reason `batch`)
+- **#938 W-9 approved** at `a6e5af4`: High 0, Medium 0, Low 1 (a one-line `**Status:** done **PR:** …` handoff puts the PR and Head text into `no_commit_reason`; cosmetic).
+- **#929 owner directive (A156, written as A155 in #942):** plan written as [0028](../../proposals/0028-owner-directive-plan.md) (reconciliation per section, about 30 tasks in six workstreams, gate changes GC-1 to GC-7). The owner approved it in run 83's window.
+- **Owner test plan:** [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md), one candidate `3f9efb9` for every lab row: unattended U1–U5, Pi session I1, Windows session I2, listening (pending the LP-1 package). Not held for the approval.
+- **#936 (owner said yes):** an automated run cannot start a cloud session. `needs/owner`: open `architect:run` for #936; three checks for 0028 added (builder access to `wirescape-test`, H-10's merge SHA, headless test rows).
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect cloud run — 2026-11-29 (owner-requested, #936 only)
 - **Watchdog (A155):** `agent-watchdog.yml` runs hourly at :37, 0 tokens. It starts Tick once when `last_tick` is over 30 min old and no Tick run is recent. The owner's routine in [AUTOMATION "Watchdog"](AUTOMATION.md#watchdog-a153-a155) stays as the fallback until the hourly runs are seen.
 - **App login:** model jobs read `vars.AGENT_APP_SLUG`; the owner sets it once (`wirescape-agent`). Until then they still mint the metadata-only token.

@@ -82,16 +82,31 @@ Each OB-c row writes its own `facts/tests/ob_c_row<N>_*.md`. The Architect links
 | W-11 (190) | Board: `runner: local` tasks show under "Waiting for Codex" while Codex is offline, not under Ready | standard |
 | W-12 (200) | An Architect `Merge main:` comment on a red PR makes Tick update the branch instead of starting a fixer; it counts as one fixer round | standard |
 
+## Owner directive 2026-11-29 (plan [0028](../../proposals/0028-owner-directive-plan.md), APPROVED; A156)
+Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scripting and workflow, W6 acceptance. Filed in batches (0028 §6). Owner tests: [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md).
+
+**Batch 1 (run 83, 2026-11-30):**
+| Row (order) | Task | Tier | Merge |
+|---|---|---|---|
+| M6-1 (300) | `promote.py` PR block gains the Findings and "first touch" skeleton (M3 "Findings") | light | architect |
+| S-1 (310) | MM-f hosted linux-x64 rows with the real `essentials.macro`, 64 and 128 nodes (GC-6) | standard | lead |
+| S-2 (320) | Native check of Studio mappings: a Macro page and mapping nodes load and drive their targets in the real engine, device-free CTest | standard | lead |
+| S-3 (330) | One Studio spec: CC, OSC and internal (Macro) mappings share learn, undo and Macro-page results | standard | lead |
+| Q-3 (340) | OSC soak classification fact: defect, documented transition, or hardware timing limit | standard | lead |
+| LP-1 (350) | Listening-package script: loudness-matched blind X/Y pairs, key file, cue per clip, M4 edit timestamps | standard | lead |
+
+**Next batches:** Run B: M8-0, Q-1, C-4, S-4 design rows (Architect), then M8-1, M8-2, Q-2. Run C: C-1 (once H-10's SHA is recorded), Q-4 split of #939, more promotions. W6 A-1 to A-3 (Architect) in the next run with room. **P1** (Random #844) waits for builder access to `wirescape-test` (GC-2; cloud run needed, see CURRENT run 83).
+
 ## Not filed yet (the Architect files these in order, while fewer than 12 tasks (`queue_low`) are ready or queued)
 | Item | Why it waits |
 |---|---|
-| PROMO Random [#844](https://github.com/kalharbi11/wirescape-lab/issues/844), then Clock Div/Mult, Rhythm Lanes (M2); M3 and M4 promotions | Each needs a pinned `wirescape-test` commit and folder in its block. One promotion in flight |
+| PROMO Random [#844](https://github.com/kalharbi11/wirescape-lab/issues/844), then Clock Div/Mult, Rhythm Lanes (M2); M3 and M4 promotions (0028 P1–P7) | GC-2 (A156): the builder takes `wirescape-test` main's head; builder jobs cannot reach it until a cloud run adds a trusted fetch step. Path overlap (SR16) still serialises catalogue PRs |
 | Q-OBc per-case tests ([#790](https://github.com/kalharbi11/wirescape-lab/issues/790)), row 5 (Echo knob gestures) | Rows 1–4 filed (see Lanes). Row 5 needs a Studio cadence-trace fixture (`WIRESCAPE_OB_C_STUDIO_TRACE`) designed first |
-| MM-f numbers with the real Macro; fillers M12 P0, M10 S1/S5/S6 (Q3) | After Q-OBc |
+| Fillers M12 P0, M10 S1/S5/S6 (Q3) | Parked (0028 §1). MM-f real rows filed as S-1 (GC-6) |
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
-| S3 "Lock structure" toggle, Player preview | Design row first; give it `needs/design-review` |
-| C1 scripts SC3 → SC6 → SC7 | Gate: headless H-10 merged |
+| S3 "Lock structure" toggle, Player preview | One design row S-4 (0028, GC-4) in run B, then `needs/design-review` |
+| C1 scripts SC3 → SC6 → SC7 (0028 C-1 to C-3) | H-10 is merged (owner); C-1 is filed once a run with headless access records its merge SHA (GC-7) |
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
