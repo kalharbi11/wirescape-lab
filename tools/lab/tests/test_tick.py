@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import copy
 import unittest
+from unittest import mock
 
 from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
                      labels_added, ops, pr, run, snapshot, t)
@@ -836,6 +837,46 @@ class IdempotenceTest(Base):
         _, _, new = self.decide(snap)
         self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"],
                           list(new["unrelated_seen"])), ({"10": HEAD}, ["10"], {}, ["10"]))
+
+class LedgerGh:
+    """Board and codex issues only: load_snapshot reads nothing else that these tests need."""
+
+    def __init__(self, board_state):
+        self.board = {"number": BOARD, "body": tick.render_body("board", board_state), "labels": []}
+
+    def get(self, path, **kw):
+        return self.board if path.endswith(f"/issues/{BOARD}") else {"body": "", "labels": [], "workflow_runs": []}
+
+    def get_all(self, path, **kw):
+        return []
+
+
+class LedgerWindowTest(unittest.TestCase):
+    """W-15: the whole ledger is read only while a usage period has not been backfilled yet."""
+    PRE, POST = t(900), t(300)  # checkpoints "pre-879" and "post-879"
+
+    def ledger_since(self, state, **cfg_over):
+        c = dict(cfg(), **cfg_over)
+        with mock.patch.object(tick.ledger, "read", return_value=[]) as read:
+            tick.load_snapshot(LedgerGh(state), c, NOW)
+        return read.call_args[0][1]
+
+    def test_baseline_equal_to_checkpoint_without_since_uses_window(self):
+        # fold_ledger does not add the baseline when it equals a checkpoint's time, so it never writes `since`.
+        # load_snapshot must not ask for the whole ledger for it, every tick.
+        state = {"last_tick": t(5), "checkpoints": {
+            "pre-879": {"start": self.PRE, "jobs": 0}, "post-879": {"start": self.POST, "jobs": 0}}}
+        since = self.ledger_since(state, usage_baseline=self.POST,
+                                  usage_checkpoints=[{"name": "pre-879", "t": self.PRE},
+                                                     {"name": "post-879", "t": self.POST}])
+        self.assertEqual(since, tick.iso(NOW - tick.timedelta(hours=6, minutes=5)))
+
+    def test_baseline_matching_no_checkpoint_reads_whole_ledger_once(self):
+        state = {"last_tick": t(5), "checkpoints": {"post-879": {"start": self.POST, "jobs": 0}}}
+        since = self.ledger_since(state, usage_baseline=self.PRE,
+                                  usage_checkpoints=[{"name": "post-879", "t": self.POST}])
+        self.assertIsNone(since)
+
 
 if __name__ == "__main__":
     unittest.main()
