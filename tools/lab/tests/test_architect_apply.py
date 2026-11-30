@@ -65,6 +65,7 @@ class ValidateTest(unittest.TestCase):
         self.ok({"op": "comment", "number": 13, "body": "noted"})
         for body in ("Approved for merge cccccc", "  Released: reset", "INFRA: x", "Lead claim: me", "", "x" * 20001):
             self.bad({"op": "comment", "number": 12, "body": body})
+        self.ok({"op": "comment", "number": 13, "body": "Merge main: please"})
         self.bad({"op": "comment", "number": 856, "body": "```json\n{}\n```"}, text="ledger")
         self.bad({"op": "comment", "number": 13, "body": "x"}, role="reviewer", text="not an item")
 

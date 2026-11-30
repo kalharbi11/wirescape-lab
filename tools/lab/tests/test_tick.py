@@ -368,6 +368,60 @@ class FixerTest(Base):
         self.assertFalse(ops(actions, "rerun_failed"))
         self.assertEqual(labels_added(actions, 10), ["needs/lead"])
 
+    def test_merge_main_updates_branch_without_fixer(self):
+        mm = comment("Merge main: no conflicts expected.\n\nSigned: claude-architect, 2026-11-30", 2)
+        actions, _, new = self.decide(self.snap(comments=[mm]))
+        self.assertEqual(ops(actions, "update_branch"),
+                         [{"op": "update_branch", "pr": 10, "expected_head_sha": HEAD}])
+        self.assertEqual((self.dispatches(actions), labels_added(actions, 10)), ([], ["fix-round/1"]))
+        self.assertEqual(new["merge_main"]["10"]["head"], HEAD)
+        # Next tick, head not moved yet: wait, no second update and no fixer.
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1"], comments=[mm], state=new))
+        self.assertEqual((ops(actions, "update_branch"), self.dispatches(actions), labels_added(actions, 10)),
+                         ([], [], []))
+
+    def test_second_red_head_after_merge_main_spends_next_round(self):
+        mm = comment("Merge main: go", 2)
+        _, _, new = self.decide(self.snap(comments=[mm]))
+        snap = self.snap(labels=["fix-round/1"], comments=[mm], state=new)
+        snap["prs"][0]["head_sha"] = "c" * 40
+        actions, _, _ = self.decide(snap)
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual((self.dispatches(actions)[0]["attempt"], labels_added(actions, 10)), ("2", ["fix-round/2"]))
+
+    def test_merge_main_conflict_falls_back_to_fixer(self):
+        mm = comment("Merge main: go", 2)
+        st = {"fix_dispatched": {"10": HEAD}}
+        snap = self.snap(comments=[mm], state=st)
+        actions, md, new = self.decide(snap)
+        new_state = copy.deepcopy(new)
+
+        class GH:
+            def get(self, path):
+                return {"body": snap["board"]["body"]}
+
+            def patch(self, *a, **k):
+                pass
+        cfg = self.cfg
+        tick.write_board(GH(), {**cfg, "board_issue": BOARD}, snap, md, new_state,
+                         [(ops(actions, "update_branch")[0], "HTTP 422 conflict")])
+        self.assertNotIn("10", new_state["merge_main"])
+        self.assertNotIn("10", new_state["fix_dispatched"])
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1"], comments=[mm], state=new_state))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(self.dispatches(actions)[0]["attempt"], "2")
+
+    def test_merge_main_from_untrusted_author_ignored(self):
+        mm = comment("Merge main: go", 2, author="stranger")
+        actions, _, _ = self.decide(self.snap(comments=[mm]))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(len(self.dispatches(actions)), 1)
+
+    def test_merge_main_with_rounds_used_up_goes_to_lead(self):
+        mm = comment("Merge main: go", 2)
+        actions, _, _ = self.decide(self.snap(labels=["fix-round/1", "fix-round/2"], comments=[mm]))
+        self.assertEqual((ops(actions, "update_branch"), labels_added(actions, 10)), ([], ["needs/lead"]))
+
     def test_unrelated_goes_to_lead(self):
         actions, _, _ = self.decide(self.snap(comments=[comment("UNRELATED: flaky host test", 5)]))
         self.assertEqual(self.dispatches(actions), [])
