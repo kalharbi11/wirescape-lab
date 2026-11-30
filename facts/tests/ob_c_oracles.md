@@ -28,3 +28,4 @@ records `ob-c-a10.yml` failing 9 of its last 10 runs. No row is closed by a pass
 - The Q1 heading "Decided 2026-11-17 23:40 ET" cited by `OB.md:6` was not found as a heading in the repo;
   the 60 dB, 500 ms and gesture-grid values above come from the test sources.
 - Sizes are estimates from the test bodies, not measurements.
+- Row 5 device-free CTest (#980): `engine/tests/ob_c_echo_gesture_tests.cpp`; record in [ob_c_row5_echo_gestures.md](ob_c_row5_echo_gestures.md).
