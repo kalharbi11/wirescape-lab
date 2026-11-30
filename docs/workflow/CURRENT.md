@@ -14,6 +14,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 - **#1009 fixed** (`agent-build.yml`): the inputs step ran `sudo -u agent git` from a directory the agent user cannot stat. It now runs from `/`. `apps/` builder jobs now export `WIRESCAPE_CHROMIUM`. After the merge: `Released: reset` on #972, and #844 back to `status/ready`.
 - **#1025 → #1034** (High, portability): `main` fails every Cortex-M7 module compile at `sdk/wirescape_sdk.h:185` (`min(uint32_t, unsigned)`, from #1002).
 - **#994/#1032:** the A175 paths are now in the block, and a `Changes requested:` round was sent. **#1011** closed as superseded.
+
 ## Architect run — 2026-11-30 (automated, reason `starved`, W6 A-1)
 - **No waiting items.** J4 #1029 and S-5 #1033 merged; J5 PR #1032 is with its fixer (round 2); #1011 stays `needs/owner`.
 - **W6 A-1 (M4 acceptance) read, A176: not accepted.** Met on numbers: E4b 282/282 unaffected comparisons identical, latency probe, buffer smaller 15/15 and larger within A83. Not shown: voice-count held-note silence 0 (only row 12.479 ms, before E5v); data-edit subject `restarted` (not testable); `setData`/`setTransport` rows not measured; every row predates M8-1b/M8-2. Written in M4.md Acceptance.
