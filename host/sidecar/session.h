@@ -19,6 +19,7 @@ namespace wirescape::sidecar {
 struct Options {
     bool audio = false, midi = false, lan = false, null_audio = false, bench_summary = false;
     bool scripted_midi = false; // explicit test-only flag, requires null audio + settings path
+    bool test_readout_module = false; // test-only: register test.readouts (0029 J3), requires null audio
     std::string device, settings = "user_data/settings.json", directory;
     std::string capture_null_sink; // empty: no capture (unchanged behaviour)
     uint32_t rate = 48000, block = 256;
@@ -103,6 +104,9 @@ class Session {
     Json config_event(uint32_t, const PendingConfig &, const char *, uint64_t) const;
     bool retry_config(std::chrono::steady_clock::time_point);
     document::telemetry::Sampler telemetry_;
+    // subscribeReadouts (0029 section 5, A166 9.1): control-thread filter of the telemetry
+    // push only; never changes taps or render. Cleared by loadGraph.
+    std::set<uint32_t> readout_subscription_;
     std::array<bool, 128> keyboard_{};
     std::mutex sink_mutex_;
     std::condition_variable sink_wake_;

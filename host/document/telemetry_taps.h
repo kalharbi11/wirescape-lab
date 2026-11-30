@@ -5,6 +5,7 @@
 #include "app_engine.h"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cmath>
 #include <map>
 #include <nlohmann/json.hpp>
@@ -27,7 +28,8 @@ enum class Field {
     GroovePos,
     GrooveLoopLow,
     GrooveFired,
-    GrooveLoopHigh
+    GrooveLoopHigh,
+    Readout
 };
 struct Slot {
     Field field;
@@ -39,6 +41,14 @@ struct Plan {
     std::vector<Slot> entries;
     bool groove_enabled = false;
 };
+
+// 0029 section 2 / A166 9.2: the readout table exists only when struct_size covers it.
+// The engine refuses a malformed table at build, so this only bounds the read.
+inline uint32_t readout_count(const ws2_descriptor *d) noexcept {
+    if (!d || d->struct_size < offsetof(ws2_descriptor, readouts) + sizeof(d->readouts) || !d->readouts)
+        return 0;
+    return (std::min)(d->readout_count, WS2_MAX_READOUTS);
+}
 
 // The map is deliberately host-owned: only cabled parameters, the two envelope
 // modules and every event output are observed. Phase is enabled by B-wire (#359).
@@ -97,6 +107,10 @@ inline Plan plan(const Json &patch, AppEngine *catalogue, bool phase_enabled = f
             if (port.kind == WS2_EVENT)
                 add({Tap::EventOut, id, i, Tap::Maximum}, Field::EventActivity, port.id);
         }
+        // A166 9.1: every declared readout is always a tap, built from the descriptor
+        // table; a subscription only filters the JSON (Sampler::sample).
+        for (uint32_t i = 0; i < readout_count(descriptor); ++i)
+            add({Tap::Readout, id, i, Tap::First}, Field::Readout, descriptor->readouts[i].id);
     }
     return result;
 }
@@ -125,7 +139,9 @@ class Sampler {
         std::swap(plan_.groove_enabled, other.plan_.groove_enabled);
         std::swap(last_frame_, other.last_frame_);
     }
-    Json sample(AppEngine *engine) {
+    // readouts: the instances whose readouts are pushed (control-thread state); null emits
+    // no "readouts" key. A non-finite value is omitted, never replaced (A166 9.3).
+    Json sample(AppEngine *engine, const std::set<uint32_t> *readouts = nullptr) {
         Json out = {{"effective", Json::object()},
                     {"phase", Json::object()},
                     {"envelope", Json::object()},
@@ -135,6 +151,7 @@ class Sampler {
             out["playhead"] = Json::object();
             out["groove"] = Json::object();
         }
+        if (readouts && !readouts->empty()) out["readouts"] = Json::object();
         if (!engine) return out;
         uint64_t frame = 0;
         const auto count = app_engine_native(engine).read_telemetry(
@@ -157,6 +174,8 @@ class Sampler {
                     out["envelope"][id] = std::clamp(values_[i], 0.f, 1.f);
                 if (slot.field == Field::Phase && values_[i] >= 0.f && values_[i] < 1.f)
                     out["phase"][id] = values_[i];
+                if (slot.field == Field::Readout && readouts && readouts->count(slot.node))
+                    out["readouts"][id][slot.name] = values_[i];
             }
         }
         if (plan_.groove_enabled) {

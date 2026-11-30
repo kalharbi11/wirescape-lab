@@ -7,6 +7,9 @@ struct AppEngine;
 AppEngine* app_engine_create(const wirescape::engine2::Config*);
 AppEngine* app_engine_create_config(const wirescape::engine2::Config*,const wirescape::engine2::Config*);
 void app_engine_destroy(AppEngine*);
+// Test-only seam: append a static-lifetime descriptor to every catalogue created afterwards.
+// Call once at process start, before any engine exists; never from product code paths.
+void app_engine_add_test_module(const ws2_descriptor *);
 const char* app_engine_error(const AppEngine*);
 uint32_t app_engine_abi_version();
 uint32_t app_engine_module_count(const AppEngine*);

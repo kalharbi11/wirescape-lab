@@ -9,6 +9,7 @@
 #include "runtime_patch.h"
 #include "runtime_patch_normalize.h"
 #include "wirescape_sidecar_categories.h"
+#include "readout_test_module.h"
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -214,6 +215,21 @@ Json catalogue(AppEngine *engine) {
                 slots.push_back(d->data_slots[slot].id);
             entry["data_slots"] = std::move(slots);
         }
+        // 0029 section 2: optional, generated from the descriptor's readout table.
+        if (const auto count = document::telemetry::readout_count(d)) {
+            Json readouts = Json::array();
+            for (uint32_t slot = 0; slot < count; ++slot) {
+                const auto &r = d->readouts[slot];
+                readouts.push_back({{"id", r.id},
+                                    {"name", r.name},
+                                    {"unit", r.unit ? r.unit : ""},
+                                    {"minimum", r.minimum},
+                                    {"maximum", r.maximum},
+                                    {"hint", r.hint <= 3 ? r.hint : 0u}, // unknown hint shows as a number
+                                    {"decimals", r.decimals}});
+            }
+            entry["readouts"] = std::move(readouts);
+        }
         result.push_back(std::move(entry));
     }
     return {{"modules", result}};
@@ -241,6 +257,7 @@ Options parse_options(int argc, char **argv) {
         }
         else if (arg == "--null-audio") o.null_audio = true;
         else if (arg == "--scripted-midi") o.scripted_midi = true;
+        else if (arg == "--test-readout-module") o.test_readout_module = true;
         else if (arg == "--bench-summary") o.bench_summary = true;
         else if (arg == "--capture-null-sink") {
             need(++i < argc);
@@ -302,6 +319,7 @@ Options parse_options(int argc, char **argv) {
     need(!o.scripted_midi || (o.null_audio && cli_settings), "invalid",
          "--scripted-midi requires --null-audio and an explicit --settings path");
     need(o.capture_null_sink.empty() || o.null_audio, "invalid", "--capture-null-sink requires --null-audio");
+    need(!o.test_readout_module || o.null_audio, "invalid", "--test-readout-module requires --null-audio");
     if (o.null_audio) o.audio = o.midi = false;
     return o;
 }
@@ -315,7 +333,14 @@ Session::Session(Options options, std::unique_ptr<midi::Backend> injected_midi)
           native.event_budget = 2048;
           return native;
       }(options_)),
-      catalogue_(app_engine_create(&config_), app_engine_destroy), engine_(nullptr, app_engine_destroy) {
+      catalogue_(
+          [](const Options &options, const engine2::Config &config) {
+              // Test-only (0029 J3): register before the first engine so every engine shares it.
+              if (options.test_readout_module) app_engine_add_test_module(test::readout_module());
+              return app_engine_create(&config);
+          }(options_, config_),
+          app_engine_destroy),
+      engine_(nullptr, app_engine_destroy) {
     need(bool(catalogue_), "unavailable", "Cannot create catalogue");
     std::random_device random;
     token_ = std::to_string(random()) + "-" + std::to_string(app_engine_clock_ns());
@@ -1460,6 +1485,20 @@ Json Session::apply(const Json &command) {
         return capture.setting();
     }
     if (type == "setOsc") throw Refusal("unavailable", "Capability not available");
+    // 0029 section 5: replace semantics, at most 8 instances, control-thread state only.
+    if (type == "subscribeReadouts") {
+        const auto &ids = command.at("moduleIds");
+        need(ids.is_array(), "invalid", "Invalid moduleIds");
+        need(ids.size() <= 8, "limit", "At most 8 readout subscriptions");
+        std::set<uint32_t> next;
+        for (const auto &id : ids) {
+            const auto module = integer(id);
+            node(patch_, module); // not-found for an unknown instance
+            next.insert(module);
+        }
+        readout_subscription_.swap(next);
+        return nullptr;
+    }
     if (type == "setSampleRate" || type == "setBufferFrames") {
         const bool rate_change = type == "setSampleRate";
         const auto value = integer(command.at(rate_change ? "hz" : "frames"));
@@ -1829,6 +1868,7 @@ Json Session::apply(const Json &command) {
             throw Refusal("invalid", e.what());
         }
         commit(std::move(loaded), true);
+        readout_subscription_.clear(); // a new document: the client subscribes again
         if (!warnings.empty()) return Json{{"warnings", std::move(warnings)}};
         return nullptr;
     }
@@ -2003,7 +2043,7 @@ Json Session::hello() const {
     Json capabilities = Json::array(
         {"midiLearn", "telemetry.playhead", "telemetry.monitor", "setSampleRate", "setBufferFrames", "osc", "osc.out",
          "applyGraph", "configDeferred", "audio.renderLiveness", "controllerStream", "controllerStream.controlPort",
-         "transport"});
+         "transport", "telemetry.readouts"});
     return {{"v", 0},
             {"session", token_},
             {"type", "hello"},
@@ -2123,7 +2163,7 @@ Json Session::telemetry() {
                       {"meters", meters},
                       {"heldNotes", held}};
     telemetry["scope"] = Json::object();
-    auto snapshot = telemetry_.sample(active_);
+    auto snapshot = telemetry_.sample(active_, &readout_subscription_);
     telemetry.update(snapshot);
     auto monitors = monitor_->snapshot(); // ingress-owned rings; never read in the render callback
     if (!monitors.empty()) telemetry["monitor"] = std::move(monitors);

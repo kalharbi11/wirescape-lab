@@ -30,6 +30,7 @@ Source: `docs/specs/protocol.schema.json`; regenerate with `python tools/protoco
 | `hello` | `capabilities` |
 | `controllerStream` | `kinds` |
 | `setTransport` | — |
+| `subscribeReadouts` | `moduleIds` |
 
 | Refusal error code |
 | --- |

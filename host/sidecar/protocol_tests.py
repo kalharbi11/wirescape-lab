@@ -2,6 +2,7 @@
 """Process conformance: pipes, null sink and an explicitly fake device catalogue."""
 import atexit
 import json
+import math
 import os
 import queue
 import re
@@ -558,7 +559,7 @@ with tempfile.TemporaryDirectory() as osc_dir:
                                                     'setBufferFrames', 'osc', 'osc.out',
                                                     'applyGraph', 'configDeferred', 'audio.renderLiveness',
                                                     'controllerStream', 'controllerStream.controlPort',
-                                                    'transport']
+                                                    'transport', 'telemetry.readouts']
         osc_patch = minimal()
         osc_patch['modules'].append(dict(id=9, module='osc.in',
                                          config=dict(port=port, lan=True,
@@ -1786,6 +1787,76 @@ with tempfile.TemporaryDirectory() as transport_dir:
         transport_when(lambda t: t['bpm'] == 120 and t['playing'] is True)
     finally:
         tr.close()
+
+# 0029 J3 (A166 9.1/9.3, A173): module readouts reach telemetry only for subscribed
+# instances, as finite JSON numbers. The test-only module writes level=0.25, a block
+# counter and a NaN slot; the SDK witness is step_sequencer (J4).
+def readout_values(data):
+    """Every pushed readout value is a finite JSON number (A173 non-number check)."""
+    readouts = data.get('readouts', {})
+    assert isinstance(readouts, dict), readouts
+    for node, values in readouts.items():
+        assert node.isdigit() and isinstance(values, dict), readouts
+        for key, value in values.items():
+            assert type(value) in (int, float) and math.isfinite(value), (node, key, value)
+    return readouts
+
+
+with tempfile.TemporaryDirectory() as readout_dir:
+    ro = Engine(Path(readout_dir) / 'settings.json', '--test-readout-module')
+    try:
+        assert 'telemetry.readouts' in ro.hello['capabilities']
+        catalogue = {m['id']: m for m in ro.hello['catalogue']['modules']}
+        assert catalogue['test.readouts']['readouts'] == [
+            dict(id='level', name='Level', unit='', minimum=0, maximum=1, hint=0, decimals=2),
+            dict(id='blocks', name='Blocks', unit='', minimum=0, maximum=1e9, hint=2, decimals=0),
+            dict(id='broken', name='Broken', unit='', minimum=0, maximum=1, hint=0, decimals=2)]
+        assert 'readouts' not in catalogue['essentials.output']
+        readout_patch = minimal()
+        readout_patch['modules'].append(dict(id=3, module='test.readouts'))
+        readout_patch['connections'] = [edge('signal', 3, 'audio', 7, 'audio')]
+        gen = ro.call('loadGraph', patch=readout_patch)['gen']
+        for _ in range(4):  # rendering, but nobody subscribed: no key
+            telemetry_when(ro, gen, lambda t: 'readouts' not in t)
+        # Refusals change nothing: unknown id, more than eight ids, invalid id.
+        assert ro.call('subscribeReadouts', False, moduleIds=[99])['code'] == 'not-found'
+        assert ro.call('subscribeReadouts', False, moduleIds=list(range(1, 10)))['code'] == 'limit'
+        assert ro.call('subscribeReadouts', False, moduleIds=[0])['code'] == 'invalid'
+        assert ro.call('subscribeReadouts', False, moduleIds=[3, 99])['gen'] == gen
+        telemetry_when(ro, gen, lambda t: 'readouts' not in t)
+        # A module without readouts (7) is accepted and emits nothing; gen is unchanged.
+        assert ro.call('subscribeReadouts', moduleIds=[3, 7])['gen'] == gen
+        seen = telemetry_when(ro, gen, lambda t: readout_values(t).get('3', {}).get('blocks', 0) > 1)
+        values = seen['readouts']['3']
+        assert set(seen['readouts']) == {'3'}, seen['readouts']
+        assert values['level'] == 0.25 and 'broken' not in values, values  # NaN omitted, not 0
+        later = telemetry_when(ro, gen, lambda t: readout_values(t).get('3', {}).get('blocks', 0) >
+                               values['blocks'])
+        assert later['readouts']['3']['level'] == 0.25
+        # Same 30 Hz cap as every telemetry push.
+        times = [telemetry_when(ro, gen, lambda t: readout_values(t) is not None)['time']
+                 for _ in range(10)]
+        assert (times[-1] - times[0]) / 9 >= 0.033, times
+        # Replace with an empty list: the key disappears.
+        assert ro.call('subscribeReadouts', moduleIds=[])['gen'] == gen
+        for _ in range(4):
+            telemetry_when(ro, gen, lambda t: 'readouts' not in t)
+        assert ro.call('subscribeReadouts', moduleIds=[3])['gen'] == gen
+        telemetry_when(ro, gen, lambda t: 'level' in readout_values(t).get('3', {}))
+        # loadGraph is a new document: a new gen and no readouts until the client subscribes.
+        reloaded = ro.call('loadGraph', patch=readout_patch)['gen']
+        assert reloaded != gen
+        for _ in range(4):
+            telemetry_when(ro, reloaded, lambda t: 'readouts' not in t)
+        assert ro.call('subscribeReadouts', moduleIds=[3])['gen'] == reloaded
+        telemetry_when(ro, reloaded, lambda t: readout_values(t).get('3', {}).get('level') == 0.25)
+        # A removed instance stops reporting at the edit's gen; nothing stale survives.
+        removed = ro.call('removeModule', moduleId=3)['gen']
+        assert removed != reloaded
+        for _ in range(4):
+            telemetry_when(ro, removed, lambda t: readout_values(t) == {})
+    finally:
+        ro.close()
 
 # Real, short, device-free end-to-end benchmark ingestion on the production sidecar.
 harness = Path(__file__).resolve().parents[2] / 'tools' / 'sidecar_edit_soak.py'
