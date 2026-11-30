@@ -173,7 +173,7 @@ class Readouts {
     float*slots_=nullptr;uint32_t count_=0;
 public:
     Readouts()=default;
-    Readouts(float*slots,uint32_t count)noexcept:slots_(slots),count_(slots?std::min(count,WS2_MAX_READOUTS):0){}
+    Readouts(float*slots,uint32_t count)noexcept:slots_(slots),count_(slots?(std::min)(count,WS2_MAX_READOUTS):0){}
     uint32_t size()const noexcept{return count_;}
     void set(uint32_t i,float v)noexcept{if(i<count_)slots_[i]=v;}
 };
@@ -221,7 +221,7 @@ public:
     }
     template<class Range,class Event>void split(Range range,Event event)const {
         uint32_t cursor=0;
-        for(const auto&e:events()) {uint32_t at=std::min(e.offset,c_.frames);if(at>cursor)range(cursor,at);event(e);cursor=at;}
+        for(const auto&e:events()) {uint32_t at=(std::min)(e.offset,c_.frames);if(at>cursor)range(cursor,at);event(e);cursor=at;}
         if(cursor<c_.frames)range(cursor,c_.frames);
     }
 };
