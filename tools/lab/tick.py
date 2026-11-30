@@ -720,7 +720,15 @@ class _Decider:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
-        lead = self.lead_counts(L, codex_online(self.snap.get("codex_line", ""), self.now, cfg))
+        online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
+        # A162: while Codex is online it gets the first look at each needs/architect item (LEAD.md
+        # "Architect triage"): a younger item offers `lead-ready` instead and counts toward batch/waited
+        # once it is codex_first_look_minutes old. Offline: no delay, no change.
+        first = cfg.get("codex_first_look_minutes", 0) if online else 0
+        young = [i for i in A if (minutes(self.now, i["since"]) or 0) < first]
+        lead = self.lead_counts(L + young, online)
+        if young:
+            A = [i for i in A if i not in young]
         locked = "architect-ready" in self.labels[self.board]
         if locked and age(self.now, arch.get("dispatched_at"), 1e9) >= cfg["architect_lock_minutes"]:
             self.remove(self.board, "architect-ready")
