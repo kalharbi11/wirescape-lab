@@ -157,6 +157,13 @@ inline bool matches(const Json &shape, const Json &value, unsigned depth = 0) {
                 if (value.contains(it.key()) && !matches(it.value(), value.at(it.key()), depth + 1)) return false;
             }
         }
+        if (shape.contains("additionalProperties")) {
+            const auto &extra = shape["additionalProperties"];
+            for (auto it = value.begin(); it != value.end(); ++it) {
+                if (shape.contains("properties") && shape["properties"].contains(it.key())) continue;
+                if (!matches(extra, it.value(), depth + 1)) return false;
+            }
+        }
         // Q3: never mutates payloads or rejects unknown document properties.
     }
     return true;

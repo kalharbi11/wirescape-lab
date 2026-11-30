@@ -68,6 +68,19 @@ int main() {
             }
         }
     }
+    // Q-5 (A173): additionalProperties types telemetry.readouts values as numbers.
+    std::ifstream readouts_source("tools/protocol/readouts_cases.json");
+    assert(readouts_source.good());
+    Json readouts_cases = Json::parse(readouts_source);
+    assert(readouts_cases.is_array() && readouts_cases.size() >= 8);
+    for (const auto &item : readouts_cases) {
+        const Json wire = {{"v", 0}, {"session", "s1"}, {"type", "telemetry"}, {"gen", "4"},
+                           {"telemetry", {{"tick", 1}, {"readouts", item.at("readouts")}}}};
+        if (validate(wire) != item.at("valid").get<bool>()) {
+            std::cerr << "Q-5 C++ readouts mismatch: " << item.at("name") << "\n";
+            return 1;
+        }
+    }
     const Json apply_result = {{"path", "live"}, {"replaced", Json::array()},
                                {"unapplied", Json::array()}};
     const auto &result_shape = wirescape::protocol_v0::schema()["$defs"]["applyGraphResult"];

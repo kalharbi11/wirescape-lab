@@ -114,6 +114,16 @@ for (const sample of busCases) {
       'Q13 TS output-channel mismatch: ' + sample.name + '/' + type);
   }
 }
+type ReadoutsCase = { name: string; readouts: unknown; valid: boolean };
+const readoutsCases = JSON.parse(
+  require('node:fs').readFileSync('tools/protocol/readouts_cases.json', 'utf8')
+) as ReadoutsCase[];
+check(readoutsCases.length >= 8, 'missing Q-5 readouts corpus');
+for (const sample of readoutsCases) {
+  const wire = { v: 0, session: 's1', type: 'telemetry', gen: '4',
+    telemetry: { tick: 1, readouts: sample.readouts } };
+  check(validateProtocolV0(wire) === sample.valid, 'Q-5 TS readouts mismatch: ' + sample.name);
+}
 check(validateProtocolV0({ v: 0, re: 'apply1', ok: true, gen: '1', result: applyResult }),
   'applyGraph result envelope rejected');
 check(!validateProtocolV0({ v: 0, re: 'apply1', ok: true, gen: '1',

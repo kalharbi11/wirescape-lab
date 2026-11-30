@@ -64,10 +64,31 @@ class ProtocolV0Tests(unittest.TestCase):
                 "telemetry": {"tick": 1, "readouts": {"5": {"step": 3, "gate": 1.0}}}}
         self.assertTrue(validate(push, self.schema))
         self.assertFalse(validate({**push, "telemetry": {"readouts": [1]}}, self.schema))
-        # A173: the schema types the map only; a non-number value is refused by the sidecar
-        # test (host/sidecar/protocol_tests.py), not here (Q-5, no additionalProperties).
+        cases = json.loads((ROOT / "tools/protocol/readouts_cases.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(cases), 8)
+        for case in cases:
+            wire = {**push, "telemetry": {"tick": 1, "readouts": case["readouts"]}}
+            self.assertIs(validate(wire, self.schema), case["valid"], case["name"])
         self.assertIn("number", self.schema["$defs"]["push"]["oneOf"][2]["properties"]
                       ["telemetry"]["properties"]["readouts"]["description"])
+
+    def test_additional_properties_schema_form(self):
+        # Q-5 (A173): every key not in `properties` must match the schema.
+        shape = {"type": "object", "properties": {"name": {"type": "string"}},
+                 "additionalProperties": {"type": "number"}}
+        self.assertTrue(validate({"name": "a", "x": 1, "y": 2.5}, shape))
+        self.assertTrue(validate({}, shape))
+        self.assertFalse(validate({"name": "a", "x": "1"}, shape))
+        self.assertFalse(validate({"name": 3}, shape))
+        nested = {"type": "object", "additionalProperties": shape}
+        self.assertTrue(validate({"k": {"x": 1}}, nested))
+        self.assertFalse(validate({"k": {"x": "no"}}, nested))
+        check_schema_subset(shape)
+        for refused in (True, False):
+            with self.assertRaises(ValueError):
+                check_schema_subset({"type": "object", "additionalProperties": refused})
+        # A property literally named additionalProperties is not the keyword.
+        check_schema_subset({"properties": {"additionalProperties": {"type": "number"}}})
 
     def test_controller_stream_contract(self):
         cmd = {"v": 0, "id": "c1", "type": "controllerStream",

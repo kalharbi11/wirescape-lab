@@ -1814,6 +1814,12 @@
               "properties": {
                 "readouts": {
                   "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  },
                   "description": "Capability telemetry.readouts: {\"<nodeId>\": {\"<readoutId>\": number}} for subscribed instances only; every value is a finite JSON number, a non-finite value is omitted (0029, A166 9.3, A173)."
                 }
               }
