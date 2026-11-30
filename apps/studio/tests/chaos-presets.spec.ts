@@ -11,7 +11,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 // Playwright runs this file in Node; no browser-global process type is needed.
 declare const process: { env: Record<string, string | undefined> };
-import { MODULE_PRESETS, resolvePreset } from '../src/app/modulePresets';
+import { resolvePreset } from '../src/app/modulePresets';
+import { loadPresetFiles } from './presetData';
+
+const MODULE_PRESETS = loadPresetFiles();
 
 const menu = (page: Page) => page.getByTestId('module-presets-1');
 const values = async (page: Page) => (await state(page)).modules.find((m: any) => m.id === 1)?.parameters ?? {};
