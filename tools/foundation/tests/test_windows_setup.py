@@ -77,7 +77,7 @@ class WindowsSetupContract(unittest.TestCase):
 
     def test_pinned_cmake_is_preferred_without_files_changing(self):
         self.assertIn("function Use-PinnedCMake", SCRIPT)
-        self.assertIn("'cmake version 4.2.3'", SCRIPT)
+        self.assertIn("Get-MinVersionStatus $found '4.2' '4.2.3'", SCRIPT)
         self.assertIn("sysconfig.get_path('scripts','$kind')", SCRIPT)
         prefix = SCRIPT.split("if ($CheckOnly)", 1)[0]
         self.assertIn("Use-PinnedCMake", prefix.split("function Preflight", 1)[1])
@@ -95,10 +95,15 @@ class WindowsSetupContract(unittest.TestCase):
         self.assertIn("D5EBF0C20DD2C5F43771FD0C1418F4B361BF52434EE670097CFA6B3A335E2ECA", SCRIPT)
         self.assertIn("'-DPA_USE_ASIO=ON'", SCRIPT)
         self.assertIn("[switch]$NoAsio", SCRIPT)
-        self.assertIn("'.tools/windows-setup/asiosdk'", SCRIPT)
+        # Shared, atomic cache keyed by pin; verified on every reuse.
+        self.assertIn("wirescape-deps", SCRIPT)
+        self.assertIn("$env:LOCALAPPDATA", SCRIPT)
+        self.assertIn('"asiosdk-$asioKey"', SCRIPT)
+        self.assertIn("Assert-AsioCache $asioCache", SCRIPT)
+        self.assertNotIn("windows-setup\\asiosdk", SCRIPT)
         download = SCRIPT.index("Invoke-WebRequest")
         self.assertLess(SCRIPT.index("if ($CheckOnly)"), download)
-        self.assertLess(download, SCRIPT.index("$asioSha) {"))
+        self.assertLess(download, SCRIPT.index("Get-FileHash -LiteralPath $zipTemp"))
 
     def test_no_device_consent_or_unsafe_install(self):
         self.assertIn("--null-audio", SMOKE)
@@ -115,27 +120,70 @@ class WindowsSetupContract(unittest.TestCase):
         self.assertIn('Format-Table Tool, Found, Required, OK', SCRIPT)
         self.assertIn('Preflight failed ($($failures.Count) checks)', SCRIPT)
         for tool in ('Process', 'Visual Studio', 'cl.exe', 'Windows SDK', 'rc.exe',
-                     'Python', 'CMake', 'Ninja', 'Node', 'npm'):
+                     'Python', 'CMake', 'Node', 'npm'):
             self.assertIn("CheckRow '" + tool + "'", SCRIPT)
         self.assertIn("Node", SCRIPT)
-        self.assertIn("22.x x64", SCRIPT)
-        self.assertIn("4.2.3", SCRIPT)
-        self.assertIn("1.13.0", SCRIPT)
+        self.assertIn(">= 22 x64 (22.x tested)", SCRIPT)
+        self.assertIn("(4.2.3 tested)", SCRIPT)
         self.assertIn("elevated", SCRIPT.lower())
 
-    def test_exact_pinned_ninja_and_kitware_wheel_suffix(self):
-        import re
-        source = re.search(r"function Test-PinnedNinja\(\[string\]\$v\)\s*\{\s*return \$v -match '([^']+)'\s*\}", SCRIPT)
-        self.assertIsNotNone(source, "one shared PowerShell version predicate")
-        pattern = source.group(1)
-        self.assertEqual(pattern, r'^1\.13\.0(\.git\.kitware\.jobserver-pipe-\d+)?$')
-        for value in ("1.13.0", "1.13.0.git.kitware.jobserver-pipe-1"):
-            with self.subTest(positive=value):
-                self.assertRegex(value, pattern)
-        for value in ("missing", "1.12.1", "1.14.0", "1.13.01", "1.13.0-rc1", "1.13.0.git.other"):
-            with self.subTest(negative=value):
-                self.assertNotRegex(value, pattern)
-        self.assertEqual(SCRIPT.count("Test-PinnedNinja $ninjaVersion"), 2)
+    def test_ninja_is_no_longer_checked(self):
+        # Ruling 2026-11-28: the Visual Studio generator does not use Ninja.
+        self.assertNotIn("Ninja", SCRIPT)
+        self.assertNotIn("Test-PinnedNinja", SCRIPT)
+
+    def test_versions_are_minimums_with_a_warning_for_newer(self):
+        self.assertIn("function Get-MinVersionStatus", SCRIPT)
+        self.assertIn("function Get-CMakeMinimum", SCRIPT)
+        self.assertIn("Get-MinVersionStatus $nodeVersion '22' '22'", SCRIPT)
+        self.assertIn("Get-MinVersionStatus $cmakeVersion $cmakeMin '4.2.3'", SCRIPT)
+        self.assertIn("is newer than the tested", SCRIPT)
+        self.assertNotIn("^v22", SCRIPT)
+        self.assertNotIn("-eq '4.2.3'", SCRIPT)
+
+    @unittest.skipUnless(SHELL, "Version logic requires PowerShell")
+    def test_version_rules_run_in_powershell(self):
+        block = SCRIPT.split("# BEGIN VERSION CHECKS", 1)[1].split("# END VERSION CHECKS", 1)[0]
+        block = block.split("\n", 1)[1]
+        cases = [
+            ("v24.1.0", "22", "22", "warn"), ("v22.11.0", "22", "22", "ok"),
+            ("missing", "22", "22", "fail"),
+            ("4.4.0", "3.21", "4.2.3", "warn"), ("4.2.3", "4.2", "4.2.3", "ok"),
+            ("4.1.9", "4.2", "4.2.3", "fail"), ("3.21.0", "3.21", "4.2.3", "warn"),
+            ("3.20.6", "3.21", "4.2.3", "fail"),
+        ]
+        calls = "".join("'%s|' + (Get-MinVersionStatus '%s' '%s' '%s');" % (c[0], c[0], c[1], c[2])
+                        for c in cases)
+        calls += "'vs18|' + (Get-CMakeMinimum '18.0.1');'vs17|' + (Get-CMakeMinimum '17.14.2');"
+        script = "$ErrorActionPreference='Stop';\n" + block + "\n" + calls
+        encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+        result = subprocess.run([SHELL, "-NoProfile", "-EncodedCommand", encoded],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.split()
+        for case, line in zip(cases, lines):
+            self.assertEqual(line, "%s|%s" % (case[0], case[3]))
+        self.assertEqual(lines[-2:], ["vs18|4.2", "vs17|3.21"])
+
+    def test_caches_are_default_or_shared_and_atomic(self):
+        self.assertNotIn("npm_config_cache", SCRIPT)
+        self.assertNotIn("ELECTRON_CACHE", SCRIPT)
+        self.assertNotIn("portaudio-src", SCRIPT)
+        self.assertIn("$paKey = \"portaudio-$paSha-asio$asioFlag\"", SCRIPT)
+        self.assertIn("Join-Path $localAppData 'wirescape-deps'", SCRIPT)
+        # Build in a temporary sibling, then rename; never reuse a half-finished build.
+        self.assertIn("'.tmp-'", SCRIPT)
+        self.assertIn("[IO.Directory]::Move($temp, $final)", SCRIPT)
+        self.assertLess(SCRIPT.index("Publish-CacheDir $temp $paCache"),
+                        SCRIPT.index("Assert-PortAudioCache $paCache $paPin"))
+        # Pin and cleanliness are verified on every reuse; reparse points refused.
+        self.assertIn("PortAudio source pin/cleanliness mismatch", SCRIPT)
+        self.assertIn("Refusing redirected dependency/build directory", SCRIPT)
+        self.assertIn("Assert-NotRedirected $paCache", SCRIPT)
+        # The DLL is still copied next to the engine; the cache is not on PATH.
+        self.assertIn("Copy-Item -LiteralPath $dll -Destination $runtime -Force", SCRIPT)
+        self.assertIn("'(?i)wirescape'", SCRIPT)
+        self.assertLess(SCRIPT.index("'(?i)wirescape'"), SCRIPT.index("wirescape-deps"))
 
     def test_process_local_x64_shell_and_pip_tool_recovery(self):
         self.assertIn("Microsoft.VisualStudio.DevShell.dll", SCRIPT)
@@ -175,7 +223,7 @@ class WindowsSetupContract(unittest.TestCase):
         self.assertIn("Remove-Item Env:WIRESCAPE_SETUP_SMOKE", SCRIPT)
 
     def test_node_and_windows_preflight(self):
-        self.assertIn("v22", SCRIPT)
+        self.assertIn("Get-MinVersionStatus $nodeVersion '22' '22'", SCRIPT)
         self.assertIn("3.12 True", SCRIPT)
         self.assertIn("Microsoft.VisualStudio.Component.VC.Tools.x86.x64", SCRIPT)
         self.assertIn("WindowsSdkDir", SCRIPT)
@@ -202,7 +250,7 @@ class WindowsOutputIsolation(unittest.TestCase):
     def test_redirected_outputs_and_ancestors_preserve_old_install(self):
         outputs = ["build", "build/native", "apps", "apps/studio/node_modules",
                    "apps/studio/dist", "apps/desktop/node_modules", "apps/desktop/build",
-                   ".tools/windows-setup", "build_reports/windows-setup"]
+                   ".tools", ".tools/windows-setup", "build_reports/windows-setup"]
         for relative in outputs:
             with self.subTest(relative=relative), tempfile.TemporaryDirectory() as directory:
                 root, old = Path(directory) / "fresh", Path(directory) / "old-install"

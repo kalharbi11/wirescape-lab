@@ -31,6 +31,26 @@ struct MiniData : Mini {
   b.out(0).set_channels(1);b.out(0).mark_constant();b.out(0).ch(0)[0]=v->value;
  }
 };
+struct MiniReadouts : Mini {
+ static constexpr std::array readouts{ws::readout("level","Level",0,1,"",1),ws::readout("count","Count",0,8,"",2,0)};
+ void process(ws::Block&b){Mini::process(b);b.readouts().set(0,.5f);b.readouts().set(5,9.f);}
+};
+static void readout_tests(){
+ // 0 readouts: the descriptor is what it was, with the appended tail zero.
+ auto*d=ws::Module<Mini>::descriptor();
+ CHECK(d->readout_count==0&&d->readouts==nullptr&&d->struct_size==sizeof(ws2_descriptor));
+ CHECK(d->replace_fade_ms==0&&d->adopt==nullptr&&d->data_slot_count==0&&d->data_slots==nullptr);
+ auto*r=ws::Module<MiniReadouts>::descriptor();
+ CHECK(r->readout_count==2&&r->readouts[1].hint==2&&r->readouts[1].decimals==0&&r->readouts[0].struct_size==sizeof(ws2_readout));
+ float slots[3]={-1,-1,-1};
+ ws::Readouts v(slots,2);v.set(1,4.f);v.set(2,7.f);v.set(99,7.f);
+ CHECK(slots[0]==-1&&slots[1]==4.f&&slots[2]==-1);
+ ws::Readouts none;none.set(0,1.f);ws::Readouts null(nullptr,3);null.set(0,1.f);CHECK(none.size()==0&&null.size()==0);
+ // Block view: old-size contexts and null slots do nothing.
+ ws2_process c{};c.struct_size=sizeof(c);c.readout_count=2;c.readouts=slots;
+ ws::Block b(c);b.readouts().set(0,3.f);CHECK(slots[0]==3.f);
+ c.struct_size=offsetof(ws2_process,readout_count);b.readouts().set(0,5.f);CHECK(slots[0]==3.f);
+}
 // A116: the codegen pin must preserve exact finite-sample semantics.
 static void finite_samples_tests(){
  const float inf=std::numeric_limits<float>::infinity();
@@ -138,6 +158,7 @@ static void beat_clock_tests() {
 int main(){
  beat_clock_tests();
  finite_samples_tests();
+ readout_tests();
  for(double sr:{44100.,48000.,96000.}){ws::LinearRamp r(0);r.prepare(sr);CHECK(r.next()==0);r.set(1);uint32_t n=static_cast<uint32_t>(sr*.005);for(uint32_t i=1;i<=n;++i)CHECK(std::abs(r.next()-double(i)/n)<1e-12);CHECK(r.constant());r.set(.2);r.reset();CHECK(r.next()==.2);}
  ws::Schmitt gate;CHECK(!gate.process(.5f));CHECK(gate.process(.51f));CHECK(gate.process(.25f));CHECK(!gate.process(.24f));
  ws::Trigger trig;trig.prepare(44100);trig.fire();int high=0;for(int i=0;i<100;++i)high+=trig.next()>0;CHECK(high==45);

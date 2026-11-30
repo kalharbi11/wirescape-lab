@@ -351,6 +351,14 @@ target_compile_definitions(ob_c_scene07_click_tests PRIVATE
 add_test(NAME ob_c_scene07_click_tests COMMAND ob_c_scene07_click_tests)
 set_tests_properties(ob_c_scene07_click_tests PROPERTIES TIMEOUT 120)
 
+# OB-c row 5 (#980): Echo knob gestures from the committed Studio cadence trace, offline, no sidecar, no device.
+add_executable(ob_c_echo_gesture_tests tests/ob_c_echo_gesture_tests.cpp)
+target_link_libraries(ob_c_echo_gesture_tests PRIVATE wirescape_runtime_document wirescape_app_engine)
+target_compile_definitions(ob_c_echo_gesture_tests PRIVATE
+  WS_ECHO_TRACE_CSV="${CMAKE_CURRENT_SOURCE_DIR}/tests/testdata/ob_c_echo_studio_trace.csv")
+add_test(NAME ob_c_echo_gesture_tests COMMAND ob_c_echo_gesture_tests)
+set_tests_properties(ob_c_echo_gesture_tests PROPERTIES TIMEOUT 120)
+
 # OB-c row 1 (#901): panic drone gap and block-boundary reset origin, offline, no sidecar, no device.
 add_executable(ob_c_panic_gap_tests tests/ob_c_panic_gap_tests.cpp)
 target_link_libraries(ob_c_panic_gap_tests PRIVATE wirescape_runtime_document wirescape_app_engine)

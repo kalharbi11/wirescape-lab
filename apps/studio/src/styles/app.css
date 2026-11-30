@@ -213,6 +213,13 @@ button { cursor: pointer; }
   font: 400 11px var(--sans); color: var(--graph);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
+/* Panel accent (LR-4, #931): header strip, code badge and hero knob only. */
+[data-accent='blue'] { --ax: var(--accent-blue); } [data-accent='olive'] { --ax: var(--accent-olive); }
+[data-accent='plum'] { --ax: var(--accent-plum); } [data-accent='ochre'] { --ax: var(--accent-ochre); }
+[data-accent='slate'] { --ax: var(--accent-slate); } [data-accent='teal'] { --ax: var(--accent-teal); }
+.module-header[data-accent] { background: color-mix(in srgb, var(--ax) 12%, transparent); border-bottom-color: var(--ax); border-radius: var(--card-radius) var(--card-radius) 0 0; }
+.module-code[data-accent] { color: var(--ax); }
+.knob-unit[data-accent] .val { stroke: var(--ax); }
 .module-header-fill { flex: 1; }
 .module-inst { font: 9px var(--mono); color: var(--mute); flex: none; }
 .poly-badge {

@@ -84,6 +84,13 @@ typedef struct ws2_reader {
     int (WS2_CALL *read)(void*,void*,uint32_t);
     uint32_t bytes;
 } ws2_reader;
+/* 0029 section 2: a read-only live value the module shows. hint: 0 number, 1 bar, 2 count, 3 on/off.
+   The host reads the slot at the end of each block; an unwritten slot keeps its last value. */
+#define WS2_MAX_READOUTS 8u
+typedef struct ws2_readout {
+    uint32_t struct_size; const char *id,*name,*unit;
+    float minimum,maximum; uint32_t hint,decimals;
+} ws2_readout;
 #define WS2_MAX_DATA_SLOTS 8u
 #define WS2_MAX_DATA_BYTES 65536u
 #define WS2_MAX_FIELDS 64u            /* per table, nested tables counted separately */
@@ -112,6 +119,7 @@ typedef struct ws2_process {
     const ws2_event_list *event_inputs; const ws2_event_out *event_outputs;
     ws2_event_list events; const ws2_transport *transport;
     uint32_t data_count; const ws2_data *data;
+    uint32_t readout_count; float *readouts;   /* 0029 section 3: host-owned slots, one float each */
 } ws2_process;
 typedef struct ws2_descriptor {
     uint32_t struct_size,abi_version; const char *id,*name; uint32_t version;
@@ -130,6 +138,7 @@ typedef struct ws2_descriptor {
     uint32_t data_slot_count; const ws2_data_slot *data_slots;
     int (WS2_CALL *adopt)(void *self,const void *old);
     uint32_t replace_fade_ms;
+    uint32_t readout_count; const ws2_readout *readouts;   /* 0029 section 2 */
 } ws2_descriptor;
 typedef const ws2_descriptor *(WS2_CALL *ws2_entry_fn)(void);
 #ifndef WS_MODULE2_VERSION_NAME

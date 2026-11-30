@@ -38,6 +38,10 @@
   --hint-ev_notes: var(--hint-events);
   --hint-ev_midi: var(--hint-events);
 
+  /* ---- panel accents (LR-4, #931): header strip, code badge, hero knob only ---- */
+  --accent-blue: #2e5f80; --accent-olive: #6d7a35; --accent-plum: #7b4a8c;
+  --accent-ochre: #a87a14; --accent-slate: #5d6a73; --accent-teal: #1f7a74;
+
   /* ---- geometry -------------------------------------------------------- */
   --radius: var(--card-radius);
   --radius-sm: 7px;
@@ -91,6 +95,8 @@
   --hair: #3c3d3a; --hair2: #2d2e2c; --dot: rgba(255, 255, 255, 0.05);
   --knob-cap: #5a5a57; --sub-light: #6d6f69;
   --module-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  --accent-blue: #6fa6cc; --accent-olive: #a3b35e; --accent-plum: #b98ac9;
+  --accent-ochre: #d9b04a; --accent-slate: #9fb0bb; --accent-teal: #5cc0b8;
 }
 
 @media (prefers-reduced-motion: reduce) {
