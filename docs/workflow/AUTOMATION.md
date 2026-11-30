@@ -101,4 +101,20 @@ To undo, remove `lab/verdict` from the same list.
   in the ledger but is not used for anything.
 - A cloud Architect session cannot read its own token use. Prefer the automated Architect job when
   you want numbers.
-- Agents cannot change `.github/**`. Workflow changes are Architect cloud runs.
+- Agents cannot change `.github/**`. Workflow changes are Architect cloud runs. `tools/lab/**` changes
+  are `merge: architect` builder tasks that the Architect files and approves (A153).
+- Nobody hand-edits the lab-state JSON: a running tick overwrites it. Use a command Tick reads
+  (`Released: reset`); if none covers the case, the Architect files a task for one (A153).
+- PR CI (`ci.yml`) already cancels an older run of the same PR. If an old run holds a PR's group again,
+  note the run id and workflow name for the Architect before cancelling it.
+
+## Watchdog routine (owner-run fallback, A153)
+Until a scheduled 0-token watchdog workflow lands (Architect cloud run), the owner may run this routine
+every 3–4 hours until 2026-12-02 ET. It never dispatches the Architect or a builder, and never edits
+labels or state; Tick does that once it runs.
+
+> Read the board issue #855 of kalharbi11/wirescape-lab. If its lab-state `last_tick` is more than 30
+> minutes old, start the `agent-tick.yml` workflow on `main` once (`gh workflow run agent-tick.yml`),
+> and nothing else. Do not change labels, comments or the state. Then post one line on #856:
+> `monitor <YYYY-MM-DD HH:MM> ET: last_tick <age> min, tick started yes/no, <tokens> tokens`. Stop
+> for good if #855 carries `agents/paused`, or after 2026-12-02 23:59 ET.

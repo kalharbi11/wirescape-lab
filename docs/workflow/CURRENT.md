@@ -9,6 +9,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 81 — 2026-11-30 (automated, reason `batch`; owner-requested via #919)
+- **Trial A1 acceptance (A152):** three lines met; "started by hand" not met, with cause (two cloud chats fixed a Tick stall). §13's wrong-if conditions do not hold, so the workflow stays on; the hand line is re-measured for 48 h after W-9. Written into [0027 §12](../../proposals/0027-automatic-workflow.md).
+- **Hardening (A153):** W-9 ledger fields, W-10 flag auto-clear and ping, W-11 "waiting for Codex", W-12 merge-main rounds filed as `merge: architect` tasks. `tools/lab` changes go as builder tasks from now on; PR CI already cancels in progress; no lab-state hand edits. The watchdog workflow, App login variable and agent egress limit need a cloud run (new `needs/owner` issue).
+- **Monitor routine:** the recommended prompt is in [AUTOMATION "Watchdog routine"](AUTOMATION.md#watchdog-routine-owner-run-fallback-a153). It only restarts a stale Tick and posts a usage line on #856.
+- **#878 (A154, owner A and A):** LR-3 module presets and LR-4 panel accent filed; LR-4 is design-gated with full-patch screenshots in every look.
+- **#927 was not in this pack:** its re-review at 8ed3e2c waits for Tick's `needs/architect`. **#929** waits for a run that has it.
+- **Queue:** 7 open tasks. Everything else in "Not filed yet" is still blocked, so `queue_exhausted` stays true. W-10 will clear it automatically on owner answers.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run 80 — 2026-11-29 (automated, reason `starved`)
 - **#927 Trial A1 meter subsection (review, sent back):** High 0, Medium 1, Low 2. The chat split mixes the total-share and new-share methods. Done one method per bound, the workflow share is 1.95–2.5 points, not 1.8–2.65. That figure is the same split as the ledger-share row, so it does not confirm it. The rounding range becomes about 1.5–3.1. The seven-day `resetsAt` stays fixed through the window, so the meter difference has no roll-off. The #926 report itself holds; no changes asked there.
 - **Queue:** unchanged since run 79; `queue_exhausted` stays true.
