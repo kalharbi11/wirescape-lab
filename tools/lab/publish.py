@@ -190,6 +190,8 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
     if outcome == "no_commit" and mode == "build":
         comment(gh, issue, f"Handoff: (no new commit, {usage['model'] or task['model']}, attempt "
                            f"{task['attempt']})\n\n{note}\n\n{usage_line(usage)}")
+        if lead_ask(handoff):
+            add_labels(gh, issue, ["needs/lead"])
         return outcome, pr
     if outcome in ("infra", "unrelated"):
         comment(gh, pr, note)
@@ -209,9 +211,22 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
                                                  "body": body[:60000], "draft": False})["number"]
         comment(gh, pr, full_note)
         swap_status(gh, issue, "status/review")
+        if lead_ask(handoff):
+            add_labels(gh, pr, ["needs/lead"])
         return outcome, pr
     comment(gh, pr, full_note)  # fix_pushed
+    if lead_ask(handoff):
+        add_labels(gh, pr, ["needs/lead"])
     return outcome, pr
+
+
+def lead_ask(handoff):
+    """A177: the builder's `**Needs lead:**` line, when it asks for something; None for absent or "none".
+    Builders cannot label, so this line is how they reach the lead; the label holds the PR until it acts."""
+    ask = handoff_field(handoff or "", "Needs lead")
+    if not ask or ask.strip(" .").lower() in ("none", "no", "n/a", "na", "-", "nothing"):
+        return None
+    return ask
 
 
 def handoff_field(handoff, name):

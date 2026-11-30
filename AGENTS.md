@@ -15,7 +15,7 @@ Builders are short `claude -p` jobs that end at their push. "Fixed" items in
 | `claude-planner` | Claude (Opus) | two bounded planning runs (owner, 2026-11-26); rulings final; [brief](docs/context/planner/README.md) |
 | **Tick** | script, no model | reads GitHub, releases and dispatches tasks, posts `lab/verdict`, merges |
 | Builder / fixer | `claude -p` job by tier (Haiku, Sonnet, Opus); Codex on the laptop for `runner: local` tasks and Claude-cooldown overflow | one task, ends at its push; [BUILDER](docs/roles/BUILDER.md) |
-| Codex lead | Codex, owner's laptop, only while online on #857 | lead work while online; [LEAD](docs/roles/LEAD.md) |
+| Codex lead | Codex, owner's laptop, scheduled `lead:run` | lead work first (A177): stuck tasks, path grants, splits, red `main`, filing designed tasks; [LEAD](docs/roles/LEAD.md) |
 
 **Triggers when a person starts a session by hand:**
 | Trigger | Read |

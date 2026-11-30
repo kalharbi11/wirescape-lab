@@ -21,10 +21,14 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    Give the smallest ruling that unblocks the task and say what would overturn it. Write it where it
    binds (the contract or STANDING) and add the row to `docs/workflow/RULINGS.md`.
 3. **Lead items** (`needs/lead`): a task that failed twice, an out-of-path stop, a stuck verdict, an
-   `UNRELATED:` failure, a dependency closed as not planned. Fix the block, grant SR7 paths, re-tier,
-   split into new tasks, or `reset_attempts`. A flaky test becomes a fact row and a task (SR5); it is
-   never re-run to green.
-4. **The queue.** While fewer than 18 tasks (`queue_low`, owner 2026-11-30, A162) are ready or queued, file
+   `UNRELATED:` failure, a dependency closed as not planned. Since A177 these belong to the Codex lead
+   run first. Take them only when they are urgent: you were woken `starved` or `lead` (3 hours with
+   Codex offline), or the item blocks a chain head or a red `main`. Leave the rest for Codex, with no
+   comment needed. When you take one, fix the block, grant SR7 paths, re-tier, split into new tasks, or
+   `reset_attempts`. A flaky test becomes a fact row and a task (SR5); it is never re-run to green.
+4. **The queue.** Codex lead runs file tasks from rows that are already designed (A177). Your part is the
+   design rows that let them file: answer any `Queue: design rows needed` issue first. While fewer than
+   18 tasks (`queue_low`, owner 2026-11-30, A162) are ready or queued and you were woken `starved`, file
    the next ones in `docs/workflow/TASKS.md` order. Six builders run at once: prefer tasks with disjoint
    `paths`, and file whole chains ahead with `depends:` so Tick releases each step without a run. A design
    row that blocks several tasks is worth writing in this run rather than the next. Each new issue: a valid Task block; a body that stands alone (What,

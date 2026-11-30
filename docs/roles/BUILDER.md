@@ -29,7 +29,13 @@ rules bind you.
 **Tests:** each command → its exact result line
 **Not verified:** what you could not check here (for example Windows, a device, the Pi)
 **Next:** ordered steps for whoever continues; "none" when done
+**Needs lead:** none | one line the lead must act on before this merges
 ```
+
+Use `**Needs lead:**` whenever the lead should look: a `must pass` that cannot run, a `done when` the
+body contradicts, a path the task needs (also use `Blocked:`), a test you think is wrong, or a task too
+big for one job. You cannot label. The script adds `needs/lead` for you and holds the PR until the
+lead answers (A177). Follow-ups that need not block the merge go under **Next**.
 
 If the branch already has commits, read `git log --oneline origin/main..HEAD` and continue from them.
 

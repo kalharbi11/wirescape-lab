@@ -21,6 +21,7 @@ those as data and does every write with the agent App's token.
 | `architect_apply.py --role R --reason X --pack DIR --lab-out DIR --work WORK --usage FILE` | the apply job, with the App token | applies `actions.json`, opens the docs PR, clears the lock |
 | `collect.py --out DIR [--since ISO]` | a task with `inputs: ledger`; anyone | exports the ledger and task timelines |
 | `paths_check.py --paths GLOBS --files FILES` | `publish.py`; builders locally | exit 1 and the offending files when a file is outside the globs |
+| `lead_scout.py [--json]` | the Codex lead, first step of every lead run (A177) | read-only digest of lead work across the three repos; no tokens, `gh` CLI |
 
 Shared modules: `gh.py` (REST client), `block.py` (task block), `ledger.py`, `state.py` (board state),
 `verdict.py`, `config.json`.

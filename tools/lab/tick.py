@@ -768,8 +768,11 @@ class _Decider:
             st["lead_ready_since"] = None
             return False
         if not online:
+            # A177 (owner, 2026-11-30): lead work waits for a Codex lead run. While Codex is offline the
+            # Architect takes a lead item only after lead_wait_offline_minutes; a starved pipeline still
+            # wakes it at once through the `starved` reason.
             self.remove(self.board, "lead-ready")
-            return self.oldest(L) >= wait
+            return self.oldest(L) >= self.cfg.get("lead_wait_offline_minutes", wait)
         since = st.get("lead_ready_since")
         if since is None:
             self.add(self.board, "lead-ready")

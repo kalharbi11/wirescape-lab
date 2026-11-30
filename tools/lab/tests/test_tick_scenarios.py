@@ -277,7 +277,7 @@ class Scenarios(unittest.TestCase):
         s._touch(pr)
         s.settle()
         self.assertIn(tick.NL, s.labels(pr))
-        s.advance(60)  # past lead_wait_minutes: the Architect takes the lead item
+        s.advance(180)  # past lead_wait_offline_minutes (A177): the Architect takes the lead item
         s.settle()
         self.assertEqual([t for t in titles(s) if t.startswith("architect")], ["architect lead"])
         s.architect_run(request_changes=[pr], resolve=[pr])

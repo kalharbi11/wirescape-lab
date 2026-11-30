@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect cloud run 3 — 2026-11-30 (owner `architect:run`)
+- **A177: Codex lead runs take the lead work** ([LEAD](../roles/LEAD.md)). A new zero-token `tools/lab/lead_scout.py` replaces scanning. The lead now splits tasks, grants SR7 paths, sends PRs back, files fix tasks for red `main`, files already-designed tasks to keep the queue at 18, and works the test and headless repos. While Codex is offline, Tick waits 3 hours before it gives a lead item to the Architect. Builders reach the lead with `**Needs lead:**`.
+- **#1009 fixed** (`agent-build.yml`): the inputs step ran `sudo -u agent git` from a directory the agent user cannot stat. It now runs from `/`. `apps/` builder jobs now export `WIRESCAPE_CHROMIUM`. After the merge: `Released: reset` on #972, and #844 back to `status/ready`.
+- **#1025 → #1034** (High, portability): `main` fails every Cortex-M7 module compile at `sdk/wirescape_sdk.h:185` (`min(uint32_t, unsigned)`, from #1002).
+- **#994/#1032:** the A175 paths are now in the block, and a `Changes requested:` round was sent. **#1011** closed as superseded.
+
 ## Architect run — 2026-11-30 (automated, reason `starved`, J4 approved)
 - **#1029 M8-1b J4 approved** at `04abdae` (Lab CI, golden, SDK drop-in green; Cortex-M7 advisory is #1025's). The fixture is exactly A175 (190-byte pure insertion, sha256 `f54c7691…0a74`) with its provenance bullet. Low 2: the e2e gate check depends on null-audio timing (a flake becomes a fact row and a task under SR5); the step readout shows `step + 1` even while the sequencer is stopped (documented).
 - **#994 J5:** the A175 grant of the two S0 files is recorded on the issue. This run couldn't rewrite the block, so if the path check stops a builder there, the next run adds the files and runs `reset_attempts`.

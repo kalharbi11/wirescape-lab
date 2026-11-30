@@ -126,6 +126,20 @@ class ExecuteTest(unittest.TestCase):
         self.assertIn(("DELETE", "/repos/{repo}/issues/12/labels/status%2Fin-progress"), gh.ops())
         self.assertIn(("POST", "/repos/{repo}/issues/12/labels"), gh.ops())
 
+    def test_needs_lead_line_labels_the_pr(self):
+        """A177: a handoff `**Needs lead:**` line with an ask adds needs/lead; "none" does not."""
+        gets = {"/repos/{repo}/pulls": []}
+        ask = "**Status:** done\n**Needs lead:** the must pass line names a test that does not exist\n**Next:** none"
+        gh, _, pr, _ = self.run_exec(BUILD, {"outcome": "pr_opened", "push": True, "bad_files": []}, gets, ask)
+        self.assertIn(("POST", f"/repos/{{repo}}/issues/{pr}/labels", {"labels": ["needs/lead"]}), gh.calls)
+        for quiet in ("**Status:** done\n**Needs lead:** none\n", "**Status:** done\n"):
+            gh, _, pr, _ = self.run_exec(BUILD, {"outcome": "pr_opened", "push": True, "bad_files": []}, gets, quiet)
+            self.assertFalse(any(b == {"labels": ["needs/lead"]} for _, _, b in gh.calls))
+        gh, _, _, _ = self.run_exec(FIX, {"outcome": "fix_pushed", "push": True, "bad_files": []}, gets, ask)
+        self.assertIn(("POST", "/repos/{repo}/issues/40/labels", {"labels": ["needs/lead"]}), gh.calls)
+        gh, _, _, _ = self.run_exec(BUILD, {"outcome": "no_commit", "push": False, "bad_files": []}, gets, ask)
+        self.assertIn(("POST", "/repos/{repo}/issues/12/labels", {"labels": ["needs/lead"]}), gh.calls)
+
     def test_existing_pr_is_reused(self):
         gets = {"/repos/{repo}/pulls": [{"number": 39}]}
         gh, outcome, pr, _ = self.run_exec(BUILD, {"outcome": "pr_opened", "push": True, "bad_files": []}, gets)

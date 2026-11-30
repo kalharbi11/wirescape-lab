@@ -73,6 +73,7 @@
   "codex_online_minutes": 15,
   "codex_first_look_minutes": 30,
   "lead_wait_minutes": 45,
+  "lead_wait_offline_minutes": 180,
   "architect_wait_minutes": 45,
   "architect_batch": 2,
   "architect_min_gap_minutes": 30,

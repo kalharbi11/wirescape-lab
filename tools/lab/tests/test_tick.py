@@ -700,7 +700,9 @@ class WakeTest(Base):
     def test_codex_offline_lead_items_wake_after_wait(self):
         st = {"architect": {"last_run_at": t(300)}}
         stale = f"codex: state=online; last_seen={t(20)}"
-        for since, expected in ((30, []), (46, [{"role": "architect", "reason": "lead"}])):
+        # A177: offline, a lead item waits lead_wait_offline_minutes (180) for a Codex lead run.
+        self.assertEqual(self.cfg["lead_wait_offline_minutes"], 180)
+        for since, expected in ((30, []), (46, []), (179, []), (181, [{"role": "architect", "reason": "lead"}])):
             lead = issue(1, None, labels=["needs/lead"], label_since={"needs/lead": t(since)})
             actions, _, _ = self.decide(snapshot(issues=[lead], flight=self.busy, state=st, codex_line=stale))
             self.assertEqual(self.wake(actions), expected)

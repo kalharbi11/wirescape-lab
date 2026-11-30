@@ -60,10 +60,28 @@ class ReadOnlyInputsTest(unittest.TestCase):
         self.assertIn('>> "$LAB/prompt.md"', run)
         self.assertIn('/opt/inputs/$name.sha', run)
 
+    def test_inputs_step_runs_from_a_directory_the_agent_user_can_read(self):
+        # #1009: `sudo -u agent git config` failed with "failed to stat <work dir>: Permission denied".
+        _, s = step("Read-only inputs")
+        run = s["run"]
+        self.assertRegex(run, r"\n\s*cd /\n")
+        self.assertLess(run.index("cd /\n"), run.index("sudo -u agent -H git config"))
+
     def test_egress_limit_is_unchanged(self):
         _, s = step("Egress limit")
         self.assertIn("160.79.104.0/23", s["run"])
         self.assertIn("egress limit not in force", s["run"])
+
+
+class BrowserTest(unittest.TestCase):
+    def test_apps_tasks_get_the_installed_chromium_path(self):
+        # #1009: Studio specs default to a browser path that builder jobs do not have.
+        _, s = step("Give the tree to the agent user")
+        run = s["run"]
+        self.assertIn("chromium.executablePath()", run)
+        self.assertIn('WIRESCAPE_CHROMIUM=$browser" >> "$GITHUB_ENV"', run)
+        _, m = step("Model run")
+        self.assertRegex(m["run"], r"--preserve-env=[^ ]*WIRESCAPE_CHROMIUM")
 
 
 if __name__ == "__main__":
