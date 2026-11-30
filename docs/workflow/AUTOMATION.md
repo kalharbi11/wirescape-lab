@@ -101,6 +101,11 @@ To undo, remove `lab/verdict` from the same list.
   in the ledger but is not used for anything.
 - A cloud Architect session cannot read its own token use. Prefer the automated Architect job when
   you want numbers.
+- Builder model jobs reach only the Anthropic API (`160.79.104.0/23`, `2607:6bc0::/48`): an
+  `iptables` owner rule on the `agent` user, checked before any model tokens are spent (A155). An
+  `apps/` task installs its packages before the limit applies. The Architect job has no limit yet.
+- The model jobs learn the App's login from the variable `AGENT_APP_SLUG` (value: the App's slug, without
+  `[bot]`). While it is unset they fall back to minting a metadata-only App token (A155).
 - Agents cannot change `.github/**`. Workflow changes are Architect cloud runs. `tools/lab/**` changes
   are `merge: architect` builder tasks that the Architect files and approves (A153).
 - Nobody hand-edits the lab-state JSON: a running tick overwrites it. Use a command Tick reads
@@ -108,8 +113,15 @@ To undo, remove `lab/verdict` from the same list.
 - PR CI (`ci.yml`) already cancels an older run of the same PR. If an old run holds a PR's group again,
   note the run id and workflow name for the Architect before cancelling it.
 
-## Watchdog routine (owner-run fallback, A153)
-Until a scheduled 0-token watchdog workflow lands (Architect cloud run), the owner may run this routine
+## Watchdog (A153, A155)
+`agent-watchdog.yml` runs hourly at :37 with no model and no App key (`tools/lab/watchdog.py`). It starts
+`agent-tick.yml` once when `last_tick` is over 30 minutes old **and** no Tick run was created in the last
+30 minutes or is queued or running, and never while #855 carries `agents/paused`. Tick refreshes
+`last_tick` only on a change or every 30 minutes, so the run check keeps a quiet, healthy Tick from being
+started twice. To see its decision without acting, start it by hand with mode `dry-run`.
+
+### Watchdog routine (owner-run fallback)
+Until `agent-watchdog.yml` has merged and shown hourly runs in the Actions tab, the owner may run this routine
 every 3–4 hours until 2026-12-02 ET. It never dispatches the Architect or a builder, and never edits
 labels or state; Tick does that once it runs.
 

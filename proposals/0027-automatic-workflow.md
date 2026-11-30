@@ -174,10 +174,12 @@ Rules 1–8 of the setup guide §5 stand, with these precisions.
 6. Logs and summaries hold the usage line and the handoff note, never a transcript.
 
 **Known residual risks (independent review, 2026-11-29; hardening tasks after Trial A1).**
-- The model's shell has open network and can read its own Claude token. Denying `curl` is cosmetic.
-  Mitigation today: prompts come only from trusted text, and that token is the only secret within reach.
-- The App's private key is referenced in the model job to learn the App's login. Other users cannot
-  read it, but a repository variable for the login would keep it off that machine.
+- The model's shell can read its own Claude token. Since A155 (#936) the builder's `agent` user reaches
+  only the Anthropic API (an `iptables` owner rule), so the token cannot be sent elsewhere; the
+  Architect job does not have the limit yet. Prompts come only from trusted text, and that token is the
+  only secret within reach.
+- The App's private key was referenced in the model job to learn the App's login. Since A155 the login
+  comes from the variable `AGENT_APP_SLUG`; the key is minted there only while the variable is unset.
 - Text a model wrote and the App posted (handoffs, reports) reaches later prompts as trusted text.
   An approval still needs a green verdict at the exact head.
 - A stranger's `Claimed:` comment on a task can spend one attempt. A body edit by a collaborator is
