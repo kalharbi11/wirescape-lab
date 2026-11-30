@@ -14,6 +14,31 @@ def titles(s: sim.Sim) -> list[str]:
     return [d["title"] for d in s.dispatched]
 
 
+class FakeGh:
+    def __init__(self, listed, closers):
+        self.listed, self.closers = listed, closers
+
+    def get_all(self, path, **kw):
+        return [dict(i) for i in self.listed.get(kw["labels"], [])]
+
+    def get(self, path, **kw):
+        n = int(path.rsplit("/", 1)[1])
+        return {"number": n, "closed_by": {"login": self.closers[n]}}
+
+
+class OwnerClosed(unittest.TestCase):
+    def test_closer_comes_from_single_issue_get(self):
+        item = {"number": 7, "closed_at": "2026-11-30T10:00:00Z"}  # no closed_by in the list
+        gh = FakeGh({"owner-decides": [item], "needs/owner": [dict(item), {"number": 8, "closed_at": "x", "pull_request": {}}]},
+                    {7: H.OWNER})
+        got = tick._owner_closed(gh, "2026-11-30T00:00:00Z")
+        self.assertEqual(got, [{"number": 7, "closed_at": "2026-11-30T10:00:00Z", "closed_by": H.OWNER}])
+
+    def test_other_closer_is_recorded(self):
+        gh = FakeGh({"needs/owner": [{"number": 9, "closed_at": "2026-11-30T10:00:00Z"}]}, {9: "someone"})
+        self.assertEqual(tick._owner_closed(gh, "s")[0]["closed_by"], "someone")
+
+
 class Scenarios(unittest.TestCase):
     def green(self, s: sim.Sim, pr: int) -> None:
         s.ci(pr, "success")
@@ -310,6 +335,15 @@ class Scenarios(unittest.TestCase):
         s._touch("time")
         s.settle()
         self.assertFalse(self.flag(s))
+
+    def test_w10_non_owner_close_does_not_clear(self):
+        s = self.exhausted()
+        s.advance(5)
+        s.snap["issues"] = [i for i in s.snap["issues"] if i["number"] != 50]
+        s.snap["owner_closed"] = [{"number": 50, "closed_at": s.iso(), "closed_by": "someone"}]
+        s._touch("time")
+        s.settle()
+        self.assertTrue(self.flag(s))
 
     def test_w10_reminder_once_after_six_hours_then_daily(self):
         s = self.exhausted()

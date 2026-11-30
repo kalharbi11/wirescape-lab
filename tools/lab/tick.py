@@ -952,6 +952,24 @@ def _timeline(gh, n: int) -> tuple[dict, list[dict], dict | None, str | None]:
     return since, trusted, last, ready_actor
 
 
+def _closer(gh, number: int) -> str:
+    """Who closed the issue. The issues list does not carry `closed_by`; the single-issue GET does."""
+    info = gh.get(f"/repos/{{repo}}/issues/{number}")
+    return ((info.get("closed_by") or {}).get("login")) or ""
+
+
+def _owner_closed(gh, since: str) -> list[dict]:
+    out, seen = [], set()
+    for lb in ("owner-decides", "needs/owner"):
+        for raw in gh.get_all("/repos/{repo}/issues", state="closed", labels=lb, since=since):
+            if "pull_request" in raw or not raw.get("closed_at") or raw["number"] in seen:
+                continue
+            seen.add(raw["number"])
+            out.append({"number": raw["number"], "closed_at": raw["closed_at"],
+                        "closed_by": _closer(gh, raw["number"])})
+    return out
+
+
 def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     board_n, codex_n = cfg["board_issue"], cfg["codex_issue"]
     special = {board_n, cfg["ledger_issue"], codex_n}
@@ -1025,12 +1043,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                     deps[str(d)] = {"state": "missing", "state_reason": None}
     owner_closed = []
     if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
-        for lb in ("owner-decides", "needs/owner"):
-            for raw in gh.get_all("/repos/{repo}/issues", state="closed", labels=lb,
-                                  since=st.get("queue_exhausted_since") or iso(now - timedelta(days=1))):
-                if "pull_request" not in raw and raw.get("closed_at"):
-                    owner_closed.append({"number": raw["number"], "closed_at": raw["closed_at"],
-                                         "closed_by": (raw.get("closed_by") or {}).get("login", "")})
+        owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)))
     flight = []
     for wf in (BUILD_WF, ARCH_WF):
         for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
