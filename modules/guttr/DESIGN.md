@@ -232,8 +232,8 @@ the lab unless the owner asks. Each bullet names its row. The module has no code
   do not depend on it. [LR-1](../../LAB_REQUESTS.md).
 - **No module-to-UI telemetry in the lab ABI.** The package's live readouts (active throats, f0, Rd,
   jitter and shimmer %, low-mid cut, limiter reduction) have no channel to Studio, so they were dropped. [LR-2](../../LAB_REQUESTS.md).
-- **Studio presets are hard-coded in lab core code.** A module cannot ship presets, so the 11 texture
-  presets live in README.md as values. [LR-3](../../LAB_REQUESTS.md).
+- **Presets ship as module data (A154).** The 11 texture presets are in `presets.json`; README.md "Presets"
+  lists the same values. [LR-3](../../LAB_REQUESTS.md) is closed by this.
 - **No per-module panel colour.** `PanelOverride` has no colour or accent key, so `panel.json` cannot give
   GUTTR its own colour. [LR-4](../../LAB_REQUESTS.md).
 - **The lab CPU probe sends no notes,** so for an instrument it times only the idle path. The active cost
