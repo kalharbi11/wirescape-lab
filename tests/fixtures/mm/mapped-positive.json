@@ -1,6 +1,7 @@
 {
  "format": "wirescape.native.patch",
  "version": 2,
+ "settings": {},
  "modules": [
   {
    "id": 1,
