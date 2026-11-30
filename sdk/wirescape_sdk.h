@@ -182,7 +182,7 @@ class Readouts {
     float*slots_=nullptr;uint32_t count_=0;
 public:
     Readouts()=default;
-    Readouts(float*slots,uint32_t count)noexcept:slots_(slots),count_(slots?(std::min)(count,WS2_MAX_READOUTS):0){}
+    Readouts(float*slots,uint32_t count)noexcept:slots_(slots),count_(slots?(std::min)(count,uint32_t(WS2_MAX_READOUTS)):0){}
     uint32_t size()const noexcept{return count_;}
     void set(uint32_t i,float v)noexcept{if(i<count_)slots_[i]=v;}
 };
