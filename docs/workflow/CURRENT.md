@@ -9,6 +9,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `batch`)
+- **#1019 M8-1b J3 approved** at `f7e7dfb` (green incl. protocol drift, golden, instruction count). High 0, Medium 0, Low 3: the catalogue's `readouts` does not apply the engine's table checks (null `id`/`name`, `struct_size`) or the schema bounds (`decimals` ≤ 16, finite `minimum`/`maximum`): follow-up J3b (A174); readout taps count against `max_taps` 256 (J5 GUTTR adds 7 per instance: J5 notes the headroom); `app_engine_add_test_module` is a process-wide static (test seam, accepted). A174 rules the `loadGraph` clear and the `test.readouts` fixture. Releases J4 #993, Q-5 #1017.
+- **#1016 M8-2 J1 → fixer round 1.** Diff matches 0031 §2–§3 and A169. Medium: `header_c99.c` asserts LP64 offsets as literals (8/24/32/40, 8/16/24); on a 32-bit target (Cortex-M7) `ws2_config.bytes` is at 36 and `ws2_memory.fast_bytes` at 4, checked here with `gcc -m32 -ffreestanding`. Fix: compare against a frozen copy of the pre-0031 structs. The Cortex-M7 advisory failure on the head is to be attributed from its log (no rerun).
+- **#1011 closed** a third time, and `needs/lead` removed so it stops waking runs. If it is still open after this run, the owner closes it by hand.
+- **Queue:** 14 open before, 15 after (J3b filed). Other rows still wait on a cloud run, #1009 or P3/C-1b (Not filed table).
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `lead`, #992 path stop)
 - **#992 M8-1b J3 unblocked (A173, 0029 §9.7).** Paths gain the SR17 outputs (`apps/studio/src/engine/generated/protocol_v0.ts`, `tools/protocol/generated/**`) and, under SR7, `tools/protocol/test_protocol.py` (command count 25→26). Not granted: `validate.py`, `generate.py`, templates; `additionalProperties` is not in the schema subset, so J3 types `readouts` as `object` and checks number values in the sidecar test. Attempts reset; the attempt-1 commit was not pushed, so the next job starts over (the handoff on #992 is its map).
 - **Q-5 filed** (order 438, depends #992, `merge: architect`): add `additionalProperties` to the subset in Python, TS and C++, then tighten `telemetry.readouts`.
