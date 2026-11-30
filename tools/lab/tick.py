@@ -779,6 +779,44 @@ class _Decider:
                 st["day"]["reviewer_runs"] = st["day"].get("reviewer_runs", 0) + 1
                 return
 
+    # --- rule 9b: queue_exhausted (W-10) ---
+    def queue_flag(self) -> None:
+        """The flag clears when the owner answers an `owner-decides` / `needs/owner` item; once it has stood for
+        more than `queue_flag_remind_hours` the owner gets one board mention, at most once per 24 hours."""
+        st, cfg = self.state, self.cfg
+        flags = st.setdefault("flags", {})
+        if not flags.get("queue_exhausted"):
+            st.pop("queue_exhausted_since", None)
+            st.pop("queue_exhausted_reminded_at", None)
+            if not flags:
+                st.pop("flags")
+            return
+        since = st.setdefault("queue_exhausted_since", self.nowiso)
+        owner = self.owner.lower()
+        watched = (NO, "owner-decides")
+        answered = bool(owner) and any(
+            (c.get("closed_by") or "").lower() == owner and (c.get("closed_at") or "") > since
+            for c in self.snap.get("owner_closed", []))
+        for item in list(self.issues.values()) + list(self.prs.values()):
+            last = item.get("last_comment") or {}
+            if (owner and any(lb in self.labels[item["number"]] for lb in watched)
+                    and (last.get("author") or "").lower() == owner and (last.get("created_at") or "") > since):
+                answered = True
+        if answered:
+            flags["queue_exhausted"] = False
+            st.pop("queue_exhausted_since", None)
+            st.pop("queue_exhausted_reminded_at", None)
+            return
+        pending = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
+        if (pending and "agents/paused" not in self.labels[self.board]
+                and age(self.now, since, 0) > cfg.get("queue_flag_remind_hours", 6) * 60
+                and age(self.now, st.get("queue_exhausted_reminded_at"), 1e9) >= 24 * 60):
+            title = lambda n: (self.issues.get(n) or self.prs.get(n))["title"]  # noqa: E731
+            self.act("comment", number=self.board,
+                     body=f"@{self.owner or 'owner'} the queue is exhausted and waiting for you: "
+                     + ", ".join(f"#{n} ({safe_title(title(n))})" for n in pending))
+            st["queue_exhausted_reminded_at"] = self.nowiso
+
     # --- rule 9 ---
     def owner_rule(self, hold: bool) -> None:
         for n, item in sorted(list(self.issues.items()) + list(self.prs.items())):
@@ -874,6 +912,7 @@ class _Decider:
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
+            self.queue_flag()
             self.owner_rule(hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
@@ -931,7 +970,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
         issue = {"number": raw["number"], "title": raw["title"], "body": raw.get("body") or "", "labels": labels,
                  "author": raw["user"]["login"], "updated_at": raw["updated_at"], "comments": [],
                  "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
-        if "status/ready" in labels or "status/in-progress" in labels or any(lb.startswith("needs/") for lb in labels):
+        if ("status/ready" in labels or "status/in-progress" in labels or "owner-decides" in labels
+                or any(lb.startswith("needs/") for lb in labels)):
             issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, raw["number"])
             issue["comments_loaded"] = True
         issues.append(issue)
@@ -983,6 +1023,14 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                     if e.status not in (404, 410):
                         raise
                     deps[str(d)] = {"state": "missing", "state_reason": None}
+    owner_closed = []
+    if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
+        for lb in ("owner-decides", "needs/owner"):
+            for raw in gh.get_all("/repos/{repo}/issues", state="closed", labels=lb,
+                                  since=st.get("queue_exhausted_since") or iso(now - timedelta(days=1))):
+                if "pull_request" not in raw and raw.get("closed_at"):
+                    owner_closed.append({"number": raw["number"], "closed_at": raw["closed_at"],
+                                         "closed_by": (raw.get("closed_by") or {}).get("login", "")})
     flight = []
     for wf in (BUILD_WF, ARCH_WF):
         for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
@@ -993,7 +1041,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick else None)
     return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
-            "board_comments": board_comments, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
+            "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
             "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
 
 

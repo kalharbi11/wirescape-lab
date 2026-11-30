@@ -271,6 +271,71 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(len([t for t in titles(s) if t.startswith("fix")]), 2)
         s.quiet()
 
+    # ---- W-10: queue_exhausted ----
+    def exhausted(self, **kw) -> sim.Sim:
+        s = sim.Sim(state={"architect": {"last_run_at": tick.iso(H.NOW)}, "flags": {"queue_exhausted": True}})
+        s.snap["issues"].append(H.issue(50, status=None, labels=("owner-decides",), title="Pick a name", **kw))
+        s.snap["issues"].append(H.issue(51, status=None, labels=(tick.NO,), title="Fixed item", **kw))
+        s.settle()
+        return s
+
+    def flag(self, s: sim.Sim) -> bool:
+        return bool((s.state().get("flags") or {}).get("queue_exhausted"))
+
+    def test_w10_owner_answer_clears_flag(self):
+        for n in (50, 51):
+            s = self.exhausted()
+            self.assertTrue(self.flag(s))
+            s.advance(5)
+            s.owner_comments(n)
+            s.settle()
+            self.assertFalse(self.flag(s))
+            self.assertNotIn("queue_exhausted_since", s.state())
+            s.quiet()
+
+    def test_w10_non_owner_comment_does_not_clear(self):
+        s = self.exhausted()
+        s.advance(5)
+        s._add_comment(50, "I think so too.", author="someone")
+        s._touch(50)
+        s.settle()
+        self.assertTrue(self.flag(s))
+        s.quiet()
+
+    def test_w10_owner_close_clears_flag(self):
+        s = self.exhausted()
+        s.advance(5)
+        s.snap["issues"] = [i for i in s.snap["issues"] if i["number"] != 50]
+        s.snap["owner_closed"] = [{"number": 50, "closed_at": s.iso(), "closed_by": H.OWNER}]
+        s._touch("time")
+        s.settle()
+        self.assertFalse(self.flag(s))
+
+    def test_w10_reminder_once_after_six_hours_then_daily(self):
+        s = self.exhausted()
+        s.advance(5 * 60)
+        s.settle()
+        self.assertEqual([a for a in s.ops("comment") if "exhausted" in a["body"]], [])
+        s.advance(61)  # 6h 1m since the flag was first seen
+        s.settle()
+        pings = lambda: [a for a in s.ops("comment") if "exhausted" in a["body"]]  # noqa: E731
+        self.assertEqual(len(pings()), 1)
+        self.assertIn(f"@{H.OWNER}", pings()[0]["body"])
+        self.assertIn("#51", pings()[0]["body"])
+        s.advance(23 * 60)
+        s.settle()
+        self.assertEqual(len(pings()), 1)
+        s.advance(2 * 60)
+        s.settle()
+        self.assertEqual(len(pings()), 2)
+
+    def test_w10_no_reminder_while_paused(self):
+        s = self.exhausted()
+        s._label(H.BOARD, "agents/paused")
+        s.advance(7 * 60)
+        s.settle()
+        self.assertEqual([a for a in s.ops("comment") if "exhausted" in a["body"]], [])
+
 
 if __name__ == "__main__":
     unittest.main()
