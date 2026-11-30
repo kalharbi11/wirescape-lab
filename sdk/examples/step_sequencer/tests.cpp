@@ -67,6 +67,7 @@ struct Rig {
     ws2_signal_out outs[4]{};
     Recorder& recorder = buffers->recorder;
     ws2_event_out event_outs[4]{};
+    float readouts[WS2_MAX_READOUTS]{};   // host-owned readout slots (0029 section 3)
     ws2_process ctx{};
 
     explicit Rig(double rate = 48000) {
@@ -93,6 +94,8 @@ struct Rig {
         ctx.params = params;
         ctx.outputs = outs;
         ctx.event_outputs = event_outs;
+        ctx.readout_count = d->readout_count;
+        ctx.readouts = readouts;
     }
     ~Rig() { d->destroy(state); }
 
@@ -170,6 +173,26 @@ static Events only(const Trace& t, uint32_t type) {
     Events r;
     for (const Ev& e : t.events) if (e.type == type) r.push_back(e);
     return r;
+}
+
+// 0029 J4: `step` (count, 1-based) and `gate` (on/off) are written every block.
+static void test_readouts() {
+    REQUIRE(S::readouts.size() == 2);
+    Rig r;
+    REQUIRE(r.d->readout_count == 2 && r.d->readouts[0].hint == 2 && r.d->readouts[1].hint == 3);
+    r.pattern(kSemis, kNotes);
+    Clock clock{20, 8};
+    // Clock rises at frames 0, 20, 40 ... gate is high for 8 frames after each rise.
+    r.render(4, 64, clock, Resets{});                 // inside the first high phase
+    REQUIRE(r.readouts[0] == 1.f && r.readouts[1] == 1.f);
+    r.render(16, 64, clock, Resets{});                // frame 20: clock low, note released
+    REQUIRE(r.readouts[0] == 1.f && r.readouts[1] == 0.f);
+    r.render(4, 4, clock, Resets{});                  // rise at frame 20: step 2
+    REQUIRE(r.readouts[0] == 2.f && r.readouts[1] == 1.f);
+    r.render(36, 36, clock, Resets{});                // step 3 starts at frame 40; the block ends in the low phase
+    REQUIRE(r.readouts[0] == 3.f && r.readouts[1] == 0.f);
+    for (int n = 0; n < 6; ++n) r.render(20, 20, clock, Resets{});   // rises at 60..160: steps 4..8, then wraps to 1
+    REQUIRE(r.readouts[0] == 1.f && r.readouts[1] == 0.f);
 }
 
 static void test_advance_and_wrap() {
@@ -533,6 +556,7 @@ static void test_v1_v2_state_migration() {
 }
 
 int main() {
+    test_readouts();
     test_advance_and_wrap();
     test_legacy_length_default();
     test_sixteen_steps_and_boundary_ties();

@@ -1858,6 +1858,38 @@ with tempfile.TemporaryDirectory() as readout_dir:
     finally:
         ro.close()
 
+# 0029 J4 (A166 9.5): the SDK witness. example.step_sequencer declares `step` (count) and
+# `gate` (on/off) and writes them each block. A fast clock drives it on null audio; the
+# subscribed client sees both through the protocol, capped at 30 Hz like all telemetry.
+with tempfile.TemporaryDirectory() as witness_dir:
+    wit = Engine(Path(witness_dir) / 'settings.json')
+    try:
+        catalogue = {m['id']: m for m in wit.hello['catalogue']['modules']}
+        assert catalogue['example.step_sequencer']['readouts'] == [
+            dict(id='step', name='Step', unit='', minimum=1, maximum=16, hint=2, decimals=0),
+            dict(id='gate', name='Gate', unit='', minimum=0, maximum=1, hint=3, decimals=0)]
+        witness_patch = minimal()
+        witness_patch['modules'] += [
+            dict(id=3, module='essentials.clock', parameters=dict(bpm=300, ticks_per_beat=24)),
+            dict(id=4, module='example.step_sequencer', parameters=dict(length=4))]
+        witness_patch['connections'] = [edge('signal', 3, 'clock', 4, 'clock'),
+                                        edge('signal', 4, 'gate', 7, 'audio')]
+        gen = wit.call('loadGraph', patch=witness_patch)['gen']
+        assert wit.call('subscribeReadouts', moduleIds=[4])['gen'] == gen
+        steps, gates, times = set(), set(), []
+        for _ in range(40):
+            t = telemetry_when(wit, gen, lambda t: '4' in readout_values(t))
+            values = t['readouts']['4']
+            assert set(values) == {'step', 'gate'}, values
+            steps.add(values['step'])
+            gates.add(values['gate'])
+            times.append(t['time'])
+        assert steps <= {1, 2, 3, 4} and len(steps) >= 3, steps   # length=4 wraps; the clock advances
+        assert gates == {0, 1}, gates
+        assert (times[-1] - times[0]) / 39 >= 0.033, times        # no more than 30 Hz
+    finally:
+        wit.close()
+
 # Real, short, device-free end-to-end benchmark ingestion on the production sidecar.
 harness = Path(__file__).resolve().parents[2] / 'tools' / 'sidecar_edit_soak.py'
 smoke = subprocess.run([sys.executable, str(harness), '--engine', BINARY,
