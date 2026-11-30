@@ -18,9 +18,17 @@ AFTER(ws2_descriptor,readout_count,readouts);
 #define OFFSET_OF_END(T, F) (offsetof(T,F)+sizeof(((T*)0)->F))
 typedef char process_data_end_is_readout_start[(offsetof(ws2_process,readout_count)==OFFSET_OF_END(ws2_process,data))?1:-1];
 typedef char descriptor_fade_end_is_readout_start[(offsetof(ws2_descriptor,readout_count)==OFFSET_OF_END(ws2_descriptor,replace_fade_ms))?1:-1];
+AFTER(ws2_config,bytes,scratch);
+AFTER(ws2_config,scratch,scratch_bytes);
+AFTER(ws2_memory,alignment,scratch_bytes);
+AFTER(ws2_memory,scratch_bytes,scratch_alignment);
+typedef char config_data_end_is_scratch_start[(offsetof(ws2_config,scratch)>=OFFSET_OF_END(ws2_config,bytes)&&offsetof(ws2_config,scratch)<OFFSET_OF_END(ws2_config,bytes)+sizeof(void*))?1:-1];
+typedef char memory_alignment_end_is_scratch_start[(offsetof(ws2_memory,scratch_bytes)==OFFSET_OF_END(ws2_memory,alignment))?1:-1];
+typedef char config_old_offsets[(offsetof(ws2_config,sample_rate)==8&&offsetof(ws2_config,seed)==24&&offsetof(ws2_config,data)==32&&offsetof(ws2_config,bytes)==40)?1:-1];
+typedef char memory_old_offsets[(offsetof(ws2_memory,fast_bytes)==8&&offsetof(ws2_memory,large_bytes)==16&&offsetof(ws2_memory,alignment)==24)?1:-1];
 typedef char readout_max[(WS2_MAX_READOUTS==8u)?1:-1];
 int main(void) {
-    ws2_signal s={0}; ws2_event e={0}; ws2_process p={0}; ws2_descriptor d={0}; ws2_readout r={0};
+    ws2_signal s={0}; ws2_event e={0}; ws2_process p={0}; ws2_descriptor d={0}; ws2_readout r={0}; ws2_config c={0}; ws2_memory m={0};
     s.struct_size=sizeof(s); e.struct_size=sizeof(e);
     p.struct_size=offsetof(ws2_process,data_count);
     d.struct_size=offsetof(ws2_descriptor,data_slot_count);
@@ -29,5 +37,6 @@ int main(void) {
            p.data_count==0 && p.data==NULL && d.data_slot_count==0 &&
            d.data_slots==NULL && d.adopt==NULL && d.replace_fade_ms==0 &&
            p.readout_count==0 && p.readouts==NULL && d.readout_count==0 && d.readouts==NULL &&
+           c.scratch==NULL && c.scratch_bytes==0 && m.scratch_bytes==0 && m.scratch_alignment==0 &&
            r.struct_size==0 ? 0 : 1;
 }

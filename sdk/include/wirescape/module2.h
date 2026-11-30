@@ -69,8 +69,13 @@ typedef struct ws2_config {
     uint32_t struct_size; double sample_rate;
     uint32_t max_block_frames,max_channels; uint64_t seed;
     const uint8_t *data; uint32_t bytes;
+    /* 0031 section 3: prepare-time scratch, valid only during prepare; both 0 when none. Not zeroed. */
+    void *scratch; size_t scratch_bytes;
 } ws2_config;
-typedef struct ws2_memory { uint32_t struct_size; size_t fast_bytes,large_bytes,alignment; } ws2_memory;
+typedef struct ws2_memory {
+    uint32_t struct_size; size_t fast_bytes,large_bytes,alignment;
+    size_t scratch_bytes,scratch_alignment;   /* 0031 section 2: prepare-time only; 0 = none; alignment 0 = 32 */
+} ws2_memory;
 typedef struct ws2_ports {
     uint32_t struct_size,input_count,output_count;
     const ws2_port *inputs,*outputs;

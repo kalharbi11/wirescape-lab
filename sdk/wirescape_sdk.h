@@ -120,8 +120,14 @@ inline void silence_outputs(ws2_process*c,uint32_t max_channels=WS2_MAX_CHANNELS
                 o.flags=WS2_CONSTANT;o.channels=std::clamp<uint32_t>(c->channels,1u,o.max_channels);for(uint32_t k=0;k<o.channels;++k)o.data[k][0]=0;
             }
 }
+struct Scratch { void*ptr=nullptr; size_t bytes=0; };
 struct Setup {
     const ws2_config& config; const ws2_host& host;
+    // Borrowed for the prepare call only (0031): do not keep the pointer. Empty when none was declared.
+    Scratch scratch()const{
+        if(config.struct_size<offsetof(ws2_config,scratch_bytes)+sizeof(size_t)||!config.scratch||!config.scratch_bytes)return {};
+        return {config.scratch,config.scratch_bytes};
+    }
     double sample_rate()const{return config.sample_rate;}
     uint32_t max_channels()const{return config.max_channels;}
     uint32_t max_block()const{return config.max_block_frames;}
@@ -305,8 +311,9 @@ template<class T>class Module {
     }
     static int WS2_CALL memory(const ws2_config*c,ws2_memory*m) {
         if(!c||!m||c->struct_size<sizeof(ws2_config)||m->struct_size<sizeof(ws2_memory))return WS2_INVALID;
-        return guarded([&](){*m={sizeof(ws2_memory),sizeof(Instance),0,32};
-            if constexpr(HasMemory<T>::value){auto extra=T::memory_requirements(*c);m->fast_bytes+=extra.fast_bytes;m->large_bytes+=extra.large_bytes;}
+        return guarded([&](){*m={sizeof(ws2_memory),sizeof(Instance),0,32,0,0};
+            if constexpr(HasMemory<T>::value){auto extra=T::memory_requirements(*c);m->fast_bytes+=extra.fast_bytes;m->large_bytes+=extra.large_bytes;
+                if(extra.struct_size>=offsetof(ws2_memory,scratch_alignment)+sizeof(size_t)&&m->struct_size>=sizeof(ws2_memory)){m->scratch_bytes=extra.scratch_bytes;m->scratch_alignment=extra.scratch_alignment;}}
             return int(WS2_OK);});
     }
     static int WS2_CALL prepare(void*p,const ws2_config*c,const ws2_host*h) {

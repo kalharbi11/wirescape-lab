@@ -51,6 +51,24 @@ static void readout_tests(){
  ws::Block b(c);b.readouts().set(0,3.f);CHECK(slots[0]==3.f);
  c.struct_size=offsetof(ws2_process,readout_count);b.readouts().set(0,5.f);CHECK(slots[0]==3.f);
 }
+struct MiniScratch : Mini {
+ static ws2_memory memory_requirements(const ws2_config&){ws2_memory m{};m.struct_size=sizeof(m);m.scratch_bytes=4096;m.scratch_alignment=64;return m;}
+};
+static void scratch_tests(){
+ // No scratch declared: reports 0 and the view is empty.
+ auto*d=ws::Module<Mini>::descriptor();
+ ws2_config cfg{};cfg.struct_size=sizeof(cfg);cfg.sample_rate=48000;cfg.max_block_frames=64;cfg.max_channels=1;
+ ws2_memory m{};m.struct_size=sizeof(m);m.scratch_bytes=m.scratch_alignment=99;
+ CHECK(d->memory_requirements(&cfg,&m)==WS2_OK&&m.scratch_bytes==0&&m.scratch_alignment==0);
+ ws2_host host{};host.struct_size=sizeof(host);
+ ws::Setup none{cfg,host};CHECK(none.scratch().ptr==nullptr&&none.scratch().bytes==0);
+ // Declared scratch is reported; the view carries what the host passed, and ignores old-size configs.
+ auto*s=ws::Module<MiniScratch>::descriptor();
+ CHECK(s->memory_requirements(&cfg,&m)==WS2_OK&&m.scratch_bytes==4096&&m.scratch_alignment==64);
+ alignas(64) static char block[4096];cfg.scratch=block;cfg.scratch_bytes=sizeof(block);
+ ws::Setup with{cfg,host};CHECK(with.scratch().ptr==block&&with.scratch().bytes==sizeof(block));
+ cfg.struct_size=offsetof(ws2_config,scratch);ws::Setup old{cfg,host};CHECK(old.scratch().ptr==nullptr&&old.scratch().bytes==0);
+}
 // A116: the codegen pin must preserve exact finite-sample semantics.
 static void finite_samples_tests(){
  const float inf=std::numeric_limits<float>::infinity();
@@ -159,6 +177,7 @@ int main(){
  beat_clock_tests();
  finite_samples_tests();
  readout_tests();
+ scratch_tests();
  for(double sr:{44100.,48000.,96000.}){ws::LinearRamp r(0);r.prepare(sr);CHECK(r.next()==0);r.set(1);uint32_t n=static_cast<uint32_t>(sr*.005);for(uint32_t i=1;i<=n;++i)CHECK(std::abs(r.next()-double(i)/n)<1e-12);CHECK(r.constant());r.set(.2);r.reset();CHECK(r.next()==.2);}
  ws::Schmitt gate;CHECK(!gate.process(.5f));CHECK(gate.process(.51f));CHECK(gate.process(.25f));CHECK(!gate.process(.24f));
  ws::Trigger trig;trig.prepare(44100);trig.fire();int high=0;for(int i=0;i<100;++i)high+=trig.next()>0;CHECK(high==45);
