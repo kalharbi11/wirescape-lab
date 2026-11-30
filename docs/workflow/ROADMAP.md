@@ -53,7 +53,7 @@ run from their own task pools.
 |---|---|---|
 | [M5](milestones/M5.md) PV2b–PV5 | Parked (PV2a done) | A breaking protocol change is needed |
 | [M6](milestones/M6.md) MT2–MT5 | **Retired in the lab** | — (`wirescape-test` owns the harness) |
-| [M8](milestones/M8.md) module format and SDK | Parked, need-driven. H5 done by MB2 and MB3 | 3 promotions and their limitation issues; a row starts only for a named limitation |
+| [M8](milestones/M8.md) module format and SDK | r2 (M8-0, A161): need-driven; named rows M8-1 telemetry, M8-2 scratch memory, M8-3 shared helpers. H5 done by MB2 and MB3 | a row starts only for a named limitation (0028 GC-3) |
 | [M9](milestones/M9.md) | Parked | After M8 |
 | [M10](milestones/M10.md) build rows | Parked in the lab; prototyped as experiments XD1, XP1, XC1 in `wirescape-test`. Facts S1, S5, S6 are fillers | After M8, with the experiment findings |
 | [M11](milestones/M11.md) | Parked, except C1's module half (#772) and K1 (to `wirescape-test`) | After M8 (host services) |
