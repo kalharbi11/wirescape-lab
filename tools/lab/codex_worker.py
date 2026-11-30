@@ -787,7 +787,7 @@ class Worker:
 
     def _flush_ledger(self, gh, st: dict) -> None:
         while st.get("ledger_queue"):
-            ledger.append(gh, st["ledger_queue"][0])
+            ledger.append(gh, {"dispatched_by": "codex", **st["ledger_queue"][0]})
             st["ledger_queue"].pop(0)
 
     def _swap(self, gh, n: int, frm: str, to: str) -> None:
