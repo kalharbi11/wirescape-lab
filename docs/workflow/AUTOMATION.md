@@ -20,7 +20,7 @@ Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
 | Answer a question | Comment on the `needs/owner` issue. Tick hands your answer to the Architect |
 | Check the setup | Actions → Agent tick → Run workflow → `doctor`. It prints a checklist |
 | See what Tick would do | Actions → Agent tick → Run workflow → `dry-run` |
-| Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (empty uses `slots` in `tools/lab/config.json`: 5 since 2026-11-29, owner; a set variable wins) |
+| Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (empty uses `slots` in `tools/lab/config.json`: 6 since 2026-11-30, owner, A162; a set variable wins) |
 | Add a usage cap (optional) | Variables `AGENT_WEEKLY_TOKEN_CAP` (tokens per ET week, cache reads included) and `AGENT_MAX_JOBS_PER_DAY`. Off by default: Claude's own plan limits are the cap |
 | Use Codex | Start a Codex session on the laptop with `lead:run` or `build: #N`. It reports itself online on #857 |
 | Stop using Codex | Close it. Its line goes stale in 15 minutes and Tick routes around it |
@@ -36,8 +36,9 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
 | CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) | about a builder's cost per round |
 | CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none |
-| A review or ruling waits (`needs/architect`) | Two waiting, or one for 30 minutes, or the pipeline is starved: one Architect job, at least 20 minutes after the last run and 16 a day at most | about 2M |
+| A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and 20 a day at most (owner, 2026-11-30, A162). While Codex is online, an item counts only once it is 30 minutes old and Codex is offered it first (LEAD.md "Architect triage") | about 2M |
 | A lead decision waits (`needs/lead`) | Offered to Codex if it is online; after 45 minutes the Architect takes it | 0 until then |
+| Tick itself | GitHub schedule (`agent-tick.yml`, every 10 minutes off the :00 marks), merge and label events, and the owner's external cron-job.org call every 15 minutes (owner, 2026-11-30: the schedule alone was missing runs). The watchdog below is the last fallback | 0 |
 | A design review waits (`needs/design-review`) | One Claude reviewer job (two waiting, or one for 30 minutes) | about 2–4M |
 | Claude hits a limit | Board shows COOLDOWN; merges continue; work resumes by itself at the reset | 0 |
 | The Architect sets `queue_exhausted` | Tick records when it first saw the flag. Your comment on, or closing of, an `owner-decides` or `needs/owner` issue clears it. While it stays set for more than 6 hours (and `agents/paused` is off), Tick mentions you once on the board with the open `needs/owner` items, at most once per 24 hours | 0 |

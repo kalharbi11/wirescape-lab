@@ -36,6 +36,15 @@ Signed: claude-architect, 2026-11-30
 - **#950, #963:** done in the cloud run (PR #981, A162). Both close when the owner merges #981; `needs/architect` removed.
 - **Queue:** 11 of 12. The next rows in order (M8-1a note, C-4, S-4) are Architect design rows; Q-4 needs #939's text, which is not in the pack. Nothing filed this run.
 
+## Architect cloud run — 2026-11-30 (owner-requested `architect:run`)
+- **Limits (A162, owner):** 6 builder slots; Architect runs at least 30 min apart, 20 a day; one item alone waits 45 min; `queue_low` 18. Tick also runs from the owner's cron-job.org call every 15 min.
+- **#963 fixed:** builder jobs get a valid untracked root `package.json`, so Studio `npm test` runs in a job. Unblocks #958's fixer once CARD-1 merges.
+- **#950 done:** trusted read-only fetch of `wirescape-test` / `wirescape-headless` for blocks with `inputs:`; the egress limit stays.
+- **Codex triage (A162):** LEAD.md "Architect triage"; while Codex is online it gets 30 min on each `needs/architect` item. Offline, nothing changes.
+- **Queue (A163, A164):** P0 #974 (workshop: drop private `beat_clock.h`), P1 #844 → P2 #975 → P3 #976; C-1a #972 → C-1b #973; C-2a #977; Q-1b #979 → Q-2 #980; headless #978. M8-1a draft kept, not ruled (`proposals/0029-…-DRAFT.md`).
+- **#942** closed (superseded by #951).
+- **Held:** M8-1a ruling and M8-1b split; C-4, S-4 design rows; headless UI-guide contract; W6 A-1 to A-3.
+
 Signed: claude-architect, 2026-11-30
 
 ## Architect run 86 — 2026-11-30 (automated, reason `batch`)

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""agent-build.yml guards that a builder job depends on (A162: #963 placeholders, #950 read-only inputs)."""
+import os
+import re
+import unittest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+WORKFLOW = os.path.join(ROOT, ".github", "workflows", "agent-build.yml")
+
+
+def steps():
+    """The model job's steps as (name, text) pairs; plain text, so no YAML library is needed."""
+    with open(WORKFLOW, encoding="utf-8") as f:
+        text = f.read()
+    model = text.split("\n  model:\n", 1)[1].split("\n  publish:\n", 1)[0]
+    parts = re.split(r"\n      - (?=name:|uses:)", model)[1:]
+    out = []
+    for part in parts:
+        m = re.match(r"name: (.*)", part)
+        out.append((m.group(1).strip() if m else "", part))
+    return out
+
+
+def step(name_start):
+    for i, (name, text) in enumerate(steps()):
+        if name.startswith(name_start):
+            if_line = re.search(r"^        if: (.*)$", text, re.M)
+            return i, {"run": text, "if": if_line.group(1) if if_line else "", "text": text}
+    raise AssertionError(f"no step starting {name_start!r}")
+
+
+class PlaceholderTest(unittest.TestCase):
+    def test_work_tree_gets_a_valid_untracked_root_package_json(self):
+        _, s = step("Work tree")
+        run = s["run"]
+        self.assertIn('{"private": true}', run)
+        self.assertIn("/package.json", run)
+        self.assertIn(".git/info/exclude", run)
+        self.assertIn("[ ! -e package.json ]", run)  # never overwrite a tracked one
+
+
+class ReadOnlyInputsTest(unittest.TestCase):
+    def test_inputs_are_fetched_before_the_egress_limit_and_the_model(self):
+        i_inputs, s = step("Read-only inputs")
+        i_egress, _ = step("Egress limit")
+        i_model, _ = step("Model run")
+        self.assertLess(i_inputs, i_egress)
+        self.assertLess(i_egress, i_model)
+        self.assertIn("wirescape-test", s["if"])
+        self.assertIn("wirescape-headless", s["if"])
+        self.assertIn("probe", s["if"])
+
+    def test_inputs_step_is_read_only_public_and_records_the_sha(self):
+        _, s = step("Read-only inputs")
+        run = s["run"]
+        self.assertIn("https://github.com/kalharbi11/$name.git", run)
+        self.assertNotIn("TOKEN", run)  # public repos only; no credential reaches the clone
+        self.assertIn("go-w", run)
+        self.assertIn("^[0-9a-f]{40}$", run)
+        self.assertIn('>> "$LAB/prompt.md"', run)
+        self.assertIn('/opt/inputs/$name.sha', run)
+
+    def test_egress_limit_is_unchanged(self):
+        _, s = step("Egress limit")
+        self.assertIn("160.79.104.0/23", s["run"])
+        self.assertIn("egress limit not in force", s["run"])
+
+
+if __name__ == "__main__":
+    unittest.main()
