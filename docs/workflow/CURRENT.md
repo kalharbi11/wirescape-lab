@@ -9,6 +9,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `starved`, J2)
+- **#1027 M8-2 J2 approved** at `04fb84c` (Lab CI with `abi2_staged_tests`, golden, SDK drop-in green). Matches 0031 §4: request read before `prepare`, cap 64 MiB, alignment power of two ≤4096 raised to 32, scope-guard free on every path, off `Instance::allocations`. Low 3: "freed" checks bite only under ASan; the local `ws2_config` still holds the freed pointer at the second `memory_requirements` call (null it on a later touch); tests in `staged_tests.cpp`, not `sdk_tests.cpp` (that target does not link the engine; accepted). The J1 Low "clear the config scratch pointer" is therefore still open, harmless.
+- **#1011:** `needs/lead` removed again; stays `needs/owner`.
+- **Queue starved:** 11 open, 8 live; nothing new can be filed (Not filed table unchanged). Every remaining row waits on #1009 (trusted inputs), #1025 or another Architect cloud run, or the owner.
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `batch`, J1 and J3b)
 - **#1016 M8-2 J1 approved** at `cc42f23` (Lab CI, golden, SDK drop-in green). Round 2 fixed the Medium: `legacy_config_size`/`legacy_memory_size`, field-wise `memory()` writes, `copy_config` (no read past an old-size config), canary tests through the descriptor. Low 3: `Instance::config` keeps the scratch pointer after `prepare` (never read; clear it in J2 if convenient); a module's `memory_requirements` must set `struct_size` for its scratch to count (J3 GUTTR notes it); `-Wextra` field-initializer warnings in old test lines. The Cortex-M7 advisory still fails on this head; its local unit tests pass and no ARM compile is possible here, so it stays unattributed: cloud-run issue filed to read the log (a diff-caused SDK error overturns this approval into a fix task).
 - **#1023 M8-1b J3b approved** at `ab95039` (green incl. PV1 drift). `readout_table_ok` matches `engine/build.cpp` `readout_table` rule for rule. Low 2: the two copies are kept in step by comment only; invalid UTF-8 in a catalogue string makes `dump()` throw in `hello` (pre-existing, all strings).
