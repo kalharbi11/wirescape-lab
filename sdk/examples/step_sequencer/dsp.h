@@ -30,6 +30,10 @@ struct StepSequencer {
         ws::port("velocity", "Velocity", WS2_CV_UNI),
         ws::port("notes", "Notes", WS2_EV_NOTES, WS2_POLY, 0, nullptr, WS2_EVENT)};
 
+    // 0029: live values for the UI. step is 1-based (1 before the first clock); gate is 1 while a note sounds.
+    static constexpr std::array readouts{ws::readout("step", "Step", 1, 16, "", 2, 0),
+                                         ws::readout("gate", "Gate", 0, 1, "", 3, 0)};
+
     // 2 + 16*3 = 50 parameters (ABI2 limit 64 after #404). The original 26 slots stay unchanged.
     static constexpr auto params = [] {
         auto p =
@@ -184,6 +188,9 @@ struct StepSequencer {
             gate[i] = sounding.active ? 1.f : 0.f;
             velocity[i] = last_velocity;
         }
+        auto live = b.readouts();            // end of block: the state the next block starts from
+        live.set(0, static_cast<float>(step + 1));
+        live.set(1, sounding.active ? 1.f : 0.f);
     }
 
     // State v2 (same wire layout as v1), u32 words: step, armed, running, clock_high, reset_high, note active, id, key,

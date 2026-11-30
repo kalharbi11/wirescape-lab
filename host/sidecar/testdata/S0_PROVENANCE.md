@@ -52,5 +52,9 @@ carries their GPL-3.0-only SPDX statement.
   `4f06fcc8dffc72b8ae475c08662033ffe1d8ac781c28a6ba012f55dc1e4cdcd9`; pure
   insertion of `essentials.macro` (38 -> 39 modules, the others byte-identical and
   in order). Architect review on #832.
+- M8-1b J4 (#993, A175): `s0_catalogue.ndjson` 69530 -> 69720 bytes, sha256
+  `f54c7691a528ddcd1aedab5e2fa6e73ba762fffb46c759a343bb69580eec0a74`; pure
+  insertion of the `readouts` array in `example.step_sequencer`, no other byte
+  changes. Architect ruling A175.
 
 Signed: gpt-builder4, 2026-11-16
