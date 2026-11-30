@@ -6,6 +6,8 @@ work. A lane waits on a result only when the Architect names that lane in CURREN
 2026-11-20 no CI runner stays on the laptop (wirescape-pi PR #18), so laptop checks run only
 from this page and only when the owner chooses.
 
+**Consolidated order for a test day:** [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md) (run 82; candidate `3f9efb9`).
+
 ## Open owner items (0026 R1.4; Architect run 63, 2026-11-28)
 The one list of everything that waits for the owner. Trackers and contracts link here instead of
 repeating it. None of these gates lab work (0026 R1). Contracts accept with these rows marked

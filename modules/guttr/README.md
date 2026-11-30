@@ -90,8 +90,8 @@ tick, without a crossfade; an audible discontinuity is possible. Listening accep
 intentional polyphonic sound change is outstanding. See DESIGN.md.
 
 ## Presets
-The old package's 11 texture presets, as parameter values (Studio presets are fixed in lab core code, so
-they are not loadable yet: DESIGN.md "Limitations"). The package's per-preset trim is shown in `level`
+The old package's 11 texture presets, as parameter values. They ship as `presets.json` in this folder
+and Studio shows them in the card-header "Presets" dropdown. The package's per-preset trim is shown in `level`
 (every preset had `level` 0). The trim acted on each throat before drive, so the match is exact only
 with `drive` 0 and `grit_after` off. `chant` is a vocal timbre, not the old chant sequencer.
 
