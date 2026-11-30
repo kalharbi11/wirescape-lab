@@ -106,7 +106,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`) | standard | architect | #950, #974 |
 | P2 (401) | [#975](https://github.com/kalharbi11/wirescape-lab/issues/975) PROMO Clock Div/Mult | standard | architect | + #844 |
 | P3 (402) | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) PROMO Rhythm Lanes | standard | architect | + #975 |
-| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`) | light | lead | #950 |
+| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run. #844 held for the same step | light | lead | #950 |
 | C-1b (420) | [#973](https://github.com/kalharbi11/wirescape-lab/issues/973) desktop main supervises the runner | standard | lead | #972 |
 
 **Batch 3 (cloud run 2, 2026-11-30, A166, A167, A169):** filed as issues with these titles; the board has the numbers.
@@ -121,6 +121,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6) | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | workspace script files in desktop main | standard | lead | C-1b #973 |
+| A171 (446) | no bare `std::min(`/`std::max(` in SDK headers (`beat_clock.h`, `random_source/dsp.h`) with a scan test | light | lead | M8-1b J1 #990 |
 
 **Next (after batch 3):** S-5 Studio readouts after J4; SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 

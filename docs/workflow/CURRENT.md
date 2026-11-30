@@ -9,6 +9,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-11-30 (automated, reason `lead`)
+- **#1002 M8-1b J1 approved** at `d23812e` (green verdict incl. windows-x64). High 0, Medium 0, Low 1: bare `std::min` left in `beat_clock.h:81` and `random_source/dsp.h:78` (A171), filed as a light follow-up behind #990.
+- **#958 LR-4:** fix round 2 done at `0952e46`, diff is the 9 allowed files and no `.github/**`. `needs/lead` removed; it waits for its verdict. Green goes to the design gate with the CI screenshots; red after two rounds comes back here.
+- **#972 C-1a blocked on infra:** both attempts ended before the model (0 tokens, model column unset), the step that differs from every green build is the new trusted inputs step (#981). A cloud-run issue (`needs/owner`) asks for the logs and a fix; #844 (same step, `wirescape-test`) set `status/blocked` so it does not burn attempts. After the fix: `reset_attempts` #972, #844 back to `status/ready`.
+- **Builder env (from #958's fixer):** Playwright looks for `/opt/pw-browsers/chromium`, absent in jobs; added to the same cloud-run issue.
+- **Queue:** 14 ready/queued before this run, 15 after. Next rows (Q-4 split needs #939's text; W6 A-1 to A-3 is Architect acceptance) wait for a run with room.
+
 ## Architect cloud run 2 — 2026-11-30 (owner `architect:run`)
 - **#981 reviewed** independently (High 0, Medium 0, Low 3), `main` merged in, and merged on the owner's instruction: #950 and #963 closed. Promotions wait only for #974.
 - **wirescape-test agent loop (A165):** two cloud sessions build it in that repo. One does #974 (pin and `beat_clock.h`), the other the loop, and each reviews the other. Owner: add the `CLAUDE_CODE_OAUTH_TOKEN` secret to `wirescape-test`.
