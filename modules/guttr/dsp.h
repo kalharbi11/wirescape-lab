@@ -36,12 +36,24 @@ struct Guttr {
     static constexpr std::array inputs{ws::port("notes", "Notes", WS2_EV_NOTES, WS2_POLY, 0, nullptr, WS2_EVENT)};
     static constexpr std::array outputs{ws::port("left", "Left", WS2_AUDIO, WS2_POLY, 0, "stereo"),
                                         ws::port("right", "Right", WS2_AUDIO, WS2_POLY, 0, "stereo")};
+    // 0029 / LR-2: the seven live values of DESIGN.md "Limitations". Slot order is fixed (ids are the contract).
+    static constexpr std::array readouts{
+        ws::readout("throats", "Active throats", 0, guttr::kMaxThroats, "", 2, 0),
+        ws::readout("f0", "f0", 0, 2000, "Hz", 0, 1),
+        ws::readout("rd", "Rd", 0, 3, "", 0, 2),
+        ws::readout("jitter", "Jitter", 0, 5, "%", 0, 2),
+        ws::readout("shimmer", "Shimmer", 0, 20, "%", 0, 1),
+        ws::readout("lowmid_cut", "Low-mid cut", 0, 6, "dB", 0, 1),
+        ws::readout("limiter", "Limiter reduction", 0, 24, "dB", 0, 1)};
+
     static constexpr std::array params = guttr::descriptor_params(std::make_index_sequence<guttr::kParamCount>{});
     static_assert(params.size() == 37 && params.size() <= WS2_MAX_PARAMS);
 
     guttr::Core *core = nullptr;  // inside `memory`
     unsigned char *memory = nullptr;
     size_t capacity = 0;
+    uint32_t readout_phase = 0;  // slow readouts refresh every kReadoutEvery-th block
+    static constexpr uint32_t kReadoutEvery = 4;
 
     static ws2_memory memory_requirements(const ws2_config &c) noexcept {
         return {sizeof(ws2_memory), 0, guttr::Layout::of(c.sample_rate).total, guttr::Layout::align};
@@ -150,6 +162,35 @@ struct Guttr {
             [&](const ws2_event &e) { event(b, e); });
         left.mark_constant(silent);
         right.mark_constant(silent);
+        if (readout_phase++ % kReadoutEvery == 0) publish(b);
+    }
+
+    // Mean over the active throats (0 when none). jitter and shimmer are the percentages the throats use
+    // (zero while grit runs after the bus); the cut and limiter values are in dB, as positive reductions.
+    void publish(ws::Block &b) const noexcept {
+        auto live = b.readouts();
+        const auto &x = *core;
+        uint32_t n = 0;
+        double f = 0, rd = 0, jit = 0, shim = 0;
+        for (const auto &s : x.singers) {
+            if (!s.active) continue;
+            ++n;
+            f += s.fCur;
+            rd += s.rdNow;
+            jit += guttr::get(x.chP[s.channel], guttr::jitter);
+            shim += guttr::get(x.chP[s.channel], guttr::shimmer);
+        }
+        const double inv = n ? 1. / n : 0., grit = x.gritAfter ? 0. : 1.;
+        auto put = [&](uint32_t i, double v, double hi) {
+            live.set(i, std::isfinite(v) ? float(std::clamp(v, 0., hi)) : 0.f);
+        };
+        put(0, n, guttr::kMaxThroats);
+        put(1, f * inv, 2000);
+        put(2, rd * inv, 3);
+        put(3, jit * inv * grit * x.cal.jitter, 5);
+        put(4, shim * inv * grit * x.cal.shimmer, 20);
+        put(5, x.lmCut, 6);
+        put(6, -20. * std::log10(std::max(x.limG, 1e-6)), 24);
     }
 
     // Inspection for tests and tools (control thread; not part of the ABI).

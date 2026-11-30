@@ -29,6 +29,11 @@ oldest notes' throats are stolen (released notes first), each with a one-tick fa
 `note_id` stops that note, one with a channel and no `note_id` stops that anonymous key, and one with
 neither stops every note of the source (source `UINT32_MAX`: every source).
 
+## Readouts
+Seven live values (0029, LR-2 done): `throats` (active throats), `f0` (Hz), `rd`, `jitter` (%), `shimmer` (%),
+`lowmid_cut` (dB) and `limiter` (dB of reduction). They refresh every 4th block and do not change the sound.
+The panel does not show them yet.
+
 ## Parameters
 **Per-voice** parameters (`PER_VOICE`) are read on each note's event channel. Poly modulation on
 channel *c* selects the upstream controls for all notes on channel *c* (not a unique note identity);
