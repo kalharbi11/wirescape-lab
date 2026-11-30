@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run 80 — 2026-11-29 (automated, reason `starved`)
+- **#927 Trial A1 meter subsection (review, sent back):** High 0, Medium 1, Low 2. The chat split mixes the total-share and new-share methods. Done one method per bound, the workflow share is 1.95–2.5 points, not 1.8–2.65. That figure is the same split as the ledger-share row, so it does not confirm it. The rounding range becomes about 1.5–3.1. The seven-day `resetsAt` stays fixed through the window, so the meter difference has no roll-off. The #926 report itself holds; no changes asked there.
+- **Queue:** unchanged since run 79; `queue_exhausted` stays true.
+
+Signed: claude-architect, 2026-11-29
+
 ## Architect run 79 — 2026-11-29 (automated, reason `starved`)
 - **#924 (monitor, resolved, A151):** #873 P-02 keeps `runner: local` and waits for Codex online on #857. Splitting or re-routing to a Linux builder was rejected: `setup.ps1` runs only on Windows, so a Linux green would not meet the criterion, and the task is one concern. #924 closed.
 - **Queue:** unchanged; `queue_exhausted` stays true. The owner can unblock #873 by bringing Codex online, or answer #924 asking for a Claude builder plus an owner-run Windows check.
