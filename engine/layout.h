@@ -3,6 +3,33 @@
 #include "instance.h"
 
 namespace wirescape::engine2 {
+// 0029 section 4: one instance's host-owned readout floats, 16-byte aligned.
+// Created once with the instance (add_node) and shared by every layout entry
+// of that same instance, so a kept instance keeps its last values across an
+// edit (A166 9.4). Only render writes or reads the floats; only the control
+// owner copies or drops the shared owner (layout build and retirement).
+struct ReadoutStore {
+    uint32_t count = 0;
+    float *values = nullptr;
+    explicit ReadoutStore(uint32_t n) : count(n) {
+        values = static_cast<float *>(::operator new(sizeof(float) * n, std::align_val_t(16)));
+        std::fill(values, values + n, 0.f);
+    }
+    ~ReadoutStore() { ::operator delete(values, std::align_val_t(16)); }
+    ReadoutStore(const ReadoutStore &) = delete;
+    ReadoutStore &operator=(const ReadoutStore &) = delete;
+};
+// Render view of the store: {0, nullptr} for a module that declares none.
+struct ReadoutSlots {
+    uint32_t count = 0;
+    float *values = nullptr;
+    std::shared_ptr<ReadoutStore> owner;
+    void create(uint32_t n) {
+        owner = n ? std::make_shared<ReadoutStore>(n) : nullptr;
+        count = n;
+        values = owner ? owner->values : nullptr;
+    }
+};
 struct Slot {
     uint32_t index = 0, component = 0;
     bool loop = false, touched = false;
@@ -12,6 +39,7 @@ struct Slot {
     std::vector<Buffer> in;
     std::vector<ws2_signal> in_view, param_view;
     std::vector<uint32_t> event_tap_slots; // Precomputed event-output -> telemetry slot; empty when untapped.
+    ReadoutSlots readouts;
 };
 // A topology entry belongs to exactly one layout; the instance can outlive it.
 // Layouts reference instances; only the control owner owns their lifetime.

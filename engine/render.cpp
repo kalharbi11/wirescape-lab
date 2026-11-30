@@ -593,7 +593,9 @@ WS_RENDER_INLINE void Engine::Impl::call_module(Node &node, uint32_t start, uint
             {sizeof(ws2_event_list), static_cast<uint32_t>(instance.events.size()), instance.events.data()},
             &transport,
             static_cast<uint32_t>(instance.data.view.size()),
-            instance.data.view.empty() ? nullptr : instance.data.view.data()};
+            instance.data.view.empty() ? nullptr : instance.data.view.data(),
+            slot.readouts.count,
+            slot.readouts.values};
         if (instance.d->process(instance.instance, &context) != WS2_OK) {
             ++faults;
             for (auto &o : instance.out_view) {
@@ -752,6 +754,8 @@ WS_RENDER_INLINE void Engine::Impl::publish_block_outputs(float *const *outputs,
                 sample = b.data[0][(b.flags & WS2_CONSTANT) ? 0 : last];
             } else if (t.kind == Tap::OscPitch) {
                 sample = n->instance.pitch.value;
+            } else if (t.kind == Tap::Readout) {
+                sample = n->slot.readouts.values[t.index]; // Raw copy; A166 9.3.
             } else if (t.kind == Tap::Output) {
                 const auto &b = n->instance.global_out[t.index];
                 const uint32_t at = (b.flags & WS2_CONSTANT) ? 0 : frames - 1;

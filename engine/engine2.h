@@ -20,8 +20,10 @@ struct Config {
 // Output taps default to the maximum last-frame sample across active channels;
 // use First for a phase-like output whose channel 0 has semantic meaning.
 struct Tap {
-    enum Kind : uint8_t { Param, Output, EventOut, OscPitch } kind = Param;
+    enum Kind : uint8_t { Param, Output, EventOut, OscPitch, Readout } kind = Param;
     // OscPitch is host-internal: no port/parameter/ABI change. index must be zero.
+    // Readout: index is the slot in the node's descriptor readout table (0029 section 4);
+    // the value is the raw float the module left at the end of the block.
     uint32_t node=0,index=0;
     enum Reduction : uint8_t { First, Maximum } reduction=Maximum;
 };
