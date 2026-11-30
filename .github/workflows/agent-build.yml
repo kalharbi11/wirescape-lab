@@ -145,6 +145,13 @@ jobs:
               git checkout -b "$BRANCH" origin/main
             fi
             git rev-parse HEAD > "$LAB/start_head"
+            # #963 (A162): Claude Code's sandbox puts an empty, write-protected placeholder at each protected
+            # name the tree lacks; an empty root package.json breaks Vite (`npm test` in apps/studio). A valid,
+            # untracked one stops that. Excluded from git, so no commit can carry it.
+            if [ ! -e package.json ]; then
+              printf '{"private": true}\n' > package.json
+              echo "/package.json" >> .git/info/exclude
+            fi
           fi
 
       - name: Export run data (tasks whose block has inputs ledger)
@@ -156,6 +163,30 @@ jobs:
         run: |
           set -euo pipefail
           python trusted/tools/lab/collect.py --out "$RUNNER_TEMP/work/facts/workflow/run-data"
+
+      # #950 (A162): the model step has no GitHub access (A155). For a task whose block names
+      # `inputs: wirescape-test` or `inputs: wirescape-headless`, this trusted step (runner user, before the
+      # egress limit) clones that public repo's main head read-only to /opt/inputs/<name> and puts the
+      # 40-hex SHA in the prompt (full history, so a pinned older SHA such as H-10 resolves). Clone fails -> the job fails before any model tokens are spent.
+      - name: Read-only inputs (wirescape-test, wirescape-headless)
+        if: inputs.mode != 'probe' && (contains(steps.prep.outputs.inputs, 'wirescape-test') || contains(steps.prep.outputs.inputs, 'wirescape-headless'))
+        env:
+          INPUTS: ${{ steps.prep.outputs.inputs }}
+        run: |
+          set -euo pipefail
+          sudo install -d -m 755 /opt/inputs
+          for name in wirescape-test wirescape-headless; do
+            case ",$INPUTS," in *",$name,"*) ;; *) continue ;; esac
+            sudo git clone --quiet --no-tags --branch main "https://github.com/kalharbi11/$name.git" "/opt/inputs/$name"
+            sha="$(sudo git -C "/opt/inputs/$name" rev-parse HEAD)"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "bad sha for $name"; exit 1; }
+            sudo chmod -R a+rX,go-w "/opt/inputs/$name"
+            sudo -u agent -H git config --global --add safe.directory "/opt/inputs/$name"
+            echo "$name main head: $sha"
+            echo "$sha" | sudo tee "/opt/inputs/$name.sha" > /dev/null   # for `must pass` lines: $(cat /opt/inputs/<name>.sha)
+            printf '\n\n## Read-only input: %s\nA trusted step cloned `kalharbi11/%s` main at `%s` into `/opt/inputs/%s` (read-only; you have no network). Use that path and record that SHA (for a promotion: `python3 tools/promote.py --source /opt/inputs/%s --commit %s --module <folder>`).\n' \
+              "$name" "$name" "$sha" "$name" "$name" "$sha" >> "$LAB/prompt.md"
+          done
 
       - name: Toolchain
         if: inputs.mode != 'probe'
