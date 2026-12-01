@@ -160,3 +160,42 @@ contextBridge.exposeInMainWorld('wirescapeBundleExport', Object.freeze({
     return ipcRenderer.invoke('wirescape:bundle-export', input);
   },
 }));
+
+// SC3: minimal scripting bridge. State, one NDJSON message out, messages in. No file or process access.
+const scriptingMessageListeners = new Set<(message: Wire) => void>();
+const scriptingStateListeners = new Set<(state: Wire) => void>();
+ipcRenderer.on('wirescape:scripting-message', (_event, raw: unknown) => {
+  if (typeof raw !== 'string' || raw.length > LIMIT) return;
+  let value: Wire;
+  try { value = JSON.parse(raw); } catch { return; }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  for (const l of [...scriptingMessageListeners]) {
+    try { l(value); } catch (e) { console.error('Scripting message listener failed', e); }
+  }
+});
+ipcRenderer.on('wirescape:scripting-state', (_event, value: Wire) => {
+  if (!value || typeof value !== 'object' || value.type !== 'app.scriptingState') return;
+  for (const l of [...scriptingStateListeners]) {
+    try { l(value); } catch (e) { console.error('Scripting state listener failed', e); }
+  }
+});
+contextBridge.exposeInMainWorld('wirescapeScripting', Object.freeze({
+  state(): Promise<Wire | null> { return ipcRenderer.invoke('wirescape:scripting-state'); },
+  send(value: Wire): Promise<boolean> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return Promise.reject(new TypeError('Invalid message'));
+    let raw: string;
+    try { raw = JSON.stringify(value); } catch { return Promise.reject(new TypeError('Unserializable message')); }
+    if (!raw || new TextEncoder().encode(raw).length > LIMIT) return Promise.reject(new RangeError('Message too large'));
+    return ipcRenderer.invoke('wirescape:scripting-send', raw);
+  },
+  onMessage(listener: (message: Wire) => void): () => void {
+    if (typeof listener !== 'function') throw new TypeError('Expected callback');
+    scriptingMessageListeners.add(listener);
+    return () => { scriptingMessageListeners.delete(listener); };
+  },
+  onState(listener: (state: Wire) => void): () => void {
+    if (typeof listener !== 'function') throw new TypeError('Expected callback');
+    scriptingStateListeners.add(listener);
+    return () => { scriptingStateListeners.delete(listener); };
+  },
+}));

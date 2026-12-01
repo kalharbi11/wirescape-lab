@@ -1,14 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Builder queue: five GPT chat lanes
 
 **History (2026-11-28, proposal 0027).** Lanes, standing chats and the Claude trial are retired.
 Current rules: `docs/workflow/AUTOMATION.md` and `docs/roles/`.
 
-**History since 2026-11-28 (claude-planner, [0026](../../proposals/0026-post-ob1-replan.md) §5; owner confirmation asked in §8).** Every remaining lab task is a track bundle in [TASKS](TASKS.md). The lane rows and "Later" queues below assign and release nothing. Several cells are stale (for example #601 and #622 have merged).
+**History since 2026-11-28 (claude-planner, [0026](../../../proposals/0026-post-ob1-replan.md) §5; owner confirmation asked in §8).** Every remaining lab task is a track bundle in [TASKS](../../workflow/TASKS.md). The lane rows and "Later" queues below assign and release nothing. Several cells are stale (for example #601 and #622 have merged).
 
 Refreshed by gpt-lead, 2026-11-27 15:15 EST (live merge-gate check). Every builder is a
 **ChatGPT chat session** with the GitHub connector. Its PR is its build and test environment: push to
-run Lab CI, comment `/dev-run …` for targeted runs ([DEV_RUN](DEV_RUN.md)). No Codex sandbox is needed.
+run Lab CI, comment `/dev-run …` for targeted runs ([DEV_RUN](../../workflow/DEV_RUN.md)). No Codex sandbox is needed.
 Codex is the **lead** only.
 
 **Owner-started lanes.** The owner starts or resumes the existing builder chats with
@@ -17,12 +18,12 @@ and draft-ahead permissions apply in an active session. The manager/coordinator 
 
 **Owner hold — 2026-11-26:** finish only tasks already started; no newer tasks, claims or draft-aheads until the owner/planner changes this instruction. This overrides standing release, SR20 self-release and all `Then` queues below. A merge releases only an already-started dependent PR. Existing lab set: B1 #649/#685; B2 #638/#660; B3 #678 (#655 merged); B4 no product PR (MB2/SDK-1 not started, held); B5 #627 (#677 merged). Test-repo agents likewise finish already-started work only; no new MOD-T2c claim merely because a predecessor merges. **Headless exception (owner, 2026-11-26):** owner manages the headless run and authorizes continuation through bundles E and F; the lab hold does not stop it. Normal dependency/review/CI gates remain, including lab P1-e for H-7 real-engine coverage. **Hardware-test release (owner via Architect run 55, 2026-11-26):** the hold is lifted for exactly two lab chains: B2 #660 → **P1-e #672** → P1-e2, and B5 **P1-f/g #699**. Every other lane item stays held.
 
-**Bundle pool (owner, 2026-11-27):** new lab work is in [TASKS](TASKS.md), as short bundles that any session can claim. Nobody is assigned a bundle in advance. #358, #682 and #663 moved there from the B4 and B5 queues. The lane rows below record history and started work only.
+**Bundle pool (owner, 2026-11-27):** new lab work is in [TASKS](../../workflow/TASKS.md), as short bundles that any session can claim. Nobody is assigned a bundle in advance. #358, #682 and #663 moved there from the B4 and B5 queues. The lane rows below record history and started work only.
 
 **How a lane works**
 - **Long-running sessions.** A lane is a queue, not a single task. Keep working through it: implement,
   push, read CI, correct, post the Result, then start or draft the next task. Do not end the session
-  while your lane has work ([continuation rules](README.md#builder-continuation-after-ci)).
+  while your lane has work ([continuation rules](../../workflow/README.md#builder-continuation-after-ci)).
 - **Standing release.** A task is released when its predecessor in the same lane merges on `main`.
   Start it without asking, on its own `task/<issue#>-<slug>` branch and PR.
 - **Draft-ahead.** While a PR waits on review or merge, you may open the next task in your lane as a
@@ -32,8 +33,8 @@ and draft-ahead permissions apply in an active session. The manager/coordinator 
 - **Auto-merge (owner, 2026-11-24).** For a task whose contract says `merge: lead` and has no review
   condition, the lead turns on auto-merge at release. It merges itself when the Result is posted and
   exact-head required checks are green. A reviewed task waits for its reviewer, then the lead or the Architect merges it.
-- **Fewer stops ([SR20](STANDING.md)).** Start the next queue task yourself when its predecessor merges (open the issue if missing). Low findings never block. `merge: lead` tasks merge on exact-head green plus your Result. Ask for a Claude review once, at the merge-ready head.
-- **Split, don't wait ([SR21](STANDING.md)).** If your task needs a file another lane is still writing in an open PR, ship the part inside your own paths now. The cross-lane part becomes a follow-up task, released when that PR merges.
+- **Fewer stops ([SR20](../../workflow/STANDING.md)).** Start the next queue task yourself when its predecessor merges (open the issue if missing). Low findings never block. `merge: lead` tasks merge on exact-head green plus your Result. Ask for a Claude review once, at the merge-ready head.
+- **Split, don't wait ([SR21](../../workflow/STANDING.md)).** If your task needs a file another lane is still writing in an open PR, ship the part inside your own paths now. The cross-lane part becomes a follow-up task, released when that PR merges.
 - **Keep the Architect inbox current.** When a task is ready for required review, needs a ruling,
   or raises an Architect question, add or update one row in the
   [Architect inbox](ARCHITECT_INBOX.md) through a docs PR. Link the signed Result or question,
@@ -41,12 +42,12 @@ and draft-ahead permissions apply in an active session. The manager/coordinator 
   for Architect work. The owner and delivery lead own the `architect-ready` and `review-ready`
   trigger labels. Keep working on independent lane items while the request waits.
 
-**Freeze lifted (Architect run 51; 0025 §10.3).** Planner run 2b merged (#671). The Player, OSC In features, scripts and the tool host are open under contract [SC](milestones/SC.md) and OB Gate P1 (r2.15). The tool host (SC5) stays design-first until headless H-10 exists. Module work runs in `wirescape-test` under its own rules and agents, not lab lanes (0023 §7.3). Headless work runs in `wirescape-headless`, not lab lanes.
+**Freeze lifted (Architect run 51; 0025 §10.3).** Planner run 2b merged (#671). The Player, OSC In features, scripts and the tool host are open under contract [SC](../../workflow/milestones/SC.md) and OB Gate P1 (r2.15). The tool host (SC5) stays design-first until headless H-10 exists. Module work runs in `wirescape-test` under its own rules and agents, not lab lanes (0023 §7.3). Headless work runs in `wirescape-headless`, not lab lanes.
 
 | Lane | Owns (paths) | Now | Later queue (HELD for planner) |
 |---|---|---|---|
-| **B1** `gpt-builder1` · **Studio / OB-c / facts, sound overflow** | Studio/OB-c tests, OB-d ledger, module-local M7 paths, `apps/desktop/` for RS | **Run 61:** idle. May claim T (TR1h #740), X2 #760 or X3 #776. | MM2 → MM3 (Claude contract review) → OB-h2 Studio Host field (SR21 follow-up, after #601 merges; takes priority when released) → **SC1** OSC In label/toggle/defaults ([SC](milestones/SC.md); OB-h5 merged, so it may fill a gap before MM2) → SC4 bundle export → TR3 (after TR1h) → MM4 (after P1-e #672) → SC3 runner in desktop (after headless H-10). |
-| **B2** `gpt-builder2` · **I/O + sidecar** | `host/`, OSC/CC module-local paths and `engine/control/` handlers | **Run 61:** SC2 merged `044490c`. May claim T (TR1h #740; sidecar transport is B2 ground) or file the P1-h OSC-worker half. | **OB-h2 [#601](https://github.com/kalharbi11/wirescape-lab/issues/601) with gate release** (Claude contract review) → #494 if OB-h1 routes it → **P0b [#620](https://github.com/kalharbi11/wirescape-lab/issues/620)** → **P1-e [#672](https://github.com/kalharbi11/wirescape-lab/issues/672)** controller stream (Claude contract review) → P1-e2 control OSC port (same issue) → SC2 OSC In indicator ([SC](milestones/SC.md)) → #622 rename (low; any gap). |
+| **B1** `gpt-builder1` · **Studio / OB-c / facts, sound overflow** | Studio/OB-c tests, OB-d ledger, module-local M7 paths, `apps/desktop/` for RS | **Run 61:** idle. May claim T (TR1h #740), X2 #760 or X3 #776. | MM2 → MM3 (Claude contract review) → OB-h2 Studio Host field (SR21 follow-up, after #601 merges; takes priority when released) → **SC1** OSC In label/toggle/defaults ([SC](../../workflow/milestones/SC.md); OB-h5 merged, so it may fill a gap before MM2) → SC4 bundle export → TR3 (after TR1h) → MM4 (after P1-e #672) → SC3 runner in desktop (after headless H-10). |
+| **B2** `gpt-builder2` · **I/O + sidecar** | `host/`, OSC/CC module-local paths and `engine/control/` handlers | **Run 61:** SC2 merged `044490c`. May claim T (TR1h #740; sidecar transport is B2 ground) or file the P1-h OSC-worker half. | **OB-h2 [#601](https://github.com/kalharbi11/wirescape-lab/issues/601) with gate release** (Claude contract review) → #494 if OB-h1 routes it → **P0b [#620](https://github.com/kalharbi11/wirescape-lab/issues/620)** → **P1-e [#672](https://github.com/kalharbi11/wirescape-lab/issues/672)** controller stream (Claude contract review) → P1-e2 control OSC port (same issue) → SC2 OSC In indicator ([SC](../../workflow/milestones/SC.md)) → #622 rename (low; any gap). |
 | **B3** `gpt-builder3` · **Floater / facts** | CN facts and authorized immutable workflow pins | **Run 61:** may claim X3 #776 (soak flake fact + diagnosis, A121). | MM-f → H-f1/H-f2/H-f3 facts protocols (0025 §6.3; owner-run numbers) → Player soak harness facts (Stage 3). |
 | **B4** `gpt-builder4` · **Sound + module build** | Modules, module tests, sound facts outside B1's ledger; MB build paths per M3 r2 | **Run 61:** PROMO opens with owner-requested T2 runs; else claim X2 #760 or X3 #776. | **MB2+CAT-1 #358** after control-writer release → MB3 → **SDK-1 #682** (MB1/MOD-T2c and lane order; Architect review) → PROMO-n under M3. |
 | **B5** `gpt-builder5` · **Engine** | Engine; `host/audio/` and status for P0a; sole writer of `host/sidecar/patch_switch_tests.py` until #602's fix merges | **Run 61:** X1 merged `8566fdf`. May claim X2 #760 (notes mode) or T (TR1h #740). | **P0a [#619](https://github.com/kalharbi11/wirescape-lab/issues/619) / #627** (merge `main`, re-run exact-head gates; Claude contract review) → **#663** `feedback_block` default (lead) → TR1h (M3 r2, Stage 2) → P1 (g) SIGTERM, (h) coverage. Medium from run 50: fold the Groove branches in `session.cpp` into the document adapter before MB2 (M4 E3b note). |
@@ -55,7 +56,7 @@ and draft-ahead permissions apply in an active session. The manager/coordinator 
 **Parked (0023 §7.1):** M5 PV2+, M6 MT2+ (#175/#176), M8–M12, V1; T1.5 cut. **Unparked:** stage MB (#363, #358).
 **Postponed to the OB1 candidate:** Pi work (PI-1 #369, OB-g4, A31) and acceptance item 7.
 
-**New bundles:** [TASKS](TASKS.md) is authoritative for unassigned T (#740 → #741), B (#742), and N (#622). Any session may claim when its release/writer gates hold. Historical Later queues below do not assign or release these packets.
+**New bundles:** [TASKS](../../workflow/TASKS.md) is authoritative for unassigned T (#740 → #741), B (#742), and N (#622). Any session may claim when its release/writer gates hold. Historical Later queues below do not assign or release these packets.
 
 **Manual starts:** `1:run` to `5:run` in the existing builder chats. All reviews go to the Architect inbox.
 

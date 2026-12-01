@@ -139,7 +139,7 @@ Gate P1 (f)–(i) is filed at Stage 2. **P1 (e), the controller input stream, wa
 - OB-h5 OSC presets (#606); the generic OSC default its presets carry is run 2's call.
 - CMP-1 raw artifacts are retained (#592).
 
-**Lab lanes:** wrap-up has ended for run 1's areas, and lanes B1–B5 run 0023 §7.3 queues ([BUILDERS](../../workflow/BUILDERS.md)).
+**Lab lanes:** wrap-up has ended for run 1's areas, and lanes B1–B5 run 0023 §7.3 queues ([BUILDERS](../../archive/workflow/BUILDERS.md)).
 Nothing in a lane touches run 2's frozen areas: macros, mapping, OSC In features, scripts, the tool page host
 and the new repos' design.
 

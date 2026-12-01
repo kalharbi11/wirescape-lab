@@ -11,8 +11,15 @@
 #include "../../modules/osc_out/data_validation.h"
 #include "session.h"
 #include "wirescape_sdk.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <cmath>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <algorithm>
 #include <cerrno>
 #include <filesystem>
@@ -1970,9 +1977,78 @@ void test_p0a_null_sink(const std::filesystem::path &root) {
     check(stopped >= before && count() == stopped && audio(s)["state"] != "stalled",
           "P0a stopped sink retains stable count without reporting a stall");
 }
+
+// Process-death diagnostics (FLAKE-1, A180). A death that bypasses `main`'s catch
+// (terminate from a worker thread, abort, access violation) must say how and where.
+// The section name is a string literal, so the handlers never allocate.
+const char *volatile g_section = "startup";
+void section(const char *name) {
+    g_section = name;
+    std::fprintf(stderr, "section: %s\n", name);
+}
+[[noreturn]] void die(const char *kind, const char *detail) {
+    std::fprintf(stderr, "%s%s (last section: %s)\n", kind, detail, g_section);
+    std::fflush(stderr);
+    std::_Exit(3);
+}
+void on_terminate() {
+    const char *what = "";
+    if (auto eptr = std::current_exception()) {
+        try {
+            std::rethrow_exception(eptr);
+        } catch (const std::exception &e) {
+            what = e.what();
+        } catch (...) {
+            what = "non-std exception";
+        }
+    }
+    std::fprintf(stderr, "terminate: %s (last section: %s)\n", what, g_section);
+    std::fflush(stderr);
+    std::_Exit(3);
+}
+extern "C" void on_signal(int sig) {
+    die("signal: ", sig == SIGABRT ? "SIGABRT" : sig == SIGSEGV ? "SIGSEGV" : "other");
+}
+#ifdef _WIN32
+LONG WINAPI on_unhandled_exception(EXCEPTION_POINTERS *info) {
+    char code[48];
+    std::snprintf(code, sizeof code, "SEH 0x%08lX", static_cast<unsigned long>(info->ExceptionRecord->ExceptionCode));
+    die("unhandled exception: ", code);
+}
+#endif
+void install_death_diagnostics() {
+    std::setvbuf(stderr, nullptr, _IONBF, 0);
+    std::set_terminate(on_terminate);
+    std::signal(SIGABRT, on_signal);
+    std::signal(SIGSEGV, on_signal);
+#ifdef _WIN32
+    SetUnhandledExceptionFilter(on_unhandled_exception);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
+}
+// Off by default. WIRESCAPE_TEST_FORCE_TERMINATE=1 makes a worker thread throw so the
+// handler output can be checked by hand.
+bool force_terminate_requested() {
+#ifdef _WIN32
+    char *value = nullptr;
+    size_t size = 0;
+    const bool on = _dupenv_s(&value, &size, "WIRESCAPE_TEST_FORCE_TERMINATE") == 0 && value && value[0] == '1';
+    std::free(value);
+    return on;
+#else
+    const char *value = std::getenv("WIRESCAPE_TEST_FORCE_TERMINATE");
+    return value && value[0] == '1';
+#endif
+}
 } // namespace
 
 int main() {
+    install_death_diagnostics();
+    if (force_terminate_requested()) {
+        section("force-terminate");
+        std::thread([] { throw std::runtime_error("forced worker-thread exception"); }).join();
+    }
+    section("setup");
     const auto root = std::filesystem::temp_directory_path() /
                       ("wirescape-audio-recovery-" + std::to_string(app_engine_clock_ns()));
     struct Cleanup {
@@ -1981,10 +2057,15 @@ int main() {
     } cleanup{root};
     try {
         std::filesystem::create_directories(root);
+        section("test_osc_out_budget");
         test_osc_out_budget();
+        section("test_osc_out_held_gate_reset_sender");
         test_osc_out_held_gate_reset_sender();
+        section("test_a86_route_release");
         test_a86_route_release();
+        section("test_631_gate_snapshot_interleaving");
         test_631_gate_snapshot_interleaving();
+        section("classify-rates");
         using wirescape::audio::classify_rates;
         const auto supported = classify_rates({0, -1, 0}, -1);
         const auto invalid = classify_rates({-1, -1, -1}, -1);
@@ -1997,6 +2078,7 @@ int main() {
               "busy/unknown errors omit the set, including mixed success and unknown results");
         // The UI's driver picker receives a real host-API string through the
         // sidecar protocol, exercised here with link-time fakes (no devices opened).
+        section("asio-device-list");
         const auto opens_before_list = fake::attempts.size();
         fake::outputs = {{"ASIO|ASIO4ALL v2", "ASIO4ALL v2", "ASIO", 7, false, "ASIO", 2, {48000}, true, ""}};
         const auto asio_list = audio_devices("", false);
@@ -2005,6 +2087,7 @@ int main() {
               "ASIO fake host API is published with its stable device ID");
         check(fake::attempts.size() == opens_before_list, "listAudioDevices never opens a fake or real stream");
 
+        section("unavailable-asio-drivers");
         const auto missing_asio = wirescape::audio::unavailable_asio_drivers(
             {"ASIO4ALL v2", "FlexASIO"}, {{"ASIO4ALL v2", "ASIO"}, {"Headphones", "Windows WASAPI"}});
         check(missing_asio == std::vector<std::string>{"FlexASIO"},
@@ -2018,6 +2101,7 @@ int main() {
         const auto clipped = wirescape::audio::unavailable_asio_drivers({long_asio, long_asio}, {});
         check(clipped.size() == 1 && clipped.front() == std::string(63, 'a'),
               "ASIO names truncate at UTF-8 boundaries and are deduplicated");
+        section("remembered-device-recovery");
         Options options;
         options.audio = true; // fake linked service, never the physical backend
         options.settings = (root / "settings.json").string();
@@ -2077,6 +2161,7 @@ int main() {
             s.shutdown();
             check(fake::stopped == 2, "clean shutdown retires recovered stream");
         }
+        section("permanent-open-refusal");
         // An available device can refuse opening; permanent failure remains alive
         // and caps retry spacing at five seconds without flooding open attempts.
         fake::refuse = true;
@@ -2097,6 +2182,7 @@ int main() {
             auto reply = s.reply({{{"v", 0}, {"id", "still-alive"}, {"type", "panic"}}, {}, {}});
             check(reply["ok"] == true && reply["gen"] == "0", "commands remain usable without output");
         }
+        section("fresh-startup-default");
         // Fresh startup without any preference may choose the actual default once.
         fake::refuse = false;
         options.settings = (root / "fresh.json").string();
@@ -2107,6 +2193,7 @@ int main() {
         }
         // The link-time fake is the sidecar's protocol-level audio seam; no OS
         // audio endpoint is enumerated or opened.
+        section("stream-contract");
         options.settings = (root / "stream-contract.json").string();
         fake::attempts.clear();
         fake::stopped = 0;
@@ -2258,6 +2345,7 @@ int main() {
             check(audio(s)["state"] == "running", "real device loss still reconnects the remembered route");
             s.shutdown();
         }
+        section("unknown-rates");
         options.settings = (root / "unknown-rates.json").string();
         fake::outputs = {output("Unknown stereo", 7, true)};
         fake::outputs[0].sample_rates.clear();
@@ -2273,6 +2361,7 @@ int main() {
                   "unknown metadata does not prevent a stream-validated rate change");
         }
         fake::outputs = {output("USB Stereo", 3, true)};
+        section("startup-rate-refusal");
         // An unsupported startup rate is a stable refusal, recoverable by an explicit rate choice.
         options.settings = (root / "startup-rate.json").string();
         fake::rejected_rate = options.rate;
@@ -2290,6 +2379,7 @@ int main() {
                   "explicit supported rate recovers without changing identity");
         }
         fake::rejected_rate = 0;
+        section("post-start-rollback");
         // A failure after stream start must stop the candidate before its telemetry taps die.
         fake::outputs = {output("USB Stereo", 3, true)};
         fake::render = true;
@@ -2331,6 +2421,7 @@ int main() {
                 throw std::runtime_error("the previous document remains editable after rollback: " + edit.dump());
             check(s.telemetry()["telemetry"]["phase"].contains("2"), "previous telemetry storage survives rollback");
         }
+        section("apply-graph-restart");
         // M2 E1a, 0005 section 3 rule 6: with the output lost, applyGraph takes the D5 path in the
         // same ID namespace and reports `restart`; `replaced` lists only type/config changes.
         fake::outputs = {output("USB Stereo", 3, true)};
@@ -2393,6 +2484,7 @@ int main() {
                   ("rule 6 keeps the session ID namespace: " + reused.dump()).c_str());
         }
         fake::render = false;
+        section("legacy-device-ids");
         // Windows lists one endpoint per host API and repeats names inside one host API.
         check(wirescape::audio::device_ids({{"Headphones", "MME"},
                                             {"Headphones", "Windows WASAPI"},
@@ -2434,6 +2526,7 @@ int main() {
             saved >> settings;
             check(settings["audioDeviceId"] == "Windows WDM-KS|Headphones ()", "the upgraded id is persisted");
         }
+        section("engine-slot-offer");
         // An offer nobody adopts is withdrawn: the render side keeps its engine.
         {
             wirescape::audio::EngineSlot slot;
@@ -2442,6 +2535,7 @@ int main() {
             check(!slot.offer(next, std::chrono::steady_clock::now()), "an unadopted offer times out");
             check(slot.adopt(current) == current, "a withdrawn offer is never adopted later");
         }
+        section("inplace-loadgraph");
         // loadGraph on a running device swaps in place: no reopen, no stop, every gen lands.
         fake::render = true;
         fake::attempts.clear();
@@ -2466,6 +2560,7 @@ int main() {
             s.shutdown();
         }
         fake::render = false;
+        section("asio-diagnostics");
         // Registry and PortAudio enumeration are separately faked: no OS registry,
         // PortAudio DLL or physical device is ever touched by this test executable.
         fake::installed_asio = {"ASIO4ALL v2", "FlexASIO"};
@@ -2488,6 +2583,7 @@ int main() {
                       s.hello()["audio"]["unavailableDrivers"].size() == 1,
                   "hello and explicit enumeration expose the same optional unavailable-driver diagnostic");
         }
+        section("asio-error");
         fake::refuse = true;
         options.settings = (root / "asio-error.json").string();
         {
@@ -2523,6 +2619,7 @@ int main() {
         fake::refuse = false;
         fake::open_error.clear();
         fake::installed_asio.clear();
+        section("asio-forced-block");
         // Keel #627 ruling: an ASIO driver that refuses the block gets exactly one
         // retry at its preferred size 1..4096 after a quiescent graph reprepare.
         fake::refuse = false;
@@ -2573,6 +2670,7 @@ int main() {
                       !status.contains("requestedBufferFrames"),
                   "failed retry: exactly one retry, error set, no loop and configured size kept");
         }
+        section("asio-osc-rebind");
         // Device-off regression for Codex's OSC worker UAF: the worker holds a
         // borrowed AppEngine* while an ASIO preferred-size retry swaps graphs.
         // Prove loopback ingress still works after both commit and rollback.
@@ -2636,16 +2734,27 @@ int main() {
         fake::accept_block = 0;
         fake::preferred = 0;
         options.block = saved_block;
+        section("test_a70_buffer_state");
         test_a70_buffer_state(root);
+        section("test_e7_state_restart");
         test_e7_state_restart(root);
+        section("test_e7_rate_dependent_state_refusal");
         test_e7_rate_dependent_state_refusal(root);
+        section("test_a78_deferred_config");
         test_a78_deferred_config(root);
+        section("test_a81_synthetic_slot");
         test_a81_synthetic_slot();
+        section("test_a82_osc_in_slot");
         test_a82_osc_in_slot(root);
+        section("test_e3c_accepted_routes");
         test_e3c_accepted_routes(root);
+        section("test_tr1h_transport");
         test_tr1h_transport(root);
+        section("test_p0b_midi_start_failure");
         test_p0b_midi_start_failure(root);
+        section("test_p0a_status");
         test_p0a_status(root);
+        section("test_p0a_null_sink");
         test_p0a_null_sink(root);
         std::cout << "audio recovery fake-backend tests passed\n";
     } catch (const std::exception &e) {
