@@ -361,6 +361,83 @@ class FixerTest(Base):
         st["fix_dispatched_at"]["10"] = t(60)
         self.assertEqual(labels_added(self.decide(self.snap(labels=["fix-round/1"], state=st))[0], 10), ["needs/lead"])
 
+    def spent(self, reset, **kw):
+        snap = self.snap(labels=["fix-round/1", "fix-round/2", "needs/lead"],
+                         state={"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(600)}}, **kw)
+        snap["issues"][0]["comments"] = [reset] if reset else []
+        return snap
+
+    def removed(self, actions):
+        return sorted(a["label"] for a in ops(actions, "remove_label") if a["number"] == 10)
+
+    def test_fresh_reset_gives_round_one_on_same_head_once(self):
+        snap = self.spent(comment("Released: reset", 30))
+        actions, md, new = self.decide(snap)
+        self.assertEqual(self.dispatches(actions), [{"issue": "1", "mode": "fix", "tier": "light", "attempt": "1",
+                                                     "pr": "10", "reason": "red"}])
+        self.assertEqual(self.removed(actions), ["fix-round/1", "fix-round/2", "needs/lead"])
+        self.assertEqual(labels_added(actions, 10), ["fix-round/1"])
+        self.assertEqual(new["fix_dispatched"], {"10": HEAD})
+        self.assertEqual(new["fix_dispatched_at"]["10"], tick.iso(NOW))
+        # Replay with the result applied: the reset is spent, nothing repeats.
+        after = apply_to_snapshot(copy.deepcopy(snap), actions, new, md)
+        after["runs_in_flight"] = []
+        actions2, _, _ = self.decide(after)
+        self.assertEqual((self.dispatches(actions2), labels_added(actions2, 10), self.removed(actions2)), ([], [], []))
+
+    def test_old_equal_or_untrusted_reset_changes_nothing(self):
+        for reset in (comment("Released: reset", 700), comment("Released: reset", 600),
+                      comment("Released: reset", 30, author="stranger")):
+            actions, _, _ = self.decide(self.spent(reset))
+            self.assertEqual((self.dispatches(actions), self.removed(actions)), ([], []), reset)
+            self.assertEqual(labels_added(actions, 10), [])
+
+    def test_fresh_reset_waits_for_a_slot_and_stays_one_shot(self):
+        snap = self.spent(comment("Released: reset", 30))
+        actions, md, new = self.decide(snap, slots=0)
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual(self.removed(actions), ["fix-round/1", "fix-round/2", "needs/lead"])
+        self.assertEqual(new["fix_dispatched_at"]["10"], t(600))  # ordering mark kept
+        after = apply_to_snapshot(copy.deepcopy(snap), actions, new, md)
+        actions2, _, new2 = self.decide(after, slots=1)
+        self.assertEqual([d["attempt"] for d in self.dispatches(actions2)], ["1"])
+        self.assertEqual(labels_added(actions2, 10), ["fix-round/1"])
+
+    def test_reset_waits_for_a_fixer_in_flight(self):
+        actions, _, _ = self.decide(self.spent(comment("Released: reset", 30), flight_=[flight("fix #1 pr 10")]))
+        self.assertEqual((self.dispatches(actions), self.removed(actions)), ([], []))
+
+    def test_review_issue_without_needs_label_supplies_the_reset(self):
+        events = [{"event": "commented", "user": {"login": APP}, "body": "Released: reset",
+                   "created_at": t(30)}]
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                return {"body": "", "labels": [], "workflow_runs": [], "mergeable_state": "clean",
+                        "committer": {"date": t(60)}, "statuses": []} if "/git/commits" not in path else \
+                    {"committer": {"date": t(60)}}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/issues"):
+                    return [{"number": 1, "title": "T", "body": "", "labels": [{"name": "status/review"}],
+                             "user": {"login": OWNER}, "updated_at": t(5)}]
+                if path.endswith("/pulls"):
+                    return [{"number": 10, "title": "P", "body": "Closes #1", "labels": [], "user": {"login": APP},
+                             "head": {"ref": "task/1-x", "sha": HEAD, "repo": {"full_name": "o/r"}},
+                             "updated_at": t(5)}]
+                if path.endswith("/issues/1/timeline"):
+                    return events
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", return_value=True):
+            snap = tick.load_snapshot(GH(), self.cfg, NOW)
+        iss = snap["issues"][0]
+        self.assertTrue(iss["comments_loaded"])
+        self.assertEqual([c["body"] for c in iss["comments"]], ["Released: reset"])
+
     def test_infra_rerun_once(self):
         st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(30)}}
         infra = comment("INFRA: runner lost", 5)
