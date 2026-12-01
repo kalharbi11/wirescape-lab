@@ -55,7 +55,7 @@ label does.
 
 ## Reviews and approvals
 - Post findings as High, Medium and Low, each with file:line. If CI is red or a path is outside the
-  block, use `request_changes` with a numbered list a fixer can act on.
+  block, post a comment that starts `Changes requested:` with a numbered list a fixer can act on (Tick routes it).
 - On a green `lab/verdict` at the exact head with nothing High, comment `Approved for merge <sha7>` on
   its own line and add the label `architect-approved`. Tick merges.
 - This covers `merge: architect` task PRs whose result matches the contract, `tools/lab/**` PRs and docs PRs.
