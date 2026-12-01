@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
+#include <cstddef>
 #include <time.h>
 
 namespace g = wsmod::guttr;
@@ -44,6 +45,10 @@ bool run_case(int throats, int blocks, double *us) {
     ws2_memory memory{sizeof(ws2_memory), 0, 0, 0};
     if (d->memory_requirements(&cfg, &memory) != WS2_OK) return false;
     pool.size = memory.fast_bytes + memory.large_bytes + 4096;
+    void *scratch = std::calloc(memory.scratch_bytes + 64, 1);
+    if (!scratch) return false;
+    cfg.scratch = reinterpret_cast<void *>((reinterpret_cast<uintptr_t>(scratch) + 63) & ~uintptr_t(63));
+    cfg.scratch_bytes = memory.scratch_bytes;
     pool.mem = static_cast<unsigned char *>(std::calloc(pool.size, 1));
     if (!pool.mem) return false;
     void *state = d->create(&host);
@@ -105,6 +110,7 @@ bool run_case(int throats, int blocks, double *us) {
     ok = ok && reinterpret_cast<Guttr *>(state)->active_throats() == throats;
     d->destroy(state);
     std::free(pool.mem);
+    std::free(scratch);
     return ok;
 }
 }  // namespace

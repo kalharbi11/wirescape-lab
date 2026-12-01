@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -59,6 +60,7 @@ ws2_event choke(uint32_t source, int32_t note_id = -1, int32_t channel = -1) {
 
 struct Rig {
     std::vector<unsigned char> pool;
+    std::vector<std::max_align_t> scratch_store;  // the host's prepare scratch (0031), outside the pool
     size_t used = 0, large = 0, fast = 0;
     uint32_t large_calls = 0;
     static void *WS2_CALL allocate(void *ctx, size_t bytes, size_t alignment, uint32_t hint) {
@@ -99,6 +101,9 @@ struct Rig {
         cfg = {sizeof(cfg), rate, kMaxBlock, 16, seed, nullptr, 0};
         REQUIRE(d->memory_requirements(&cfg, &memory) == WS2_OK);
         pool.resize(memory.fast_bytes + memory.large_bytes + 4096);
+        scratch_store.resize(memory.scratch_bytes / sizeof(std::max_align_t) + 4);
+        cfg.scratch = scratch_store.data();
+        cfg.scratch_bytes = memory.scratch_bytes;
         for (int o = 0; o < 2; ++o) {
             for (int c = 0; c < 16; ++c) dst[o][c] = out_store.data() + (size_t(o) * 16 + c) * kMaxBlock;
             outs[o] = {sizeof(ws2_signal_out), dst[o], 0, 0, 16};
@@ -257,6 +262,11 @@ void memory_and_latency() {
     for (double rate : {44100., 48000., 96000.}) {
         Rig rig(rate);
         REQUIRE(rig.large_calls == 1 && rig.large == rig.memory.large_bytes);
+        // LR-6: the 768 KB FFT scratch is prepare scratch, no longer part of the permanent block.
+        const size_t before = rate == 96000. ? 4862208 : 4583680;  // the old single-block total (DESIGN.md)
+        REQUIRE(rig.memory.scratch_bytes == 768 * 1024 && rig.memory.scratch_alignment == 64);
+        REQUIRE(rig.memory.large_bytes + rig.memory.scratch_bytes == before);
+        REQUIRE(rig.memory.large_bytes < before - 700000);
         REQUIRE(rig.memory.fast_bytes >= sizeof(Guttr) && rig.memory.fast_bytes < 4096);
         REQUIRE(rig.d->latency_frames(rig.state) == uint32_t(std::lround(.0025 * rate)));
         const auto &room = rig.dsp().core->room;

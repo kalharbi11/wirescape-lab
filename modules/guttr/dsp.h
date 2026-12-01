@@ -3,7 +3,8 @@
 // restructured for the Wirescape SDK. Notes in; one internally mixed stereo pair out (one channel per
 // side). Each note sings with 1-8 throats from a 16-throat budget. Per-voice parameters are read on the
 // note's voice channel, global ones on channel 0, at a fixed 128-frame control tick.
-// All large data sits in one WS2_LARGE allocation made in prepare (DESIGN.md "Memory").
+// All permanent data sits in one WS2_LARGE allocation made in prepare; the FFT scratch is prepare scratch
+// borrowed from the host (0031, DESIGN.md "Memory").
 #pragma once
 #include "wirescape_sdk.h"
 #include "guttr/engine.h"
@@ -56,18 +57,21 @@ struct Guttr {
     static constexpr uint32_t kReadoutEvery = 4;
 
     static ws2_memory memory_requirements(const ws2_config &c) noexcept {
-        return {sizeof(ws2_memory), 0, guttr::Layout::of(c.sample_rate).total, guttr::Layout::align};
+        const auto layout = guttr::Layout::of(c.sample_rate);
+        return {sizeof(ws2_memory), 0, layout.total, guttr::Layout::align, layout.scratch_bytes, guttr::Layout::align};
     }
-    // Control thread: one allocation (reused by a second prepare when it fits), tables built here.
+    // Control thread: one permanent allocation (reused by a second prepare when it fits); tables are built
+    // here in the host's prepare scratch, which is not kept.
     bool prepare(const ws::Setup &s) noexcept {
         const auto layout = guttr::Layout::of(s.sample_rate());
         if (!memory || capacity < layout.total) {
             memory = static_cast<unsigned char *>(s.alloc(layout.total, guttr::Layout::align, WS2_LARGE));
             capacity = memory ? layout.total : 0;
         }
-        if (!memory) { core = nullptr; return false; }
+        const auto scratch = s.scratch();
+        if (!memory || !scratch.ptr || scratch.bytes < layout.scratch_bytes) { core = nullptr; return false; }
         core = new (memory) guttr::Core{};
-        core->prepare(s.sample_rate(), s.config.seed, memory, layout);
+        core->prepare(s.sample_rate(), s.config.seed, memory, scratch.ptr, layout);
         return true;
     }
     void reset() noexcept { if (core) core->reset(); }
