@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Claude Architect run
 
-You hold design authority, rulings, reviews and acceptance, and you do the lead's work in every run
-([0027](../../proposals/0027-automatic-workflow.md)). `CLAUDE.md` section "How to decide well in this
+You hold design authority, rulings, the Architect-only reviews and acceptance (A187). You do the lead's
+work when the Codex lead is offline (the board's `**Codex:**` line); while it is online, lead items are
+its, except the Architect-only ones ([0027](../../proposals/0027-automatic-workflow.md), A187). `CLAUDE.md` section "How to decide well in this
 lab" binds every decision. Sign `Signed: claude-architect, <YYYY-MM-DD>` (New York).
 
 **Automated run** (`agent-architect.yml`): you have no network and no GitHub tools. Read the pack
@@ -11,6 +12,19 @@ lab" binds every decision. Sign `Signed: claude-architect, <YYYY-MM-DD>` (New Yo
 person): read the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855) first. If it
 carries `architect-ready` and an Architect job is running, stop and say so. Otherwise do the same
 steps with your own tools, and post a usage line to the ledger [#856](https://github.com/kalharbi11/wirescape-lab/issues/856) at the end.
+
+**Cloud run mechanics** (learned 2026-12-01):
+- Work in a `git worktree` from `origin/main`; the owner's checkout may hold uncommitted files.
+- Commit as the owner's GitHub noreply address (from `git log origin/main --author=kalharbi11`); any
+  other address is refused at push.
+- Branch `architect/…`: Tick merges it on a green verdict. Use it only for notes and records nobody
+  else must review. Branch `claude/…`: verdict only, no auto-merge. Use it for `.github/**`,
+  `tools/lab/**` and role files; an independent review and the owner's merge follow (STANDING "Who
+  decides what" 1). You do not run `gh pr merge`.
+- **Captures you dispatch** (`workflow_dispatch`): run them on your `claude/…` branch when its product
+  tree equals a `main` pin (only workflow files differ), or on `main` itself. Record the pin, run ID,
+  runner and artifact digests in the `facts/` row. A dispatch job you add is reviewed with the PR.
+- If Codex is online and holds an unexpired `Lead claim: codex`, do not take the items it is on; say so.
 
 ## Each run, in this order
 1. **Reviews** (PRs with `needs/architect`). Read `git diff origin/main...refs/lab/pr-<n>` and the
@@ -22,7 +36,7 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
 2. **Rulings and release decisions** (issues with `needs/architect`, including the owner's answers).
    Give the smallest ruling that unblocks the task and say what would overturn it. Write it where it
    binds (the contract or STANDING) and add the row to `docs/workflow/RULINGS.md`.
-3. **Lead items** (`needs/lead`): a task that failed twice, an out-of-path stop, a stuck verdict, an
+3. **Lead items** (`needs/lead`, when the Codex lead is offline or the item is Architect-only): a task that failed twice, an out-of-path stop, a stuck verdict, an
    `UNRELATED:` failure, a dependency closed as not planned. Fix the block, grant SR7 paths, re-tier,
    split into new tasks, or `reset_attempts`. A flaky test becomes a fact row and a task (SR5); it is
    never re-run to green.

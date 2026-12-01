@@ -36,4 +36,5 @@ Approve for merge, rule, edit files, push, or apply labels. You do not review yo
 
 ## Model
 Sonnet by default. Haiku at high effort for 100 changed lines or fewer, or docs only. If the review is
-beyond you, say so in the review so the Architect picks it up; do not use labels.
+beyond you, say so in the review so the approver (the Codex lead or the Architect) picks it up; do not
+use labels.

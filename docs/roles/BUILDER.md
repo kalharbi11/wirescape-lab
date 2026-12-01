@@ -10,12 +10,17 @@ rules bind you.
 1. **Read** the issue in your prompt, then its `read first` files, most useful first. Read the lines
    you need. Do not read whole trees or old workflow docs.
 2. **Stay in `paths`.** If the task cannot be done without a file outside them, do not edit that file.
-   End with a note whose first line is `Blocked: needs <file>: <why>`. A lead decides; nothing is retried.
+   End with a note whose first line is `Blocked: needs <file>: <why>`. The Codex lead or the Architect
+   decides; nothing is retried. A preparation task (SR21) delivers only its slice; the parent keeps the
+   integration.
 3. **Test first, then the fix.** Never loosen to pass: no skipped test, raised tolerance or changed
    load. Realtime code takes no allocation, lock, I/O, exception, logging or JSON.
 4. **Run the task's `must pass` commands** before your last commit and quote their result lines.
    Build only what the task needs: `python tools/dev.py build --headless`, `python tools/dev.py test`,
    `cd apps/studio && npm ci && npm test`. Devices off. You have no network and need none: your shell is sandboxed. Dependencies (`apps/studio` `node_modules`, the Playwright browser) are already installed, so skip `npm ci` and run the tests directly. A command that needs a host that is not reachable fails: do not retry it, say so under "Not verified".
+   For a task with `inputs: wirescape-test`, pinned dependency sources are staged in `build/deps-cache`
+   and `tools/dev.py` uses them (A181). If a build still asks for the network, end `Blocked:` with the
+   quoted error.
 5. **Commit** on the branch you are on: `git add <files>` then `git commit -m "<task>: <what>"`.
    Commit sound work as you go. A later attempt continues from your commits.
 6. **Mind your budget.** Turns and cost are capped. When about two thirds are gone and you are not

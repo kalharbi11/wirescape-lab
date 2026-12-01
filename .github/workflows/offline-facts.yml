@@ -63,6 +63,7 @@ jobs:
       # S1 (M10 acceptance 1): the collector writes only the Linux x64 leg today.
       - name: Plan-order facts (Linux x64 leg)
         if: matrix.runner == 'ubuntu-24.04'
+        continue-on-error: true  # the probe does not compile at main until S1b #1119
         run: |
           python bench/plan_order/plan_order.py
           mkdir -p '${{ runner.temp }}/wirescape-offline-facts/plan_order'

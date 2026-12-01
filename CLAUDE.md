@@ -25,7 +25,8 @@ Architect-only items: a result that differs from the task or contract, a change 
 design or rule, milestone acceptance, and approving work Codex wrote. While online, the Codex lead
 approves the rest ([LEAD](docs/roles/LEAD.md)). It owns design notes and contracts (`proposals/`,
 `docs/workflow/milestones/`), rulings, the Architect-only reviews, milestone acceptance, and
-**the lead's work** (owner, 2026-11-28): stuck tasks, path grants, the task queue. The owner granted it
+**the lead's work** (owner, 2026-11-28) while the Codex lead is offline: stuck tasks, path grants,
+the task queue. The owner granted it
 full git authority (2026-11-17); it still follows contracts, gates and SR rules. "Fixed" items in
 CONSTRAINTS need the owner. The three rules in `proposals/0017` section 1 bind it. Design, UI and
 musical judgement go to the Claude reviewer under `needs/design-review`, not to the Architect.
@@ -37,6 +38,8 @@ The steps are in [`docs/roles/ARCHITECT.md`](docs/roles/ARCHITECT.md). In a clou
 - **Delegate small work to Sonnet subagents** (scouting, inventories, drafts, mechanical edits). Give
   each one output, a line limit, the sources and the exact decisions to apply. A subagent never rules:
   the Architect verifies quoted lines at the source and decides.
+- **Git and dispatch mechanics** (noreply email, `architect/` vs `claude/` branches, captures you
+  dispatch): ARCHITECT.md "Cloud run mechanics".
 - **Never leave a decision only in chat.** Update the docs the decision touches; one docs PR, then stop.
 - **Workflow files** (`.github/**`) and `tools/lab/**` can change only here or in a `merge: architect`
   task; a separate session reviews what the Architect wrote.
