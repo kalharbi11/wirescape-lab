@@ -188,6 +188,107 @@ class ProbeMainTest(unittest.TestCase):
             self.assertEqual((lines[0]["role"], lines[0]["outcome"]), ("probe", "ok"))
 
 
+def comment(body, login="bot", n=0):
+    return {"body": body, "user": {"login": login}, "id": n}
+
+
+CLAIM = "Claimed: builder/claude; t; expires t; branch: task/12-x; attempt: 2"
+RUN = {"path": ".github/workflows/agent-build.yml@refs/heads/main", "display_title": "build #12 (light, attempt 2)"}
+
+
+class BuildClaimMainTest(unittest.TestCase):
+    """publish.main for a build: the live claim must match the verified run attempt and branch."""
+
+    def run_main(self, comments, run=RUN, branch="task/12-x", mode="build", run_id="99", fail_run=False,
+                 local="task/12-x"):
+        class GH(FakeGitHub):
+            def get(self, path, **params):
+                if path.startswith("/repos/{repo}/actions/runs/"):
+                    if fail_run:
+                        raise publish.ghmod.GitHubError(403, "no", "GET", path)
+                    return run
+                return super().get(path, **params)
+
+        task = {**(BUILD if mode == "build" else FIX), "attempt": 2, "branch": branch}
+        lines, executed = [], []
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "task.json"), "w") as f:  # the artifact claims a match
+                f.write('{"mode": "%s", "issue": 12, "pr": %s, "attempt": 2, "tier": "light"}'
+                        % (mode, "40" if mode == "fix" else "null"))
+            with open(os.path.join(d, "usage.json"), "w") as f:
+                f.write('{"limit": {"hit": false}}')
+            env = {"GITHUB_RUN_ID": run_id}
+            git = lambda w, *a: ("c" * 40 + "\n" if a[:2] == ("rev-parse", "HEAD") else
+                                 "1\n" if a[0] == "rev-list" else local + "\n")
+            with mock.patch.dict(os.environ, env), \
+                    mock.patch.object(publish.ledger, "append", lambda gh, line: lines.append(line)), \
+                    mock.patch.object(publish.ghmod, "GitHub", GH), \
+                    mock.patch.object(publish.ghmod, "is_trusted", lambda login: login == "bot"), \
+                    mock.patch.object(publish.block, "load_config", lambda: {}), \
+                    mock.patch.object(publish.prepare, "load", lambda *a: (task, {}, comments, None)), \
+                    mock.patch.object(publish, "git_out", git), \
+                    mock.patch.object(publish, "changed_files", lambda w: ["engine/a"]), \
+                    mock.patch.object(publish, "execute", lambda *a: executed.append(a) or ("pr_opened", 41)):
+                if run_id == "":
+                    os.environ.pop("GITHUB_RUN_ID", None)
+                rc = publish.main(["--task", f"{d}/task.json", "--usage", f"{d}/usage.json", "--work", d,
+                                   "--start-head", "0" * 40, "--mode", mode, "--issue", "12"]
+                                  + (["--pr", "40"] if mode == "fix" else []))
+        return rc, lines, executed
+
+    def refused(self, *a, **k):
+        rc, lines, executed = self.run_main(*a, **k)
+        self.assertEqual(rc, 1)
+        self.assertEqual([l["outcome"] for l in lines], ["error"])
+        self.assertEqual(executed, [])
+
+    def test_matching_claim_publishes(self):
+        rc, lines, executed = self.run_main([comment(CLAIM)])
+        self.assertEqual((rc, len(executed), lines[0]["outcome"]), (0, 1, "pr_opened"))
+
+    def test_attempt_mismatch(self):
+        self.refused([comment(CLAIM.replace("attempt: 2", "attempt: 1"))])
+
+    def test_run_attempt_comes_from_the_run_not_the_artifact(self):
+        self.refused([comment(CLAIM)], run={**RUN, "display_title": "build #12 (light, attempt 3)"})
+
+    def test_branch_mismatch(self):
+        self.refused([comment(CLAIM)], local="task/12-y")
+        self.refused([comment(CLAIM)], branch="task/12-y", local="task/12-y")
+        self.refused([comment(CLAIM.replace("task/12-x", "task/12-y"))])
+
+    def test_newer_release_refuses(self):
+        self.refused([comment(CLAIM, n=1), comment("Released: Claude limit (x).", n=2)])
+
+    def test_older_release_then_claim_publishes(self):
+        rc, _, executed = self.run_main([comment("Released: Claude limit (x)."), comment(CLAIM)])
+        self.assertEqual((rc, len(executed)), (0, 1))
+
+    def test_untrusted_comments(self):
+        rc, _, executed = self.run_main([comment(CLAIM), comment("Released: x", login="evil")])
+        self.assertEqual((rc, len(executed)), (0, 1))
+        self.refused([comment(CLAIM, login="evil")])
+
+    def test_missing_claim_fields(self):
+        self.refused([comment("Claimed: builder/claude; t; branch: task/12-x")])
+        self.refused([comment("Claimed: builder/claude; t; attempt: 2")])
+        self.refused([comment(CLAIM.replace("builder/claude", "builder/codex"))])
+        self.refused([])
+
+    def test_bad_run_metadata(self):
+        self.refused([comment(CLAIM)], run_id="")
+        self.refused([comment(CLAIM)], run_id="abc")
+        self.refused([comment(CLAIM)], fail_run=True)
+        self.refused([comment(CLAIM)], run={"path": RUN["path"]})
+        self.refused([comment(CLAIM)], run={**RUN, "display_title": "build #12 (light, attempt 0)"})
+        self.refused([comment(CLAIM)], run={**RUN, "display_title": "build #13 (light, attempt 2)"})
+        self.refused([comment(CLAIM)], run={**RUN, "path": ".github/workflows/other.yml"})
+
+    def test_fixer_needs_no_build_claim(self):
+        rc, _, executed = self.run_main([], mode="fix")
+        self.assertEqual((rc, len(executed)), (0, 1))
+
+
 def sh(cwd, *args):
     env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}
