@@ -5,6 +5,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import type { ScriptingRunner, RunnerState, Interpreter } from './scripting-runner';
+// Loaded on first use so the startup-only VM tests (profile-guard) need no sibling modules.
+const loadScripting = (): typeof import('./scripting-runner') => require('./scripting-runner');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true }
@@ -297,6 +300,31 @@ function engineExecutable(): string {
   const installed = path.join(app.getAppPath(), filename);
   if (fs.existsSync(installed)) return installed;
   return path.resolve(app.getAppPath(), '../../build/native', filename);
+}
+// SC3: the vendored script runner. Independent of the engine: its crash, restart or
+// missing Python never reaches the engine process.
+let scriptingRunner: ScriptingRunner | null = null;
+function scriptingCandidates(): Interpreter[] {
+  if (process.env.WIRESCAPE_TEST_STUB === '1' && process.env.WIRESCAPE_TEST_PYTHON) {
+    if (process.env.WIRESCAPE_TEST_PYTHON === 'none') return [];
+    return [{ command: process.execPath, args: [process.env.WIRESCAPE_TEST_PYTHON],
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }];
+  }
+  return loadScripting().defaultCandidates();
+}
+function toRenderer(channel: string, payload: unknown): void {
+  if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(channel, payload);
+}
+function startScripting(): void {
+  const root = path.join(app.getPath('userData'), 'scripts');
+  try { fs.mkdirSync(root, { recursive: true }); } catch (e) { console.error('scripting root:', e); }
+  scriptingRunner = new (loadScripting().ScriptingRunner)({
+    script: path.join(app.getAppPath(), 'scripting', 'wsrun.py'), root,
+    candidates: scriptingCandidates,
+    onState: (state: RunnerState) => toRenderer('wirescape:scripting-state', state),
+    onMessage: line => toRenderer('wirescape:scripting-message', line),
+  });
+  void scriptingRunner.start();
 }
 function startEngine(): void {
   if (active || shuttingDown) return;
@@ -889,9 +917,18 @@ app.whenReady().then(() => {
     if (!senderAllowed(event)) throw new Error('Unavailable');
     return savePatch(input);
   });
+  ipcMain.handle('wirescape:scripting-state', event => {
+    if (!senderAllowed(event)) throw new Error('Unavailable');
+    return scriptingRunner?.state ?? null;
+  });
+  ipcMain.handle('wirescape:scripting-send', (event, raw: unknown) => {
+    if (!senderAllowed(event)) throw new Error('Unavailable');
+    return scriptingRunner?.send(raw) ?? false;
+  });
   createWindow();
   configureMenu();
   startEngine();
+  startScripting();
 });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', event => {
@@ -899,5 +936,5 @@ app.on('before-quit', event => {
   event.preventDefault();
   shuttingDown = true;
   cancelRestartTimer();
-  void stopEngine().finally(() => app.quit());
+  void Promise.all([stopEngine(), scriptingRunner?.stop()]).finally(() => app.quit());
 });
