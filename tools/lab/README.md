@@ -21,6 +21,7 @@ those as data and does every write with the agent App's token.
 | `architect_apply.py --role R --reason X --pack DIR --lab-out DIR --work WORK --usage FILE` | the apply job, with the App token | applies `actions.json`, opens the docs PR, clears the lock |
 | `collect.py --out DIR [--since ISO]` | a task with `inputs: ledger`; anyone | exports the ledger and task timelines |
 | `paths_check.py --paths GLOBS --files FILES` | `publish.py`; builders locally | exit 1 and the offending files when a file is outside the globs |
+| `snapshot.py [--json] [--markdown]` | agents, by hand | one read of the lab's state (tasks, PRs with verdict and review, `needs/*` ages, jobs, Codex presence, queue counts); Markdown under 120 lines |
 
 Shared modules: `gh.py` (REST client), `block.py` (task block), `ledger.py`, `state.py` (board state),
 `verdict.py`, `config.json`.
