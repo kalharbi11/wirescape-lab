@@ -129,6 +129,27 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
+## Workflow revision (plan [0032](../../proposals/0032-workflow-revision.md) Stage 1; filed 2026-12-01, cloud run; A178)
+All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one at a time (SR16).
+
+| Order | Issue | Task | Merge |
+|---|---|---|---|
+| 300 | [#1055](https://github.com/kalharbi11/wirescape-lab/issues/1055) WR-1 | Tick: undo state after a failed dispatch | architect |
+| 305 | [#1056](https://github.com/kalharbi11/wirescape-lab/issues/1056) WR-2 | Tick: an attempt reset reaches an open PR (the #1051 case) | architect |
+| 310 | [#1057](https://github.com/kalharbi11/wirescape-lab/issues/1057) WR-3 | Tick: an item the Architect saw and left wakes it again (6 h; then the owner) | architect |
+| 315 | [#1058](https://github.com/kalharbi11/wirescape-lab/issues/1058) WR-4 | Board: every trusted PR with one review state | architect |
+| 320 | [#1059](https://github.com/kalharbi11/wirescape-lab/issues/1059) WR-5 | Board: owner lines say why; four PR states (after WR-4) | architect |
+| 325 | [#1060](https://github.com/kalharbi11/wirescape-lab/issues/1060) WR-6 | Tick: branch conflict is not a failure; snapshot order; stuck-verdict age | architect |
+| 330 | [#1061](https://github.com/kalharbi11/wirescape-lab/issues/1061) WR-7 | Verdict: optional workflows a head must have, from its changed paths | architect |
+| 335 | [#1062](https://github.com/kalharbi11/wirescape-lab/issues/1062) WR-8 | `publish.py`: publish only for this job's own claim | architect |
+| 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |
+| 345 | [#1064](https://github.com/kalharbi11/wirescape-lab/issues/1064) WR-10 | Board: the checkpoint meter reading ("not seen") | architect |
+| 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on | architect |
+| 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents | lead |
+| 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
+
+Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for skipped runs (try in `wirescape-test` first); a `pull_request_review` trigger after WR-4; delete the dead App-key fallback in the model jobs; thin workflow files. Stage 2 rows (one snapshot module, generated state cells here, the RULINGS split, checkpoint `plan-0032`) are filed when Stage 1 merges.
+
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
 |---|---|
