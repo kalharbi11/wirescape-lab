@@ -303,6 +303,7 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
       });
     }
     (window as any).__mockBridge = {
+      emitScript: (m: Message) => { for (const l of [...scriptListeners]) l(copy(m)); },
       deferNextGraph: (id: string) => { deferNext = id; },
       completeConfig: terminal,
       pushConfig: (payload: Message) => emit({ v: 0, type: 'configDeferred', session: session(),

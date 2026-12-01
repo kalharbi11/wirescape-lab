@@ -752,3 +752,9 @@ body.motion-off .tring { transition: none !important; }
 .groove-pane .g-pbtn.armed svg { animation: g-armed-blink var(--g-beat, 0.5s) steps(1, end) infinite; }
 @keyframes g-armed-blink { 0% { opacity: 1; } 50% { opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) { .groove-pane .g-pbtn.armed svg { animation: none; opacity: 0.55; } }
+.osc-script-controls { border: 1px solid var(--hair); padding: 10px 12px; margin: 12px 0; }
+.osc-script-controls h3 { margin: 0 0 6px; font-size: 12px; }
+.script-state { margin: 0 0 8px; font: 600 12px var(--mono); }
+.script-state[data-state="stalled"], .script-state[data-state="crashed"], .script-state[data-state="error"] { color: #a04234; }
+.script-control-list { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-top: 10px; }
+.script-label { margin: 0; font-size: 12px; }
