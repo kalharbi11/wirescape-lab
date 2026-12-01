@@ -174,6 +174,9 @@ jobs:
           INPUTS: ${{ steps.prep.outputs.inputs }}
         run: |
           set -euo pipefail
+          # #1009: the agent user cannot stat the runner's work directory, so `sudo -u agent git` fails there
+          # ("failed to stat ... Permission denied"). Run the whole step from /.
+          cd /
           sudo install -d -m 755 /opt/inputs
           for name in wirescape-test wirescape-headless; do
             case ",$INPUTS," in *",$name,"*) ;; *) continue ;; esac
@@ -224,6 +227,12 @@ jobs:
           # The sandbox gives the model's shell no network, so install what an apps/ task needs now.
           if grep -q '"apps/' "$LAB/task.json"; then
             sudo -u agent -H env "PATH=$PATH" bash -c 'cd "$0/apps/studio" && npm ci --no-audit --no-fund && npx --yes playwright install chromium' "$WORK"
+            # #1009: Studio specs default to a browser path that does not exist here; name the one just installed.
+            browser="$(sudo -u agent -H env "PATH=$PATH" bash -c 'cd "$0/apps/studio" && node -e "process.stdout.write(require(\"playwright\").chromium.executablePath())"' "$WORK")"
+            # The value goes into GITHUB_ENV, so it must be one plain absolute path (no newline, no space).
+            [[ "$browser" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "unexpected Chromium path"; exit 1; }
+            sudo -u agent test -x "$browser" || { echo "no Chromium for the agent user at '$browser'"; exit 1; }
+            echo "WIRESCAPE_CHROMIUM=$browser" >> "$GITHUB_ENV"
           fi
 
       # 0027 §8 residual risk (A153, #936): the model's own process can reach only the Anthropic API.
@@ -267,7 +276,7 @@ jobs:
           set +e
           export TOOLPATH="$PATH"
           sudo -u agent -H \
-            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK \
+            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK,WIRESCAPE_CHROMIUM \
             bash -c '
               export PATH="$HOME/.local/bin:$TOOLPATH"
               cd "$WORK" || exit 97
