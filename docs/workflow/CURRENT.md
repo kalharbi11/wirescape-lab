@@ -13,7 +13,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 ## Architect run — 2026-12-01 (cloud, pre-Fable preparation for #929)
 - **#1128 WR-4 approved** at `59a8b15` (Codex-authored correction; 306 tests rerun; lab/verdict green). Low: live timeline shapes still to be watched on the first Tick board.
 - **A192, #1114 Random stock cards:** the GUTTR z-index 57→58 is a page-global counter in the sequential capture, not a panel change. The fix goes in the spec only, as task #1130 (codex-lead, runner: local); #1114 waits for it. No field is ignored.
-- **Workshop:** #101 (LFO LR-8 tail) reviewed and merged `6ad42dd`, #97 closed. #102 waits for T1 at `dd10bfb`. The #98 security bar and the hosted validation steps V1–V5 are on wirescape-test#98; #95 stays `agent/paused`.
+- **Workshop:** #101 (LFO LR-8 tail) reviewed and merged `6ad42dd`, #97 closed. #102 (LOOP re-block) merged `d443a88` after T0/T1 green at `dd10bfb`; #100 closed. Seven WR tasks and #1130 are ready, and no lab builder is live or stale (22:25 ET). The #98 security bar and the hosted validation steps V1–V5 are on wirescape-test#98; #95 stays `agent/paused`.
 - **Held:** the #929 proposal (owner HOLD); product queue and promotions (owner pause); #1125 (owner merge); #1036 capture behind #1125.
 
 Signed: claude-architect, 2026-12-01
