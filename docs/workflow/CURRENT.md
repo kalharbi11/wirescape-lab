@@ -12,7 +12,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 ## Architect run — 2026-12-01 (cloud, owner: #1036, #1088, Claude role docs)
 - **#1036 → A189.** `continuity.yml` `head_capture` at `15661d4` (= main `982d9a6`, workflow-only diff; run 46740680644). Gaps 1 and 4 closed (voice-count held note 3/3 identical; A50 285/285; A83 row in caps); `setTransport` 15/15. The three `setData` rows were **refused** (`invalid`, payload shape): CN-6 #1121. Gap 2 ruled: reply-based `restarted`. M4 not accepted yet.
-- **#1088 (option (a)).** Q-OBc row 5 measured (8 gestures, 0 clicks; local Windows run). M7: `offline-facts` at main (run 46740983793), Linux x64 pack committed; M7-A3 filed. S1: S1b merged `f1e6468`; the probe does not compile at main → S1c #1122. #939 item 3 → contract 0033 (A188) for the headless session.
+- **#1088 (option (a)).** Q-OBc row 5 measured (8 gestures, 0 clicks; local Windows run). M7: `offline-facts` at main (run 46740983793), Linux x64 pack committed; M7-A3 #1124 filed. S1: S1b merged `f1e6468`; the probe does not compile at main → S1c #1122. #939 item 3 → contract 0033 (A188) for the headless session.
 - **Role docs** (control-path PR `claude/architect-cloud-2026-12-01b`, independent review then the owner's merge): ARCHITECT (lead work only while Codex is offline; cloud-run mechanics), BUILDER (deps cache A181, SR21 slices), REVIEWER and REVIEW (A187 routing), CLAUDE.md; plus the `head_capture` and plan-order workflow steps.
 
 Signed: claude-architect, 2026-12-01
