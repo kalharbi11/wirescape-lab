@@ -4,6 +4,7 @@ import { Modal } from './Modal';
 import { addOscPresetControls, draftNumber } from './oscPresets';
 import type { RawReading } from './oscCapture';
 import { syncFromScript, type ScriptLinkContext } from './scriptLink';
+import { scriptControlsSection, tapPrintConfig } from './scriptControls';
 
 /** The authored osc.in schema. Row ids are positional (row1 … row8). */
 export interface OscRow {
@@ -424,9 +425,14 @@ export function showOscEditor(modal: Modal, raw: unknown,
     presets.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>('button, select, input')
       .forEach(control => { control.disabled = true; });
   }
-  body.append(intro, warning, ...(linkSection ? [linkSection] : []), portRow, lanRow, presets, activeCount, rows, errors, help, actions);
+  // SC7: declared controls and run state, desktop only (needs the scripting API).
+  const controlsSection = scriptLink?.link && scriptLink.scripting
+    ? scriptControlsSection({ moduleId: scriptLink.moduleId, script: scriptLink.link.script,
+      port: config.port, scripting: scriptLink.scripting })
+    : null;
+  body.append(intro, warning, ...(linkSection ? [linkSection] : []), ...(controlsSection ? [controlsSection.root] : []), portRow, lanRow, presets, activeCount, rows, errors, help, actions);
   const stopRaw = subscribe(() => { if (modal.isOpen) fields.forEach(c => c.refreshRaw()); });
-  modal.open('OSC In · addresses and listening', stopRaw);
+  modal.open('OSC In · addresses and listening', () => { stopRaw(); controlsSection?.destroy(); });
 }
 
 /** SC6 (0025 §4.4): link, Sync now, overflow offer and unlink for one OSC In module. */
@@ -450,7 +456,7 @@ function scriptLinkControls(ctx: ScriptLinkContext, current: OscRow[]): HTMLElem
     busy = true; buttons.forEach(b => { b.disabled = true; });
     error.textContent = ''; status.textContent = `Syncing from ${link.script}…`;
     try {
-      const result = await syncFromScript(scripting, link, current);
+      const result = await syncFromScript(tapPrintConfig(scripting), link, current);
       if (!result.ok) { status.textContent = ''; error.textContent = result.error; return; }
       if (!await ctx.apply(link, result.rows)) {
         status.textContent = ''; error.textContent = 'The engine refused the synced rows; the patch is unchanged.'; return;
