@@ -45,15 +45,21 @@ class DataRows(unittest.TestCase):
         rows = self.rows()
         base = probe.base()
         osc = rows['setData OSC In routes']['cmd'][1]['value']
-        self.assertEqual(diff({'rows': [{'pattern': '/probe/a', 'kind': 'cv'}]}, osc), ['/rows/0/pattern'])
+        self.assertEqual(len(osc['rows']), 8)
+        self.assertEqual(diff({'rows': [{'pattern': '/probe/a', 'kind': 'cv'}] + [{}] * 7}, osc),
+                         ['/rows/0/pattern'])
         self.assertEqual(osc['rows'][0]['pattern'], '/probe/b')
         cc = rows['setData CC to CV mapping']['cmd'][1]['value']
-        self.assertEqual(diff(next(m for m in base['modules'] if m['id'] == 71)['config'], cc),
-                         ['/rows/0/controller'])
+        self.assertEqual(len(cc['rows']), 8)
+        cfg = next(m for m in base['modules'] if m['id'] == 71)['config']
+        self.assertEqual(diff({'rows': cfg['rows'] + [{}] * 7}, cc), ['/rows/0/controller'])
         g = rows['setData Groove pattern']['cmd'][1]['value']
-        self.assertEqual(diff(probe.groove_pattern_slot(), g), ['/steps_1/2/key'])
-        for k in ('length_1', 'length_2', 'count_1', 'count_2', 'tempo_source', 'steps_1', 'steps_2'):
+        self.assertEqual(diff(probe.groove_pattern_slot(), g), ['/steps_1/2/key', '/steps_1/2/keys/0'])
+        self.assertEqual((g['steps_1'][2]['key'], g['steps_1'][2]['keys'][0]), (64, 64))
+        for k in ('length_1', 'length_2', 'tempo_source', 'steps_1', 'steps_2'):
             self.assertIn(k, g)
+        for k in ('count_1', 'count_2'):
+            self.assertNotIn(k, g)
 
     def test_slot_names_are_in_requires(self):
         for e in self.rows().values():
@@ -92,3 +98,55 @@ class Skips(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def _rep(ok, code=None, message=None, result=None, comparison=None):
+    w = dict(control_comparison=comparison) if comparison else {}
+    return dict(ok=ok, code=code, message=message, result=result, bracket_blocks=1,
+                b0=1, b1=1, gen_before='1', gen_after='1', segments=[], all_marks=[],
+                reference_marks=[], applygraph=dict(ok=ok, code=code, path=None, replaced=None, unapplied=None),
+                witnesses={'subject': dict(w), 'tone': dict(w)})
+
+
+COMPARISON = dict(identical=True, first_mismatch_from_edit=None)
+
+
+def _doc(rows):
+    return dict(provenance=dict(lab_commit='x', dirty=False, date_utc='d', rate=48000, block=64,
+                                machine=dict(kind='k', system='s', arch='a', cpu='c')),
+                repeats=1, method='m', rows=rows, unsupported=[], skipped=[])
+
+
+class RefusedAndResults(unittest.TestCase):
+    def edit(self, name='setData OSC In routes', cmd='setData'):
+        return dict(name=name, cmd=(cmd, {}), subject=5)
+
+    def test_edit_result_keeps_path_replaced_unapplied(self):
+        reply = dict(ok=True, result=dict(path='live', replaced=[3], unapplied=[], extra=1))
+        self.assertEqual(run.edit_result(reply), dict(path='live', replaced=[3], unapplied=[]))
+        self.assertIsNone(run.edit_result(dict(ok=False, code='invalid', result=dict(path='live'))))
+
+    def test_refused_row_has_code_message_and_no_comparison_rows(self):
+        msg = 'routes.rows: invalid type, value or length'
+        e = self.edit()
+        rows = run.build_rows([e], {e['name']: [_rep(False, 'invalid', msg, comparison=COMPARISON)]})
+        self.assertTrue(all(r['refused'] for r in rows))
+        self.assertEqual(rows[0]['refusals'], [dict(repeat=1, code='invalid', message=msg)])
+        text = run.markdown(_doc(rows))
+        self.assertIn('## Refused edits', text)
+        self.assertIn(f'| setData OSC In routes | 1 | invalid | {msg} |', text)
+        table = text.split('## Aligned no-edit comparison by repeat')[1].split('## Refused edits')[0]
+        self.assertNotIn('setData OSC In routes', table)
+        head = text.split('## Aligned')[0]
+        self.assertNotIn('| setData OSC In routes |', head)
+
+    def test_accepted_result_is_in_json_rows_and_subject_table(self):
+        res = dict(path='live', replaced=[], unapplied=[])
+        e = self.edit('applyGraph one parameter', 'applyGraph')
+        rows = run.build_rows([e], {e['name']: [_rep(True, result=res, comparison=COMPARISON)]})
+        self.assertEqual(rows[0]['results'], [res])
+        self.assertNotIn('refused', rows[0])
+        text = run.markdown(_doc(rows))
+        self.assertIn('| result |', text)
+        self.assertIn('live, replaced [], unapplied []', text)
+        self.assertNotIn('## Refused edits', text)
