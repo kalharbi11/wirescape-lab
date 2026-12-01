@@ -46,9 +46,41 @@ export function readScriptLink(links: unknown, id: number): ScriptLink | undefin
   return { script: link.script, part: link.part };
 }
 
+/**
+ * `fileName` was saved (0025 §4.4): sync every target linked to it, one at a time, exactly as "Sync now"
+ * does. Targets linked to other files are not touched, and no request is sent when none matches.
+ * Nothing calls this yet: SC5a's save reports only its promise, and the SC5d editor calls it later.
+ */
+export async function onScriptSaved(fileName: string, scripting: ScriptingApi | undefined,
+  targets: readonly ScriptSaveTarget[]): Promise<ScriptSaveOutcome[]> {
+  const outcomes: ScriptSaveOutcome[] = [];
+  if (!scripting) return outcomes;
+  for (const target of targets) {
+    if (target.link.script !== fileName) continue;
+    const result = await syncFromScript(scripting, target.link, target.current);
+    if (!result.ok) { outcomes.push({ moduleId: target.moduleId, ok: false, error: result.error }); continue; }
+    if (await target.apply(target.link, result.rows)) outcomes.push({ moduleId: target.moduleId, ok: true, overflow: result.overflow });
+    else outcomes.push({ moduleId: target.moduleId, ok: false, error: 'The engine refused the synced rows; the patch is unchanged.' });
+  }
+  return outcomes;
+}
+
 let nextRequest = 1;
 
 export type SyncResult = { ok: true; rows: OscRow[]; overflow: string[] } | { ok: false; error: string };
+
+/** One OSC In module with a link, as the App sees it when a script is saved. */
+export interface ScriptSaveTarget {
+  moduleId: number;
+  link: ScriptLink;
+  /** The module's rows now. */
+  current: OscRow[];
+  /** Commit the synced rows as one undo step, as the editor's "Sync now" does. */
+  apply(link: ScriptLink, rows: OscRow[]): Promise<boolean>;
+}
+export type ScriptSaveOutcome =
+  | { moduleId: number; ok: true; overflow: string[] }
+  | { moduleId: number; ok: false; error: string };
 
 /** Ask the runner for `file`'s print-config, then sync `current` against `oscIn[part]`. */
 export async function syncFromScript(api: ScriptingApi, link: ScriptLink, current: OscRow[],
