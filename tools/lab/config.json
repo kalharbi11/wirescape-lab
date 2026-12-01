@@ -89,6 +89,16 @@
     "max_turns": 100,
     "budget_usd": 15
   },
+  "review": {
+    "model": "sonnet",
+    "max_turns": 60,
+    "budget_usd": 5
+  },
+  "review_enabled": false,
+  "review_wait_minutes": 10,
+  "review_min_gap_minutes": 20,
+  "review_batch": 3,
+  "review_max_runs_per_day": 12,
   "reviewer_wait_minutes": 30,
   "reviewer_batch": 2,
   "reviewer_min_gap_minutes": 60,

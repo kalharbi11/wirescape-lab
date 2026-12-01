@@ -25,6 +25,7 @@ IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
 BUILD_WF, ARCH_WF = "agent-build.yml", "agent-architect.yml"
 PR_PREFIXES = ("Approved for merge", "Changes requested:", "INFRA:", "UNRELATED:")
 MERGEABLE = {"clean", "unstable", "has_hooks"}
+_REVIEWED = re.compile(r"^Reviewed ([0-9a-f]{7,40})\b", re.M)
 _APPROVAL = re.compile(r"^Approved for merge ([0-9a-f]{7,40})\b")
 _CLAIM = re.compile(r"^Claimed:\s*builder/(\w+);\s*([^;]+);\s*expires\s+([^;]+)"
                     r"(?:;\s*branch:\s*([^;\s]+))?(?:;\s*attempt:\s*(\d+))?")
@@ -286,7 +287,8 @@ class _Decider:
         for run in self.flight:
             title = run.get("display_title") or ""
             if run["workflow"] == ARCH_WF:
-                k = "reviewer" if title.startswith("reviewer") else "architect"
+                k = ("reviewer" if title.startswith("reviewer") else
+                     "review" if title.startswith("review") else "architect")
             elif title.startswith("probe"):
                 k = "probe"
             else:
@@ -381,7 +383,7 @@ class _Decider:
             elif line.get("role") == "probe" and line.get("outcome") == "ok":
                 self.clear_cooldown()
             if line.get("kind") == "architect":
-                who = "reviewer" if line.get("role") == "reviewer" else "architect"
+                who = line.get("role") if line.get("role") in ("reviewer", "review") else "architect"
                 rec = st.setdefault(who, {})
                 rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
                            if isinstance(line.get("seen"), list) else [], dispatched_at=None)
@@ -968,6 +970,64 @@ class _Decider:
                 st["day"]["reviewer_runs"] = st["day"].get("reviewer_runs", 0) + 1
                 return
 
+    def review_items(self) -> list[dict]:
+        """Items for the independent review role (WR-14): green `merge: architect` PRs not yet reviewed at
+        the head, and needs/architect or needs/lead issues without a `Review prep:` newer than the label."""
+        out = []
+        for pr, cls, _, _ in self.tracked():
+            n, head = pr["number"], pr["head_sha"]
+            if cls != "architect" or self.pr_verdict.get(n) != "success":
+                continue
+            pushed = pr.get("head_pushed_at") or ""
+            done = False
+            for c in self.comments(pr):
+                body = c["body"]
+                if c["created_at"] < pushed:
+                    continue
+                m = _REVIEWED.search(body)
+                a = _APPROVAL.match(body)
+                if ((m and head.startswith(m.group(1))) or body.startswith("Changes requested:")
+                        or (a and head.startswith(a.group(1)))):
+                    done = True
+                    break
+            if done:
+                continue
+            labels = sorted(self.labels[n])
+            out.append({"number": n, "head_sha": head, "body": pr.get("body"), "labels": labels,
+                        "title": pr.get("title", ""), "since": pushed if ts(pushed) else self.nowiso})
+        for lab in (NA, NL):
+            for i in self.items(lab):
+                n = i["number"]
+                if n not in self.issues or any(o["number"] == n for o in out):
+                    continue
+                if any(c["body"].startswith("Review prep:") and c["created_at"] >= i["since"]
+                       for c in self.comments(self.issues[n])):
+                    continue
+                out.append(i)
+        return out
+
+    def review_wake(self) -> None:
+        cfg, st = self.cfg, self.state
+        if not cfg.get("review_enabled"):
+            return
+        rev = st.setdefault("review", {})
+        R = self.review_items()
+        if not R or self.runs("review") or st["day"].get("review_runs", 0) >= cfg["review_max_runs_per_day"]:
+            return
+        if age(self.now, rev.get("dispatched_at"), 1e9) < cfg["architect_lock_minutes"]:
+            return
+        reasons = [("batch", len(R) >= cfg["review_batch"]),
+                   ("waited", self.oldest(R) >= cfg["review_wait_minutes"])]
+        for reason, fires in reasons:
+            if fires and self.gap_ok(rev, cfg["review_min_gap_minutes"]):
+                self.dispatch(ARCH_WF, {"role": "review", "reason": reason},
+                              undo={"what": "review run", "post": [],
+                                    "state": [self.was("review", "dispatched_at"),
+                                              self.was("day", "review_runs")]})
+                rev["dispatched_at"] = self.nowiso
+                st["day"]["review_runs"] = st["day"].get("review_runs", 0) + 1
+                return
+
     # --- rule 9b: queue_exhausted (W-10) ---
     def queue_flag(self) -> None:
         """The flag clears when the owner answers an `owner-decides` / `needs/owner` item; once it has stood for
@@ -1105,6 +1165,7 @@ class _Decider:
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
+                self.review_wake()
             self.queue_flag()
             self.owner_rule(hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
@@ -1344,7 +1405,7 @@ def apply(gh, actions: list[dict], cfg: dict | None = None) -> list[tuple[dict, 
 
 
 # Board-state fields other jobs (architect_apply.py) write; a concurrent change there wins.
-_EXTERNAL = [("flags",)] + [(who, k) for who in ("architect", "reviewer")
+_EXTERNAL = [("flags",)] + [(who, k) for who in ("architect", "reviewer", "review")
                             for k in ("last_run_at", "seen", "missed", "dispatched_at")]
 
 

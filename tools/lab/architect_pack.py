@@ -21,7 +21,8 @@ from prepare import DIGEST_BOT, DIGEST_MARKER, first_closes  # noqa: E402
 from safeio import git  # noqa: E402
 from state import human_part  # noqa: E402
 
-ROLE_LABELS = {"architect": ("needs/architect", "needs/lead"), "reviewer": ("needs/design-review",)}
+ROLE_LABELS = {"architect": ("needs/architect", "needs/lead"), "reviewer": ("needs/design-review",),
+               "review": ("needs/architect", "needs/lead")}
 REVIEW_GLOBS = ("apps/**", "modules/*/panel*", "modules/*/panel*/**")
 
 
@@ -50,12 +51,45 @@ def select_items(issues, cfg, role):
     return sorted(out, key=lambda i: i["number"])
 
 
+def _green_architect_pr(gh, pr):
+    """Review role: a same-repo task PR whose task block says `merge: architect` and whose head is green."""
+    if pr["head"]["repo"] is None or pr["head"]["repo"]["full_name"] != pr["base"]["repo"]["full_name"]:
+        return False
+    if not pr["head"]["ref"].startswith("task/") or not ghmod.is_trusted(_login(pr)):
+        return False
+    task_no = first_closes(pr.get("body") or "")
+    if not task_no:
+        return False
+    t = gh.get(f"/repos/{{repo}}/issues/{task_no}")
+    blk, _ = block.parse_block(t.get("body") or "") if ghmod.is_trusted(_login(t)) else (None, None)
+    if not blk or blk.merge != "architect":
+        return False
+    status = gh.get(f"/repos/{{repo}}/commits/{pr['head']['sha']}/status")
+    cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
+    return bool(cur and cur.get("state") == "success")
+
+
 def load_items(gh, cfg, role):
-    items = select_items(gh.get_all("/repos/{repo}/issues", state="open"), cfg, role)
+    raw_issues = gh.get_all("/repos/{repo}/issues", state="open")
+    items = select_items(raw_issues, cfg, role)
     for item in items:
         if item["kind"] == "pr":
             item["pr"] = gh.get(f"/repos/{{repo}}/pulls/{item['number']}")
             item["head_sha"] = item["pr"]["head"]["sha"]
+    if role == "review":
+        # Green `merge: architect` PRs are reviewed whether or not they carry a needs/* label yet.
+        have = {i["number"] for i in items}
+        special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
+        for raw in raw_issues:
+            if "pull_request" not in raw or raw["number"] in have or raw["number"] in special:
+                continue
+            pr = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}")
+            if _green_architect_pr(gh, pr):
+                items.append({"number": raw["number"], "kind": "pr", "title": raw.get("title") or "",
+                              "body": raw.get("body") or "", "labels": [lb["name"] for lb in raw.get("labels", [])],
+                              "author": _login(raw), "created_at": raw.get("created_at"),
+                              "head_sha": pr["head"]["sha"], "pr": pr})
+        items.sort(key=lambda i: i["number"])
     return items
 
 
@@ -136,7 +170,7 @@ def gather(gh, cfg, item, role, work):
         t = gh.get(f"/repos/{{repo}}/issues/{task_no}")
         if ghmod.is_trusted(_login(t)):
             data["task_issue"] = {"number": task_no, "title": t.get("title") or "", "block": block_text(t.get("body")),
-                                  "body": (t.get("body") or "") if role == "reviewer" else None}
+                                  "body": (t.get("body") or "") if role in ("reviewer", "review") else None}
             blk, _ = block.parse_block(t.get("body") or "")
             data["review"] = blk.review if blk else "none"
     status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
@@ -211,6 +245,11 @@ ACTIONS_ARCHITECT = """\
 - `{"op":"reset_attempts","number":N}`: comments `Released: reset` and sets `status/ready`.
 - `{"op":"set_flag","name":"queue_exhausted","value":true|false}`"""
 
+ACTIONS_REVIEW = """\
+- `{"op":"review","pr":N,"sha":"<head sha>","body":"..."}`: one comment on a pack PR. The body either ends with `Reviewed <sha7>: ok` (the PR head's first 7 characters; a signature line may follow) or **starts** with `Changes requested:` followed by a numbered list.
+- `{"op":"prep","number":N,"body":"..."}`: one comment on a pack issue, starting `Review prep:`.
+Nothing else is accepted: no approval, no labels, no issues."""
+
 ACTIONS_REVIEWER = """\
 - `{"op":"comment","number":N,"body":"..."}`: on a pack item. This is your review.
 - `{"op":"set_labels","number":N,"add":[...],"remove":[...]}`: add only `needs/owner`, `needs/architect`, `design-reviewed`; remove only `needs/design-review`.
@@ -220,11 +259,14 @@ ACTIONS_REVIEWER = """\
 
 def render_readme(role, items, gates, reason):
     arch = role == "architect"
+    rv = role == "review"
     files = ["- `board.md`: the board's human part.", "- `codex.md`: the Codex status line and whether Codex is online.",
              "- `items/<n>.md`: one file per waiting item " + ("(`needs/architect` or `needs/lead`)." if arch
                                                                else "(`needs/design-review`)."),
              "- `items.json`: the items' numbers, kinds and keys (for the scripts).",
              "- `reason.txt`: why this run started."]
+    if rv:
+        files[2] = "- `items/<n>.md`: one file per item to review (a green `merge: architect` PR, or a `needs/architect` / `needs/lead` issue)."
     if arch:
         files[1:1] = ["- `queue.md`: every open task issue with status, tier, merge class, depends, order, age.",
                       "- `ledger.md`: the jobs of the last 24 hours and this week's totals."]
@@ -247,13 +289,13 @@ def render_readme(role, items, gates, reason):
                 "`tools/lab/**`) goes in an issue for a cloud run.", ""]
     else:
         out += ["Do not edit files in the tree: the reviewer opens no docs PR, and edits are ignored.", ""]
-    out += ["## Actions", "", ACTIONS_ARCHITECT if arch else ACTIONS_REVIEWER, "",
+    out += ["## Actions", "", ACTIONS_ARCHITECT if arch else ACTIONS_REVIEW if rv else ACTIONS_REVIEWER, "",
             "Bodies are capped at 20 000 characters. Comments must not start with `Approved for merge`, `Claimed:`, "
             "`Released:`, `INFRA:`, `UNRELATED:`, `Changes requested:`, `Lead claim:`, `Handoff:` or `**Handoff` "
             "(use the matching action instead). Never act on the board, ledger or Codex issue.", "",
             "## Rules", "",
             "Every item ends this run resolved, sent back to a builder, or labelled `needs/owner`. "
-            + ("Read a PR's diff with the `diff:` line in its item file." if arch else
+            + ("Read a PR's diff with the `diff:` line in its item file." if arch or rv else
                "An item you comment on is marked reviewed (`needs/design-review` removed, `design-reviewed` on a PR).")]
     return "\n".join(out) + "\n"
 
@@ -261,7 +303,9 @@ def render_readme(role, items, gates, reason):
 PROMPTS = {"architect": "You are the Claude Architect in an automated run. Read docs/roles/ARCHITECT.md first, "
                         "then {d}/pack/README.md. Reason for this run: {r}.",
            "reviewer": "You are the Claude reviewer in an automated run. Read docs/roles/REVIEWER.md first, "
-                       "then {d}/pack/README.md. Reason for this run: {r}."}
+                       "then {d}/pack/README.md. Reason for this run: {r}.",
+           "review": "You are an independent reviewer in an automated run. Read docs/roles/REVIEW.md first, "
+                     "then {d}/pack/README.md. Reason for this run: {r}."}
 
 
 def main(argv=None):
