@@ -22,7 +22,7 @@ test('match by label updates in place and keeps the index', () => {
 test('a new output takes the first free unlabelled row, in index order', () => {
   const current = blank();
   current[0] = row(1, { label: 'Kick' });
-  current[1] = row(2); // hand-made, enabled, unlabelled: protected
+  current[1] = row(2, { pattern: '/hand/2' }); // hand-made, enabled, unlabelled: protected
   current[2] = row(3, { enabled: false }); // disabled, unlabelled: free
   const { rows } = syncRows(current, [decl('Kick'), decl('Snare')]);
   expect(rows[1]).toEqual(current[1]);
@@ -56,7 +56,7 @@ test('a second sync with the same declaration is a no-op', () => {
 });
 
 test('an unlabelled hand-made row is never overwritten unless disabled or empty', () => {
-  const current = Array.from({ length: 8 }, (_, i) => row(i + 1));
+  const current = Array.from({ length: 8 }, (_, i) => row(i + 1, { pattern: `/hand/${i + 1}` }));
   const { rows, overflow } = syncRows(current, [decl('X')]);
   expect(rows).toEqual(current);
   expect(overflow).toEqual(['X']);
@@ -82,4 +82,14 @@ test('parsePrintConfig rejects a wrong format with readable errors', () => {
   expect(result.ok).toBe(false);
   if (!result.ok) expect(result.errors[0]).toContain('format');
   expect(parsePrintConfig('{nope').ok).toBe(false);
+});
+
+test('SC6c: untouched generic default rows are free unless cabled; Pico defaults are not', () => {
+  const generic = Array.from({ length: 8 }, (_, i) => row(i + 1));
+  const r = syncRows(generic, [decl('A'), decl('B')], new Set([0]));
+  expect(r.overflow).toEqual([]);
+  expect(r.rows[0]).toEqual(generic[0]);
+  expect(r.rows.slice(1, 3).map(x => x.label)).toEqual(['A', 'B']);
+  const pico = generic.map((x, i) => ({ ...x, pattern: `/pico1/knob/${i + 1}`, timeout_ms: 1000 }));
+  expect(syncRows(pico, [decl('A')]).overflow).toEqual(['A']);
 });

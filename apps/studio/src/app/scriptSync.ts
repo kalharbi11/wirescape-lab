@@ -58,11 +58,23 @@ export function parsePrintConfig(text: string): ParseResult {
   return errors.length ? { ok: false, errors } : { ok: true, value: { format: 'wirescape.script', version: 1, oscIn } };
 }
 
-const isFree = (row: OscRow): boolean =>
-  !row.label && (row.enabled === false || row.pattern === '');
+/** An unlabelled row that still holds the generic default for its slot (0025 §4.2, A184). */
+const isUntouchedDefault = (row: OscRow, index: number): boolean => {
+  if (index < 0 || index > 7) return false;
+  // Mirrors genericOscDefaults() in OscEditor.ts (kept here so this module stays pure and loads under Node).
+  const def: Record<string, unknown> = { pattern: `/ws/knob/${index + 1}`, argument: 0, kind: 'cv',
+    input_min: 0, input_max: 1, output_min: 0, output_max: 1, smoothing_ms: 5, timeout_ms: 0, stale: 'hold' };
+  const got = row as unknown as Record<string, unknown>;
+  const keys = Object.keys(got).filter(k => k !== 'label' && k !== 'enabled' && got[k] !== undefined);
+  return keys.length === Object.keys(def).length && keys.every(k => got[k] === def[k]);
+};
+
+/** `cabled` holds 0-based row indexes whose output has a cable; those rows are never taken as untouched defaults. */
+const isFree = (row: OscRow, index: number, cabled: ReadonlySet<number>): boolean =>
+  !row.label && (row.enabled === false || row.pattern === '' || (!cabled.has(index) && isUntouchedDefault(row, index)));
 
 /** Apply declared rows to one linked OSC In module's rows (0025 §4.4). Never shifts or deletes rows. */
-export function syncRows(current: OscRow[], declared: OscRow[]): { rows: OscRow[]; overflow: string[] } {
+export function syncRows(current: OscRow[], declared: OscRow[], cabled: ReadonlySet<number> = new Set()): { rows: OscRow[]; overflow: string[] } {
   const rows: OscRow[] = current.map(r => ({ ...r }));
   const overflow: string[] = [];
   const claimed = new Set<number>();
@@ -78,7 +90,7 @@ export function syncRows(current: OscRow[], declared: OscRow[]): { rows: OscRow[
     if (index >= 0) apply(index, d); else pending.push(d);
   }
   for (const d of pending) {
-    const index = rows.findIndex((r, i) => !claimed.has(i) && isFree(r));
+    const index = rows.findIndex((r, i) => !claimed.has(i) && isFree(r, i, cabled));
     if (index >= 0) apply(index, d); else overflow.push(d.label ?? d.pattern);
   }
   rows.forEach((r, i) => { if (!claimed.has(i) && r.label) r.enabled = false; });
