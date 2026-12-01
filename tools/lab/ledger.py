@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The ledger: one JSON line per comment on the ledger issue."""
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,59 @@ def dispatched_by(env=None, default: str = "tick") -> str | None:
     if event == "workflow_dispatch":
         return f"workflow_dispatch:{env.get('GITHUB_ACTOR') or '?'}"
     return default
+
+
+ATTEMPT_ROLES = ("build", "fix", "builder", "fixer")
+USAGE_FIELDS = ("tokens",)
+
+
+def reported_number(value):
+    """A reported usage number (zero counts), or None for missing, null, bool or non-numeric values."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def sum_reported(values):
+    """Sum the reported numbers only. None when nothing was reported, so it never reads as a measured 0."""
+    nums = [n for n in map(reported_number, values) if n is not None]
+    return sum(nums) if nums else None
+
+
+def normalize_usage(line: dict, fields=USAGE_FIELDS) -> dict:
+    """Copy of `line` where each usage field is a reported number or an explicit null (never a silent 0)."""
+    return {**line, **{f: reported_number(line.get(f)) for f in fields}}
+
+
+def _fallback_id(line: dict) -> str:
+    """Stable ID for a record without a run ID, from the saved record (not the env, not the post time)."""
+    body = {k: v for k, v in line.items() if k not in ("v", "event_id", "dispatched_by") and not k.startswith("_")}
+    text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return "rec-" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def event_id(line: dict, run_id=None) -> str:
+    """`<run>:<attempt>` for build/fix jobs with an attempt, else `<run>:<role>` (Tick's role is `tick`).
+    `run_id` overrides line["run"] (a saved local run). Without any run ID the ID is a hash of the saved
+    record. A retry of the same record gives the same ID; distinct runs never share one."""
+    if line.get("event_id"):
+        return str(line["event_id"])
+    run = run_id if run_id not in (None, "") else line.get("run")
+    if run in (None, ""):
+        return _fallback_id(line)
+    role = line.get("role") or line.get("kind") or "tick"
+    attempt = line.get("attempt")
+    if role in ATTEMPT_ROLES and attempt is not None:
+        return f"{run}:{attempt}"
+    return f"{run}:{role}"
+
+
+def to_v2(line: dict, run_id=None, fields=USAGE_FIELDS) -> dict:
+    """The v2 form of a line: `v: 2`, `event_id`, and nullable usage. Idempotent; pure."""
+    out = normalize_usage(line, fields)
+    out["event_id"] = event_id(line, run_id)
+    out["v"] = 2
+    return out
 
 
 def append(gh, line: dict) -> None:
