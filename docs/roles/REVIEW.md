@@ -22,9 +22,11 @@ This is the SR11 independent review. The approval is a separate step by the Arch
 - Docs are touched where the change needs them.
 
 ## Output
-One PR conversation comment: findings as High, Medium and Low, each with file:line. The last lines are
-either `Reviewed <sha7>: ok` or `Changes requested:` followed by a numbered list a fixer can act on
-with nothing but your comment, the issue and the handoff note. Then the signature.
+One PR conversation comment, findings as High, Medium and Low, each with file:line.
+- Nothing to change: the findings, then `Reviewed <sha7>: ok` on its own line, then the signature.
+- Something to change: the comment **starts** with `Changes requested:` (Tick routes it to a fixer only
+  then), followed by a numbered list a fixer can act on with nothing but your comment, the issue and the
+  handoff note; then the findings and the signature. Low findings alone never request changes (SR20b).
 
 For an issue with `needs/architect` or `needs/lead`, post one `Review prep:` comment instead: the
 question, the binding lines quoted, and a recommendation marked non-binding.
