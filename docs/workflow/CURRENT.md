@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `waited`, WR-14)
+- **#1095 WR-14 (`UNRELATED:`, fix rounds used up) → A185.** The asked switch (`review_enabled`, off, with a test) is in at `318089d`. The red is a first linux-arm64 `abi2_sidecar_protocol_tests` event on a `tools/lab/`-only head: fact row, no rerun. `reset_attempts` #1084, then request_changes: the fixer merges `main` only; approval waits for a fully green new head.
+- **Queue:** 17 ready + queued; nothing fileable from an automated run (TASKS "More disjoint product rows"); #1088 still waits on the owner.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `starved`, WR-14 and C-2b)
 - **#1095 WR-14 → fixer (request_changes).** The code is sound, but merging it would make Tick dispatch `agent-architect.yml` with role `review`, which the workflow's `role` choice (`architect`, `reviewer`) refuses, and `docs/roles/REVIEW.md` does not exist. Fix: a `review_enabled` config switch, off, with a test. Cloud-run issue filed for the workflow role, REVIEW.md and switching it on.
 - **#1094 C-2b (`UNRELATED:`) → A183.** Third Windows `abi2_sidecar_audio_recovery_tests` event, on an `apps/studio/`-only head with FLAKE-1's diagnostics; fact row; fixer round 2 merges `main` only. FLAKE-2 filed.
