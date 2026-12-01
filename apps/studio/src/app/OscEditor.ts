@@ -3,6 +3,7 @@ import { el } from './dom';
 import { Modal } from './Modal';
 import { addOscPresetControls, draftNumber } from './oscPresets';
 import type { RawReading } from './oscCapture';
+import { syncFromScript, type ScriptLinkContext } from './scriptLink';
 
 /** The authored osc.in schema. Row ids are positional (row1 … row8). */
 export interface OscRow {
@@ -79,7 +80,8 @@ export function showOscEditor(modal: Modal, raw: unknown,
   save: (value: OscConfig) => Promise<boolean>,
   readRaw: (row: Pick<OscRow, 'pattern' | 'argument' | 'enabled'>) => RawReading = () =>
     ({ reason: 'Patch OSC In messages → Monitor events to capture.' }),
-  subscribe: (refresh: () => void) => () => void = () => () => {}): void {
+  subscribe: (refresh: () => void) => () => void = () => () => {},
+  scriptLink?: ScriptLinkContext): void {
   const { config, unsupported } = readOscConfig(raw);
   const authored = object(raw);
   const invalidVersion = 'version' in authored && authored.version !== 1;
@@ -269,6 +271,7 @@ export function showOscEditor(modal: Modal, raw: unknown,
   }
 
   const applyRows = (make: (i: number) => OscRow) => {
+    if (scriptLink?.link) return; // linked rows change only through sync
     fields.forEach((controls, i) => {
       const next = make(i);
       for (const key of rowKeys) controls[key].value = String(next[key]);
@@ -414,7 +417,130 @@ export function showOscEditor(modal: Modal, raw: unknown,
     applyRows(i => next.rows[i]);
   }, errors, () => applying);
   actions.append(cancel, submit);
-  body.append(intro, warning, portRow, lanRow, presets, activeCount, rows, errors, help, actions);
+  const linkSection = scriptLink ? scriptLinkControls(scriptLink, config.rows) : null;
+  if (scriptLink?.link) {
+    // 0025 §4.4: linked rows are read-only; sync always overwrites them.
+    rows.querySelectorAll('fieldset').forEach(group => { (group as HTMLFieldSetElement).disabled = true; });
+    presets.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>('button, select, input')
+      .forEach(control => { control.disabled = true; });
+  }
+  body.append(intro, warning, ...(linkSection ? [linkSection] : []), portRow, lanRow, presets, activeCount, rows, errors, help, actions);
   const stopRaw = subscribe(() => { if (modal.isOpen) fields.forEach(c => c.refreshRaw()); });
   modal.open('OSC In · addresses and listening', stopRaw);
+}
+
+/** SC6 (0025 §4.4): link, Sync now, overflow offer and unlink for one OSC In module. */
+function scriptLinkControls(ctx: ScriptLinkContext, current: OscRow[]): HTMLElement {
+  const section = el('section', 'osc-script-link');
+  section.dataset.testid = 'osc-script-link';
+  section.append(el('h3', '', 'Script link'));
+  const status = el('p', 'osc-help'); status.dataset.testid = 'osc-script-status';
+  status.setAttribute('role', 'status');
+  const error = el('p', 'osc-error'); error.dataset.testid = 'osc-script-error';
+  error.setAttribute('role', 'alert');
+  const button = (label: string, id: string): HTMLButtonElement => {
+    const b = el('button', 'btn', label) as HTMLButtonElement;
+    b.type = 'button'; b.dataset.testid = id; return b;
+  };
+  const scripting = ctx.scripting, files = ctx.files;
+  const buttons: HTMLButtonElement[] = [];
+  let busy = false;
+  const sync = async (link: { script: string; part: number }) => {
+    if (busy || !scripting) return;
+    busy = true; buttons.forEach(b => { b.disabled = true; });
+    error.textContent = ''; status.textContent = `Syncing from ${link.script}…`;
+    try {
+      const result = await syncFromScript(scripting, link, current);
+      if (!result.ok) { status.textContent = ''; error.textContent = result.error; return; }
+      if (!await ctx.apply(link, result.rows)) {
+        status.textContent = ''; error.textContent = 'The engine refused the synced rows; the patch is unchanged.'; return;
+      }
+      ctx.reopen({ message: `Synced from ${link.script}.`, overflow: result.overflow });
+    } finally { busy = false; buttons.forEach(b => { b.disabled = false; }); }
+  };
+
+  if (!scripting || !files) {
+    const reason = el('p', 'osc-help', 'Script links need the desktop app: this build has no script runner.');
+    reason.dataset.testid = 'osc-script-unavailable';
+    section.append(reason);
+    if (ctx.link) {
+      const banner = el('p', 'osc-script-banner', `Linked to ${ctx.link.script} · part ${ctx.link.part}`);
+      banner.dataset.testid = 'osc-script-banner';
+      const unlink = button('Unlink', 'osc-script-unlink');
+      unlink.addEventListener('click', () => void ctx.apply(null, null).then(ok => { if (ok) ctx.reopen({ message: 'Unlinked; rows kept.' }); }));
+      section.append(banner, unlink);
+    }
+    return section;
+  }
+
+  if (ctx.link) {
+    const link = ctx.link;
+    const banner = el('p', 'osc-script-banner', `Linked to ${link.script} · part ${link.part}`);
+    banner.dataset.testid = 'osc-script-banner';
+    const syncNow = button('Sync now', 'osc-script-sync');
+    const unlink = button('Unlink', 'osc-script-unlink');
+    buttons.push(syncNow, unlink);
+    syncNow.addEventListener('click', () => void sync(link));
+    unlink.addEventListener('click', () => {
+      if (busy) return;
+      busy = true;
+      void ctx.apply(null, null).then(ok => {
+        busy = false;
+        if (ok) ctx.reopen({ message: 'Unlinked; rows kept as they are and editable again.' });
+        else error.textContent = 'Could not unlink right now; try again.';
+      });
+    });
+    const row = el('div', 'osc-script-actions');
+    row.append(syncNow, unlink);
+    section.append(banner, row, el('p', 'osc-help', 'Linked rows are read-only; Sync overwrites them. Unlink to edit by hand.'));
+    const overflow = ctx.notice?.overflow ?? [];
+    if (overflow.length) {
+      const offer = el('div', 'osc-script-overflow');
+      offer.dataset.testid = 'osc-script-overflow';
+      offer.setAttribute('role', 'alert');
+      offer.append(el('p', '', `No free row for: ${overflow.join(', ')}. An OSC In has 8 rows; use poly rows or a second module.`));
+      const another = button('Link one more OSC In', 'osc-script-link-another');
+      buttons.push(another);
+      another.addEventListener('click', () => {
+        if (busy) return;
+        busy = true; another.disabled = true;
+        void ctx.linkAnother(link).finally(() => { busy = false; another.disabled = false; });
+      });
+      offer.append(another);
+      section.append(offer);
+    }
+    if (ctx.notice?.syncNow) queueMicrotask(() => void sync(link));
+  } else {
+    const pick = el('select', 'input-select') as HTMLSelectElement;
+    pick.dataset.testid = 'osc-script-file';
+    pick.setAttribute('aria-label', 'Workspace script');
+    const part = el('input', 'input-number') as HTMLInputElement;
+    part.type = 'number'; part.min = '0'; part.step = '1'; part.value = '0';
+    part.dataset.testid = 'osc-script-part';
+    part.setAttribute('aria-label', 'OSC In part (0 = first 8 rows)');
+    const linkButton = button('Link and sync', 'osc-script-link-button');
+    linkButton.disabled = true;
+    buttons.push(linkButton);
+    void files.list().then(names => {
+      pick.replaceChildren(...names.map(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; return o; }));
+      linkButton.disabled = !names.length;
+      if (!names.length) status.textContent = 'No scripts in the workspace yet.';
+    }, () => { error.textContent = 'Could not list workspace scripts.'; });
+    linkButton.addEventListener('click', () => {
+      const k = Number(part.value);
+      if (!pick.value) { error.textContent = 'Pick a script first.'; return; }
+      if (!Number.isInteger(k) || k < 0) { error.textContent = 'Part must be a whole number from 0.'; return; }
+      void sync({ script: pick.value, part: k });
+    });
+    const row = el('div', 'osc-script-actions');
+    const partField = el('label', 'osc-field');
+    partField.append(el('span', '', 'Part (0 = first 8 rows)'), part);
+    const fileField = el('label', 'osc-field');
+    fileField.append(el('span', '', 'Script'), pick);
+    row.append(fileField, partField, linkButton);
+    section.append(row, el('p', 'osc-help', 'Linking overwrites matching rows from the script and makes them read-only.'));
+  }
+  if (ctx.notice?.message) status.textContent = ctx.notice.message;
+  section.append(status, error);
+  return section;
 }

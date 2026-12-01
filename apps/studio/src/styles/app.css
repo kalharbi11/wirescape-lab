@@ -526,6 +526,14 @@ body.hide-port-labels .port-label { display: none; }
   gap: 8px; border: 1px solid var(--hair); padding: 12px; }
 .osc-row legend { font: 600 11px var(--mono); }
 .osc-row.osc-row-off { opacity: .55; }
+/* SC6: script link section; linked rows are disabled fieldsets under the banner. */
+.osc-script-link { border: 1px solid var(--hair); padding: 10px 12px; margin: 12px 0; }
+.osc-script-link h3 { margin: 0 0 6px; font-size: 12px; }
+.osc-script-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.osc-script-banner { margin: 0 0 8px; font: 600 12px var(--mono); }
+.osc-script-overflow { margin-top: 8px; font-size: 12px; color: #a04234; }
+.osc-script-overflow p { margin: 0 0 6px; }
+.osc-row:disabled { background: color-mix(in srgb, var(--hair) 25%, transparent); }
 /* Raw OSC scaling uses the same OSC editor controls and keeps each row compact. */
 .osc-range { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .osc-range-output, .osc-range-preview, .osc-range-advanced, .osc-range-capture { grid-column: 1 / -1; }
