@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -155,11 +156,29 @@ int main(int argc, char **argv) {
         }
         x->config = {sizeof(ws2_config), rate, block, capacity, seed,
                      x->config_bytes.empty() ? nullptr : x->config_bytes.data(), uint32_t(x->config_bytes.size())};
-        ws2_memory memory{sizeof(ws2_memory), 0, 0, 0};
+        ws2_memory memory{sizeof(ws2_memory), 0, 0, 0, 0, 0};
         if (d->memory_requirements(&x->config, &memory) != WS2_OK) return fail("memory_requirements failed");
         x->arena.bytes.resize(memory.fast_bytes + memory.large_bytes + (1u << 20));
         x->self = d->create(&x->host);
-        if (!x->self || d->prepare(x->self, &x->config, &x->host) != WS2_OK) return fail("create/prepare failed");
+        if (!x->self) return fail("create/prepare failed");
+        // 0031 / A169: lend prepare scratch the way engine/build.cpp does, outside the timed and
+        // allocation-watched regions, and free it when prepare returns.
+        {
+            const size_t scratch_alignment =
+                std::max(size_t(memory.scratch_alignment ? memory.scratch_alignment : 32), size_t(32));
+            void *scratch = nullptr;
+            if (memory.scratch_bytes) {
+                scratch = ::operator new(memory.scratch_bytes, std::align_val_t(scratch_alignment), std::nothrow);
+                if (!scratch) return fail("scratch allocation failed");
+                x->config.scratch = scratch;
+                x->config.scratch_bytes = memory.scratch_bytes;
+            }
+            const bool prepared = d->prepare(x->self, &x->config, &x->host) == WS2_OK;
+            if (scratch) ::operator delete(scratch, std::align_val_t(scratch_alignment));
+            x->config.scratch = nullptr;
+            x->config.scratch_bytes = 0;
+            if (!prepared) return fail("create/prepare failed");
+        }
         std::string data_error;
         if (!wirescape::engine2::initialize_data_slots(*d, x->data, data_error)) return fail("data slot initialization failed");
         x->out_store.assign(size_t(d->output_count) * capacity, std::vector<float>(block));
