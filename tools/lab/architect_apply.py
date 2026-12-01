@@ -431,6 +431,9 @@ def update_board(gh, cfg, role, seen, flags, limited):
     sect.update({"last_run_at": now_iso(), "seen": seen, "dispatched_at": None})
     if role == "architect":
         sect["missed"] = limited
+        if not limited:
+            import tick  # sightings count once per run, whichever of this write and Tick's ledger fold comes first
+            tick.record_sightings(st, seen, now_iso(), os.environ.get("GITHUB_RUN_ID") or None)
     if flags:
         st.setdefault("flags", {}).update(flags)
     gh.patch(f"/repos/{{repo}}/issues/{board_n}", {"body": render_body(human_part(body), st)})

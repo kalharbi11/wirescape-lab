@@ -1022,6 +1022,187 @@ class WakeTest(Base):
         self.assertEqual(new["day"]["jobs"], 1)
 
 
+    # --- WR-3: an unchanged waiting key wakes the Architect once more, then goes to the owner ---
+    def two(self, labels=("needs/architect",)):
+        return [issue(n, None, labels=list(labels)) for n in (1, 2)]
+
+    @staticmethod
+    def key(i):
+        return tick.item_key({"number": i["number"], "head_sha": None, "body": i["body"], "labels": i["labels"]})
+
+    def hist_state(self, items, first_ago, second_ago=None, **arch):
+        h = {self.key(i): {"first": t(first_ago), "last": t(second_ago or first_ago), "run": None,
+                           **({"second": t(second_ago)} if second_ago else {})} for i in items}
+        return {"architect": {"last_run_at": t(120), "seen": list(h), **arch}, "architect_hist": h}
+
+    def test_reseen_config_default(self):
+        self.assertEqual(self.cfg["architect_reseen_hours"], 6)
+
+    def test_legacy_seen_list_migrates_once_as_seen_now(self):
+        items = self.two()
+        st = {"architect": {"last_run_at": t(120), "seen": [self.key(i) for i in items]}}
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertEqual(self.wake(actions), [])
+        self.assertEqual({k: (e["first"], e["last"]) for k, e in new["architect_hist"].items()},
+                         {self.key(i): (tick.iso(NOW), tick.iso(NOW)) for i in items})
+        again = self.decide(snapshot(issues=items, flight=self.busy, state=new))[2]
+        self.assertEqual(again["architect_hist"], new["architect_hist"])
+
+    def test_no_wake_before_expiry_then_wake_under_normal_gates(self):
+        items = self.two()
+        snap = lambda ago, **kw: snapshot(issues=items, flight=self.busy,  # noqa: E731
+                                          state=self.hist_state(items, ago, **kw))
+        self.assertEqual(self.wake(self.decide(snap(359))[0]), [])
+        self.assertEqual(self.wake(self.decide(snap(361))[0]), [{"role": "architect", "reason": "batch"}])
+        # the normal gates still apply: gap, lock, day cap
+        st = self.hist_state(items, 361)
+        st["architect"]["last_run_at"] = t(10)
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+        st = self.hist_state(items, 361, dispatched_at=t(30))
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st,
+                                                        board_labels=["architect-ready"]))[0]), [])
+        st["day"] = {"date": tick.et_date(NOW), "architect_runs": 20}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+
+    def test_expired_item_stays_eligible_until_a_run_sees_it(self):
+        items = self.two()
+        st = self.hist_state(items, 400)
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertEqual(len(self.wake(actions)), 1)
+        # a failed dispatch (no sighting recorded) leaves the history alone, so the next tick wakes again
+        self.assertEqual(new["architect_hist"], st["architect_hist"])
+        new["architect"]["dispatched_at"] = None
+        new["day"]["architect_runs"] = 0
+        self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=new))[0])), 1)
+
+    def test_second_sighting_from_ledger_counts_once(self):
+        items = self.two()
+        keys = [self.key(i) for i in items]
+        line = {"_comment_id": 3, "t": t(5), "kind": "architect", "role": "architect", "seen": keys, "run": "77"}
+        st = self.hist_state(items, 400)
+        snap = snapshot(issues=items, flight=self.busy, state=st, ledger=[line])
+        _, _, new = self.decide(snap)
+        for k in keys:
+            self.assertEqual((new["architect_hist"][k]["first"], new["architect_hist"][k]["second"]), (t(400), t(5)))
+        # the same run again (a replayed ledger line) changes nothing
+        line2 = dict(line, _comment_id=4, t=t(4))
+        _, _, again = self.decide(snapshot(issues=items, flight=self.busy, state=new, ledger=[line, line2]))
+        self.assertEqual(again["architect_hist"], new["architect_hist"])
+        # nor does a third sighting move the second one
+        line3 = dict(line, _comment_id=5, t=t(2), run="78")
+        _, _, third = self.decide(snapshot(issues=items, flight=self.busy, state=new, ledger=[line, line2, line3]))
+        self.assertEqual(third["architect_hist"][keys[0]]["second"], t(5))
+        self.assertEqual(third["architect_hist"][keys[0]]["last"], t(2))
+
+    def test_second_sighting_board_write_and_ledger_fold_count_once(self):
+        import architect_apply
+        items = self.two()
+        keys = [self.key(i) for i in items]
+
+        class GH:
+            def __init__(self, body):
+                self.body = body
+
+            def get(self, path):
+                return {"body": self.body}
+
+            def patch(self, path, data):
+                self.body = data["body"]
+        base = snapshot(issues=items, flight=self.busy, state=self.hist_state(items, 400))
+        gh = GH(base["board"]["body"])
+        with mock.patch.object(architect_apply, "now_iso", return_value=t(5)), \
+                mock.patch.dict("os.environ", {"GITHUB_RUN_ID": "77"}):
+            architect_apply.update_board(gh, {"board_issue": BOARD}, "architect", keys, {}, False)
+        line = {"_comment_id": 3, "t": t(6), "kind": "architect", "role": "architect", "seen": keys, "run": "77"}
+        board = dict(base["board"], body=gh.body)
+        _, _, new = self.decide(dict(base, board=board, ledger=[line]))
+        for k in keys:
+            self.assertEqual((new["architect_hist"][k]["second"], new["architect_hist"][k]["last"]), (t(5), t(5)))
+        # and the other order: the ledger fold first, then the board write
+        _, _, folded = self.decide(dict(base, ledger=[line]))
+        gh = GH(tick.render_body("board", folded))
+        with mock.patch.object(architect_apply, "now_iso", return_value=t(5)), \
+                mock.patch.dict("os.environ", {"GITHUB_RUN_ID": "77"}):
+            architect_apply.update_board(gh, {"board_issue": BOARD}, "architect", keys, {}, False)
+        after = tick.read_state(gh.body)["architect_hist"]
+        self.assertEqual(after, folded["architect_hist"])
+
+    def test_concurrent_board_write_keeps_both_histories(self):
+        a, b = self.two()
+        ka, kb = self.key(a), self.key(b)
+        old = {"architect_hist": {ka: {"first": t(400), "last": t(400)}, kb: {"first": t(400), "last": t(400)}}}
+        fresh = {"architect_hist": {ka: {"first": t(400), "last": t(5), "second": t(5), "run": "9"},
+                                    kb: old["architect_hist"][kb]}}
+        mine = {"architect_hist": {ka: dict(old["architect_hist"][ka]), kb: {"first": t(400), "last": t(1),
+                                                                             "second": t(1), "run": "8"}}}
+        merged = tick.merge_external(old, fresh, mine)
+        self.assertEqual(merged["architect_hist"][ka]["second"], t(5))
+        self.assertEqual(merged["architect_hist"][kb]["second"], t(1))
+        # fake board I/O through write_board
+        snap = snapshot(state=old)
+
+        class GH:
+            def __init__(self):
+                self.body = tick.render_body("board", {**old, **fresh})
+
+            def get(self, path):
+                return {"body": self.body}
+
+            def patch(self, path, data):
+                self.body = data["body"]
+        gh = GH()
+        tick.write_board(gh, {**self.cfg, "board_issue": BOARD}, snap, "md", {**old, **mine}, [])
+        hist = tick.read_state(gh.body)["architect_hist"]
+        self.assertEqual((hist[ka]["second"], hist[kb]["second"]), (t(5), t(1)))
+
+    def test_second_expiry_escalates_once_to_the_owner(self):
+        items = self.two()
+        st = self.hist_state(items, 800, 370)
+        snap = snapshot(issues=items, flight=self.busy, state=st)
+        actions, _, new = self.decide(snap)
+        self.assertEqual(self.wake(actions), [])
+        self.assertEqual([(a["number"], a["labels"]) for a in ops(actions, "add_labels") if "needs/owner" in a["labels"]],
+                         [(1, ["needs/owner"]), (2, ["needs/owner"])])
+        bodies = [a["body"] for a in ops(actions, "comment") if a["body"].startswith("Seen twice")]
+        self.assertEqual(bodies, ["Seen twice by the Architect and still waiting: needs/architect on #1.",
+                                  "Seen twice by the Architect and still waiting: needs/architect on #2."])
+        # applied: the item now carries needs/owner; ticks repeat nothing and never wake it
+        for i in items:
+            i["labels"].append("needs/owner")
+        for _ in range(2):
+            actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=new))
+            self.assertEqual((ops(actions, "add_labels"), self.wake(actions)), ([], []))
+
+    def test_escalation_waits_for_the_second_expiry_and_issues_one_for_two_labels(self):
+        items = [issue(1, None, labels=["needs/lead", "needs/architect"])]
+        early = self.hist_state(items, 800, 350)
+        self.assertEqual(labels_added(self.decide(snapshot(issues=items, flight=self.busy, state=early))[0], 1), [])
+        st = self.hist_state(items, 800, 361)
+        actions, _, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertEqual([a["body"] for a in ops(actions, "comment") if a["body"].startswith("Seen twice")],
+                         ["Seen twice by the Architect and still waiting: needs/architect on #1."])
+        self.assertEqual(labels_added(actions, 1).count("needs/owner"), 1)
+
+    def test_new_head_or_removed_label_starts_a_new_history(self):
+        items = self.two()
+        st = self.hist_state(items, 800, 370)
+        items[0]["body"] += "\nedited"
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertNotIn(self.key(items[0]) , st["architect_hist"])
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "batch"}])
+        self.assertEqual(new["architect_hist"].keys(), {self.key(items[1])})  # old key dropped, no entry for the new
+        self.assertEqual([a["number"] for a in ops(actions, "add_labels") if "needs/owner" in a["labels"]], [2])
+        items[1]["labels"].remove("needs/architect")
+        _, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=new))
+        self.assertEqual(new["architect_hist"], {})
+
+    def test_board_line_shows_the_last_sighting(self):
+        items = self.two()
+        st = self.hist_state(items, 800, 190)
+        _, md, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertIn(", seen 3 h ago, still waiting", md)
+
+
 class DesignReviewTest(Base):
     def dispatches(self, actions, workflow=tick.BUILD_WF):
         found = super().dispatches(actions, workflow)

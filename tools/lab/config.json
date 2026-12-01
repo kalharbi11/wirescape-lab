@@ -80,6 +80,7 @@
   "architect_max_runs_per_day": 20,
   "architect_lock_minutes": 120,
   "architect_daily_hours": 24,
+  "architect_reseen_hours": 6,
   "queue_low": 18,
   "max_jobs_per_day": 0,
   "merge_method": "squash",
