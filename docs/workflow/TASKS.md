@@ -120,7 +120,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-1b J5 (434) | GUTTR's seven readouts (LR-2). #994 / PR #1032 **approved** at `296e82b` 2026-11-30 (A175 fixture, 687-byte insertion) | standard | architect | J4 |
 | M8-2 J1 (435) | scratch fields in `ws2_memory`/`ws2_config`, `Setup::scratch()`. #1016 approved at `cc42f23` (2026-11-30); legacy-size config/memory stay accepted (0031 §7 test 1) | standard | architect | M8-1b J1 |
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
-| M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6) | standard | architect | M8-2 J2, M8-1b J5 |
+| M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6). #997 / PR #1051: MB2 and M1 paired red because `module_cpu_probe` lends no scratch; **A177** grants `engine/tests/module_cpu_probe.cpp`, attempts reset 2026-12-01 | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | workspace script files in desktop main | standard | lead | C-1b #973 |
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
