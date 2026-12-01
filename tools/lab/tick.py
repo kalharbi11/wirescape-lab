@@ -570,7 +570,8 @@ class _Decider:
             if not self.is_trusted(c.get("author")):
                 continue
             body = c.get("body") or ""
-            kind = ("changes" if body.startswith(f"Reviewed {sha7}: changes requested")
+            kind = ("changes" if (body.startswith(f"Reviewed {sha7}: changes requested")
+                                  or (body.startswith("Changes requested:") and (c.get("created_at") or "") >= since))
                     else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
             if kind:
                 activity = True

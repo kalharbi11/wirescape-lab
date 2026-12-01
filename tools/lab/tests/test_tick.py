@@ -277,6 +277,24 @@ class OtherPullRequestsTest(Base):
         md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 10)]))
         self.assertTrue(self.line(md).endswith("changes requested"))
 
+    def test_changes_requested_comment_current_head_and_tracked_prompt(self):
+        comment = rcomment("Changes requested: fix this", 10)
+        self.assertTrue(self.line(self.board(other_pr(comments=[comment]))).endswith("changes requested"))
+        tracked = pr(10, 1, verdict=green_status())
+        tracked["review_evidence"] = {"head_since": t(60), "comments": [comment], "reviews": []}
+        md = self.decide(snapshot(issues=[issue(1, status="status/review")], prs=[tracked]))[1]
+        self.assertIn("next: changes requested, no merge", md)
+        self.assertNotIn("next: merge", md)
+
+    def test_changes_requested_comment_before_head_is_ignored(self):
+        md = self.board(other_pr(comments=[rcomment("Changes requested: fix this", 90)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_newer_reviewed_ok_overrides_changes_requested_comment(self):
+        md = self.board(other_pr(comments=[rcomment("Changes requested: fix this", 30),
+                                           rcomment(f"Reviewed {S7}: ok", 5, cid=2)]))
+        self.assertTrue(self.line(md).endswith("reviewed ok, waits for the owner"))
+
     def test_review_on_old_head_is_ignored(self):
         md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 10, commit="b" * 40)]))
         self.assertTrue(self.line(md).endswith("no review yet"))
