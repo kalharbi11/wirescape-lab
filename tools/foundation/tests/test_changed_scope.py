@@ -44,31 +44,40 @@ class ChangedScopeTests(unittest.TestCase):
         self.assertTrue(scope.requires_code(["tools/lab/tick.py", "engine/render.cpp"]))
 
     def test_lab_files_loaded_by_dev_py_stay_code(self):
-        # tools/dev.py imports foundation.acceptance; whatever that pulls from tools/lab runs in the native jobs.
-        import ast
+        # tools/dev.py imports foundation.acceptance for every subcommand, so the native jobs load whatever
+        # that import pulls from tools/lab. Ask a real interpreter instead of parsing import lines.
         root = Path(__file__).resolve().parents[3]
-        lab = root / "tools" / "lab"
+        probe = "\n".join([
+            "import sys, pathlib",
+            "sys.path.insert(0, 'tools')",
+            "import foundation.acceptance",
+            "lab = pathlib.Path('tools/lab').resolve()",
+            "for m in list(sys.modules.values()):",
+            "    f = getattr(m, '__file__', None)",
+            "    if f and pathlib.Path(f).resolve().parent == lab:",
+            "        print('tools/lab/' + pathlib.Path(f).name)",
+        ])
+        done = subprocess.run([sys.executable, "-c", probe], cwd=root, check=True, text=True,
+                              stdout=subprocess.PIPE, timeout=60)
+        loaded = set(done.stdout.split())
+        self.assertEqual(loaded, {"tools/lab/block.py", "tools/lab/paths_check.py"})
 
-        def lab_imports(source_path, seen):
-            tree = ast.parse(source_path.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                names = []
-                if isinstance(node, ast.Import):
-                    names = [alias.name for alias in node.names]
-                elif isinstance(node, ast.ImportFrom) and node.module:
-                    names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
-                for name in names:
-                    module = lab / (name.split(".")[-1] + ".py")
-                    if module.is_file() and module not in seen:
-                        seen.add(module)
-                        lab_imports(module, seen)       # transitive: paths_check imports block
-            return seen
+        # block.parse_block reads config.json through load_config: prove the call, not the file name.
+        sys.path.insert(0, str(root / "tools" / "lab"))
+        try:
+            import block as lab_block
+        finally:
+            sys.path.pop(0)
+        text = "\n".join(["## Task block", "```", "paths: docs/x.md", "must_pass: true", "done_when: x",
+                          "effort: light", "merge: lead", "```", ""])
+        parsed, errors = lab_block.parse_block(text)
+        self.assertIsNotNone(parsed, errors)
+        with mock.patch.object(lab_block, "load_config", side_effect=RuntimeError("config read")):
+            with self.assertRaisesRegex(RuntimeError, "config read"):
+                lab_block.parse_block(text)
+        self.assertEqual(Path(lab_block._CONFIG_PATH).resolve(), (root / "tools" / "lab" / "config.json").resolve())
 
-        used = {f"tools/lab/{p.name}" for p in lab_imports(root / "tools" / "foundation" / "acceptance.py", set())}
-        self.assertEqual(used, {"tools/lab/block.py", "tools/lab/paths_check.py"})
-        # block.parse_block reads config.json through load_config, so the data file is part of the set.
-        self.assertIn("config.json", (lab / "block.py").read_text(encoding="utf-8"))
-        self.assertEqual(used | {"tools/lab/config.json"}, set(scope._LAB_FILES_USED_BY_DEV))
+        self.assertEqual(loaded | {"tools/lab/config.json"}, set(scope._LAB_FILES_USED_BY_DEV))
         for path in scope._LAB_FILES_USED_BY_DEV:
             self.assertTrue(scope.requires_code([path]), path)
 
