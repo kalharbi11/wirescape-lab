@@ -30,6 +30,8 @@ _CLAIM = re.compile(r"^Claimed:\s*builder/(\w+);\s*([^;]+);\s*expires\s+([^;]+)"
                     r"(?:;\s*branch:\s*([^;\s]+))?(?:;\s*attempt:\s*(\d+))?")
 _CLOSES = re.compile(r"(?i)\bcloses\s+#(\d+)\b")
 _RUN_TITLE = re.compile(r"^(build|fix) #(\d+)(?: pr (\d+))?")
+_CLAIM_TIME = re.compile(r"^Claimed:\s*builder/\w+;\s*([^;\s]+)")
+_CANCEL = re.compile(r"^Released: dispatch failed; canceled claim (\S+)")
 
 
 # ---------- small helpers ----------
@@ -152,6 +154,54 @@ def codex_online(line: str, now: datetime, cfg) -> bool:
     return age is not None and -5 <= age <= cfg["codex_online_minutes"]
 
 
+# ---------- failed-dispatch reconciliation ----------
+# A dispatch action may carry `undo`: {"what", "state": [entries], "post": [{"when": index|None, "action"}]}.
+# When the dispatch fails (or is skipped because the action before it failed), write_board restores the
+# state entries and runs the `post` actions whose `when` action (an index into the action list) succeeded.
+
+def _parent(state: dict, path: list, create: bool):
+    d = state
+    for k in path[:-1]:
+        nxt = d.get(k) if isinstance(d, dict) else None
+        if not isinstance(nxt, dict):
+            if not create:
+                return None
+            nxt = d[k] = {}
+        d = nxt
+    return d
+
+
+def restore_state(state: dict, e: dict) -> None:
+    path = e["path"]
+    if "insert" in e:
+        lst = _parent(state, path, True).setdefault(path[-1], [])
+        if e["insert"] not in lst:
+            lst.insert(min(e["index"], len(lst)), e["insert"])
+    elif e.get("absent"):
+        d = _parent(state, path, False)
+        if d is not None:
+            d.pop(path[-1], None)
+    else:
+        _parent(state, path, True)[path[-1]] = e["value"]
+
+
+def reconcile_dispatches(gh, cfg: dict, new_state: dict, results) -> list[str]:
+    """Undo what each failed dispatch assumed; returns one board line per failed dispatch."""
+    lines = []
+    for a, err in results:
+        undo = a.get("undo") if a.get("op") == "dispatch" else None
+        if not err or not undo:
+            continue
+        for e in undo["state"]:
+            restore_state(new_state, e)
+        post = [p["action"] for p in undo["post"]
+                if p.get("when") is None or (p["when"] < len(results) and not results[p["when"]][1])]
+        failed = [e for _, e in apply(gh, post, cfg) if e] if post else []
+        lines.append(f"- {undo['what']}: dispatch failed ({safe_title(err)}); will retry next tick"
+                     + ("; release incomplete" if failed else ""))
+    return lines
+
+
 # ---------- decide ----------
 
 class _Decider:
@@ -180,6 +230,15 @@ class _Decider:
     def act(self, op: str, **kw) -> None:
         self.actions.append({"op": op, **kw})
 
+    def was(self, *path) -> dict:
+        """A state entry that puts `path` back as it is now (before a dispatch changes it)."""
+        d = self.state
+        for k in path[:-1]:
+            d = d.get(k) if isinstance(d, dict) else None
+        if isinstance(d, dict) and path[-1] in d:
+            return {"path": list(path), "value": json.loads(json.dumps(d[path[-1]]))}
+        return {"path": list(path), "absent": True}
+
     def add(self, n: int, label: str, comment: str | None = None) -> bool:
         if label in self.labels.setdefault(n, set()):
             return False
@@ -200,9 +259,9 @@ class _Decider:
         self.labels[n] = {lb for lb in self.labels[n] if not lb.startswith("status/")} | {to}
         self.act("swap_status", number=n, to=to, **({"needs_prev": True} if needs_prev else {}))
 
-    def dispatch(self, workflow: str, inputs: dict, needs_prev: bool = False) -> None:
+    def dispatch(self, workflow: str, inputs: dict, needs_prev: bool = False, undo: dict | None = None) -> None:
         self.act("dispatch", workflow=workflow, inputs={k: str(v) for k, v in inputs.items()},
-                 **({"needs_prev": True} if needs_prev else {}))
+                 **({"needs_prev": True} if needs_prev else {}), **({"undo": undo} if undo else {}))
         if workflow == BUILD_WF and inputs.get("mode") != "probe":
             self.dispatched += 1
 
@@ -376,7 +435,8 @@ class _Decider:
                        or probe_m is not None and since_m >= 360 and probe_m >= 360)
                 if due:
                     self.dispatch(BUILD_WF, {"issue": self.board, "mode": "probe", "tier": "light",
-                                             "attempt": 1, "pr": ""})
+                                             "attempt": 1, "pr": ""},
+                                  undo={"what": "probe", "state": [self.was("cooldown", "last_probe")], "post": []})
                     cd["last_probe"] = self.nowiso
         if self.in_cooldown():
             self.add(self.board, "agents/cooldown")
@@ -621,11 +681,20 @@ class _Decider:
             self.pr_next[n] = f"fixer ({reason}) waits for a slot"
             return
         tier = b.effort if rounds == 0 else tier_up(b.effort, self.cfg)
-        self.add(n, f"fix-round/{rounds + 1}")
+        undo = {"what": f"fixer round {rounds + 1} on PR #{n}", "post": [],
+                "state": [self.was("fix_dispatched", str(n)), self.was("fix_dispatched_at", str(n))]}
+        i = len(self.actions)
+        if self.add(n, f"fix-round/{rounds + 1}"):
+            undo["post"].append({"when": i, "action": {"op": "remove_label", "number": n,
+                                                       "label": f"fix-round/{rounds + 1}"}})
         if reason == "review":
+            i = len(self.actions)
             self.remove(n, "changes-requested")
+            if len(self.actions) > i:
+                undo["post"].append({"when": i, "action": {"op": "add_labels", "number": n,
+                                                           "labels": ["changes-requested"]}})
         self.dispatch(BUILD_WF, {"issue": issue, "mode": "fix", "tier": tier, "attempt": rounds + 1,
-                                 "pr": n, "reason": reason}, needs_prev=True)
+                                 "pr": n, "reason": reason}, needs_prev=True, undo=undo)
         sent[str(n)] = head
         st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
         self.pr_next[n] = f"fixer round {rounds + 1} ({reason}, {tier})"
@@ -638,6 +707,12 @@ class _Decider:
         attempt: the task goes again after the reset at the same attempt and tier. Only `max_attempts`
         such releases are free per reset, so a run misread as a limit cannot repeat without end."""
         cs = sorted(self.comments(self.issues[n]), key=lambda c: c["created_at"])
+        # A claim whose dispatch failed was canceled by a trusted `Released: dispatch failed; canceled claim <time>`:
+        # neither the claim nor its release counts, so the retry keeps the attempt and the branch.
+        canceled = {m.group(1) for c in cs if (m := _CANCEL.match(c["body"]))}
+        cs = [c for c in cs if not _CANCEL.match(c["body"])
+              and not (c["body"].startswith("Claimed:") and (m := _CLAIM_TIME.match(c["body"]))
+                       and m.group(1) in canceled)]
         reset = max((i for i, c in enumerate(cs) if c["body"].startswith("Released: reset")), default=-1)
         attempts, open_claude, free = 0, False, self.cfg["max_attempts"]
         for c in cs[reset + 1:]:
@@ -738,11 +813,21 @@ class _Decider:
             tier = b.effort if k == 1 else tier_up(b.effort, self.cfg)
             branch = (claim or {}).get("branch") or f"task/{n}-{slug(self.issues[n]['title'])}"
             expires = iso(self.now + timedelta(minutes=self.cfg["claim_minutes"]))
+            claim_at = len(self.actions)
             self.act("comment", number=n, body=f"Claimed: builder/claude; {self.nowiso}; expires {expires}; "
                                                f"branch: {branch}; attempt: {k}")
             self.swap(n, "status/in-progress", needs_prev=True)
+            # A failed dispatch cancels exactly this claim (when it was posted) and puts the task back to ready.
+            undo = {"what": f"build #{n} attempt {k}", "state": [], "post": [
+                {"when": claim_at, "action": {"op": "comment", "number": n,
+                                              "body": f"Released: dispatch failed; canceled claim {self.nowiso}"}},
+                {"when": claim_at, "action": {"op": "swap_status", "number": n, "to": "status/ready",
+                                              "needs_prev": True}}]}
+            if n in interrupted:
+                lst = self.state["cooldown"]["interrupted"]
+                undo["state"].append({"path": ["cooldown", "interrupted"], "insert": n, "index": lst.index(n)})
             self.dispatch(BUILD_WF, {"issue": n, "mode": "build", "tier": tier, "attempt": k, "pr": ""},
-                          needs_prev=True)
+                          needs_prev=True, undo=undo)
             busy.append(b.paths)
             if n in interrupted:
                 self.state["cooldown"]["interrupted"].remove(n)
@@ -832,8 +917,13 @@ class _Decider:
             if self.in_cooldown():
                 arch["missed"] = True
             elif not blocked:
-                self.add(self.board, "architect-ready")
-                self.dispatch(ARCH_WF, {"role": "architect", "reason": reason}, needs_prev=True)
+                undo = {"what": "Architect run", "post": [],
+                        "state": [self.was("architect", "dispatched_at"), self.was("day", "architect_runs")]}
+                i = len(self.actions)
+                if self.add(self.board, "architect-ready"):
+                    undo["post"].append({"when": i, "action": {"op": "remove_label", "number": self.board,
+                                                               "label": "architect-ready"}})
+                self.dispatch(ARCH_WF, {"role": "architect", "reason": reason}, needs_prev=True, undo=undo)
                 arch["dispatched_at"] = self.nowiso
                 st["day"]["architect_runs"] = st["day"].get("architect_runs", 0) + 1
             return
@@ -855,7 +945,10 @@ class _Decider:
         for reason, fires in reasons:
             gap = cfg["reviewer_gate_gap_minutes"] if reason == "gate" else cfg["reviewer_min_gap_minutes"]
             if fires and self.gap_ok(rev, gap):
-                self.dispatch(ARCH_WF, {"role": "reviewer", "reason": reason})
+                self.dispatch(ARCH_WF, {"role": "reviewer", "reason": reason},
+                              undo={"what": "reviewer run", "post": [],
+                                    "state": [self.was("reviewer", "dispatched_at"),
+                                              self.was("day", "reviewer_runs")]})
                 rev["dispatched_at"] = self.nowiso
                 st["day"]["reviewer_runs"] = st["day"].get("reviewer_runs", 0) + 1
                 return
@@ -1250,6 +1343,9 @@ def merge_external(old: dict, fresh: dict, new: dict) -> dict:
 
 
 def write_board(gh, cfg: dict, snap: dict, md: str, new_state: dict, results) -> str | None:
+    retry = reconcile_dispatches(gh, cfg, new_state, results)
+    if retry:
+        md += "\n### Dispatch failed, retry next tick\n" + "\n".join(retry)
     for a, err in results:
         key = str(a.get("pr"))
         if a["op"] == "merge":
