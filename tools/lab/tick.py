@@ -1008,6 +1008,8 @@ class _Decider:
 
     def review_wake(self) -> None:
         cfg, st = self.cfg, self.state
+        if not cfg.get("review_enabled"):
+            return
         rev = st.setdefault("review", {})
         R = self.review_items()
         if not R or self.runs("review") or st["day"].get("review_runs", 0) >= cfg["review_max_runs_per_day"]:

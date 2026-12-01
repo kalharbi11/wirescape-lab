@@ -20,7 +20,7 @@ def snap(prs=None, issues=None, state=None, flight_=(), **kw):
 
 
 def decide(s, **over):
-    return tick.decide(s, dict(cfg(), **over), NOW)
+    return tick.decide(s, dict(cfg(), **dict({"review_enabled": True}, **over)), NOW)
 
 
 def reviews(actions):
@@ -103,6 +103,16 @@ class WakeRulesTest(unittest.TestCase):
         # A reviewer run in flight is not a review run.
         other = snap(flight_=[flight("reviewer gate", tick.ARCH_WF)])
         self.assertEqual(len(reviews(decide(other)[0])), 1)
+
+    def test_disabled_switch_dispatches_nothing_and_keeps_state(self):
+        prs = [pr(10 + i, i, head=str(i) * 40, pushed_minutes_ago=30) for i in (1, 2, 3)]
+        s = snap(prs=prs, issues=self.two_more())
+        self.assertEqual(len(reviews(decide(s)[0])), 1)  # enabled: would dispatch
+        self.assertFalse(cfg().get("review_enabled"))  # shipped default is off
+        acts_off, _, new_off = decide(s, review_enabled=False)
+        self.assertEqual(reviews(acts_off), [])
+        self.assertNotIn("review_runs", new_off["day"])
+        self.assertNotIn("dispatched_at", new_off.get("review", {}))
 
     def test_dispatch_records_state(self):
         _, _, new = decide(snap())
