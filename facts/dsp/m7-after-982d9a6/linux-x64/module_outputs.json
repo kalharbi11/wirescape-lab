@@ -1,0 +1,1687 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "method_details": {
+    "measure": "direct output bus; VCO input feed only for audio-input modules",
+    "sample_rates_hz": [
+      44100,
+      48000,
+      96000
+    ]
+  },
+  "provenance": {
+    "block_sizes_frames": [
+      64,
+      128,
+      256
+    ],
+    "commit": "982d9a62106cd6362dda7e6ff032ac1d07388456",
+    "date_et": "2026-12-01",
+    "dsp_sample_rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "machine": {
+      "architecture": "x86_64",
+      "compiler": "c++",
+      "configuration": "Release",
+      "cpu": "Intel(R) Xeon(R) 6975P-C",
+      "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39"
+    },
+    "method": "python bench/offline/run_all.py",
+    "sample_rate_hz": 48000
+  },
+  "rows": [
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "essentials.adsr",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "essentials.adsr",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "essentials.adsr",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.2619659444914804e-05,
+      "finite_samples": 44100,
+      "module": "essentials.chaos_lite",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.09221615642309189,
+      "rms_fs": 0.0380716005957632,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.586084949400553e-05,
+      "finite_samples": 48000,
+      "module": "essentials.chaos_lite",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.09225808829069138,
+      "rms_fs": 0.0377594030832633,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.987746112415948e-05,
+      "finite_samples": 96000,
+      "module": "essentials.chaos_lite",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.08950541913509369,
+      "rms_fs": 0.03620091465252269,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "module": "essentials.chord",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 44100,
+      "status": "unsupported_probe"
+    },
+    {
+      "module": "essentials.chord",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 48000,
+      "status": "unsupported_probe"
+    },
+    {
+      "module": "essentials.chord",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 96000,
+      "status": "unsupported_probe"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.5,
+      "finite_samples": 44100,
+      "module": "essentials.clock",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067811865476,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.5,
+      "finite_samples": 48000,
+      "module": "essentials.clock",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067811865476,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.5,
+      "finite_samples": 96000,
+      "module": "essentials.clock",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067811865476,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "essentials.function_envelope",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "essentials.function_envelope",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "essentials.function_envelope",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0006082730066904964,
+      "finite_samples": 44100,
+      "module": "essentials.ladder",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9111918210983276,
+      "rms_fs": 0.6433798053271871,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0006072571214544181,
+      "finite_samples": 48000,
+      "module": "essentials.ladder",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9111752510070801,
+      "rms_fs": 0.6433506383336508,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0006010951004540983,
+      "finite_samples": 96000,
+      "module": "essentials.ladder",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9110833406448364,
+      "rms_fs": 0.6432332880761756,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.6366197713665281,
+      "finite_samples": 44100,
+      "module": "essentials.lfo",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067812528713,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.6366197714343822,
+      "finite_samples": 48000,
+      "module": "essentials.lfo",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067811609254,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.6366197721596759,
+      "finite_samples": 96000,
+      "module": "essentials.lfo",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.707106781180785,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -1.2760767499365065e-16,
+      "finite_samples": 44100,
+      "module": "essentials.mixer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.49999988079071045,
+      "rms_fs": 0.35355339066295416,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 2.960594732333751e-18,
+      "finite_samples": 48000,
+      "module": "essentials.mixer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.5,
+      "rms_fs": 0.35355339011114467,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -3.552713678800501e-17,
+      "finite_samples": 96000,
+      "module": "essentials.mixer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.5,
+      "rms_fs": 0.35355339033406324,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.00021509806181348637,
+      "finite_samples": 44100,
+      "module": "essentials.noise",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.19998674094676971,
+      "rms_fs": 0.11546717377701668,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -5.5223107161358105e-05,
+      "finite_samples": 48000,
+      "module": "essentials.noise",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.19998674094676971,
+      "rms_fs": 0.11537741333288344,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -0.00018203933514651755,
+      "finite_samples": 96000,
+      "module": "essentials.noise",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.19998674094676971,
+      "rms_fs": 0.11585246327212836,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "essentials.notes_to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "essentials.notes_to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "essentials.notes_to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -2.552153499873013e-16,
+      "finite_samples": 44100,
+      "module": "essentials.output",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9999997615814209,
+      "rms_fs": 0.7071067813259083,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.921189464667502e-18,
+      "finite_samples": 48000,
+      "module": "essentials.output",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067802222893,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -7.105427357601002e-17,
+      "finite_samples": 96000,
+      "module": "essentials.output",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067806681265,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -2.552153499873013e-16,
+      "finite_samples": 44100,
+      "module": "essentials.quad_vca",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9999997615814209,
+      "rms_fs": 0.7071067813259083,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.921189464667502e-18,
+      "finite_samples": 48000,
+      "module": "essentials.quad_vca",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067802222893,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -7.105427357601002e-17,
+      "finite_samples": 96000,
+      "module": "essentials.quad_vca",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067806681265,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "essentials.quantizer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "essentials.quantizer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "essentials.quantizer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.459143238523952e-05,
+      "finite_samples": 44100,
+      "module": "essentials.resonator",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0743530988693237,
+      "rms_fs": 0.3600321054725092,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 4.8194928715786864e-05,
+      "finite_samples": 48000,
+      "module": "essentials.resonator",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0463836193084717,
+      "rms_fs": 0.3579366421008044,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -4.507818019290788e-05,
+      "finite_samples": 96000,
+      "module": "essentials.resonator",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.7888625264167786,
+      "rms_fs": 0.33568435543398534,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "essentials.scale_offset",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "essentials.scale_offset",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "essentials.scale_offset",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "essentials.slew",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "essentials.slew",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "essentials.slew",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -2.552153499873013e-16,
+      "finite_samples": 44100,
+      "module": "essentials.vca",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9999997615814209,
+      "rms_fs": 0.7071067813259083,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 5.921189464667502e-18,
+      "finite_samples": 48000,
+      "module": "essentials.vca",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067802222893,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -7.105427357601002e-17,
+      "finite_samples": 96000,
+      "module": "essentials.vca",
+      "nonfinite_samples": 0,
+      "peak_fs": 1.0,
+      "rms_fs": 0.7071067806681265,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.00020269077110723031,
+      "finite_samples": 44100,
+      "module": "essentials.vcf",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9542192220687866,
+      "rms_fs": 0.6745538139256991,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0002020483666895719,
+      "finite_samples": 48000,
+      "module": "essentials.vcf",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9541172981262207,
+      "rms_fs": 0.6745384250701417,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0001982621070187444,
+      "finite_samples": 96000,
+      "module": "essentials.vcf",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9541188478469849,
+      "rms_fs": 0.6744762773275831,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -0.002272350437196844,
+      "finite_samples": 44100,
+      "module": "essentials.vco",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9999999403953552,
+      "rms_fs": 0.7071104312699522,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -0.0022723918398454258,
+      "finite_samples": 48000,
+      "module": "essentials.vco",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9999998211860657,
+      "rms_fs": 0.7071104309372414,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -0.002272584427798088,
+      "finite_samples": 96000,
+      "module": "essentials.vco",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9999998211860657,
+      "rms_fs": 0.7071104326980971,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "example.random_source",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "example.random_source",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "example.random_source",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "example.step_sequencer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "example.step_sequencer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "example.step_sequencer",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0015118439855260919,
+      "finite_samples": 44100,
+      "module": "fx.delay",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.8526399731636047,
+      "rms_fs": 0.5350209305768195,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0015118632430191348,
+      "finite_samples": 48000,
+      "module": "fx.delay",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.8526401519775391,
+      "rms_fs": 0.5350209287552412,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0015119416153441098,
+      "finite_samples": 96000,
+      "module": "fx.delay",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.8526401519775391,
+      "rms_fs": 0.5350209294734123,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0002815894483370984,
+      "finite_samples": 44100,
+      "module": "fx.reverb",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9815889000892639,
+      "rms_fs": 0.6415585299252915,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.00028191692896628774,
+      "finite_samples": 48000,
+      "module": "fx.reverb",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9806554913520813,
+      "rms_fs": 0.6415148246389445,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.00028191696097147584,
+      "finite_samples": 96000,
+      "module": "fx.reverb",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.9806554913520813,
+      "rms_fs": 0.6414196288370231,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "host.keyboard",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "host.keyboard",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "host.keyboard",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "midi.cc_to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "midi.cc_to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "midi.cc_to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "module": "midi.in",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 44100,
+      "status": "unsupported_probe"
+    },
+    {
+      "module": "midi.in",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 48000,
+      "status": "unsupported_probe"
+    },
+    {
+      "module": "midi.in",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 96000,
+      "status": "unsupported_probe"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "midi.to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "midi.to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "midi.to_cv",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "module": "monitor",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 44100,
+      "status": "unsupported_probe"
+    },
+    {
+      "module": "monitor",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 48000,
+      "status": "unsupported_probe"
+    },
+    {
+      "module": "monitor",
+      "reason": "no audio or CV output available for renderer",
+      "sample_rate_hz": 96000,
+      "status": "unsupported_probe"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "osc.in",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "osc.in",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "osc.in",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "module": "ports.macro_oscillator",
+      "reason": "Macro Oscillator prepare() requires 48000 Hz",
+      "sample_rate_hz": 44100,
+      "status": "unsupported_rate"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 1.7496744791666668e-05,
+      "finite_samples": 48000,
+      "module": "ports.macro_oscillator",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.395477294921875,
+      "rms_fs": 0.3598856937700504,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "module": "ports.macro_oscillator",
+      "reason": "Macro Oscillator prepare() requires 48000 Hz",
+      "sample_rate_hz": 96000,
+      "status": "unsupported_rate"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 44100,
+      "module": "sequencing.groove",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 48000,
+      "module": "sequencing.groove",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 0.0,
+      "finite_samples": 96000,
+      "module": "sequencing.groove",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0,
+      "rms_fs": 0.0,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -1.8109978117785772e-16,
+      "finite_samples": 44100,
+      "module": "sound.blend",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.7071065902709961,
+      "rms_fs": 0.499999990625436,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 3.848773152033876e-18,
+      "finite_samples": 48000,
+      "module": "sound.blend",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.7071067690849304,
+      "rms_fs": 0.4999999903901077,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": -5.003405097644039e-17,
+      "finite_samples": 96000,
+      "module": "sound.blend",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.7071067690849304,
+      "rms_fs": 0.4999999912852302,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 2.008509059531273e-06,
+      "finite_samples": 44100,
+      "module": "sound.spectral",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.00181608647108078,
+      "rms_fs": 0.000248903656195005,
+      "sample_rate_hz": 44100,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 2.3954275021010917e-06,
+      "finite_samples": 48000,
+      "module": "sound.spectral",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.0017784592928364873,
+      "rms_fs": 0.0002493494614194686,
+      "sample_rate_hz": 48000,
+      "status": "measured"
+    },
+    {
+      "counters": {
+        "arena_full_events": 0,
+        "dropped_events": 0,
+        "faults": 0,
+        "late_events": 0,
+        "ring_full_events": 0,
+        "stale_events": 0
+      },
+      "dc_fs": 2.3930437627111214e-06,
+      "finite_samples": 96000,
+      "module": "sound.spectral",
+      "nonfinite_samples": 0,
+      "peak_fs": 0.002089963061735034,
+      "rms_fs": 0.0002493529092091556,
+      "sample_rate_hz": 96000,
+      "status": "measured"
+    }
+  ],
+  "section": "module_outputs"
+}
