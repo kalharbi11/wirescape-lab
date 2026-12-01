@@ -94,7 +94,7 @@
     "max_turns": 60,
     "budget_usd": 5
   },
-  "review_enabled": false,
+  "review_enabled": true,
   "review_wait_minutes": 10,
   "review_min_gap_minutes": 20,
   "review_batch": 3,
