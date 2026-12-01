@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `waited`, WR-14 and the slots)
+- **#1095 WR-14 agreed.** Codex reviewed it (`Reviewed ec9c90d: ok`, one Low) and approved `ec9c90d` on a green verdict. That approval is valid: Claude wrote the code (A187). I read the `tick.py` and `config.json` hunks. The role is off (`review_enabled: false`), and the run title `review …` is classified correctly. `needs/architect` is removed, so Tick merges.
+- **WR-14b filed** (order 308, depends #1084): turn on `review_enabled`. #1083 landed the workflow role and `docs/roles/REVIEW.md`, so #1098 closes.
+- **#844 `reset_attempts`.** A181's trusted deps step landed in #1083 (`fb409a3`), so #1080 closes. The promotion chain runs as one lane.
+- **#1088 → `needs/owner`.** The plan still holds no disjoint product rows that an automated run can file. The Codex lead agrees. The owner's one-line choice is still (a), (b) or (c).
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `starved`, desktop runner race)
 - **#1095 WR-14 and #1104 SC6c (`UNRELATED:`) → A186.** Both heads (`tools/lab/`-only, `apps/studio/`-only) failed `apps/desktop/tests/scripting-runner.spec.cjs` with `ENOENT` on the stub's args file. From source: `scripting-runner.ts:88` sets `running` at spawn; the stub writes the file after it starts; the test reads at `running`. Two fact rows; no rerun or waiver. FLAKE-3 filed (test polls for the files, test only). Both PRs held under `needs/lead` until FLAKE-3 merges; the next run sends each to merge `main`.
 - **Starved:** the eight ready WR tasks share `tools/lab/**` with PR #1095 and stay blocked until it merges; FLAKE-3 is disjoint. #1088 still waits on the owner.
