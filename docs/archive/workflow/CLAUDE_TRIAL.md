@@ -1,30 +1,31 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Claude-only trial workflow (owner, 2026-11-28)
 
 **History (2026-11-28, proposal 0027).** Lanes, standing chats and the Claude trial are retired.
 Current rules: `docs/workflow/AUTOMATION.md` and `docs/roles/`.
 
 A **trial**. It runs only when the owner starts it, and it uses Claude cloud sessions only.
-It replaces nothing: the lanes in [BUILDERS](BUILDERS.md), the bundle rules in [TASKS](TASKS.md),
+It replaces nothing: the lanes in [BUILDERS](BUILDERS.md), the bundle rules in [TASKS](../../workflow/TASKS.md),
 `gpt-lead`, the [inbox](ARCHITECT_INBOX.md), the contracts, the gates and the SR rules all stay as they are.
 When the trial ends, the lab returns to whatever CURRENT says.
 
 **Planning is not part of this file.** The Architect or `claude-planner` sets the bundle order and
-releases in [TASKS](TASKS.md) before the owner starts the coordinator. The coordinator runs that plan
+releases in [TASKS](../../workflow/TASKS.md) before the owner starts the coordinator. The coordinator runs that plan
 and does not invent bundles.
 
 ## Roles
 | Role | Name / signs | Session | Lives | Authority |
 |---|---|---|---|---|
 | Coordinator | `claude-lead` | one cloud session, started by the owner | the whole trial | Same as `gpt-lead` ([lead brief](../context/CODEX_LEAD.md)). Starts and rotates builders, wakes the Architect, merges `lead` tasks, watches the trial and tunes it (see Liberty) |
-| Builder slot 1–3 | `claude-builder1` … `claude-builder3` | a new cloud session per bundle, started by the coordinator with the model in the TASKS "Model" column (when the next task's model differs, rotate at the task boundary) | one bundle, or until rotated | The builder rules in [AGENTS](../../AGENTS.md) and TASKS rules 1–6 as quoted in the issue. Builders do not merge |
-| Architect quick run | `claude-architect` | a new cloud session per wake, started by the coordinator or the owner | one run | All Architect authority in [CLAUDE.md](../../CLAUDE.md). It merges what it approved and anything else it can merge within the contracts |
+| Builder slot 1–3 | `claude-builder1` … `claude-builder3` | a new cloud session per bundle, started by the coordinator with the model in the TASKS "Model" column (when the next task's model differs, rotate at the task boundary) | one bundle, or until rotated | The builder rules in [AGENTS](../../../AGENTS.md) and TASKS rules 1–6 as quoted in the issue. Builders do not merge |
+| Architect quick run | `claude-architect` | a new cloud session per wake, started by the coordinator or the owner | one run | All Architect authority in [CLAUDE.md](../../../CLAUDE.md). It merges what it approved and anything else it can merge within the contracts |
 
 `gpt-lead` keeps its role. Only one lead is *active* at a time, and during the trial that lead is `claude-lead`.
 The retired labels `agent/claude-builder1..3` mark the slots again for this trial.
 
 ## Where state lives
-- **Plan (order, releases, gates):** [TASKS](TASKS.md). The Architect owns it.
+- **Plan (order, releases, gates):** [TASKS](../../workflow/TASKS.md). The Architect owns it.
 - **Live board:** one GitHub issue titled `Claude trial board`. Its **body** holds the table below and the
   coordinator edits it in place, so no PR is needed. Its **comments** are the ledger: one line per
   decision, start, merge, rotation or tuning change. The coordinator opens it at the start of the trial
@@ -181,7 +182,7 @@ the coordinator one line and stop.
 
 Signed: claude (owner's setup session), 2026-11-28
 
-Reviewed and approved with the changes of [0026](../../proposals/0026-post-ob1-replan.md) §11 and §15 applied.
+Reviewed and approved with the changes of [0026](../../../proposals/0026-post-ob1-replan.md) §11 and §15 applied.
 Signed: claude-planner, 2026-11-28
 
 Revised (owner, 2026-11-28): the trial continues while agents have work or wait; every Architect wake checks progress, unlocks and prepares the next tasks.

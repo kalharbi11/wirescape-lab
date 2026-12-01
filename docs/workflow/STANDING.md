@@ -110,7 +110,7 @@ optional labels; [RULINGS.md](RULINGS.md) maps each live one to its line.
 **SR23 Reading budget (0023 W4).** An agent's mandatory reading is AGENTS.md, its role brief, its lane
 row and its task's contract row: at most 400 lines. Accepted contracts (M0, M1, M2, CI1) and parked
 ones carry a one-line banner and are read only when a task names them. Closed questions live in
-[QUESTIONS_HISTORY.md](QUESTIONS_HISTORY.md). ROADMAP keeps one row per item, each cell at most 40
+[QUESTIONS_HISTORY.md](../archive/workflow/QUESTIONS_HISTORY.md). ROADMAP keeps one row per item, each cell at most 40
 words, with no appended deltas; CURRENT holds deltas and is trimmed weekly.
 
 **SR24 No renewed exceptions (0023 W5).** A bounded exception names its rows, platforms, cap, expiry

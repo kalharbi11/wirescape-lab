@@ -10,7 +10,7 @@ invariant K9 and puts CI1.4 ahead of CI1.3 for `ci.yml`. Affected: CI1.3 (#109) 
 pushes no `ci.yml` change until CI1.4 is merged, then rebases. CI1.1 and CI1.2 are merged and unaffected.
 r2 (Fable, 2026-11-16, QUESTIONS Q7 and Q9) added tasks CI1.2 and
 CI1.3 and invariants K6–K8. CI1.1 is merged (PR #96) and unaffected; nothing stops. r1 was written and
-accepted by Fable, 2026-11-16 (ET), answering [QUESTIONS](../QUESTIONS.md) Q6 (owner request).
+accepted by Fable, 2026-11-16 (ET), answering [QUESTIONS](../../archive/workflow/QUESTIONS.md) Q6 (owner request).
 Runs alongside M0, M1 and M2.
 **Baseline commit:** `320576c`.
 **Outcome:** the longest Lab CI job on a pull request drops from 9.48 min to about 5 min, and a pull

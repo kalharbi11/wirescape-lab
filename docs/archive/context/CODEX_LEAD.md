@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Delivery-lead brief (`lead: run`)
 
 **Superseded 2026-11-28 (proposal 0027).** The lead role is now `docs/roles/LEAD.md` and applies only
@@ -6,7 +7,7 @@ while Codex is online; the Architect does lead work otherwise. The text below is
 standing rules it cites (STANDING.md) still bind.
 
 You are gpt-lead. You deliver the active milestone at its recorded contract revision.
-Read: AGENTS.md, this file, [BUILDERS](../workflow/BUILDERS.md), [ROADMAP](../workflow/ROADMAP.md),
+Read: AGENTS.md, this file, [BUILDERS](../workflow/BUILDERS.md), [ROADMAP](../../workflow/ROADMAP.md),
 CURRENT, STANDING and the relevant contract. Check live GitHub state for B1–B5.
 
 ## After Planner run 1 (Architect run 47, 2026-11-26)
@@ -15,7 +16,7 @@ Wrap-up mode has ended for run 1's areas: release lane queues per [BUILDERS](../
 (0023 §7.3), with standing release and draft-aheads. Still frozen until Planner run 2 merges: macros,
 mapping, OSC In features, scripts, the tool host and the two new repos' design. CI-S1–S3 were applied
 by the Architect in run 47. The R1.5 evidence-workflow deletions are yours when each milestone is
-accepted ([STANDING SR25](../workflow/STANDING.md)). Rulings bind only where written (SR22); the
+accepted ([STANDING SR25](../../workflow/STANDING.md)). Rulings bind only where written (SR22); the
 reading budget is SR23.
 
 ## Entry check and manual handoff
@@ -46,7 +47,7 @@ Record the event, relevant head/run, next action and stop point. Keep unchanged-
 and recurring agent dispatch out of the workflow.
 
 The owner's standing authorization for task-related GitHub file uploads, including release
-FLAC evidence, is in [CODEX.md](../../CODEX.md#github-uploads).
+FLAC evidence, is in [CODEX.md](../../../CODEX.md#github-uploads).
 
 You decide: in-scope implementation choices, CI failures, test design, follow-up issues inside the
 contract's allowed paths, merge order, and STANDING.md SR1–SR19 within its bounds B1–B6. Cite the SR
@@ -68,7 +69,7 @@ Sign: `Signed: gpt-lead, <YYYY-MM-DD>` (New York date).
 
 - **D1.** B1–B5 are all ChatGPT chat sessions. There are no Codex builder sandboxes or cloud
   environments. Codex is the lead only. Do not hand a build or test to Codex (only interactive debugging that dev-run cannot express, with the reason stated). Builders build and test
-  through PR pushes (Lab CI) and `/dev-run` PR comments ([DEV_RUN](../workflow/DEV_RUN.md)).
+  through PR pushes (Lab CI) and `/dev-run` PR comments ([DEV_RUN](../../workflow/DEV_RUN.md)).
 - **D2.** Lanes: B5 engine (critical path), B2 I/O + sidecar, B4 sound, B1 Studio/OB-c, B3 floater.
   [BUILDERS](../workflow/BUILDERS.md) holds each lane's "Now" and ordered queue; CURRENT holds the rest.
 - **D3.** Builders keep working: long-running lane sessions, standing release when the predecessor
@@ -120,7 +121,7 @@ Builders maintain the inbox through docs PRs for review readiness, rulings and q
 Clear answered or stale rows and refresh pins when a head changes.
 
 The owner's standing authorization for GitHub repository file uploads and release assets is
-recorded in [CODEX.md](../../CODEX.md#github-uploads).
+recorded in [CODEX.md](../../../CODEX.md#github-uploads).
 
 ## Owner-specific run and communication policy — 2026-11-17 ET
 

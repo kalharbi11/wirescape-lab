@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Residue: what is left over from older designs, and whether it is live
 
 Measured on the snapshot (`SNAPSHOT.md`). "Live" = on the shipped `wirescape-engine` or Studio path.

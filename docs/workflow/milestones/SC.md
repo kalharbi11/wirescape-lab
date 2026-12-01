@@ -3,7 +3,7 @@
 
 **r1 (Architect, 2026-11-26, run 50; transcribes Planner run 2b, [`proposals/0025`](../../../proposals/0025-player-osc-scripts-tools.md) §4, §6.3, §8 and §9, final).**
 The design is 0025 §4. This contract adds only tasks, paths, writers, evidence and merge rules. A question
-0025 does not answer goes to the [inbox](../ARCHITECT_INBOX.md); it is not settled in a PR.
+0025 does not answer goes to the [inbox](../../archive/workflow/ARCHITECT_INBOX.md); it is not settled in a PR.
 
 **Scope.** OSC In row labels, kind toggle, generic defaults (In and Out), the per-row indicator, the
 script runner in desktop, bundle export, the tool host (design first), auto-sync and script controls. **OSC
