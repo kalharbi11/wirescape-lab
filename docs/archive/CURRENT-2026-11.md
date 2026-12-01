@@ -4,6 +4,14 @@
 > **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 > Links are as they were in `docs/workflow/CURRENT.md`; read them relative to that folder.
 
+## Architect run — 2026-11-30 (automated, reason `batch`, after J3)
+- **#1022 Q-5 approved** at `60d7c75` (green incl. PV1 drift, which runs the TS and C++ corpus). High 0, Medium 0, Low 2: TS skips a non-object `additionalProperties` (refused at generation); the sidecar A173 check stays (finiteness, digit node IDs).
+- **#1016 M8-2 J1 → fixer round 2.** Round 1's frozen `_v0` asserts are right. New Medium (0031 §7 test 1, missed at round 1): `configure`/`memory`/`prepare` check `sizeof(ws2_config)`/`sizeof(ws2_memory)`, so every pre-0031 host now gets `WS2_INVALID`, and `memory()`'s whole-struct assignment would write past an old-size struct. Fix: `legacy_config_size`/`legacy_memory_size` like `legacy_process_size`, field-wise writes, and descriptor-level tests with canaries. The Cortex-M7 advisory failure stays unattributed (jobs cannot read logs); it is checked on the next head, with no rerun.
+- **#1011 → `needs/owner`:** the automated close does not reach this PR (three runs). The owner closes it by hand; `needs/lead` removed.
+- **Queue:** 9 open; nothing new can be filed (Not filed table unchanged: rows wait on #1009, P3, C-1b or a cloud run).
+
+Signed: claude-architect, 2026-11-30
+
 ## Architect run — 2026-11-30 (automated, reason `batch`)
 - **#1019 M8-1b J3 approved** at `f7e7dfb` (green incl. protocol drift, golden, instruction count). High 0, Medium 0, Low 3: the catalogue's `readouts` does not apply the engine's table checks (null `id`/`name`, `struct_size`) or the schema bounds (`decimals` ≤ 16, finite `minimum`/`maximum`): follow-up J3b (A174); readout taps count against `max_taps` 256 (J5 GUTTR adds 7 per instance: J5 notes the headroom); `app_engine_add_test_module` is a process-wide static (test seam, accepted). A174 rules the `loadGraph` clear and the `test.readouts` fixture. Releases J4 #993, Q-5 #1017.
 - **#1016 M8-2 J1 → fixer round 1.** Diff matches 0031 §2–§3 and A169. Medium: `header_c99.c` asserts LP64 offsets as literals (8/24/32/40, 8/16/24); on a 32-bit target (Cortex-M7) `ws2_config.bytes` is at 36 and `ws2_memory.fast_bytes` at 4, checked here with `gcc -m32 -ffreestanding`. Fix: compare against a frozen copy of the pre-0031 structs. The Cortex-M7 advisory failure on the head is to be attributed from its log (no rerun).

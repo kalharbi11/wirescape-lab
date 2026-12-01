@@ -141,11 +141,12 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 320 | [#1059](https://github.com/kalharbi11/wirescape-lab/issues/1059) WR-5 | Board: owner lines say why; four PR states (after WR-4) | architect |
 | 325 | [#1060](https://github.com/kalharbi11/wirescape-lab/issues/1060) WR-6 | Tick: branch conflict is not a failure; snapshot order; stuck-verdict age | architect |
 | 330 | [#1061](https://github.com/kalharbi11/wirescape-lab/issues/1061) WR-7 | Verdict: optional workflows a head must have, from its changed paths | architect |
-| 335 | [#1062](https://github.com/kalharbi11/wirescape-lab/issues/1062) WR-8 | `publish.py`: publish only for this job's own claim | architect |
+| 335 | [#1062](https://github.com/kalharbi11/wirescape-lab/issues/1062) WR-8 | `publish.py`: publish only for this job's own claim (PR #1071 approved at `1e273da`) | architect |
 | 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |
 | 345 | [#1064](https://github.com/kalharbi11/wirescape-lab/issues/1064) WR-10 | Board: the checkpoint meter reading ("not seen") | architect |
 | 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on | architect |
-| 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents | lead |
+| 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents (A179: three link targets in `README.md` and the planner notes, `ed38fe8`) | lead |
+| 300 | [#1072](https://github.com/kalharbi11/wirescape-lab/issues/1072) FLAKE-1 | `abi2_sidecar_audio_recovery_tests` dies silently on Windows: report how, fix if found (A180) | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
 Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for skipped runs (try in `wirescape-test` first); a `pull_request_review` trigger after WR-4; delete the dead App-key fallback in the model jobs; thin workflow files. Stage 2 rows (one snapshot module, generated state cells here, the RULINGS split, checkpoint `plan-0032`) are filed when Stage 1 merges.
