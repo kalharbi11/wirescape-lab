@@ -225,18 +225,22 @@ def groove_pattern_slot(step2_key=67) -> dict:
     for s in track['steps']:
         if s['kind'] == 'note':
             key = step2_key if s['key'] == 67 else s['key']
-            steps.append({'kind': 'note', 'key': key, 'velocity': s['velocity'], 'gate_q': 2})
+            steps.append({'kind': 'note', 'key': key, 'velocity': s['velocity'], 'gate_q': 2,
+                          'keys': [key, 0, 0, 0, 0]})
         else:
             steps.append({'kind': 'rest'})
-    return {'length_1': track['length'], 'length_2': 32, 'count_1': len(steps), 'count_2': 0,
+    # The slot has no count_1/count_2 (the engine refuses them as unknown fields).
+    return {'length_1': track['length'], 'length_2': 32,
             'tempo_source': 'internal', 'steps_1': steps, 'steps_2': []}
 
 
 # One `setData` per data user in the probe patch (M4 A176 gap 3). `requires` names the catalogue
 # module type and slot the sidecar must declare in hello `data_slots`, else the runner records a skip.
 def data_edits() -> list[dict]:
-    osc_rows = lambda pat: {'rows': [{'pattern': pat, 'kind': 'cv'}]}
-    cc_rows = lambda ctl: {'rows': [{'channel': 0, 'controller': ctl}]}
+    # Both slots hold eight rows; `complete_io_slot` fills absent row fields from the defaults
+    # only when the array has all eight (audio_recovery_tests.cpp e3c_osc_rows). Rows 1-7 stay {}.
+    osc_rows = lambda pat: {'rows': [{'pattern': pat, 'kind': 'cv'}] + [{} for _ in range(7)]}
+    cc_rows = lambda ctl: {'rows': [{'channel': 0, 'controller': ctl}] + [{} for _ in range(7)]}
     return [
         dict(name='setData Groove pattern', changes_subject=True, subject=7,
              cmd=('setData', dict(moduleId=60, slot='pattern', value=groove_pattern_slot(64))),
