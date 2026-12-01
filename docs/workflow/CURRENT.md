@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (cloud, pre-Fable preparation for #929)
+- **#1128 WR-4 approved** at `59a8b15` (Codex-authored correction; 306 tests rerun; lab/verdict green). Low: live timeline shapes still to be watched on the first Tick board.
+- **A192, #1114 Random stock cards:** the GUTTR z-index 57→58 is a page-global counter in the sequential capture, not a panel change. The fix goes in the spec only, as task #1130 (codex-lead, runner: local); #1114 waits for it. No field is ignored.
+- **Workshop:** #101 (LFO LR-8 tail) reviewed and merged `6ad42dd`, #97 closed. #102 waits for T1 at `dd10bfb`. The #98 security bar and the hosted validation steps V1–V5 are on wirescape-test#98; #95 stays `agent/paused`.
+- **Held:** the #929 proposal (owner HOLD); product queue and promotions (owner pause); #1125 (owner merge); #1036 capture behind #1125.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `batch`, WR splits second round)
 - **#1116 WR-9a, #1117 WR-11a, #1118 WR-7a approved** at `7173f40`, `805b72f`, `429f83e`. Each fix matches the last request, and each has `Reviewed <sha7>: ok`. WR-7a now settles from the Lab CI run's `created_at` instead of the commit date. The window stays 180 s (A178).
 - **#1128 WR-4: changes requested.** `review_state` only recognises `Reviewed <sha7>: changes requested`. The review job writes `Changes requested:` (REVIEW.md), so a real request never suppresses the merge prompt.
