@@ -145,6 +145,46 @@ def find_open_pr(gh, branch):
     return pulls[0] if pulls else None
 
 
+RUN_TITLE = re.compile(r"^build #(\d+) \([A-Za-z0-9_-]{1,20}, attempt (\d+)\)$")
+WORKFLOW_PATH = ".github/workflows/agent-build.yml"
+
+
+def dispatched_attempt(gh, issue):
+    """The attempt in this run's server-generated title (trusted); ValueError when unavailable or malformed."""
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    if not run_id.isdigit():
+        raise ValueError("GITHUB_RUN_ID is missing or malformed: dispatch identity unavailable")
+    try:
+        run = gh.get(f"/repos/{{repo}}/actions/runs/{run_id}")
+    except ghmod.GitHubError as exc:
+        raise ValueError(f"cannot read the Actions run record: {exc}") from exc
+    run = run if isinstance(run, dict) else {}
+    if not str(run.get("path") or "").split("@")[0].endswith(WORKFLOW_PATH):
+        raise ValueError("the Actions run is not the agent-build workflow")
+    m = RUN_TITLE.match(run.get("display_title") if isinstance(run.get("display_title"), str) else "")
+    if not m or int(m.group(1)) != issue or int(m.group(2)) < 1:
+        raise ValueError("the Actions run title does not name this build issue and a positive attempt")
+    return int(m.group(2))
+
+
+def check_build_claim(comments, issue, branch, run_attempt, local_branch):
+    """Raise ValueError unless the newest trusted Claimed:/Released: is a builder/claude claim whose
+    attempt is this run's and whose branch is both the prepared local branch and the push target."""
+    if not branch or local_branch != branch:
+        raise ValueError(f"prepared branch {local_branch!r} is not the push target {branch!r}")
+    marks = [c for c in comments if ghmod.is_trusted((c.get("user") or {}).get("login"))
+             and (c.get("body") or "").startswith(("Claimed:", "Released:"))]
+    if not marks or not marks[-1]["body"].startswith("Claimed:"):
+        raise ValueError(f"#{issue} has no live trusted claim (newest trusted marker is a release or absent)")
+    claim = prepare.parse_claim(marks[-1]["body"])
+    if claim["engine"] != "builder/claude" or claim["attempt"] is None or not claim["branch"]:
+        raise ValueError("the live claim lacks builder/claude, an explicit attempt or an explicit branch")
+    if claim["attempt"] != run_attempt:
+        raise ValueError(f"the live claim is attempt {claim['attempt']}, the dispatched run is attempt {run_attempt}")
+    if claim["branch"] != branch:
+        raise ValueError(f"the live claim names branch {claim['branch']!r}, not {branch!r}")
+
+
 def execute(gh, task, usage, decision, handoff, work, token, head):
     """Carry out a decision. Returns (outcome, pr number or None, links)."""
     outcome, issue, mode = decision["outcome"], task["issue"], task["mode"]
@@ -279,10 +319,13 @@ def main(argv=None):
             return 0
         cfg = block.load_config()
         # Build: the attempt comes from the trusted claim; fix: task.json's number (ledger text only).
-        task, _, _, _ = prepare.load(gh, cfg, task["mode"], task["issue"], task["pr"], task["tier"],
+        task, _, comments, _ = prepare.load(gh, cfg, task["mode"], task["issue"], task["pr"], task["tier"],
                                      task["attempt"] if task["mode"] == "fix" else None, task["reason"])
         if not SHA_RE.match(args.start_head):
             raise ValueError("--start-head is not a full sha")
+        if task["mode"] == "build":
+            check_build_claim(comments, task["issue"], task["branch"], dispatched_attempt(gh, task["issue"]),
+                              git_out(args.work, "rev-parse", "--abbrev-ref", "HEAD").strip())
         head = git_out(args.work, "rev-parse", "HEAD").strip()
         new = int(git_out(args.work, "rev-list", "--count", f"{args.start_head}..HEAD").strip())
         files = changed_files(args.work)
