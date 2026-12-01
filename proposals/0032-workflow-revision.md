@@ -68,7 +68,9 @@ needed four read-only rounds on #1054 and found two Medium faults in round 1 tha
 (a) keep skipped Tick runs out of the concurrency group, tried first in `wirescape-test`;
 (b) a `pull_request_review` trigger for Tick, once WR-4 reads reviews;
 (c) delete the dead App-key fallback in the two model jobs;
-(d) move inline workflow shell into `tools/lab` stage scripts, so the next #1009 is a tested Python change.
+(d) move inline workflow shell into `tools/lab` stage scripts, so the next #1009 is a tested Python change;
+(e) `facts.yml` opens its PR with the App token, so that Actions' own right to create and approve PRs can be
+turned off.
 
 **Stage 2: one snapshot, small documents (after Stage 1 merges; no owner decision needed except 5.3).**
 - One `snapshot` module in `tools/lab`. The board, the Architect pack and the Codex worker read it.
@@ -134,9 +136,11 @@ Each has a recommendation and what would change it. One line per answer is enoug
 ## 7. What needs the owner's hands
 
 1. Merge #1053, then #1054 when its CI is green. Both are reviewed.
-2. GitHub settings (2026-12-01 review, 1.5): restrict the `agents` environment to `main`; turn off "Allow
-   GitHub Actions to create and approve pull requests" approval; set fork approval to all external
-   contributors. `strict` stays off, because Tick updates branches itself; WR-11 corrects the document.
+2. GitHub settings (2026-12-01 review, 1.5): restrict the `agents` environment to `main`, and set fork
+   approval to all external contributors. `strict` stays off, because Tick updates branches itself; WR-11
+   corrects the document. **Do not turn off "Allow GitHub Actions to create and approve pull requests"
+   yet:** `facts.yml:236` opens its `facts-auto` PR with the built-in token, and that one switch covers both
+   creating and approving. It can go off after that step uses the App token (item (e) in section 4).
 3. External cron: every 5 minutes instead of 15, and one call an hour to the watchdog workflow.
 4. For R4, if chosen: one scheduled task on the laptop that runs the worker at login. Nothing else to install.
 5. Answers to R1 to R7.
