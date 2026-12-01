@@ -90,11 +90,16 @@ def _required(gh, expect):
     data, err = _read(lambda: gh.get("/repos/{repo}/branches/main/protection/required_status_checks"))
     if err:
         return _bad(ls, err), _bad(lv, err)
+    if not isinstance(data, dict):
+        return (("fail", f"FAIL: {ls}: malformed response, expected {expect['required_checks_strict']!r}"),
+                ("fail", f"FAIL: {lv}: malformed response, expected {expect['required_lab_verdict']!r}"))
     strict = _bool(data, "strict")
     out = [("fail", f"FAIL: {ls}: actual missing or malformed 'strict', expected {expect['required_checks_strict']!r}")
            if strict is _MISSING else _line(ls, strict == expect["required_checks_strict"], strict, expect["required_checks_strict"])]
     contexts, checks = data.get("contexts", _MISSING), data.get("checks", _MISSING)
-    if not isinstance(contexts, list) or not isinstance(checks, list) or not all(isinstance(c, dict) for c in checks):
+    if (not isinstance(contexts, list) or not all(isinstance(c, str) for c in contexts)
+            or not isinstance(checks, list)
+            or not all(isinstance(c, dict) and isinstance(c.get("context"), str) for c in checks)):
         out.append(("fail", f"FAIL: {lv}: actual missing or malformed 'contexts'/'checks', expected {expect['required_lab_verdict']!r}"))
     else:
         present = VERDICT_CONTEXT in contexts or any(c.get("context") == VERDICT_CONTEXT for c in checks)

@@ -157,6 +157,26 @@ class DoctorSettingsTest(unittest.TestCase):
             d[P_REQ] = val
             self.assertGreaterEqual(run(d)[0], 1, val)
 
+    def test_non_dict_required_response(self):
+        for val in (None, []):
+            d = good()
+            d[P_REQ] = val
+            fails, lines = run(d)
+            self.assertEqual(len(lines), 5, val)
+            self.assertEqual(fails, 2, lines)
+            self.assertTrue(lines[3].startswith("FAIL") and lines[4].startswith("FAIL"), lines)
+            self.assertIn("malformed response", lines[3])
+            self.assertIn("malformed response", lines[4])
+
+    def test_malformed_entries_fail_never_pass(self):
+        for want in (True, False):
+            for contexts, checks in (([123], []), ([], [{}]), ([], [{"context": 5}]), ([], ["x"])):
+                d = good()
+                d[P_REQ] = {"strict": False, "contexts": contexts, "checks": checks}
+                fails, lines = run(d, {**EXPECT, "required_lab_verdict": want})
+                self.assertEqual(fails, 1, (want, contexts, checks, lines))
+                self.assertTrue(lines[4].startswith("FAIL"), lines)
+
     def test_missing_required_expectation_key(self):
         e = copy.deepcopy(EXPECT)
         del e["fork_pr_approval"]
