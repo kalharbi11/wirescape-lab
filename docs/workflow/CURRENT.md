@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `starved`, WR-14 and C-2b)
+- **#1095 WR-14 → fixer (request_changes).** The code is sound, but merging it would make Tick dispatch `agent-architect.yml` with role `review`, which the workflow's `role` choice (`architect`, `reviewer`) refuses, and `docs/roles/REVIEW.md` does not exist. Fix: a `review_enabled` config switch, off, with a test. Cloud-run issue filed for the workflow role, REVIEW.md and switching it on.
+- **#1094 C-2b (`UNRELATED:`) → A183.** Third Windows `abi2_sidecar_audio_recovery_tests` event, on an `apps/studio/`-only head with FLAKE-1's diagnostics; fact row; fixer round 2 merges `main` only. FLAKE-2 filed.
+- **C-2b builder's question → A184.** 0025 §4.4 amended: untouched generic-default rows with no cable are free. C-2b merges under the old rule; SC6c filed (`review: design`).
+- **Starved:** every ready WR task shares `tools/lab/**` with PR #1095; FLAKE-2 (host test) is disjoint and can start now. #1088 still waits on the owner.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `batch`, WR-2, SNAP-1, C-2b)
 - **#1092 WR-2 approved** at `a698048` (Lab CI green, `tools/lab/**` only). A trusted `Released: reset` newer than the last fixer dispatch gives the open PR one fresh round 1 on its head, once. Lows: one extra timeline read per tracked PR per Tick; the reset also lifts a `needs/lead` set for another reason on that path.
 - **#1089 SNAP-1 approved** at `e1f9ecd`. Lows: dead `STUCK_NEXT`; Codex presence and timeline reading copy `tick.py` (fold when the board moves onto the snapshot, 0032 Stage 2); push time is the committer date; `fetch()` untested live.

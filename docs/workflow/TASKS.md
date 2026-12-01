@@ -122,9 +122,10 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6). #997 / PR #1051: MB2 and M1 paired red because `module_cpu_probe` lends no scratch; **A177** grants `engine/tests/module_cpu_probe.cpp`, attempts reset 2026-12-01. **Approved** `baf377f` (2026-12-01) | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | [#998](https://github.com/kalharbi11/wirescape-lab/issues/998) workspace script files in desktop main (PR #1082) | standard | lead | C-1b #973 |
-| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`; `App.ts` seam granted A182) | heavy | lead | #973, #998 |
+| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`; `App.ts` seam granted A182). PR #1094: Windows flake again (A183), fixer round 2 merges `main` only | heavy | lead | #973, #998 |
 | SC5b (442) | [#1044](https://github.com/kalharbi11/wirescape-lab/issues/1044) a script save runs the sync (one test) | light | lead | #1043, #998 |
 | SC7 (443) | [#1045](https://github.com/kalharbi11/wirescape-lab/issues/1045) script controls and run state in the generic panel (C-3) | standard | lead | #1043 |
+| SC6c (444) | untouched generic-default rows with no cable count as free when syncing (0025 §4.4 as amended, A184; `review: design`). Filed 2026-12-01 | standard | lead | #1043 |
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
 | J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); #1023 approved at `ab95039` (2026-11-30) | light | architect | M8-1b J3 #992 |
@@ -148,11 +149,12 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |
 | 345 | [#1064](https://github.com/kalharbi11/wirescape-lab/issues/1064) WR-10 | Board: the checkpoint meter reading ("not seen") | architect |
 | 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on | architect |
-| 307 | [#1084](https://github.com/kalharbi11/wirescape-lab/issues/1084) WR-14 | Tick starts an independent review job for green `merge: architect` PRs (filed 2026-12-01, cloud run) | architect |
+| 307 | [#1084](https://github.com/kalharbi11/wirescape-lab/issues/1084) WR-14 | Tick starts an independent review job for green `merge: architect` PRs (filed 2026-12-01, cloud run). PR #1095 → fixer: off by default (`review_enabled`) until a cloud run adds the workflow role and `docs/roles/REVIEW.md` | architect |
 | 355 | WR-15 (filed 2026-12-01, run for #1088) | Tick wakes the queue on dispatchable work: in-progress plus ready tasks not path-blocked and not waiting for Codex, against `slots`, beside `queue_low` | architect |
 | 360 | [#1085](https://github.com/kalharbi11/wirescape-lab/issues/1085) SNAP-1 | `tools/lab/snapshot.py`: one read of the lab's state (0032 Stage 2, filed early; disjoint paths) | architect |
 | 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents (A179: three link targets in `README.md` and the planner notes, `ed38fe8`) | lead |
 | 300 | [#1072](https://github.com/kalharbi11/wirescape-lab/issues/1072) FLAKE-1 | `abi2_sidecar_audio_recovery_tests` dies silently on Windows: report how, fix if found (A180) | lead |
+| 301 | FLAKE-2 (filed 2026-12-01) | the third event (A183): name the failed check and section; `test_631` waits on its expected sentinel | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
 Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for skipped runs (try in `wirescape-test` first); a `pull_request_review` trigger after WR-4; delete the dead App-key fallback in the model jobs; thin workflow files. Stage 2 rows (one snapshot module, generated state cells here, the RULINGS split, checkpoint `plan-0032`) are filed when Stage 1 merges.

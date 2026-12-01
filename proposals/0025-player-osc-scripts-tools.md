@@ -598,6 +598,9 @@ is off, so the default status bytes and the S0 snapshot do not change.
     kind, ranges), so cables never jump.
   - **New outputs** take the first row with no label that is disabled or empty. If none is left, Studio says
     so and offers to link one more OSC In (the 8-row limit: use poly rows or a second module).
+    **Amended (A184, 2026-12-01):** a row with no label that still equals the generic default for its slot
+    (§4.2) and has no cable on its output is also free, so a first link on a fresh OSC In does not overflow.
+    A row with a cable, or with any field changed from the default, is never taken.
   - **Removed outputs** set their row `enabled:false` and keep its label and cables. Rows are never shifted
     or deleted.
 - **Linked rows are read-only** in the row editor, under a "Linked to <script>" banner. Sync always
