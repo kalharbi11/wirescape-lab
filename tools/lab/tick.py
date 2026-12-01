@@ -116,6 +116,31 @@ def item_key(item: dict) -> str:
     return f"{item['number']}:{ident}:{','.join(needs)}"
 
 
+def record_sightings(st: dict, keys, when: str, run: str | None = None) -> None:
+    """Record that an Architect run saw these wake keys (`architect_hist` in the board state).
+
+    Each key keeps `first` and `second` (the first and the second sighting), `last` and the `run` that made
+    the latest one. The same run reaching here twice (its ledger line and its board write, or a replayed
+    report) counts once: by run id, or without one, by a sighting within ten minutes of the last."""
+    hist = st.setdefault("architect_hist", {})
+    at = ts(when)
+    for k in keys:
+        if not isinstance(k, str):
+            continue
+        e = hist.get(k)
+        if not isinstance(e, dict) or not ts(e.get("first")):
+            hist[k] = {"first": when, "last": when, "run": run}
+            continue
+        last = ts(e.get("last"))
+        if (run and e.get("run") == run) or ((not run or not e.get("run")) and at and last
+                                              and abs((at - last).total_seconds()) < 600):
+            continue
+        if not e.get("second") and at and at > ts(e["first"]):
+            e["second"] = when
+        if at and (not last or at > last):
+            e["last"], e["run"] = when, run
+
+
 def approval_carries(compare: dict, head: str, sha7: str) -> bool:
     """True when every commit on the branch's first-parent path from the approved sha to head is a
     two-parent, verified, GitHub-made (web-flow) merge."""
@@ -388,6 +413,8 @@ class _Decider:
                 rec = st.setdefault(who, {})
                 rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
                            if isinstance(line.get("seen"), list) else [], dispatched_at=None)
+                if who == "architect":
+                    record_sightings(st, rec["seen"], iso(t), line.get("run") if isinstance(line.get("run"), str) else None)
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
@@ -958,10 +985,37 @@ class _Decider:
         times = [t for t in (ts(rec.get("last_run_at")), ts(rec.get("dispatched_at"))) if t]
         return not times or (self.now - max(times)).total_seconds() / 60 >= gap
 
+    def sighted(self, e, hours: float) -> bool:
+        """True while an Architect sighting still holds the key back: any sighting after the second, or the
+        first one until `architect_reseen_hours` pass."""
+        if not isinstance(e, dict):
+            return False
+        return bool(e.get("second")) or age(self.now, e.get("first"), 1e9) < hours * 60
+
+    def reseen(self, A: list[dict], L: list[dict]) -> None:
+        """Keep the sighting history of the items still waiting, and escalate once to the owner an item
+        the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second."""
+        st, hours = self.state, self.cfg["architect_reseen_hours"]
+        if "architect_hist" not in st:  # a legacy list of keys: seen now, migrated once
+            st["architect_hist"] = {k: {"first": self.nowiso, "last": self.nowiso, "run": None}
+                                    for k in (st.get("architect") or {}).get("seen") or [] if isinstance(k, str)}
+        items = sorted(A + L, key=lambda i: i["number"])
+        hist = {k: v for k, v in st["architect_hist"].items() if k in {item_key(i) for i in items}}
+        st["architect_hist"] = hist
+        done = set()
+        for i in items:
+            n, e = i["number"], hist.get(item_key(i)) or {}
+            if n in done or NO in i["labels"] or not e.get("second") or age(self.now, e["second"], 0) < hours * 60:
+                continue
+            done.add(n)
+            label = NA if NA in i["labels"] else NL
+            self.add(n, NO, f"Seen twice by the Architect and still waiting: {label} on #{n}.")
+
     def architect_wake(self, blocked: bool, starved_ok: bool) -> None:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
+        self.reseen(A, L)
         online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
         # A162: while Codex is online it gets the first look at each needs/architect item (LEAD.md
         # "Architect triage"): a younger item offers `lead-ready` instead and counts toward batch/waited
@@ -991,8 +1045,11 @@ class _Decider:
                    ("queue", daily_due and slots_idle and open_q)]
         if locked or self.runs("architect") or (st["day"].get("architect_runs", 0) >= cfg["architect_max_runs_per_day"]):
             return
-        keys = {item_key(i) for i in A + L}
-        seen = set(arch.get("seen") or [])
+        # Eligible keys: not yet seen, or seen once and the reseen time has passed. An item that waits for
+        # the owner is out of automatic wake.
+        hist, hours = st.get("architect_hist") or {}, cfg["architect_reseen_hours"]
+        keys = {item_key(i) for i in A + L if NO not in i["labels"]}
+        seen = {k for k in keys if self.sighted(hist.get(k), hours)}
         for reason, fires in reasons:
             if not fires:
                 continue
@@ -1157,6 +1214,10 @@ class _Decider:
         self.state["owner_ping_hash"] = digest
 
     # --- rule 10 ---
+    def seen_note(self, e) -> str:
+        last = minutes(self.now, e.get("last")) if isinstance(e, dict) else None
+        return "" if last is None else f", seen {int(max(last, 0) // 60)} h ago, still waiting"
+
     def board_md(self, paused: bool, hold: bool) -> str:
         st, cd = self.state, self.state.get("cooldown") or {}
         if paused:
@@ -1202,7 +1263,9 @@ class _Decider:
         blocked = [n for n in sorted(self.issues) if self.status(n) == "status/blocked"]
         out += ["### Blocked"] + [f"- #{n} {t(n)}" for n in blocked[:5]]
         out.append("### Waiting for the Architect / lead")
+        hist = st.get("architect_hist") or {}
         out += [f"- {who} #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
+                + self.seen_note(hist.get(item_key(i)))
                 for who, lb in (("A", NA), ("L", NL)) for i in self.items(lb)][:8]
         out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
                                                for i in self.items(ND)[:5]]
@@ -1520,6 +1583,13 @@ def _get(d: dict, path: tuple):
 
 
 def merge_external(old: dict, fresh: dict, new: dict) -> dict:
+    # Sightings an Architect run wrote while Tick ran: per key, so Tick's own sightings and pruning stay.
+    fh, oh = fresh.get("architect_hist") or {}, old.get("architect_hist") or {}
+    if fh != oh:
+        merged = new.setdefault("architect_hist", {})
+        for k, e in fh.items():
+            if e != oh.get(k):
+                merged[k] = e
     for path in _EXTERNAL:
         if _get(fresh, path) != _get(old, path):
             target = new
