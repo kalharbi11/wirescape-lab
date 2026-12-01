@@ -233,6 +233,176 @@ class VerdictForAnyBranchTest(Base):
         self.assertEqual(len(ops(actions, "set_status")), 1)
 
 
+S7 = HEAD[:7]
+
+
+def rcomment(body, minutes_ago, author=OWNER, cid=1):
+    return {"id": cid, "author": author, "body": body, "created_at": t(minutes_ago)}
+
+
+def review(state, minutes_ago, commit=HEAD, author=OWNER, body="", rid=1):
+    return {"id": rid, "state": state, "author": author, "submitted_at": t(minutes_ago), "commit_id": commit,
+            "body": body}
+
+
+def other_pr(n=20, comments=(), reviews=(), since_minutes_ago=60, **kw):
+    p = pr(n, None, ref="claude/x", author=OWNER, pushed_minutes_ago=since_minutes_ago, **kw)
+    p["review_evidence"] = {"head_since": t(since_minutes_ago), "comments": list(comments), "reviews": list(reviews)}
+    return p
+
+
+class OtherPullRequestsTest(Base):
+    def board(self, *prs, **kw):
+        return self.decide(snapshot(prs=list(prs), **kw))[1]
+
+    def line(self, md, n=20):
+        return next(ln for ln in md.splitlines() if ln.startswith(f"- #{n} ") and "PR" in ln)
+
+    def test_five_states(self):
+        cases = [
+            (other_pr(), "no review yet"),
+            (other_pr(comments=[rcomment("looks fine so far", 10)]), "in review"),
+            (other_pr(comments=[rcomment(f"Reviewed {S7}: changes requested", 10)]), "changes requested"),
+            (other_pr(comments=[rcomment(f"Reviewed {S7}: ok", 10)]), "reviewed ok, waits for the owner"),
+            (other_pr(comments=[rcomment(f"Reviewed {S7}: ok", 10)], runs=[run(conclusion="failure")]),
+             "reviewed ok, verdict failure"),
+        ]
+        for p, want in cases:
+            md = self.board(p)
+            self.assertIn("### Other pull requests", md)
+            self.assertTrue(self.line(md).endswith(want), (want, self.line(md)))
+        self.assertIn("#20 PR 20: success; no review yet", self.board(cases[0][0]))
+
+    def test_github_changes_requested_review(self):
+        md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 10)]))
+        self.assertTrue(self.line(md).endswith("changes requested"))
+
+    def test_changes_requested_comment_current_head_and_tracked_prompt(self):
+        comment = rcomment("Changes requested: fix this", 10)
+        self.assertTrue(self.line(self.board(other_pr(comments=[comment]))).endswith("changes requested"))
+        tracked = pr(10, 1, verdict=green_status())
+        tracked["review_evidence"] = {"head_since": t(60), "comments": [comment], "reviews": []}
+        md = self.decide(snapshot(issues=[issue(1, status="status/review")], prs=[tracked]))[1]
+        self.assertIn("next: changes requested, no merge", md)
+        self.assertNotIn("next: merge", md)
+
+    def test_changes_requested_comment_before_head_is_ignored(self):
+        md = self.board(other_pr(comments=[rcomment("Changes requested: fix this", 90)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_newer_reviewed_ok_overrides_changes_requested_comment(self):
+        md = self.board(other_pr(comments=[rcomment("Changes requested: fix this", 30),
+                                           rcomment(f"Reviewed {S7}: ok", 5, cid=2)]))
+        self.assertTrue(self.line(md).endswith("reviewed ok, waits for the owner"))
+
+    def test_review_on_old_head_is_ignored(self):
+        md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 10, commit="b" * 40)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_old_head_disposition_and_old_comments_are_ignored(self):
+        md = self.board(other_pr(comments=[rcomment("Reviewed bbbbbbb: changes requested", 10),
+                                           rcomment("early remark", 90)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_untrusted_activity_is_ignored(self):
+        md = self.board(other_pr(comments=[rcomment(f"Reviewed {S7}: changes requested", 10, author="stranger"),
+                                           rcomment("hello", 10, author="stranger")],
+                                 reviews=[review("CHANGES_REQUESTED", 10, author="stranger")]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_newer_disposition_wins(self):
+        md = self.board(other_pr(comments=[rcomment(f"Reviewed {S7}: changes requested", 30, cid=1),
+                                           rcomment(f"Reviewed {S7}: ok", 5, cid=2)]))
+        self.assertTrue(self.line(md).endswith("reviewed ok, waits for the owner"))
+        md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 5)],
+                                 comments=[rcomment(f"Reviewed {S7}: ok", 30)]))
+        self.assertTrue(self.line(md).endswith("changes requested"))
+
+    def test_tie_prefers_changes_requested(self):
+        md = self.board(other_pr(comments=[rcomment(f"Reviewed {S7}: ok", 5, cid=9),
+                                           rcomment(f"Reviewed {S7}: changes requested", 5, cid=1)]))
+        self.assertTrue(self.line(md).endswith("changes requested"))
+
+    def test_untrusted_and_fork_prs_are_excluded(self):
+        theirs = pr(21, None, ref="patch-1", author="stranger")
+        fork = pr(22, None, ref="x", author=OWNER)
+        fork["same_repo"] = False
+        self.assertNotIn("Other pull requests", self.board(theirs, fork))
+
+    def test_tracked_pr_is_not_listed_but_invalid_task_is(self):
+        md = self.decide(snapshot(issues=[issue(1, status="status/review")], prs=[pr(10, 1)]))[1]
+        self.assertNotIn("Other pull requests", md)
+        lone = pr(11, 99)  # task/99-x with no such issue: untracked
+        md = self.decide(snapshot(prs=[lone]))[1]
+        self.assertIn("- #11 PR 11: success; no review yet", md)
+
+    def test_cap_and_omitted_count(self):
+        many = [other_pr(100 + i) for i in range(60)]
+        md = self.board(*many)
+        lines = md.splitlines()
+        self.assertEqual(lines[-1], "Last tick: see `last_tick` in the state below.")
+        self.assertLessEqual(len(lines), 59)
+        self.assertIn("### Other pull requests", md)
+        self.assertRegex(md, r"- \d+ more pull requests not shown")
+        shown = len(re.findall(r"^- #1\d\d PR ", md, re.M))
+        omitted = int(re.search(r"- (\d+) more pull requests", md).group(1))
+        self.assertEqual(shown + omitted, 60)
+
+    def test_changes_requested_hides_merge_prompt_on_tracked_line(self):
+        tracked = pr(10, 1, verdict=green_status())
+        snap = snapshot(issues=[issue(1, status="status/review")], prs=[tracked])
+        md = self.decide(snap)[1]
+        self.assertIn("next: merge", md)
+        tracked["review_evidence"] = {"head_since": t(60), "reviews": [review("CHANGES_REQUESTED", 5)],
+                                      "comments": []}
+        md = self.decide(snap)[1]
+        self.assertNotIn("next: merge", md)
+        self.assertIn("changes requested", md)
+
+    def test_snapshot_fetches_reviews_and_timeline_for_trusted_prs_only(self):
+        asked = []
+        events = [{"event": "commented", "id": 5, "user": {"login": OWNER}, "body": "hi", "created_at": t(10)},
+                  {"event": "commented", "id": 6, "user": {"login": "stranger"}, "body": "yo", "created_at": t(9)},
+                  {"event": "head_ref_force_pushed", "commit_id": HEAD, "created_at": t(20)}]
+        reviews = [{"id": 7, "state": "CHANGES_REQUESTED", "user": {"login": OWNER}, "submitted_at": t(8),
+                    "commit_id": HEAD, "body": "no"},
+                   {"id": 8, "state": "APPROVED", "user": {"login": "stranger"}, "submitted_at": t(7),
+                    "commit_id": HEAD, "body": ""}]
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                return {"body": "", "labels": [], "mergeable_state": "clean", "committer": {"date": t(60)},
+                        "statuses": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                asked.append(path)
+                if path.endswith("/issues"):
+                    return []
+                if path.endswith("/pulls"):
+                    return [{"number": n, "title": "P", "body": "", "labels": [], "user": {"login": u},
+                             "head": {"ref": "claude/x", "sha": HEAD, "repo": {"full_name": r}}, "updated_at": t(5)}
+                            for n, u, r in ((30, OWNER, "o/r"), (31, "stranger", "o/r"), (32, OWNER, "x/fork"))]
+                if path.endswith("/issues/30/timeline"):
+                    return events
+                if path.endswith("/pulls/30/reviews"):
+                    return reviews
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", side_effect=lambda u: u == OWNER):
+            snap = tick.load_snapshot(GH(), self.cfg, NOW)
+        self.assertEqual([p for p in asked if "/reviews" in p], ["/repos/{repo}/pulls/30/reviews"])
+        self.assertEqual(asked.count("/repos/{repo}/issues/30/timeline"), 1)
+        ev = snap["prs"][0]["review_evidence"]
+        self.assertEqual([c["id"] for c in ev["comments"]], [5])
+        self.assertEqual([r["id"] for r in ev["reviews"]], [7])
+        self.assertEqual(ev["head_since"], t(20))
+        self.assertNotIn("review_evidence", snap["prs"][1])
+        self.assertNotIn("review_evidence", snap["prs"][2])
+
+
 class MergeTest(Base):
     def snap(self, *prs_, issues=None, **kw):
         return snapshot(issues=issues or [issue(p["task_issue"], "status/review", paths=f"p{p['task_issue']}/**")
