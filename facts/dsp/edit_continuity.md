@@ -459,3 +459,48 @@ Single stock patch SHA-256 `efc1e0352bcdd082cfa11a07f9106e40f0706e23270c974a65ed
 **Final disposition — bracket reported under A83** ([Architect ruling](https://github.com/kalharbi11/wirescape-lab/issues/523#issuecomment-7157532240), 2026-11-25). This supersedes the ordinary-gate non-pass for the final larger rule-2 row only, not the intermediate failed Delay row. On the Linux x64 acceptance platform: 18/18 larger post-bracket witness seconds sample-exact, freshModules [] 3/3, tail and held note sounding, clock slip 0. Exact raw comparison shows each nonidentical witness (including slip tone) spans 479 frames = 9.9791667 ms, beginning +256 frames in all original repeats; zero difference before the edit block, at most one newly silent sample. A83 caps: first mismatch no earlier than edit block, disturbed span ≤480 frames (10.0 ms), newly silent ≤1 sample. Original full-window paired dip/jump values above remain reported (worst dip −25.6322 dB, Slew jump 194911.841). Smaller 15/15 exact under unchanged full-window gates. These observed x64 rows meet A83; arm64 A62 raw capture not measured by this x64-only workflow (exact-source A70 native tests did pass arm64). Real-device gap and owner Pi listening remain unverified. A83 expires at the earlier of OB1.1 close or a session restart/mute path or max_block preparation change; remeasure against ordinary acceptance 2 then. Post-bracket difference, smaller failure, cap overrun, or owner hearing more than a single restart click overturns the disposition. No harness or gate-file change, no M4 acceptance claim.
 
 **Automatic facts-head capture cross-check, separate harness pin** `bfc92814eb83d07f54d0d81ee1a7b36fedb7e81e`, same subject `8c9bb10d9eb8acf616395404c26ed0c3964e19d2`. [A62 45578581477](https://github.com/kalharbi11/wirescape-lab/actions/runs/45578581477) artifact [15005576635](https://github.com/kalharbi11/wirescape-lab/actions/runs/45578581477/artifacts/15005576635), ZIP SHA-256 `5251f6382f0f88b8a6b976b33a94d00aadcbb2c52dd555b3220afb71dc0199fe`. Independently parsed segmented raw: smaller 15/15 full windows exact, larger 18/18 post-bracket seconds exact, 15/18 full windows differ; all nonidentical witnesses span exactly 479 frames, first mismatch +256/+256/0 across repeats; maximum newly silent one sample; tail 39,340 and held 47,920 post sounding each, clock exact. All A83 caps remain met; paired dip/jump worst values agree to reported precision. [Native 45578581237](https://github.com/kalharbi11/wirescape-lab/actions/runs/45578581237), artifact [15006010339](https://github.com/kalharbi11/wirescape-lab/actions/runs/45578581237/artifacts/15006010339), ZIP `6f4185093feb492e1d91deaa11666851db2fd2a94f51dab36da2184833451498`: all 48 member sizes/digests matched, 12/12 verifier cases with same analytic residuals. [Cost 45578581296](https://github.com/kalharbi11/wirescape-lab/actions/runs/45578581296), artifact [15005910395](https://github.com/kalharbi11/wirescape-lab/actions/runs/45578581296/artifacts/15005910395), ZIP `d684a31e657e9fe034d52d41fd42b67dd3236806f1718a3efc3ab50f34935e34`: dump digests matched; report single max 3,311,386 Ir @300, Groove adoption/max dual 800,333 @248, housekeeping 494,722 @253; request 242, ack 249, fade end 251, zero counters. Each is 14 Ir lower than the original report; preserve separate observations, not an averaged or identical-cost claim. No manual rerun requested.
+
+## M4 CN — A176 head capture at `15661d4` (2026-12-01 ET, #1036)
+
+**Source.** `continuity.yml` `head_capture` dispatched on branch `claude/architect-cloud-2026-12-01b` at
+`15661d427868c962428c12748b0fc0209bc1d5f4`: lab `main` `982d9a6` plus one commit that changes only
+`.github/workflows/continuity.yml`, so the engine and harness are `main`'s (after CN-5 `cc41995`, M8-1b and
+M8-2). Run [46740680644](https://github.com/kalharbi11/wirescape-lab/actions/runs/46740680644), Linux x86_64,
+AMD EPYC 9V45, GCC 13.3.0, CMake 4.2.3, Release null-sink sidecar, 48 kHz, 256 frames, 3 repeats, devices
+off. Artifacts (30-day retention): `a176-default` `sha256:fc8037bc…f9f3`, `a176-buffer`
+`sha256:ba1af26f…d2b1`. Reports copied unchanged to `continuity-a176-15661d4/{default,buffer}/` (SHA-256
+`report.json` `5744306c…dbaf` and `e1affcc7…5781`). No case skipped or unsupported.
+
+**Aligned no-edit comparisons** (gated witnesses tone, slip_tone, tail, held_note, clock; 3 repeats):
+
+| Edits | Comparisons | Sample-identical |
+|---|---|---|
+| 11 primitive edits (A50 set, incl. `ccMap.set`) | 165 | 165 |
+| legacy default `setBufferFrames` row | 15 | 15 |
+| 8 `applyGraph` edits (A50 set), incl. **voice count held_note 3/3** | 120 | 120 |
+| `setData` Groove pattern, OSC In routes, CC to CV mapping | 45 | 45, **but every reply was refused** (see below) |
+| `setTransport bpm` (120 → 121, playing) | 15 | 15; clock slip 0, onsets equal |
+| `loadGraph` comparison rows (8 cases, full reload) | 120 | 0 (held_note silence 12.5 ms, tail up to 102 ms) |
+| `panic` (reported, not gated) | 15 | 0 |
+| latency compensation limit (report only) | 15 | — |
+
+**`setData` rows were refused.** All three replies are `ok:false`, `code:"invalid"`, in every repeat, so
+nothing was edited and their identical witnesses show no data edit. The messages, read by sending the same
+payloads (`bench/continuity/probe.py:235-249`) to a local Windows Release build of `982d9a6` (devices off):
+`pattern.count_1: unknown field`; `routes.rows: invalid type, value or length`; `mapping.rows: invalid type,
+value or length`. The harness records only `ok` and `code` and still lists the rows as measured.
+
+**Subject `restarted`.** `false` for `applyGraph identical` and `voice count`. `—` (not testable: the edit
+changes the subject's own sound) for Groove steps, Groove length, one parameter and `setData` Groove pattern.
+The same local build answers `applyGraph` Groove steps, voice count and one parameter with
+`{"path":"live","replaced":[],"unapplied":[]}`; the CI report does not record `result`.
+
+**`setBufferFrames`.** Smaller: 15/15 comparisons identical; `freshModules` absent. Larger (A83 row):
+first mismatch at 0, 512 and 256 samples after the edit block; `disturbed_ms` 9.98 (worst); control-differenced
+`silence_ms` ≤ 0.0208 (one sample); `dip_db` −23.5 to −28.3 and `jump_ratio` up to 14.1 (held_note) and
+1.94e5 (slew) inside the bracket; clock identical, slip 0; `freshModules` `[]` in 3/3; tail, held-note and slew
+sounding-sample counts equal the control. The 48 000 samples from the end of the bracket are sample-identical
+to the setup-matched control in 3/3 repeats on all six witnesses (offset 0, 0 and 256 samples, the
+repeat's load alignment; computed from the raw captures with numpy `array_equal`, not by the harness).
+
+Signed: claude-architect, 2026-12-01

@@ -1,0 +1,1330 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "method_details": {
+    "contract": "M0 r2 R2",
+    "decay": "suffix peak falls below -60 dB re absolute response peak",
+    "rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "source": "one sample at frame=rate after reset and 1s silence; 2s captured",
+    "test_only_source": "bench/offline/r2_engine_probe.cpp"
+  },
+  "provenance": {
+    "block_sizes_frames": [
+      64,
+      128,
+      256
+    ],
+    "commit": "982d9a62106cd6362dda7e6ff032ac1d07388456",
+    "date_et": "2026-12-01",
+    "dsp_sample_rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "machine": {
+      "architecture": "x86_64",
+      "compiler": "c++",
+      "configuration": "Release",
+      "cpu": "Intel(R) Xeon(R) 6975P-C",
+      "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39"
+    },
+    "method": "python bench/offline/run_all.py",
+    "sample_rate_hz": 48000
+  },
+  "rows": [
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.adsr",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.adsr",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.adsr",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.chaos_lite",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.chaos_lite",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.chaos_lite",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.chord",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.chord",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.chord",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.clock",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.clock",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.clock",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.cv_to_notes",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.cv_to_notes",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.cv_to_notes",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.function_envelope",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.function_envelope",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.function_envelope",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.gate_delay",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.gate_delay",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.gate_delay",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.ladder",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.ladder",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.ladder",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.lfo",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.lfo",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.lfo",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.macro",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.macro",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.macro",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.mixer",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.mixer",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.mixer",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.noise",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.noise",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.noise",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.notes_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.notes_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.notes_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.output",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.output",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.output",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.poly_merge",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.poly_merge",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.poly_merge",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.poly_split",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.poly_split",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.poly_split",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.quad_vca",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.quad_vca",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.quad_vca",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.quantizer",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.quantizer",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.quantizer",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.resonator",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.resonator",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.resonator",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.scale_offset",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.scale_offset",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.scale_offset",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.slew",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.slew",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.slew",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vca",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vca",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vca",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vcf",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vcf",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vcf",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vco",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vco",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "essentials.vco",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.random_source",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.random_source",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.random_source",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.ringmod2",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.ringmod2",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.ringmod2",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.step_sequencer",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.step_sequencer",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "example.step_sequencer",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "fx.delay",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "fx.delay",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "fx.delay",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "fx.reverb",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "fx.reverb",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "fx.reverb",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "guttr",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "guttr",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "guttr",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "host.keyboard",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "host.keyboard",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "host.keyboard",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.cc_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.cc_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.cc_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.in",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.in",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.in",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "midi.to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "monitor",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "monitor",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "monitor",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "osc.in",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "osc.in",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "osc.in",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "osc.out",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "osc.out",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "osc.out",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "ports.macro_oscillator",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "ports.macro_oscillator",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "ports.macro_oscillator",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sequencing.groove",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sequencing.groove",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sequencing.groove",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sound.blend",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sound.blend",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sound.blend",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sound.spectral",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 44100,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sound.spectral",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 48000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "sound.spectral",
+      "reason": "full 1s + 2s impulse and 5x(1s + 5s) tail only in full mode",
+      "sample_rate_hz": 96000,
+      "status": "not_run_quick_mode"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "test.notes_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "test.notes_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "test.notes_to_cv",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "test.readouts",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 44100,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "test.readouts",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 48000,
+      "status": "not_applicable"
+    },
+    {
+      "block_frames": 128,
+      "engine_process_mode": "production_Engine_render",
+      "input_mode": "bench_source_engine_graph",
+      "metric": "r2_impulse",
+      "module": "test.readouts",
+      "reason": "descriptor has no WS2_AUDIO input",
+      "sample_rate_hz": 96000,
+      "status": "not_applicable"
+    }
+  ],
+  "section": "impulse_response_r2"
+}
