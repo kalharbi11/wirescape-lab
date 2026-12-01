@@ -64,7 +64,10 @@ def et_date():
 
 def summary(text):
     """Append to the step summary (and stdout). Callers never pass a token, prompt or transcript."""
-    print(text)
+    try:
+        print(text)
+    except UnicodeEncodeError:  # a console that is not UTF-8 (Windows cp1252) must not fail the caller
+        print(text.encode("ascii", "replace").decode("ascii"))
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
             handle.write(text + "\n")

@@ -25,7 +25,7 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    split into new tasks, or `reset_attempts`. A flaky test becomes a fact row and a task (SR5); it is
    never re-run to green.
 4. **The queue.** While fewer than 18 tasks (`queue_low`, owner 2026-11-30, A162) are ready or queued, file
-   the next ones in `docs/workflow/TASKS.md` order. Six builders run at once: prefer tasks with disjoint
+   the next ones in `docs/workflow/TASKS.md` order. Eight builders run at once (owner, 2026-12-01): prefer tasks with disjoint
    `paths`, and file whole chains ahead with `depends:` so Tick releases each step without a run. A design
    row that blocks several tasks is worth writing in this run rather than the next. Each new issue: a valid Task block; a body that stands alone (What,
    Why, Tests first, Not allowed); small enough for one Sonnet job (about 300 changed lines, one
