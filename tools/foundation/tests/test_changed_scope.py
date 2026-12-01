@@ -43,6 +43,17 @@ class ChangedScopeTests(unittest.TestCase):
         self.assertTrue(scope.requires_code(["tools/lab/tick.py", ".github/workflows/agent-tick.yml"]))
         self.assertTrue(scope.requires_code(["tools/lab/tick.py", "engine/render.cpp"]))
 
+    def test_lab_files_imported_by_dev_py_stay_code(self):
+        # tools/dev.py imports foundation.acceptance, which imports these two; the native jobs run dev.py.
+        import re
+        root = Path(__file__).resolve().parents[3]
+        source = (root / "tools" / "foundation" / "acceptance.py").read_text(encoding="utf-8")
+        names = {a or b for a, b in re.findall(r"^from (\w+) import|^import (\w+)", source, re.M)}
+        used = {f"tools/lab/{n}.py" for n in names if (root / "tools" / "lab" / f"{n}.py").is_file()}
+        self.assertEqual(used, set(scope._LAB_FILES_USED_BY_DEV))
+        for path in scope._LAB_FILES_USED_BY_DEV:
+            self.assertTrue(scope.requires_code([path]), path)
+
     def test_dsp_facts(self):
         self.assertTrue(scope.requires_code(["facts/dsp/coverage/case.json"]))
 

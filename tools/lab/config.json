@@ -46,7 +46,7 @@
     "Golden patch renders (same-runner base/head gate)",
     "M1 paired stage evidence (nonrequired)"
   ],
-  "verdict_settle_seconds": 60,
+  "verdict_settle_seconds": 180,
   "verdict_stuck_minutes": 90,
   "control_paths": [
     ".github/**",

@@ -38,10 +38,8 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(self.compute([run(), run("Other", conclusion="failure", run_id=3)])[0], "success")
 
     def test_settle_window(self):
-        # 60 s since 2026-12-01 (A178): long enough for a path-filtered optional workflow to appear.
-        self.assertEqual(cfg()["verdict_settle_seconds"], 60)
-        self.assertEqual(self.compute([run(minutes_ago=0.25)], pushed=0.5)[0], "pending")
-        self.assertEqual(self.compute([run(minutes_ago=1)], pushed=2)[0], "success")
+        self.assertEqual(self.compute([run(minutes_ago=1)], pushed=2)[0], "pending")
+        self.assertEqual(self.compute([run(minutes_ago=1)], pushed=4)[0], "success")
 
     def test_latest_run_wins(self):
         old_red = run(conclusion="failure", minutes_ago=50, run_id=1)
