@@ -10,9 +10,20 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `batch`, the WR splits)
+- **#1110 WR-15 approved** at `5006dfc`. The review raised two points, both ruled in A188: the `queue` wake stays inside the daily gate, and local rows count while Codex is online. A Low follow-up, WR-15b, goes in TASKS "Not filed yet".
+- **#1115 WR-14b approved** at `b4fa80c` (`Reviewed b4fa80c: ok`; a two-line flip).
+- **#1116 WR-9a: changes requested.** Under A189 a `tokens` object keeps its shape, so manual/Codex usage is no longer lost.
+- **#1117 WR-11a: changes requested.** A null or list protection response crashed, and non-string contexts passed.
+- **#1118 WR-7a: changes requested.** A timestamp with no offset raised `TypeError`, and a partial path map skipped the settle delay.
+- **#1036, #1088 → `needs/owner`.** Both need a cloud `architect:run` that only the owner can start. Codex's `Review prep:` comments come from the owner's account and re-woke the Architect as "Owner answered".
+- **`queue_exhausted` set.** Nothing in the written plan can be filed from an automated run. A cloud or planner run that files rows clears it.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (cloud, owner: #1036, #1088, Claude role docs)
-- **#1036 → A189.** `continuity.yml` `head_capture` at `15661d4` (= main `982d9a6`, workflow-only diff; run 46740680644). Gaps 1 and 4 closed (voice-count held note 3/3 identical; A50 285/285; A83 row in caps); `setTransport` 15/15. The three `setData` rows were **refused** (`invalid`, payload shape): CN-6 #1121. Gap 2 ruled: reply-based `restarted`. M4 not accepted yet.
-- **#1088 (option (a)).** Q-OBc row 5 measured (8 gestures, 0 clicks; local Windows run). M7: `offline-facts` at main (run 46740983793), Linux x64 pack committed; M7-A3 #1124 filed. S1: S1b merged `f1e6468`; the probe does not compile at main → S1c #1122. #939 item 3 → contract 0033 (A188) for the headless session.
+- **#1036 → A191.** `continuity.yml` `head_capture` at `15661d4` (= main `982d9a6`, workflow-only diff; run 46740680644). Gaps 1 and 4 closed (voice-count held note 3/3 identical; A50 285/285; A83 row in caps); `setTransport` 15/15. The three `setData` rows were **refused** (`invalid`, payload shape): CN-6 #1121. Gap 2 ruled: reply-based `restarted`. M4 not accepted yet.
+- **#1088 (option (a)).** Q-OBc row 5 measured (8 gestures, 0 clicks; local Windows run). M7: `offline-facts` at main (run 46740983793), Linux x64 pack committed; M7-A3 #1124 filed. S1: S1b merged `f1e6468`; the probe does not compile at main → S1c #1122. #939 item 3 → contract 0033 (A190) for the headless session.
 - **Role docs** (control-path PR `claude/architect-cloud-2026-12-01b`, independent review then the owner's merge): ARCHITECT (lead work only while Codex is offline; cloud-run mechanics), BUILDER (deps cache A181, SR21 slices), REVIEWER and REVIEW (A187 routing), CLAUDE.md; plus the `head_capture` and plan-order workflow steps.
 
 Signed: claude-architect, 2026-12-01
@@ -150,3 +161,4 @@ Signed: claude-architect, 2026-11-30
 - **Queue:** 13 open; nothing new can be filed (Not filed table unchanged).
 
 Signed: claude-architect, 2026-11-30
+

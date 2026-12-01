@@ -216,3 +216,14 @@ repeats are the same. The capture runs later at a main pin; no facts rows here.
 The runner reads the sidecar `hello` once. A `setData` row whose module has no matching
 `data_slots` entry in the catalogue, or a `setTransport` row without the `transport` capability,
 is skipped with its reason in the JSON `skipped` list and the Markdown "Not measured" section.
+
+### CN-6 (#1121, A189): accepted payloads, refusals, edit results
+- `setData` values take the shape the sidecar validates (`complete_io_slot`, then `pack_data_slot`):
+  Groove `pattern` has `length_1`, `length_2`, `tempo_source`, `steps_1`, `steps_2` and no
+  `count_1`/`count_2`; each step carries `keys` with its `key` first. OSC In `routes` and CC `mapping`
+  send all eight rows (row 0 edited, rows 1–7 `{}` so defaults fill them).
+- An edit reply `ok:false` makes the row `refused` (JSON `refused`, `refusals` with `code` and
+  `message`; markdown "Refused edits"). It is not in the subject table or the aligned comparison.
+- Each repeat records the reply's `result` (`path`, `replaced`, `unapplied`) as JSON `results` and the
+  subject table's `result` column. For an edit that changes the subject's own sound, `restarted` is read
+  from it: `path` `live`, subject not in `replaced`, `unapplied` empty.

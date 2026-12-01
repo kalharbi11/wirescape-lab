@@ -28,3 +28,4 @@ not print these lines for a passing test, so they were taken from a local run. O
 
 Record-only line: `OB-C-A10-ECHO-RECORD-ONLY mode=0 division=3`. Linux x64 and arm64: not run here (CI
 runs the test and it passes; its counts are not printed).
+

@@ -210,6 +210,15 @@ def compare_control(x, cont, name, edit, late) -> dict:
     return compared
 
 
+def edit_result(reply: dict) -> dict | None:
+    """The engine's `result` of an accepted edit as given: path, replaced, unapplied (A189: the
+    subject's `restarted` for an own-sound edit is read from this reply). None when refused."""
+    result = reply.get('result')
+    if not reply.get('ok') or not isinstance(result, dict):
+        return None
+    return {k: result.get(k) for k in ('path', 'replaced', 'unapplied')}
+
+
 def analyse(run: eng.Run, ref: eng.Run, subject: int | None, changes_subject: bool = False,
             buffer_case: dict | None = None) -> dict:
     mark = mk.locate(run.marks, 'edit')
@@ -225,6 +234,7 @@ def analyse(run: eng.Run, ref: eng.Run, subject: int | None, changes_subject: bo
                gen_before=mk.locate(run.marks, 'note').gen, gen_after=mark.gen,
                b0=mark.b0, b1=mark.b1, bracket_blocks=win.width_blocks,
                segments=[[s.block, s.blocks] for s in run.segments], witnesses={})
+    out['result'] = edit_result(reply)
     if mark.type == 'applyGraph':
         out['applygraph'] = applygraph_reply(reply, mark, out['gen_before'])
     witnesses = dict(probe.WITNESS)
@@ -410,6 +420,43 @@ def split_skipped(edits: list[dict], hello: dict) -> tuple[list[dict], list[dict
     return run_, skipped
 
 
+def build_rows(edits, per_edit) -> list[dict]:
+    rows = []
+    for e in edits:
+        reps = per_edit[e['name']]
+        names = list(reps[0]['witnesses'])
+        for w in names:
+            keys = sorted({k for r in reps for k in r['witnesses'][w]
+                           if k not in ('alignment', 'not_measured', 'restarted_note', 'divergence',
+                                        'control_comparison', 'activity', 'control_activity')})
+            row = dict(edit=e['name'], command=e['cmd'][0], witness=w,
+                       channel=e['subject'] if w == 'subject' else next(
+                           c for c, n in {**probe.WITNESS, **e.get('extra_witnesses', {})}.items() if n == w),
+                       replies=[dict(ok=r['ok'], code=r['code']) for r in reps],
+                       results=[r['result'] for r in reps],
+                       bracket_blocks=worst([r['bracket_blocks'] for r in reps], 'bracket_blocks'),
+                       worst={k: worst([r['witnesses'][w].get(k) for r in reps], k) for k in keys},
+                       repeats=[r['witnesses'][w] for r in reps],
+                       marks=[dict(b0=r['b0'], b1=r['b1'], gen_before=r['gen_before'], gen_after=r['gen_after'],
+                                   segments=r['segments'], run=r['all_marks'], reference=r['reference_marks'])
+                              for r in reps])
+            if e.get('report_only'):
+                row['report_only'] = True
+            if not all(r['ok'] for r in reps):
+                # A refused edit is never a measured row (A176 gap 3): keep why, not its numbers.
+                row['refused'] = True
+                row['refusals'] = [dict(repeat=i, code=r['code'], message=r.get('message'))
+                                   for i, r in enumerate(reps, 1) if not r['ok']]
+            if e['cmd'][0] == 'applyGraph':
+                row['applygraph_results'] = [r['applygraph'] for r in reps]
+            if 'buffer_rebuild' in e:
+                row['buffer_results'] = [r['buffer'] for r in reps]
+                for entry, rep in zip(row['marks'], reps):
+                    entry['reference_segments'] = rep['reference_segments']
+            rows.append(row)
+    return rows
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--engine', required=True)
@@ -461,33 +508,7 @@ def main(argv=None):
                 artifact_rows.setdefault(e['name'], []).append(dict(
                     repeat=rep + 1, edited=run.artifacts, reference=ref.artifacts))
 
-    rows = []
-    for e in edits:
-        reps = per_edit[e['name']]
-        names = list(reps[0]['witnesses'])
-        for w in names:
-            keys = sorted({k for r in reps for k in r['witnesses'][w]
-                           if k not in ('alignment', 'not_measured', 'restarted_note', 'divergence',
-                                        'control_comparison', 'activity', 'control_activity')})
-            row = dict(edit=e['name'], command=e['cmd'][0], witness=w,
-                       channel=e['subject'] if w == 'subject' else next(
-                           c for c, n in {**probe.WITNESS, **e.get('extra_witnesses', {})}.items() if n == w),
-                       replies=[dict(ok=r['ok'], code=r['code']) for r in reps],
-                       bracket_blocks=worst([r['bracket_blocks'] for r in reps], 'bracket_blocks'),
-                       worst={k: worst([r['witnesses'][w].get(k) for r in reps], k) for k in keys},
-                       repeats=[r['witnesses'][w] for r in reps],
-                       marks=[dict(b0=r['b0'], b1=r['b1'], gen_before=r['gen_before'], gen_after=r['gen_after'],
-                                   segments=r['segments'], run=r['all_marks'], reference=r['reference_marks'])
-                              for r in reps])
-            if e.get('report_only'):
-                row['report_only'] = True
-            if e['cmd'][0] == 'applyGraph':
-                row['applygraph_results'] = [r['applygraph'] for r in reps]
-            if 'buffer_rebuild' in e:
-                row['buffer_results'] = [r['buffer'] for r in reps]
-                for entry, rep in zip(row['marks'], reps):
-                    entry['reference_segments'] = rep['reference_segments']
-            rows.append(row)
+    rows = build_rows(edits, per_edit)
     doc = dict(provenance=source, repeats=a.repeats,
                method='proposals/0005 sections 4–5, R7 and A50; bench/continuity/DESIGN.md',
                rows=rows, unsupported=probe.UNSUPPORTED, skipped=skipped, artifacts=artifact_rows)
@@ -505,6 +526,14 @@ def markdown(doc: dict) -> str:
     p = doc['provenance']
     fmt = lambda v: '—' if v is None else (f'{v:.3g}' if isinstance(v, float) else str(v))
     cols = ['silence_ms', 'dip_db', 'time_slip_ms', 'jump_ratio', 'disturbed_ms', 'restarted']
+    measured = [r for r in doc['rows'] if not r.get('refused')]
+    refused = [r for r in doc['rows'] if r.get('refused')]
+
+    def result_text(r):
+        got = [x for x in r.get('results', []) if x]
+        if not got:
+            return '—'
+        return '; '.join(f'{x["path"]}, replaced {x["replaced"]}, unapplied {x["unapplied"]}' for x in got)
     lines = ['<!-- SPDX-License-Identifier: GPL-3.0-only -->', '# Edit continuity (T0.13b)', '',
              f'Lab commit `{p["lab_commit"]}`{" (dirty)" if p["dirty"] else ""}; {p["machine"]["kind"]}; '
              f'{p["machine"]["system"]} {p["machine"]["arch"]}, {p["machine"]["cpu"] or "cpu unknown"}; '
@@ -512,17 +541,17 @@ def markdown(doc: dict) -> str:
              'Method: ' + doc['method'] + '. Edit position from the marks file only; "bracket" is '
              '`b1 + 1 − b0` blocks. `—` means not measured; the JSON gives the reason and every repeat. '
              'No thresholds.', '',
-             '| edit | witness | ch | reply | bracket | ' + ' | '.join(cols) + ' |',
-             '|' + '---|' * (5 + len(cols))]
-    for r in doc['rows']:
+             '| edit | witness | ch | reply | result | bracket | ' + ' | '.join(cols) + ' |',
+             '|' + '---|' * (6 + len(cols))]
+    for r in measured:
         reply = 'ok' if all(x['ok'] for x in r['replies']) else ', '.join(sorted({str(x['code']) for x in r['replies']}))
-        lines.append(f'| {r["edit"]} | {r["witness"]} | {r["channel"]} | {reply} | {r["bracket_blocks"]} | ' +
+        lines.append(f'| {r["edit"]} | {r["witness"]} | {r["channel"]} | {reply} | {result_text(r)} | {r["bracket_blocks"]} | ' +
                      ' | '.join(fmt(r['worst'].get(c)) for c in cols) + ' |')
     paired_cols = ['silence_ms', 'dip_db', 'time_slip_ms', 'jump_ratio']
     lines += ['', '## Aligned no-edit comparison by repeat', '',
               '| edit | witness | repeat | report only | identical | first mismatch (samples) | '
               + ' | '.join(paired_cols) + ' |', '|' + '---|' * (6 + len(paired_cols))]
-    for row in doc['rows']:
+    for row in measured:
         for i, repeat in enumerate(row['repeats'], 1):
             comparison = repeat.get('control_comparison')
             if comparison is None:
@@ -553,6 +582,17 @@ def markdown(doc: dict) -> str:
                 for key in ('activity', 'control_activity'):
                     fields.extend(rep.get(key, {}).get(k) for k in ('pre_sounding_samples', 'post_sounding_samples'))
                 lines.append('| ' + ' | '.join(map(fmt, fields)) + ' |')
+    if refused:
+        lines += ['', '## Refused edits', '',
+                  'The engine replied ok:false; these rows are not measured and have no comparison rows.', '',
+                  '| edit | repeat | code | message |', '|---|---|---|---|']
+        seen = set()
+        for row in refused:
+            if row['edit'] in seen:  # one row per witness; the refusal is per edit
+                continue
+            seen.add(row['edit'])
+            lines += [f'| {row["edit"]} | {x["repeat"]} | {x["code"]} | {x["message"]} |'
+                      for x in row['refusals']]
     lines += ['', '## Not measured (not supported today)', '']
     lines += [f'- {u["name"]}: {u["reason"]}' for u in doc['unsupported']]
     lines += [f'- {s["name"]}: skipped, {s["reason"]}' for s in doc.get('skipped', [])]

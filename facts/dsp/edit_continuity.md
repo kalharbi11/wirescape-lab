@@ -504,3 +504,4 @@ to the setup-matched control in 3/3 repeats on all six witnesses (offset 0, 0 an
 repeat's load alignment; computed from the raw captures with numpy `array_equal`, not by the harness).
 
 Signed: claude-architect, 2026-12-01
+

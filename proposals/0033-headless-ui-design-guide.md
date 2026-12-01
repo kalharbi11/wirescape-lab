@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 0033: Headless Player UI design guide: what a design may assume
 
-**Status:** accepted contract (Architect, 2026-12-01, for #939 item 3; A188).
+**Status:** accepted contract (Architect, 2026-12-01, for #939 item 3; A190).
 **Where the work lands:** `kalharbi11/wirescape-headless`, under that repository's AGENTS.md (a different
 session reviews every PR). Lab builders cannot push there: the Codex lead or the owner's headless session
 writes it. Design and layout judgement: the Claude reviewer under `needs/design-review`.
