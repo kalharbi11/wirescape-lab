@@ -204,7 +204,7 @@ FROZEN_STOCK_IDS = (
 )
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
-PROMOTED_PRESENTATION = ['guttr', 'macro']
+PROMOTED_PRESENTATION = ['guttr', 'macro', 'random']
 PROMOTED_PANELS = ['guttr']
 PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
 PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)

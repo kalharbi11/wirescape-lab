@@ -1,0 +1,4 @@
+SPDX-License-Identifier: GPL-3.0-only
+This folder is GPL-3.0-only (full text: LICENSES/GPL-3.0.txt in wirescape-test; LICENSE in the lab).
+The shared beat clock is `<wirescape/beat_clock.h>` from the pinned lab SDK (MIT; LR-8 done); this folder holds no copy.
+dsp.h starts from the lab's sdk/examples/random_source (MIT, lab commit c083b26); see DESIGN.md.
