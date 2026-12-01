@@ -161,6 +161,23 @@ contextBridge.exposeInMainWorld('wirescapeBundleExport', Object.freeze({
   },
 }));
 
+// SC5a: workspace script files. Leaf names only; main builds the path and repeats every check.
+const scriptLeafOk = (n: unknown): n is string => typeof n === 'string' && n.length <= 240 &&
+  /^[^\\/:*?"<>|\x00-\x1f.][^\\/:*?"<>|\x00-\x1f]*\.py$/i.test(n) && !n.includes('..');
+contextBridge.exposeInMainWorld('wirescapeScriptFiles', Object.freeze({
+  list(): Promise<string[]> { return ipcRenderer.invoke('wirescape:script-files', { op: 'list' }); },
+  read(name: string): Promise<string> {
+    if (!scriptLeafOk(name)) return Promise.reject(new TypeError('Invalid script name'));
+    return ipcRenderer.invoke('wirescape:script-files', { op: 'read', name });
+  },
+  save(name: string, text: string): Promise<null> {
+    if (!scriptLeafOk(name)) return Promise.reject(new TypeError('Invalid script name'));
+    if (typeof text !== 'string' || new TextEncoder().encode(text).length > 256 * 1024)
+      return Promise.reject(new TypeError('Script too large or not text'));
+    return ipcRenderer.invoke('wirescape:script-files', { op: 'save', name, text });
+  },
+}));
+
 // SC3: minimal scripting bridge. State, one NDJSON message out, messages in. No file or process access.
 const scriptingMessageListeners = new Set<(message: Wire) => void>();
 const scriptingStateListeners = new Set<(state: Wire) => void>();
