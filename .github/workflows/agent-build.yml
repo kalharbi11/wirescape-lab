@@ -235,6 +235,23 @@ jobs:
             echo "WIRESCAPE_CHROMIUM=$browser" >> "$GITHUB_ENV"
           fi
 
+      # A181 (#844): a promotion rebuilds wire-describe, whose FetchContent sources (nlohmann_json and the
+      # pinned module dependencies) cannot download once the model runs offline. The trusted copy of
+      # git_deps.py clones the pinned sources now, as the runner user; the tree gets a copy with its own paths,
+      # which `tools/dev.py build` and `tools/promote.py` pass to cmake with -C.
+      - name: Native dependency sources (tasks with read-only inputs)
+        if: inputs.mode != 'probe' && contains(steps.prep.outputs.inputs, 'wirescape-test')
+        run: |
+          set -euo pipefail
+          python trusted/tools/cloud/git_deps.py --force
+          src="$(realpath trusted)"
+          sudo install -d -o agent -g agent "$WORK/build"
+          sudo cp -a trusted/build/deps-cache "$WORK/build/deps-cache"
+          sudo sed -i "s#${src}/#${WORK}/#g" "$WORK/build/deps-cache/fetchcontent.cmake"
+          sudo chown -R agent:agent "$WORK/build"
+          ! grep -q "$src" "$WORK/build/deps-cache/fetchcontent.cmake" || { echo "trusted path left in the cache script"; exit 1; }
+          echo "deps-cache staged for the agent user"
+
       # 0027 §8 residual risk (A153, #936): the model's own process can reach only the Anthropic API.
       # Every install is done above. The sandbox already gives the model's shell no network; this
       # limits the claude process and anything that escapes the sandbox. Ranges: Anthropic's published

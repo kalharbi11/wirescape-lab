@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# One Architect run (with the lead's work) or one Claude reviewer run (proposals/0027 §9, §9a).
+# One Architect run (with the lead's work), one Claude reviewer run (proposals/0027 §9, §9a) or one independent review run (A182).
 # Started by Tick only. Pack in, actions.json out.
 #
 # Two jobs, as in agent-build.yml: `model` runs `claude -p` as the unprivileged user `agent` with no
@@ -12,7 +12,7 @@ on:
     inputs:
       role:
         type: choice
-        options: [architect, reviewer]
+        options: [architect, reviewer, review]   # review: independent code review job (A182, WR-14)
         default: architect
       reason:
         type: string
