@@ -191,6 +191,14 @@ using namespace std::chrono_literals;
 void check(bool ok, const char *message) {
     if (!ok) throw std::runtime_error(message);
 }
+// Test-only: a message with values, built by the caller only when the check fails.
+void check(bool ok, const std::string &message) {
+    if (!ok) throw std::runtime_error(message);
+}
+std::string counts(const char *what, unsigned long long expected, unsigned long long actual) {
+    return std::string(what) + " (expected " + std::to_string(expected) + ", actual " +
+           std::to_string(actual) + ")";
+}
 Json audio(const Session &s) { return s.status()["status"]["audio"]; }
 // Only loopback UDP: no real audio, MIDI, device enumeration, or LAN binding.
 void send_local_osc(uint16_t port) {
@@ -300,7 +308,10 @@ void test_osc_out_budget() {
 struct A86Wire { std::string address; float value; int key, channel; };
 std::vector<A86Wire> a86_wire;
 std::atomic<unsigned> a86_count{0};
+// #631: `/ws/row/2` sentinels seen so far, readable while the sender runs.
+std::atomic<unsigned> a86_row2_count{0};
 bool a86_send(const wirescape::osc::Message &message, uint16_t) {
+    if (message.address == "/ws/row/2") a86_row2_count.fetch_add(1, std::memory_order_release);
     a86_wire.push_back({std::string(message.address),
         message.arguments[message.count == 3 ? 1 : 0].real,
         message.count == 3 ? message.arguments[0].integer : -1,
@@ -459,6 +470,7 @@ void test_631_gate_snapshot_interleaving() {
         {"config", {{"rows", rows}, {"notes", {{"enabled", false}}}}}}})}};
     a86_wire.clear();
     a86_count.store(0);
+    a86_row2_count.store(0);
     OutHost sender(patch.dump(), a86_send);
     auto *bus = sender.buses().at(19);
     const auto mark0 = out_wire_mark(cfg.rows[0].address, 1, cfg.rows[0].deadband, true);
@@ -472,11 +484,11 @@ void test_631_gate_snapshot_interleaving() {
         sender.start();
         const auto deadline = std::chrono::steady_clock::now() + 2s;
         // The callback is single-writer. Join before inspecting its vector.
-        // Minimum message count is enough to wake us: if an unexpected gate
-        // message came first, wait for the sentinel as well by stopping only
-        // after a known minimum and checking the complete joined trace.
-        const auto minimum = expected_sentinels + unsigned(expected_gate.size());
-        while (a86_count.load(std::memory_order_acquire) < minimum &&
+        // Wait for the expected sentinel itself (FLAKE-2, A183): the sentinel
+        // is published after the gate stores, so once the worker has sent it,
+        // that poll has also seen the gate. A total-count minimum could be met
+        // by a gate message while the sentinel was still in flight.
+        while (a86_row2_count.load(std::memory_order_acquire) < expected_sentinels &&
                std::chrono::steady_clock::now() < deadline)
             std::this_thread::sleep_for(1ms);
         sender.stop();
@@ -486,9 +498,19 @@ void test_631_gate_snapshot_interleaving() {
             if (message.address == "/ws/row/1") actual.push_back(message.value);
             if (message.address == "/ws/row/2") ++sentinel_count;
         }
-        check(sentinel_count == expected_sentinels, "#631 sentinel poll observed");
-        check(actual == std::vector<float>(expected_gate),
-              "#631 gate trace contains only completed-block edges");
+        if (sentinel_count != expected_sentinels)
+            check(false, counts("#631 sentinel poll observed", expected_sentinels, sentinel_count) +
+                             ", total messages " + std::to_string(a86_wire.size()));
+        if (actual != std::vector<float>(expected_gate)) {
+            auto trace = [](const std::vector<float> &values) {
+                std::string text;
+                for (const float v : values) text += (text.empty() ? "" : ",") + std::to_string(v);
+                return "[" + text + "]";
+            };
+            check(false, "#631 gate trace contains only completed-block edges (expected " +
+                             trace(std::vector<float>(expected_gate)) + ", actual " + trace(actual) +
+                             ", sentinel poll " + std::to_string(expected_sentinels) + ")");
+        }
     };
     poll(1, {0.f});
     // Model the actual OutRow::publish stores in their production order;
@@ -511,7 +533,9 @@ void test_631_gate_snapshot_interleaving() {
     gate.sequence.fetch_add(1, std::memory_order_release);
     sentinel.publish(nullptr, true, 0.f, 0, 1);
     poll(5, {0.f, 1.f, 0.f});
-    check(sender.states().at(0).dropped == 0, "#631 coherent edges were not dropped");
+    const auto dropped = sender.states().at(0).dropped;
+    if (dropped != 0)
+        check(false, counts("#631 coherent edges were not dropped", 0, dropped));
     std::cout << "#631 forced partial rise/fall: gate trace 0,1,0; five sentinel polls; zero drops\n";
 }
 
@@ -2026,20 +2050,24 @@ void install_death_diagnostics() {
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif
 }
-// Off by default. WIRESCAPE_TEST_FORCE_TERMINATE=1 makes a worker thread throw so the
-// handler output can be checked by hand.
-bool force_terminate_requested() {
+bool env_flag_on(const char *name) {
 #ifdef _WIN32
     char *value = nullptr;
     size_t size = 0;
-    const bool on = _dupenv_s(&value, &size, "WIRESCAPE_TEST_FORCE_TERMINATE") == 0 && value && value[0] == '1';
+    const bool on = _dupenv_s(&value, &size, name) == 0 && value && value[0] == '1';
     std::free(value);
     return on;
 #else
-    const char *value = std::getenv("WIRESCAPE_TEST_FORCE_TERMINATE");
+    const char *value = std::getenv(name);
     return value && value[0] == '1';
 #endif
 }
+// Off by default. WIRESCAPE_TEST_FORCE_TERMINATE=1 makes a worker thread throw so the
+// handler output can be checked by hand.
+bool force_terminate_requested() { return env_flag_on("WIRESCAPE_TEST_FORCE_TERMINATE"); }
+// Off by default (FLAKE-2, A183). WIRESCAPE_TEST_FORCE_CHECK_FAIL=1 fails one check so
+// `main`'s `FAILED in <section>: <what>` line can be checked by hand.
+bool force_check_fail_requested() { return env_flag_on("WIRESCAPE_TEST_FORCE_CHECK_FAIL"); }
 } // namespace
 
 int main() {
@@ -2056,6 +2084,10 @@ int main() {
         ~Cleanup() { std::filesystem::remove_all(path); }
     } cleanup{root};
     try {
+        if (force_check_fail_requested()) {
+            section("force-check-fail");
+            check(false, counts("forced check failure", 1, 2));
+        }
         std::filesystem::create_directories(root);
         section("test_osc_out_budget");
         test_osc_out_budget();
@@ -2758,7 +2790,8 @@ int main() {
         test_p0a_null_sink(root);
         std::cout << "audio recovery fake-backend tests passed\n";
     } catch (const std::exception &e) {
-        std::cerr << e.what() << '\n';
+        std::fprintf(stderr, "FAILED in %s: %s\n", g_section, e.what());
+        std::fflush(stderr);
         return 1;
     }
 }
