@@ -13,7 +13,10 @@ from collections.abc import Iterable
 _SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 
 
-_LAB_FILES_USED_BY_DEV = frozenset({"tools/lab/block.py", "tools/lab/paths_check.py"})
+# `block.parse_block` reads `config.json` (control paths), so the data file counts with the two modules.
+_LAB_FILES_USED_BY_DEV = frozenset({
+    "tools/lab/block.py", "tools/lab/paths_check.py", "tools/lab/config.json",
+})
 
 
 def is_notes_path(path: str) -> bool:
@@ -29,8 +32,8 @@ def is_notes_path(path: str) -> bool:
         return True
     if parts[:2] == ["tools", "lab"]:
         # The workflow scripts (Tick, packs, publish) have their own suite in the always-on `foundation`
-        # job (owner, 2026-12-01, A178). Two of them stay code: `tools/dev.py` imports them through
-        # `tools/foundation/acceptance.py`, so the native jobs on every platform run them.
+        # job (owner, 2026-12-01, A178). Three files stay code: `tools/dev.py` loads them through
+        # `tools/foundation/acceptance.py`, so the native jobs on every platform depend on them.
         return len(parts) >= 3 and path not in _LAB_FILES_USED_BY_DEV
     if parts[:2] in (["docs", "context"], ["docs", "workflow"]):
         return len(parts) >= 3

@@ -35,7 +35,7 @@ class ChangedScopeTests(unittest.TestCase):
     def test_lab_workflow_scripts_are_notes(self):
         # A178: tools/lab/** is covered by its own suite in `foundation`, not by the product jobs.
         self.assertFalse(scope.requires_code(["tools/lab/tick.py", "tools/lab/tests/test_tick.py",
-                                              "tools/lab/config.json", "docs/workflow/CURRENT.md"]))
+                                              "tools/lab/README.md", "docs/workflow/CURRENT.md"]))
         self.assertTrue(scope.is_notes_path("tools/lab/README.md"))
         for path in ["tools/lab", "tools/dev.py", "tools/ci/changed_scope.py", "tools/foundation/acceptance.py",
                      "tools/promote.py", "tools/labs/x.py", ".github/workflows/ci.yml"]:
@@ -43,14 +43,32 @@ class ChangedScopeTests(unittest.TestCase):
         self.assertTrue(scope.requires_code(["tools/lab/tick.py", ".github/workflows/agent-tick.yml"]))
         self.assertTrue(scope.requires_code(["tools/lab/tick.py", "engine/render.cpp"]))
 
-    def test_lab_files_imported_by_dev_py_stay_code(self):
-        # tools/dev.py imports foundation.acceptance, which imports these two; the native jobs run dev.py.
-        import re
+    def test_lab_files_loaded_by_dev_py_stay_code(self):
+        # tools/dev.py imports foundation.acceptance; whatever that pulls from tools/lab runs in the native jobs.
+        import ast
         root = Path(__file__).resolve().parents[3]
-        source = (root / "tools" / "foundation" / "acceptance.py").read_text(encoding="utf-8")
-        names = {a or b for a, b in re.findall(r"^from (\w+) import|^import (\w+)", source, re.M)}
-        used = {f"tools/lab/{n}.py" for n in names if (root / "tools" / "lab" / f"{n}.py").is_file()}
-        self.assertEqual(used, set(scope._LAB_FILES_USED_BY_DEV))
+        lab = root / "tools" / "lab"
+
+        def lab_imports(source_path, seen):
+            tree = ast.parse(source_path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
+                for name in names:
+                    module = lab / (name.split(".")[-1] + ".py")
+                    if module.is_file() and module not in seen:
+                        seen.add(module)
+                        lab_imports(module, seen)       # transitive: paths_check imports block
+            return seen
+
+        used = {f"tools/lab/{p.name}" for p in lab_imports(root / "tools" / "foundation" / "acceptance.py", set())}
+        self.assertEqual(used, {"tools/lab/block.py", "tools/lab/paths_check.py"})
+        # block.parse_block reads config.json through load_config, so the data file is part of the set.
+        self.assertIn("config.json", (lab / "block.py").read_text(encoding="utf-8"))
+        self.assertEqual(used | {"tools/lab/config.json"}, set(scope._LAB_FILES_USED_BY_DEV))
         for path in scope._LAB_FILES_USED_BY_DEV:
             self.assertTrue(scope.requires_code([path]), path)
 
