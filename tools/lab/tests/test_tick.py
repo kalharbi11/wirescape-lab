@@ -680,7 +680,8 @@ class WakeTest(Base):
     busy = [flight("build #99 x")]
 
     def wake(self, actions):
-        return self.dispatches(actions, tick.ARCH_WF)
+        # The Architect wake only: the independent review role (WR-14) has its own rules in test_review_role.
+        return [d for d in self.dispatches(actions, tick.ARCH_WF) if d.get("role") != "review"]
 
     def test_batch_and_wait(self):
         snap = snapshot(issues=[issue(1, None, labels=["needs/architect"], label_since={"needs/architect": t(5)}),

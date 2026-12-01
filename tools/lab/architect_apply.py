@@ -41,7 +41,10 @@ REVIEWER_REMOVE = {"needs/design-review"}
 REVIEWER_CREATE_LABELS = {"owner-reviews", "owner-decides", "needs/owner", "design-proposal"}
 ARCHITECT_CREATE_EXTRA = {"owner-reviews", "owner-decides", "design-proposal"}
 TASK_HEADING = re.compile(r"(?im)^\s*##\s*task block\s*$")
-SIGNERS = {"architect": "claude-architect", "reviewer": "claude-reviewer"}
+SIGNERS = {"architect": "claude-architect", "reviewer": "claude-reviewer", "review": "claude-review"}
+REVIEW_OPS = {"review", "prep"}
+REVIEWED_LINE = re.compile(r"^Reviewed ([0-9a-f]{7}): ok$")
+NUMBERED_LIST = re.compile(r"\A[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*1[.)][ \t]+\S")
 
 
 # Pure validation --------------------------------------------------------------------------------
@@ -79,7 +82,8 @@ def check_action(a, role, pack, ctx, done):
     if not isinstance(a, dict) or not isinstance(a.get("op"), str):
         return None, "not an object with an op"
     op = a["op"]
-    if op not in (ARCHITECT_OPS if role == "architect" else REVIEWER_OPS):
+    allowed = {"architect": ARCHITECT_OPS, "review": REVIEW_OPS}.get(role, REVIEWER_OPS)
+    if op not in allowed:
         return None, f"op {op[:30]!r} is not allowed for the {role}"
     special = ctx["special"]
 
@@ -100,6 +104,8 @@ def check_action(a, role, pack, ctx, done):
             return None, f"{op}: #{n} is not an item of this run"
         return info, None
 
+    if role == "review":
+        return check_review(a, op, target, done)
     if op == "approve":
         info, err = target("pr", "pr", in_pack=True)
         if err:
@@ -220,6 +226,49 @@ def check_action(a, role, pack, ctx, done):
     return {"op": op, "name": "queue_exhausted", "value": a["value"]}, None
 
 
+def check_review(a, op, target, done):
+    """The independent review role: `review` on a PR, `prep` on an issue; nothing else."""
+    body = _body(a.get("body"))
+    if body is None:
+        return None, f"{op}: bad body"
+    if op == "prep":
+        info, err = target("number", "issue", in_pack=True)
+        if err:
+            return None, err
+        if info["state"] != "open" or not info["trusted"]:
+            return None, f"prep: #{info['number']} is not an open issue by a trusted author"
+        if not body.startswith("Review prep:"):
+            return None, "prep: the comment must start with `Review prep:`"
+        if info["number"] in done:
+            return None, f"prep: #{info['number']} already has a comment in this run"
+        done.add(info["number"])
+        return {"op": op, "number": info["number"], "body": body}, None
+    info, err = target("pr", "pr", in_pack=True)
+    if err:
+        return None, err
+    if info["state"] != "open" or not info["trusted"]:
+        return None, f"review: #{info['number']} is not an open PR by a trusted author"
+    head, sha = info["head_sha"] or "", a.get("sha")
+    if sha is not None and (not isinstance(sha, str) or len(sha) < 7 or not head.startswith(sha)):
+        return None, f"review: #{info['number']} sha is not the current head"
+    if body.startswith("Changes requested:"):
+        if not NUMBERED_LIST.match(body[len("Changes requested:"):]):
+            return None, "review: `Changes requested:` must be followed by a numbered list"
+    else:
+        lines = [ln for ln in body.rstrip().splitlines() if ln.strip()]
+        while lines and lines[-1].startswith("Signed:"):
+            lines.pop()
+        m = REVIEWED_LINE.match(lines[-1].strip()) if lines else None
+        if not m or m.group(1) != head[:7]:
+            return None, "review: the comment must end with `Reviewed <head sha7>: ok` or start with `Changes requested:`"
+        if _control(body):
+            return None, "review: bad body (a control prefix)"
+    if info["number"] in done:
+        return None, f"review: #{info['number']} already has a comment in this run"
+    done.add(info["number"])
+    return {"op": op, "pr": info["number"], "body": body}, None
+
+
 def validate(actions, role, pack_items, ctx):
     """Pure. -> (valid normalised actions, skipped [(index, reason)])."""
     if not isinstance(actions, list):
@@ -256,7 +305,7 @@ def signed(body, role):
 
 
 def report_text(role, reason, report, counts, skipped, docs, run_url):
-    head = [f"**{'Architect' if role == 'architect' else 'Reviewer'} run** ({reason}; {run_url})", ""]
+    head = [f"**{'Architect' if role == 'architect' else 'Review' if role == 'review' else 'Reviewer'} run** ({reason}; {run_url})", ""]
     body = (report or "(no report.md)").strip().splitlines()[:45]
     tail = ["", "Actions applied: " + (", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "none")]
     tail += [f"Skipped: #{i if i is not None else '-'}: {r}" for i, r in skipped[:8]]
@@ -324,6 +373,10 @@ def apply_action(gh, a, role, created):
             add_labels(gh, a["pr"], ["changes-requested"])
             remove_label(gh, a["pr"], "needs/architect")
             remove_label(gh, a["pr"], "architect-approved")
+    elif op == "review":
+        comment(gh, a["pr"], signed(a["body"], role))
+    elif op == "prep":
+        comment(gh, a["number"], signed(a["body"], role))
     elif op == "comment":
         comment(gh, a["number"], signed(a["body"], role))
     elif op == "set_labels":
