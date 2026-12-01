@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `starved`)
+- **#1036 (M4 capture):** owner said yes. CN-5 merged (`cc41995`); recorded in M4.md. An automated run cannot dispatch `continuity.yml`, so #1036 goes back to `needs/owner`: start a cloud `architect:run` for it.
+- **#844 (PROMO Random):** two attempts blocked on the same offline `wire-describe` rebuild (no nlohmann_json). A181: the trusted inputs step stages `build/deps-cache` via `tools/cloud/git_deps.py`; cloud-run issue filed. #844 stays blocked; P2–P5b (#975, #976, #1040–#1042) wait behind it.
+- **Starved:** the 8 ready WR tasks all share `tools/lab/**` with WR-1 #1055 (PR #1069, awaiting a green head per A180). Queue 18 (8 ready + 10 queued) = `queue_low`; nothing filed. The next unfiled rows are `.github/**` (cloud run) or wait for Stage 1.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `batch`, J3 and WR-8 approvals)
 - **#1051 M8-2 J3 approved** at `baf377f` (Lab CI, golden same-runner gate, M1 paired, instruction count, SDK drop-in, Cortex-M7 advisory green). GUTTR's 768 KiB FFT tables move to prepare scratch (permanent block 4,583,680 → 3,815,680 B at 44.1/48 kHz); `module_cpu_probe` lends scratch around `prepare` as `engine/build.cpp` does, outside the watched region (A177). Low 1: the GUTTR test rig lends 16-byte-aligned scratch against a declared 64 (the module needs 8). Low 2: the benchmark aligns by hand instead of using the declared alignment. LR-6 closes with the merge.
 - **#1071 WR-8:** the cloud run's approval at `1e273da` came from the owner's account; re-issued as an action at the same head, no new review.
