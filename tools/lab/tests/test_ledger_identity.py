@@ -64,5 +64,38 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(line, {"run": "1"})
 
 
+class UsageShapeTest(unittest.TestCase):
+    def test_hosted_builder_scalar_tokens(self):
+        line = {"run": "5", "role": "build", "attempt": 1, "tokens": 1234, "turns": 7}
+        out = ledger.to_v2(line)
+        self.assertEqual(out["tokens"], 1234)
+        self.assertEqual(out["turns"], 7)
+        self.assertEqual(ledger.to_v2({**line, "tokens": 0})["tokens"], 0)
+
+    def test_manual_lead_line_with_tokens_object(self):
+        line = {"t": "2026-12-01T10:00:00Z", "kind": "manual", "role": "lead", "engine": "codex",
+                "issue": None, "pr": None, "minutes": 12,
+                "tokens": {"input": 100, "output": 0, "cached": None},
+                "limits": {"five_hour_left": "80%", "week_left": "91%"}, "outcome": "ok"}
+        out = ledger.to_v2(line, run_id="loc-1")
+        self.assertEqual(out["tokens"], {"input": 100, "output": 0, "cached": None})
+        self.assertEqual(out["tokens"]["output"], 0)
+        self.assertEqual(out["minutes"], 12)
+        self.assertEqual(out["limits"], {"five_hour_left": "80%", "week_left": "91%"})
+        self.assertEqual(out["event_id"], "loc-1:lead")
+
+    def test_missing_key_and_invalid_values_become_null(self):
+        out = ledger.to_v2({"run": "1", "tokens": {"input": 5, "output": "x", "cached": True}})
+        self.assertEqual(out["tokens"], {"input": 5, "output": None, "cached": None})
+        self.assertIsNone(ledger.to_v2({"run": "1", "tokens": "many"})["tokens"])
+        self.assertIsNone(ledger.to_v2({"run": "1", "tokens": [1]})["tokens"])
+        self.assertIsNone(ledger.to_v2({"run": "1"})["tokens"])
+
+    def test_input_object_not_mutated(self):
+        line = {"run": "1", "tokens": {"input": 1, "output": "x"}}
+        ledger.to_v2(line)
+        self.assertEqual(line["tokens"], {"input": 1, "output": "x"})
+
+
 if __name__ == "__main__":
     unittest.main()

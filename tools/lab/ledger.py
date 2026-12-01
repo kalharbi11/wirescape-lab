@@ -47,9 +47,17 @@ def sum_reported(values):
     return sum(nums) if nums else None
 
 
+def _usage_value(value):
+    """Keep the shape: a number stays a number, a dict keeps its keys with each value a number or null."""
+    if isinstance(value, dict):
+        return {k: reported_number(v) for k, v in value.items()}
+    return reported_number(value)
+
+
 def normalize_usage(line: dict, fields=USAGE_FIELDS) -> dict:
-    """Copy of `line` where each usage field is a reported number or an explicit null (never a silent 0)."""
-    return {**line, **{f: reported_number(line.get(f)) for f in fields}}
+    """Copy of `line` where each usage field is a reported number, a dict of reported numbers/nulls,
+    or an explicit null (never a silent 0)."""
+    return {**line, **{f: _usage_value(line.get(f)) for f in fields}}
 
 
 def _fallback_id(line: dict) -> str:
