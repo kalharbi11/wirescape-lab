@@ -617,6 +617,13 @@ class _Decider:
             else:
                 self.pr_next[n] = f"mergeable state {state}"
 
+    def reset_after(self, issue: int, sent_at: str | None) -> bool:
+        """True when a trusted `Released: reset` on the issue is strictly newer than the PR's last fixer dispatch."""
+        sent_t = ts(sent_at)
+        return sent_t is not None and any(
+            c["body"].startswith("Released: reset") and (ts(c["created_at"]) or sent_t) > sent_t
+            for c in self.comments(self.issues[issue]))
+
     def fixer(self, pr, issue, b, reason, latest, can_dispatch) -> None:
         n, head, st = pr["number"], pr["head_sha"], self.state
         if issue is None:  # architect/* PRs have no task block to build a fixer from
@@ -639,6 +646,14 @@ class _Decider:
             return
         sent = st.setdefault("fix_dispatched", {})
         sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        # A trusted `Released: reset` on the task issue newer than the last fixer dispatch gives the PR a fresh
+        # round 1 on its existing head with the current task body. fix_dispatched_at stays as the ordering mark
+        # (the next dispatch moves it past the reset), so the reset applies once, even when dispatch must wait.
+        if self.reset_after(issue, sent_at):
+            for k in range(1, self.cfg["max_fix_rounds"] + 1):
+                self.remove(n, f"fix-round/{k}")
+            self.remove(n, NL)
+            sent.pop(str(n), None)
         if reason == "red":
             mm = st.setdefault("merge_main", {})
             cur = mm.get(str(n))
@@ -1207,6 +1222,13 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                             raise
                         pr["approval_carry"] = False
         prs.append(pr)
+    # A reset (`Released: reset`) on the task of an open tracked PR must be seen whatever the issue's status.
+    for pr in prs:
+        issue = next((i for i in issues if i["number"] == pr["task_issue"]), None)
+        if (issue and not issue["comments_loaded"] and ghmod.is_trusted(pr["author"]) and pr["same_repo"]
+                and pr["head_ref"].startswith("task/")):
+            issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, issue["number"])
+            issue["comments_loaded"] = True
     open_numbers = {i["number"] for i in issues} | {p["number"] for p in prs} | special
     deps = {}
     for issue in issues:
