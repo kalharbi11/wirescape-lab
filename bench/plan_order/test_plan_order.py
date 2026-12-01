@@ -4,8 +4,11 @@
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+
+import plan_order
 
 ROOT = Path(__file__).resolve().parents[2]
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -59,7 +62,50 @@ SAMPLE = {
         {"patch": "b.json", "status": "refused", "error": "bad"}]}
 
 
+def rec(plat, hashes):
+    rows = [{"patch": n, "status": "ok", "order": [1], "hash": h} for n, h in hashes.items()]
+    return {"commit": "abc1234", "date_et": "2026-12-01", "patches": rows,
+            "machine": {"platform": plat, "cpu": "cpu-" + plat, "os": "os-" + plat}}
+
+
 class PlanOrder(unittest.TestCase):
+    def test_detect_platform(self):
+        d = plan_order.detect_platform
+        self.assertEqual(d("Linux", "x86_64"), "linux-x64")
+        self.assertEqual(d("Linux", "aarch64"), "linux-arm64")
+        self.assertEqual(d("Windows", "AMD64"), "windows-x64")
+        with self.assertRaises(ValueError):
+            d("Darwin", "arm64")
+
+    def test_unknown_platform_refused(self):
+        with self.assertRaises(SystemExit):
+            plan_order.main(["--platform", "macos-arm64"])
+
+    def test_md_one_platform(self):
+        md = plan_order.render_md({"linux-x64": rec("linux-x64", {"a.json": "1" * 64})})
+        self.assertRegex(md, r"linux-x64 \| measured")
+        self.assertRegex(md, r"windows-x64 \| unmeasured")
+        self.assertRegex(md, r"a\.json \|[^\n]*one platform \|")
+
+    def test_md_two_and_three_platforms(self):
+        h = {"a.json": "1" * 64, "b.json": "2" * 64}
+        two = {"linux-x64": rec("linux-x64", h), "windows-x64": rec("windows-x64", h)}
+        md = plan_order.render_md(two)
+        self.assertRegex(md, r"\| Patch \| linux-x64 \| windows-x64 \| equal \|")
+        self.assertRegex(md, r"linux-arm64 \| unmeasured")
+        self.assertEqual(md.count("| yes |"), 2)
+        diff = dict(h, **{"b.json": "3" * 64})
+        three = dict(two, **{"linux-arm64": rec("linux-arm64", diff)})
+        md = plan_order.render_md(three)
+        self.assertRegex(md, r"a\.json \|[^\n]*\| yes \|")
+        self.assertRegex(md, r"b\.json \|[^\n]*\| no \|")
+        self.assertNotIn("unmeasured", md)
+
+    def test_load_records_only_present(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "linux-arm64.json").write_text(json.dumps(rec("linux-arm64", {"a.json": "1" * 64})))
+            self.assertEqual(list(plan_order.load_records(d)), ["linux-arm64"])
+
     def test_sample_ok(self):
         self.assertEqual(check_record(SAMPLE, ""), [])
 
