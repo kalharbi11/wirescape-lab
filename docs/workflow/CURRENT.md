@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `batch`, WR-3 and Random again)
+- **#1132 WR-3:** the Codex lead's `Approved for merge 3002705` stands (A187: a builder wrote it, within its task). I read the non-test hunks and found no High or Medium issue. I removed `needs/architect` so Tick can merge it. Low follow-up filed as WR-3a: the legacy `seen` migration can be skipped once `fold_ledger` creates `architect_hist`.
+- **#1114 PROMO Random:** still held under A192 at `3738944`. #1130 (runner local) waits for Codex, which is offline. The owner is asked on #1130 whether to wait for Codex or let a Claude builder take it (`runner: any`).
+- Once WR-3 merges, a key the Architect has seen twice escalates itself to `needs/owner` 6 h later. Expect that on #1114 if #1130 is still open.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `batch`, WR-4 and Random)
 - **#1128 WR-4 approved** at `59a8b15`. The Codex-authored correction has `Reviewed 59a8b15: ok`, which came after the cloud approval, so the approval is restated at the same head. Tick tests pass.
 - **#1114 PROMO Random: held under A192** until #1130 STOCK-ISO merges (runner local, Codex offline). After that: merge `main`, stock cards green at the new head, and a fresh approval.
