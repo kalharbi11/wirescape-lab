@@ -10,6 +10,17 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `batch`, the WR splits)
+- **#1110 WR-15 approved** at `5006dfc`. The review raised two points, both ruled in A188: the `queue` wake stays inside the daily gate, and local rows count while Codex is online. A Low follow-up, WR-15b, goes in TASKS "Not filed yet".
+- **#1115 WR-14b approved** at `b4fa80c` (`Reviewed b4fa80c: ok`; a two-line flip).
+- **#1116 WR-9a: changes requested.** Under A189 a `tokens` object keeps its shape, so manual/Codex usage is no longer lost.
+- **#1117 WR-11a: changes requested.** A null or list protection response crashed, and non-string contexts passed.
+- **#1118 WR-7a: changes requested.** A timestamp with no offset raised `TypeError`, and a partial path map skipped the settle delay.
+- **#1036, #1088 → `needs/owner`.** Both need a cloud `architect:run` that only the owner can start. Codex's `Review prep:` comments come from the owner's account and re-woke the Architect as "Owner answered".
+- **`queue_exhausted` set.** Nothing in the written plan can be filed from an automated run. A cloud or planner run that files rows clears it.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `waited`, WR-14 and the slots)
 - **#1095 WR-14 agreed.** Codex reviewed it (`Reviewed ec9c90d: ok`, one Low) and approved `ec9c90d` on a green verdict. That approval is valid: Claude wrote the code (A187). I read the `tick.py` and `config.json` hunks. The role is off (`review_enabled: false`), and the run title `review …` is classified correctly. `needs/architect` is removed, so Tick merges.
 - **WR-14b filed** (order 308, depends #1084): turn on `review_enabled`. #1083 landed the workflow role and `docs/roles/REVIEW.md`, so #1098 closes.
