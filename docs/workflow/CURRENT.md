@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `batch`, WR-4 and Random)
+- **#1128 WR-4 approved** at `59a8b15`. The Codex-authored correction has `Reviewed 59a8b15: ok`, which came after the cloud approval, so the approval is restated at the same head. Tick tests pass.
+- **#1114 PROMO Random: held under A192** until #1130 STOCK-ISO merges (runner local, Codex offline). After that: merge `main`, stock cards green at the new head, and a fresh approval.
+- **Still held:** `--render` is missing from the PROMO blocks' `matrix.py` must_pass line (#975 and later).
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `batch`, WR splits second round)
 - **#1116 WR-9a, #1117 WR-11a, #1118 WR-7a approved** at `7173f40`, `805b72f`, `429f83e`. Each fix matches the last request, and each has `Reviewed <sha7>: ok`. WR-7a now settles from the Lab CI run's `created_at` instead of the commit date. The window stays 180 s (A178).
 - **#1128 WR-4: changes requested.** `review_state` only recognises `Reviewed <sha7>: changes requested`. The review job writes `Changes requested:` (REVIEW.md), so a real request never suppresses the merge prompt.
