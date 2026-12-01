@@ -13,8 +13,8 @@ in what order, and what comes next.
    writes the claim. One issue, one branch `task/<n>-<slug>`, one PR.
 3. **Order** is the block's `order`, then the issue number. Tick does not start a task whose `paths`
    overlap a task in flight (SR16), so tracks still run side by side and never collide.
-4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect
-   approves that head first. Control paths are always `merge: architect`.
+4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect or the Codex lead
+   approves that head first (A187). Control paths are always `merge: architect`.
 5. **Tier** (`effort`): light = Haiku, standard = Sonnet, heavy = Opus. A failed attempt or fixer round
    moves one tier up.
 6. **Design review.** A task whose result a player sees, touches or hears carries `review: design`;
@@ -103,7 +103,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | Row (order) | Task | Tier | Merge | Depends |
 |---|---|---|---|---|
 | P0 | [#974](https://github.com/kalharbi11/wirescape-lab/issues/974) `wirescape-test`: drop the private `beat_clock.h` copies (its LR-8), bump LAB_PIN. Not a Tick task: Codex or the owner's workshop session; a cloud run after 2026-12-01 | — | — | — |
-| P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`). **Blocked (2026-12-01, A181):** two attempts could not rebuild `wire-describe` offline (no nlohmann_json); the trusted inputs step must stage `build/deps-cache` (cloud run asked). The build step is in PR #1083 with the roles revision A182, for the owner's merge; after it, #844 needs `reset_attempts`. The chain P2–P5b waits on it | standard | architect | #950, #974 |
+| P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`). **Blocked (2026-12-01, A181):** two attempts could not rebuild `wire-describe` offline (no nlohmann_json); the trusted inputs step must stage `build/deps-cache` (cloud run asked). The build step is in PR #1083 with the roles revision A187, for the owner's merge; after it, #844 needs `reset_attempts`. The chain P2–P5b waits on it | standard | architect | #950, #974 |
 | P2 (401) | [#975](https://github.com/kalharbi11/wirescape-lab/issues/975) PROMO Clock Div/Mult | standard | architect | + #844 |
 | P3 (402) | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) PROMO Rhythm Lanes | standard | architect | + #975 |
 | C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run (#1009). #844 held for the same step. **Cause found (cloud run, 2026-11-30):** `safe.directory` step could not stat the runner work dir; fix in #1038 (`cd /`, plus `WIRESCAPE_CHROMIUM`), owner merges; then #1009 closes and releases #972, #844, #1047. **Merged** `087d7e8` (#1078) | light | lead | #950 |
@@ -122,7 +122,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6). #997 / PR #1051: MB2 and M1 paired red because `module_cpu_probe` lends no scratch; **A177** grants `engine/tests/module_cpu_probe.cpp`, attempts reset 2026-12-01. **Approved** `baf377f` (2026-12-01) | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | [#998](https://github.com/kalharbi11/wirescape-lab/issues/998) workspace script files in desktop main (PR #1082) | standard | lead | C-1b #973 |
-| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`; `App.ts` seam granted A182). PR #1094: Windows flake again (A183), fixer round 2 merges `main` only | heavy | lead | #973, #998 |
+| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`; `App.ts` seam granted A187). PR #1094: Windows flake again (A183), fixer round 2 merges `main` only | heavy | lead | #973, #998 |
 | SC5b (442) | [#1044](https://github.com/kalharbi11/wirescape-lab/issues/1044) a script save runs the sync (one test) | light | lead | #1043, #998 |
 | SC7 (443) | [#1045](https://github.com/kalharbi11/wirescape-lab/issues/1045) script controls and run state in the generic panel (C-3) | standard | lead | #1043 |
 | SC6c (444) | untouched generic-default rows with no cable count as free when syncing (0025 §4.4 as amended, A184; `review: design`). Filed 2026-12-01. PR #1104 red on the desktop runner race (A186): held until FLAKE-3 merges, then merges `main` | standard | lead | #1043 |

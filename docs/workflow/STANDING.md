@@ -55,11 +55,13 @@ acceptance report as an exception; no claim may cite it until it is measured. Pr
 M0 acceptance (`ringmod2`).
 **SR11 Contract review.** A reviewer independent of the lead and builder checks the quoted
   invariants and evidence at the exact head. Nothing High means the lead can merge under the
-  existing contract. Routing (owner, 2026-11-24): the Claude Architect performs all independent
-  and Claude contract reviews via the inbox, with pinned base/head, `review-required` and
-  `needs/architect`. Tick starts the Architect run (0027 §6); nobody applies a wake label by hand.
+  existing contract. Routing (amended 2026-12-01, A187): the independent reviewer is the review job, Codex, or
+  a subagent of a cloud session, never the author ([REVIEW](../roles/REVIEW.md)). It posts findings and
+  `Reviewed <sha7>: ok` or `Changes requested:`. The approval is separate: the Architect or the Codex
+  lead posts `Approved for merge <sha7>`, never the author's engine. Tick starts the Architect run
+  (0027 §6) only for Architect-only items; nobody applies a wake label by hand.
   Builders and the lead keep unrelated work moving.
-**SR12 Staffing (amended 2026-11-28, 0027).** Builders are slots that Tick fills. A task moves to another engine or tier through its claim (expiry, attempts), not by naming another builder: when an attempt gives no PR, Tick starts a second attempt one tier up; after two it sets `status/blocked` and `needs/lead`. The lead (the Architect, or the Codex lead while Codex is online) may re-tier or split a stuck task. The branch, PR and round count carry over. Lead changes are the owner's. Precedent: Q15 staffing, CURRENT.
+**SR12 Staffing (amended 2026-11-28, 0027).** Builders are slots that Tick fills. A task moves to another engine or tier through its claim (expiry, attempts), not by naming another builder: when an attempt gives no PR, Tick starts a second attempt one tier up; after two it sets `status/blocked` and `needs/lead`. The lead (the Codex lead while online, otherwise the Architect) may re-tier or split a stuck task. The branch, PR and round count carry over. Lead changes are the owner's. Precedent: Q15 staffing, CURRENT.
 **SR13 Doc-only PRs.** CURRENT, LOG, QUESTIONS and `facts/` PRs merge on green under the scope
 rule. A facts PR also gets a neutral-wording review. A required check that hangs on a doc-only PR is
 a CI defect to fix under SR3, never a waiver. Precedent: Q7, CODEX_LEAD step 5.
@@ -98,7 +100,7 @@ merge-ready; intermediate heads are not reviewed. None of this changes a gate, a
 (a) When a task needs a file that another task is still writing in an open PR, the part inside
 its own paths ships on its own. The part that touches the other task's file becomes a
 follow-up task, released when that PR merges. The whole PR never waits for another track.
-(b) The lead (the Architect, or the Codex lead while Codex is online) names the split in the task
+(b) The lead (the Codex lead while online, otherwise the Architect) names the split in the task
 block or a comment. A split needs no Architect ruling unless it changes a contract gate. (c) Work that
 has not started yet moves to the track whose paths fit it, even when an earlier contract row named another.
 
@@ -124,22 +126,24 @@ evidence workflow (its facts stay) once the milestone that cites it is accepted:
 `osc-gate-snapshot-witness.yml` and `ob-c-a10.yml` with OB-g/OB-c.
 
 ## Who decides what
-1. **The lead:** in-scope implementation, test design, merge order, and SR1–SR19 within B1–B6.
-2. **The design authority in session** (Fable, or Fable's deputy on an Opus session; see
-   `CLAUDE.md`): applying an existing proposal or ruling to a new case; contract revisions that
-   fix paths, ordering or dependencies or add a mechanical task inside an accepted design;
-   a correction packet beyond SR6; milestone acceptance against the written criteria with the
-   exceptions kept explicit; contract reviews; a new SR that writes down an existing precedent.
-3. **Fable only:** a new proposal or architecture; what a measurement means; changing an
-   invariant, gate threshold or tolerance in any proposal or contract (0005 section 9 and B1–B4,
-   0006 I1–I8, 0008 K1–K4, 0009 L1–L5, 0010 P and Q, M2 J1–J5, M4 G1–G8, CI1 K1–K9, M8 W1–W8, M9 V1–V5, M10 X1–X6, M11 Y1–Y6,
-   M12 Z1–Z6, the guarantees of 0013 section 2, golden
-   "24 identical", the 1 % instruction-count rule); the module header and module API shape; the
-   panel and patch formats; protocol versions and schema keywords; realtime ownership.
-4. **The owner:** the Fixed constraints; intentional sound changes by ear; IDs before release;
-   the required-check list and repository settings; who leads and which Claude sessions run.
+A187 (owner, 2026-12-01).
+1. **Owner:** the Fixed constraints; the required-check list and repository settings (SR3);
+   `release: owner`; sound by ear; IDs before release; who runs. Merges `.github/**` and role-file PRs
+   (AGENTS.md, CLAUDE.md, CODEX.md, `docs/roles/**`) after another engine's review.
+2. **Architect:** design authority: proposals, contracts, milestones, STANDING, non-Fixed CONSTRAINTS,
+   milestone acceptance, `release: architect`, control-path code from cloud runs. Does the lead's work
+   whenever Codex is away. Required only when: (a) a result differs from what the task or contract
+   expected (a deviation, a gate, tolerance or golden question, an unexplained sound or number change);
+   (b) a change reaches beyond its task (other tasks, contracts, interfaces, IDs, formats, ABI, protocol,
+   realtime ownership, portability goals); (c) a new design, design question, or new or changed rule;
+   (d) milestone acceptance; (e) approving work Codex wrote.
+3. **Codex lead (while online):** settles and approves everything else: stuck tasks, SR7 grants, SR21
+   splits, in-scope rulings that apply written design, queue filling, and `Approved for merge <sha7>` on
+   green exact heads with nothing High. It edits no proposal, STANDING, CONSTRAINTS or gate.
+   See [LEAD](../roles/LEAD.md).
+4. **Independent reviewer:** findings and prep only; never approves or rules ([REVIEW](../roles/REVIEW.md)).
 
-A question names its rung and the SR that almost fits. A rung-3 question does not stop the lab:
-the deputy records it in QUESTIONS as `reserved/fable` with its recommendation, and SR19 applies.
+A question names its rung. SR19 applies: a pending question blocks only its task.
 
 Signed: Fable, 2026-11-16
+Amended (A187): Signed: claude-architect, 2026-12-01
