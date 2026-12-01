@@ -326,6 +326,73 @@ function startScripting(): void {
   });
   void scriptingRunner.start();
 }
+// SC5a: workspace script files. The renderer sends only a leaf name; main builds the path.
+// List, read and atomic save. Nothing here runs or spawns a script.
+const SCRIPT_FILE_LIMIT = 256 * 1024;
+function scriptLeaf(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 240 && /^[^\\/:*?"<>|\x00-\x1f.][^\\/:*?"<>|\x00-\x1f]*\.py$/i.test(value) &&
+    !value.includes('..') && path.basename(value) === value;
+}
+async function scriptRoot(): Promise<string> {
+  const root = path.join(app.getPath('userData'), 'scripts');
+  await fs.promises.mkdir(root, { recursive: true, mode: 0o700 });
+  const info = await fs.promises.lstat(root);
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Invalid workspace script folder.');
+  return fs.promises.realpath(root);
+}
+async function readScriptFile(root: string, name: string): Promise<string> {
+  const filename = path.join(root, name);
+  const info = await fs.promises.lstat(filename);
+  if (!info.isFile() || info.isSymbolicLink() || info.size > SCRIPT_FILE_LIMIT)
+    throw new Error('Invalid script file (regular file, 256 KiB maximum).');
+  const handle = await fs.promises.open(filename, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size > SCRIPT_FILE_LIMIT) throw new Error('Invalid script file.');
+    const buffer = Buffer.allocUnsafe(SCRIPT_FILE_LIMIT + 1);
+    let size = 0;
+    while (size < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, size, buffer.length - size, size);
+      if (!bytesRead) break;
+      size += bytesRead;
+    }
+    if (size > SCRIPT_FILE_LIMIT) throw new Error('Script exceeds 256 KiB.');
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, size));
+  } finally { await handle.close(); }
+}
+async function scriptFileOperation(request: unknown): Promise<unknown> {
+  if (!request || typeof request !== 'object') throw new Error('Invalid script request.');
+  const { op, name, text } = request as Record<string, unknown>;
+  const root = await scriptRoot();
+  if (op === 'list') {
+    const names: string[] = [];
+    let examined = 0;
+    for await (const entry of await fs.promises.opendir(root)) {
+      if (++examined > 1024 || names.length >= 256) break;
+      if (entry.isFile() && scriptLeaf(entry.name)) names.push(entry.name);
+    }
+    return names.sort();
+  }
+  if (op === 'read') {
+    if (!scriptLeaf(name)) throw new Error('Invalid script name.');
+    return readScriptFile(root, name);
+  }
+  if (op === 'save') {
+    if (!scriptLeaf(name) || typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > SCRIPT_FILE_LIMIT)
+      throw new Error('Invalid script name or size (256 KiB maximum).');
+    const filename = path.join(root, name);
+    const temp = path.join(root, '.' + name + '.' + randomUUID() + '.tmp');
+    try {
+      const handle = await fs.promises.open(temp, 'wx', 0o600);
+      try { await handle.writeFile(text, 'utf8'); await handle.sync(); }
+      finally { await handle.close(); }
+      // rename replaces a symlink at the target itself; it never writes through it.
+      await fs.promises.rename(temp, filename);
+    } finally { await fs.promises.rm(temp, { force: true }).catch(() => {}); }
+    return null;
+  }
+  throw new Error('Unknown script request.');
+}
 function startEngine(): void {
   if (active || shuttingDown) return;
   publishRestartPolicy('starting');
@@ -904,6 +971,10 @@ app.whenReady().then(() => {
   ipcMain.handle('wirescape:osc-presets', (event, request: unknown) => {
     if (!senderAllowed(event)) throw new Error('Unavailable');
     return presetOperation(request);
+  });
+  ipcMain.handle('wirescape:script-files', (event, request: unknown) => {
+    if (!senderAllowed(event)) throw new Error('Unavailable');
+    return scriptFileOperation(request);
   });
   ipcMain.handle('wirescape:open', (event, request: unknown) => {
     if (!senderAllowed(event)) throw new Error('Unavailable');

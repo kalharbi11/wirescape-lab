@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import copy
+import re
 import unittest
+import urllib.parse
 from unittest import mock
 
 from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
@@ -358,6 +360,83 @@ class FixerTest(Base):
         # The fixer finished long ago and the head did not move: the lead decides.
         st["fix_dispatched_at"]["10"] = t(60)
         self.assertEqual(labels_added(self.decide(self.snap(labels=["fix-round/1"], state=st))[0], 10), ["needs/lead"])
+
+    def spent(self, reset, **kw):
+        snap = self.snap(labels=["fix-round/1", "fix-round/2", "needs/lead"],
+                         state={"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(600)}}, **kw)
+        snap["issues"][0]["comments"] = [reset] if reset else []
+        return snap
+
+    def removed(self, actions):
+        return sorted(a["label"] for a in ops(actions, "remove_label") if a["number"] == 10)
+
+    def test_fresh_reset_gives_round_one_on_same_head_once(self):
+        snap = self.spent(comment("Released: reset", 30))
+        actions, md, new = self.decide(snap)
+        self.assertEqual(self.dispatches(actions), [{"issue": "1", "mode": "fix", "tier": "light", "attempt": "1",
+                                                     "pr": "10", "reason": "red"}])
+        self.assertEqual(self.removed(actions), ["fix-round/1", "fix-round/2", "needs/lead"])
+        self.assertEqual(labels_added(actions, 10), ["fix-round/1"])
+        self.assertEqual(new["fix_dispatched"], {"10": HEAD})
+        self.assertEqual(new["fix_dispatched_at"]["10"], tick.iso(NOW))
+        # Replay with the result applied: the reset is spent, nothing repeats.
+        after = apply_to_snapshot(copy.deepcopy(snap), actions, new, md)
+        after["runs_in_flight"] = []
+        actions2, _, _ = self.decide(after)
+        self.assertEqual((self.dispatches(actions2), labels_added(actions2, 10), self.removed(actions2)), ([], [], []))
+
+    def test_old_equal_or_untrusted_reset_changes_nothing(self):
+        for reset in (comment("Released: reset", 700), comment("Released: reset", 600),
+                      comment("Released: reset", 30, author="stranger")):
+            actions, _, _ = self.decide(self.spent(reset))
+            self.assertEqual((self.dispatches(actions), self.removed(actions)), ([], []), reset)
+            self.assertEqual(labels_added(actions, 10), [])
+
+    def test_fresh_reset_waits_for_a_slot_and_stays_one_shot(self):
+        snap = self.spent(comment("Released: reset", 30))
+        actions, md, new = self.decide(snap, slots=0)
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertEqual(self.removed(actions), ["fix-round/1", "fix-round/2", "needs/lead"])
+        self.assertEqual(new["fix_dispatched_at"]["10"], t(600))  # ordering mark kept
+        after = apply_to_snapshot(copy.deepcopy(snap), actions, new, md)
+        actions2, _, new2 = self.decide(after, slots=1)
+        self.assertEqual([d["attempt"] for d in self.dispatches(actions2)], ["1"])
+        self.assertEqual(labels_added(actions2, 10), ["fix-round/1"])
+
+    def test_reset_waits_for_a_fixer_in_flight(self):
+        actions, _, _ = self.decide(self.spent(comment("Released: reset", 30), flight_=[flight("fix #1 pr 10")]))
+        self.assertEqual((self.dispatches(actions), self.removed(actions)), ([], []))
+
+    def test_review_issue_without_needs_label_supplies_the_reset(self):
+        events = [{"event": "commented", "user": {"login": APP}, "body": "Released: reset",
+                   "created_at": t(30)}]
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                return {"body": "", "labels": [], "workflow_runs": [], "mergeable_state": "clean",
+                        "committer": {"date": t(60)}, "statuses": []} if "/git/commits" not in path else \
+                    {"committer": {"date": t(60)}}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/issues"):
+                    return [{"number": 1, "title": "T", "body": "", "labels": [{"name": "status/review"}],
+                             "user": {"login": OWNER}, "updated_at": t(5)}]
+                if path.endswith("/pulls"):
+                    return [{"number": 10, "title": "P", "body": "Closes #1", "labels": [], "user": {"login": APP},
+                             "head": {"ref": "task/1-x", "sha": HEAD, "repo": {"full_name": "o/r"}},
+                             "updated_at": t(5)}]
+                if path.endswith("/issues/1/timeline"):
+                    return events
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", return_value=True):
+            snap = tick.load_snapshot(GH(), self.cfg, NOW)
+        iss = snap["issues"][0]
+        self.assertTrue(iss["comments_loaded"])
+        self.assertEqual([c["body"] for c in iss["comments"]], ["Released: reset"])
 
     def test_infra_rerun_once(self):
         st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(30)}}
@@ -854,6 +933,210 @@ class IdempotenceTest(Base):
         _, _, new = self.decide(snap)
         self.assertEqual((new["fix_dispatched"], list(new["fix_dispatched_at"]), new["merge_failures"],
                           list(new["unrelated_seen"])), ({"10": HEAD}, ["10"], {}, ["10"]))
+
+class FakeGH:
+    """An in-memory GitHub over a snapshot: apply and write_board change the snapshot's labels, comments, runs
+    and board body, so a second pass reads back what the first one really did. `fail(method, path, payload)`
+    returns True to make a call raise HTTP 500."""
+
+    def __init__(self, snap, fail=None):
+        self.snap, self.fail, self.log = snap, fail or (lambda *a: False), []
+        self.items = {i["number"]: i for i in snap["issues"] + snap["prs"]}
+        self.items[BOARD] = snap["board"]
+
+    def _item(self, path):
+        m = re.search(r"/issues/(\d+)", path)
+        return self.items.get(int(m.group(1))) if m else None
+
+    def _check(self, method, path, payload=None):
+        self.log.append((method, path, payload))
+        if self.fail(method, path, payload):
+            raise tick.ghmod.GitHubError(500, "boom", method, path)
+
+    def get(self, path, **kw):
+        self._check("GET", path)
+        item = self._item(path)
+        return [{"name": lb} for lb in item["labels"]] if path.endswith("/labels") else item
+
+    def post(self, path, payload=None):
+        self._check("POST", path, payload)
+        item = self._item(path)
+        if "/dispatches" in path:
+            i = payload["inputs"]
+            title = (f"{i['mode']} #{i['issue']}" + (f" pr {i['pr']}" if i.get("pr") else "")
+                     if "mode" in i else f"{i['role']} {i['reason']}")
+            self.snap["runs_in_flight"].append(flight(title, path.rsplit("/", 2)[-2], "queued"))
+        elif path.endswith("/labels"):
+            item["labels"] = sorted(set(item["labels"]) | set(payload["labels"]))
+        elif path.endswith("/comments") and item is not None:
+            c = comment(payload["body"], 0)
+            item.setdefault("comments", []).append(c)
+            item["last_comment"] = {"author": APP, "created_at": c["created_at"]}
+
+    def delete(self, path):
+        self._check("DELETE", path)
+        item = self._item(path)
+        item["labels"] = [lb for lb in item["labels"] if lb != urllib.parse.unquote(path.rsplit("/", 1)[1])]
+
+    def patch(self, path, payload):
+        self._check("PATCH", path, payload)
+        self.snap["board"]["body"] = payload["body"]
+
+    def dispatched(self, role=None):
+        """Inputs of the dispatches made: build-workflow jobs, or the `role` (architect or reviewer) runs."""
+        wf = tick.ARCH_WF if role else tick.BUILD_WF
+        return [p["inputs"] for m, path, p in self.log
+                if f"/{wf}/dispatches" in path and (role is None or p["inputs"]["role"] == role)]
+
+
+def dispatch_fails(method, path, payload):
+    return "/dispatches" in path
+
+
+class FailedDispatchTest(Base):
+    """A failed dispatch leaves nothing that assumed it ran: the next pass retries at the same attempt or round."""
+
+    def pass_(self, snap, fail=None, **cfg_over):
+        c = dict(self.cfg, **cfg_over)
+        gh = FakeGH(snap, fail)
+        actions, md, new = tick.decide(snap, c, NOW)
+        results = tick.apply(gh, actions, c)
+        tick.write_board(gh, c, snap, md, new, results)
+        return gh, tick.read_state(snap["board"]["body"]), snap["board"]["body"]
+
+    def comments_of(self, snap, n):
+        return [c["body"] for c in next(i for i in snap["issues"] if i["number"] == n).get("comments", [])]
+
+    def test_build_releases_its_claim_and_retries_same_attempt(self):
+        snap = snapshot(issues=[issue(1)])
+        gh, _, body = self.pass_(snap, dispatch_fails)
+        self.assertEqual(gh.dispatched(), [{"issue": "1", "mode": "build", "tier": "standard", "attempt": "1",
+                                            "pr": ""}])
+        self.assertEqual(snap["issues"][0]["labels"], ["status/ready"])
+        bodies = self.comments_of(snap, 1)
+        self.assertTrue(bodies[0].startswith("Claimed: builder/claude;"))
+        self.assertEqual(bodies[1], f"Released: dispatch failed; canceled claim {tick.iso(NOW)}")
+        self.assertIn("Dispatch failed, retry next tick", body)
+        self.assertIn("build #1 attempt 1", body)
+        gh2, _, _ = self.pass_(snap)
+        self.assertEqual(gh2.dispatched(), [{"issue": "1", "mode": "build", "tier": "standard", "attempt": "1",
+                                             "pr": ""}])
+        self.assertEqual(snap["issues"][0]["labels"], ["status/in-progress"])
+        self.assertIn("branch: task/1-task-1; attempt: 1", self.comments_of(snap, 1)[2])
+
+    def test_build_retry_keeps_attempt_two_and_earlier_branch(self):
+        old = [comment(f"Claimed: builder/claude; {t(200)}; expires {t(100)}; branch: task/1-earlier; attempt: 1", 200),
+               comment("Released: attempt 1 produced no PR.", 150)]
+        snap = snapshot(issues=[issue(1, comments=old)])
+        self.pass_(snap, dispatch_fails)
+        self.assertEqual(snap["issues"][0]["labels"], ["status/ready"])
+        gh, _, _ = self.pass_(snap)
+        self.assertEqual([(d["attempt"], d["tier"]) for d in gh.dispatched()], [("2", "heavy")])
+        self.assertIn("branch: task/1-earlier; attempt: 2", self.comments_of(snap, 1)[-1])
+
+    def test_build_status_swap_failure_still_releases(self):
+        snap = snapshot(issues=[issue(1)])
+        gh, _, _ = self.pass_(snap, lambda m, p, pl: m == "POST" and p.endswith("/labels")
+                              and pl["labels"] == ["status/in-progress"])
+        self.assertEqual(gh.dispatched(), [])
+        self.assertIn("Released: dispatch failed", self.comments_of(snap, 1)[-1])
+        self.assertEqual(snap["issues"][0]["labels"], ["status/ready"])
+        gh, _, _ = self.pass_(snap)
+        self.assertEqual([d["attempt"] for d in gh.dispatched()], ["1"])
+
+    def test_claim_post_failure_is_scoped_and_leaves_earlier_claim(self):
+        old = [comment(f"Claimed: builder/claude; {t(200)}; expires {t(100)}; branch: task/1-earlier; attempt: 1", 200),
+               comment("Released: attempt 1 produced no PR.", 150)]
+        snap = snapshot(issues=[issue(1, paths="a/**", order=1, comments=old), issue(2, paths="b/**", order=2)])
+        gh, _, body = self.pass_(snap, lambda m, p, pl: m == "POST" and p.endswith("/issues/1/comments"))
+        self.assertEqual([d["issue"] for d in gh.dispatched()], ["2"])  # the unrelated build went through
+        self.assertEqual(self.comments_of(snap, 1), [c["body"] for c in old])  # no release for a claim never posted
+        self.assertEqual(snap["issues"][0]["labels"], ["status/ready"])
+        self.assertEqual(snap["issues"][1]["labels"], ["status/in-progress"])
+        self.assertIn("build #1 attempt 2", body)
+        self.assertNotIn("build #2", body)
+        gh, _, _ = self.pass_(snap)
+        self.assertEqual([(d["issue"], d["attempt"]) for d in gh.dispatched()], [("1", "2")])
+
+    def test_build_restores_interrupted_priority(self):
+        st = {"cooldown": {"since": None, "until": None, "last_probe": None, "interrupted": [2]}}
+        snap = snapshot(issues=[issue(1, paths="a/**", order=1), issue(2, paths="b/**", order=9)], state=st)
+        _, state, _ = self.pass_(snap, dispatch_fails, slots=1)
+        self.assertEqual(state["cooldown"]["interrupted"], [2])
+        gh, state, _ = self.pass_(snap, slots=1)
+        self.assertEqual([d["issue"] for d in gh.dispatched()], ["2"])
+        self.assertEqual(state["cooldown"]["interrupted"], [])
+
+    def fix_snap(self, **kw):
+        return FixerTest.snap(self, **kw)
+
+    def test_fix_round_and_records_restored(self):
+        snap = self.fix_snap()
+        gh, state, body = self.pass_(snap, dispatch_fails)
+        self.assertEqual(len(gh.dispatched()), 1)
+        self.assertEqual(snap["prs"][0]["labels"], [])
+        self.assertNotIn("10", state.get("fix_dispatched", {}))
+        self.assertNotIn("10", state.get("fix_dispatched_at", {}))
+        self.assertIn("fixer round 1 on PR #10", body)
+        gh, state, _ = self.pass_(snap)
+        self.assertEqual([(d["attempt"], d["pr"]) for d in gh.dispatched()], [("1", "10")])
+        self.assertEqual((snap["prs"][0]["labels"], state["fix_dispatched"]), (["fix-round/1"], {"10": HEAD}))
+
+    def test_fix_review_restores_previous_records_and_changes_requested(self):
+        prev = {"fix_dispatched": {"10": "c" * 40}, "fix_dispatched_at": {"10": t(90)}}
+        snap = self.fix_snap(labels=["changes-requested", "fix-round/1"], runs=[run()], state=prev,
+                             comments=[comment("Changes requested: rename it", 5)])
+        gh, state, _ = self.pass_(snap, dispatch_fails)
+        self.assertEqual(sorted(snap["prs"][0]["labels"]), ["changes-requested", "fix-round/1"])
+        self.assertEqual((state["fix_dispatched"], state["fix_dispatched_at"]),
+                         ({"10": "c" * 40}, {"10": t(90)}))
+        gh, state, _ = self.pass_(snap)
+        self.assertEqual([(d["attempt"], d["reason"]) for d in gh.dispatched()], [("2", "review")])
+        self.assertEqual(sorted(snap["prs"][0]["labels"]), ["fix-round/1", "fix-round/2"])
+
+    def test_architect_lock_label_and_count_restored(self):
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        snap = snapshot(issues=items, flight=[flight("build #99 x")], state={"architect": {"last_run_at": t(120)}})
+        gh, state, body = self.pass_(snap, dispatch_fails)
+        self.assertEqual(gh.dispatched("architect"), [{"role": "architect", "reason": "batch"}])
+        self.assertEqual(snap["board"]["labels"], [])
+        self.assertEqual(state["architect"].get("dispatched_at"), None)
+        self.assertEqual(state["day"]["architect_runs"], 0)
+        self.assertIn("Architect run", body)
+        gh, state, _ = self.pass_(snap)  # no 120 minute lock, no spent daily run
+        self.assertEqual(gh.dispatched("architect"), [{"role": "architect", "reason": "batch"}])
+        self.assertEqual((snap["board"]["labels"], state["day"]["architect_runs"]), (["architect-ready"], 1))
+
+    def test_architect_label_failure_skips_dispatch_and_restores(self):
+        items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
+        snap = snapshot(issues=items, flight=[flight("build #99 x")], state={"architect": {"last_run_at": t(120)}})
+        gh, state, _ = self.pass_(snap, lambda m, p, pl: m == "POST" and f"/issues/{BOARD}/labels" in p
+                                  and pl["labels"] == ["architect-ready"])
+        self.assertEqual(gh.dispatched("architect"), [])
+        self.assertEqual((state["architect"].get("dispatched_at"), state["day"]["architect_runs"]), (None, 0))
+        gh, _, _ = self.pass_(snap)
+        self.assertEqual(len(gh.dispatched("architect")), 1)
+
+    def test_reviewer_timer_and_count_restored(self):
+        snap = snapshot(issues=[issue(1, "status/review", review="design-gate")],
+                        prs=[pr(10, 1, labels=["needs/design-review"])], flight=[flight("build #99")])
+        gh, state, _ = self.pass_(snap, dispatch_fails)
+        self.assertEqual(gh.dispatched("reviewer"), [{"role": "reviewer", "reason": "gate"}])
+        self.assertEqual((state["reviewer"].get("dispatched_at"), state["day"]["reviewer_runs"]), (None, 0))
+        gh, state, _ = self.pass_(snap)
+        self.assertEqual(gh.dispatched("reviewer"), [{"role": "reviewer", "reason": "gate"}])
+        self.assertEqual(state["day"]["reviewer_runs"], 1)
+
+    def test_probe_timer_restored(self):
+        st = {"cooldown": {"since": t(200), "until": None, "last_probe": t(70)}}
+        snap = snapshot(state=st, board_labels=["agents/cooldown"])
+        gh, state, _ = self.pass_(snap, dispatch_fails)
+        self.assertEqual([d["mode"] for d in gh.dispatched()], ["probe"])
+        self.assertEqual(state["cooldown"]["last_probe"], t(70))
+        gh, state, _ = self.pass_(snap)
+        self.assertEqual([d["mode"] for d in gh.dispatched()], ["probe"])
+        self.assertEqual(state["cooldown"]["last_probe"], tick.iso(NOW))
+
 
 class LedgerGh:
     """Board and codex issues only: load_snapshot reads nothing else that these tests need."""

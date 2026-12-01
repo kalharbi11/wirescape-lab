@@ -10,7 +10,7 @@ Builders are short `claude -p` jobs that end at their push. "Fixed" items in
 ## Who's who
 | Name | Runs on | Does |
 |---|---|---|
-| **Claude Architect** | Claude (Opus) | design authority; required only for the Architect-only items (A182); lead work while Codex is away; [ARCHITECT](docs/roles/ARCHITECT.md) |
+| **Claude Architect** | Claude (Opus) | design authority; required only for the Architect-only items (A187); lead work while Codex is away; [ARCHITECT](docs/roles/ARCHITECT.md) |
 | **Claude reviewer** | Claude (Opus) | design, UI and musical review under `needs/design-review`; [REVIEWER](docs/roles/REVIEWER.md) |
 | `claude-planner` | Claude (Opus) | two bounded planning runs (owner, 2026-11-26); rulings final; [brief](docs/context/planner/README.md) |
 | **Tick** | script, no model | reads GitHub, releases and dispatches tasks, posts `lab/verdict`, merges |
@@ -33,7 +33,7 @@ A trigger never grants authority beyond the accepted contract.
 Owner: Fixed items, settings, `release: owner`, sound by ear. Architect: design, contracts, rulings,
 milestone acceptance, and the Architect-only items. Codex lead (while online): everything else, with
 approvals. Independent reviewer: findings only. See
-[STANDING.md "Who decides what"](docs/workflow/STANDING.md) (A182).
+[STANDING.md "Who decides what"](docs/workflow/STANDING.md) (A187).
 
 ## How work moves
 1. The Architect or the Codex lead files tasks ahead (`status/queued`), each with a task block.

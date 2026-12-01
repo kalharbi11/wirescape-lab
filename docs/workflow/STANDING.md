@@ -55,7 +55,7 @@ acceptance report as an exception; no claim may cite it until it is measured. Pr
 M0 acceptance (`ringmod2`).
 **SR11 Contract review.** A reviewer independent of the lead and builder checks the quoted
   invariants and evidence at the exact head. Nothing High means the lead can merge under the
-  existing contract. Routing (amended 2026-12-01, A182): the independent reviewer is the review job, Codex, or
+  existing contract. Routing (amended 2026-12-01, A187): the independent reviewer is the review job, Codex, or
   a subagent of a cloud session, never the author ([REVIEW](../roles/REVIEW.md)). It posts findings and
   `Reviewed <sha7>: ok` or `Changes requested:`. The approval is separate: the Architect or the Codex
   lead posts `Approved for merge <sha7>`, never the author's engine. Tick starts the Architect run
@@ -126,7 +126,7 @@ evidence workflow (its facts stay) once the milestone that cites it is accepted:
 `osc-gate-snapshot-witness.yml` and `ob-c-a10.yml` with OB-g/OB-c.
 
 ## Who decides what
-A182 (owner, 2026-12-01).
+A187 (owner, 2026-12-01).
 1. **Owner:** the Fixed constraints; the required-check list and repository settings (SR3);
    `release: owner`; sound by ear; IDs before release; who runs. Merges `.github/**` and role-file PRs
    (AGENTS.md, CLAUDE.md, CODEX.md, `docs/roles/**`) after another engine's review.
@@ -146,4 +146,4 @@ A182 (owner, 2026-12-01).
 A question names its rung. SR19 applies: a pending question blocks only its task.
 
 Signed: Fable, 2026-11-16
-Amended (A182): Signed: claude-architect, 2026-12-01
+Amended (A187): Signed: claude-architect, 2026-12-01

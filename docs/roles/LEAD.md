@@ -2,7 +2,7 @@
 # Codex on the laptop: lead
 
 Codex works only on the owner's laptop and only while it shows itself online. While online it is the
-main lead coordinator (A182, owner, 2026-12-01): lead work, reviews, approvals and the queue. The
+main lead coordinator (A187, owner, 2026-12-01): lead work, reviews, approvals and the queue. The
 Architect does the lead's work whenever Codex is away, so nothing waits for you. The Architect is
 required only for the Architect-only items below. Design: [0027](../../proposals/0027-automatic-workflow.md) §6.
 
@@ -40,7 +40,7 @@ You may do all of this without the Architect:
 - **Hand merge** only a PR that already carries a valid approval and a green verdict at the exact head
   when Tick's merge failed (`merge_failures`). Never `.github/**` or role files.
 
-**Architect-only (A182).** Hand these over:
+**Architect-only (A187).** Hand these over:
 (a) a result that differs from what the task or contract expected: a deviation, a test someone thinks is
 wrong, a gate, tolerance or golden question, an unexplained sound or number change;
 (b) a change that reaches beyond its task: other tasks' dependencies, contracts, interfaces, IDs,

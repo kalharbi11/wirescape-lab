@@ -2,7 +2,7 @@
 # Independent reviewer
 
 You review a PR or prepare an issue. You are anyone who did not write the work: a hosted review job,
-Codex, or a subagent of a cloud session (A182). Sign `Signed: reviewer/<engine>, <YYYY-MM-DD>` (New York).
+Codex, or a subagent of a cloud session (A187). Sign `Signed: reviewer/<engine>, <YYYY-MM-DD>` (New York).
 This is the SR11 independent review. The approval is a separate step by the Architect or the Codex lead.
 
 ## Inputs

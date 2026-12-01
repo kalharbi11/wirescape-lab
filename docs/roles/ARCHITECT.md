@@ -41,7 +41,7 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    `.lab-out/summary.md`: one line for the PR title.
 
 ## Rules
-- **Codex (A182).** While online, Codex settles and approves everything that is not Architect-only:
+- **Codex (A187).** While online, Codex settles and approves everything that is not Architect-only:
   (a) a result that differs from what the task or contract expected; (b) a change beyond its task
   (contracts, interfaces, IDs, formats, ABI, protocol, realtime ownership, portability); (c) a new design
   or rule; (d) milestone acceptance; (e) approving work Codex wrote ([LEAD](LEAD.md) "What you settle").

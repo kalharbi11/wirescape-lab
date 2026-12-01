@@ -10,6 +10,48 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `starved`, desktop runner race)
+- **#1095 WR-14 and #1104 SC6c (`UNRELATED:`) → A186.** Both heads (`tools/lab/`-only, `apps/studio/`-only) failed `apps/desktop/tests/scripting-runner.spec.cjs` with `ENOENT` on the stub's args file. From source: `scripting-runner.ts:88` sets `running` at spawn; the stub writes the file after it starts; the test reads at `running`. Two fact rows; no rerun or waiver. FLAKE-3 filed (test polls for the files, test only). Both PRs held under `needs/lead` until FLAKE-3 merges; the next run sends each to merge `main`.
+- **Starved:** the eight ready WR tasks share `tools/lab/**` with PR #1095 and stay blocked until it merges; FLAKE-3 is disjoint. #1088 still waits on the owner.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `waited`, WR-14)
+- **#1095 WR-14 (`UNRELATED:`, fix rounds used up) → A185.** The asked switch (`review_enabled`, off, with a test) is in at `318089d`. The red is a first linux-arm64 `abi2_sidecar_protocol_tests` event on a `tools/lab/`-only head: fact row, no rerun. `reset_attempts` #1084, then request_changes: the fixer merges `main` only; approval waits for a fully green new head.
+- **Queue:** 17 ready + queued; nothing fileable from an automated run (TASKS "More disjoint product rows"); #1088 still waits on the owner.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `starved`, WR-14 and C-2b)
+- **#1095 WR-14 → fixer (request_changes).** The code is sound, but merging it would make Tick dispatch `agent-architect.yml` with role `review`, which the workflow's `role` choice (`architect`, `reviewer`) refuses, and `docs/roles/REVIEW.md` does not exist. Fix: a `review_enabled` config switch, off, with a test. Cloud-run issue filed for the workflow role, REVIEW.md and switching it on.
+- **#1094 C-2b (`UNRELATED:`) → A183.** Third Windows `abi2_sidecar_audio_recovery_tests` event, on an `apps/studio/`-only head with FLAKE-1's diagnostics; fact row; fixer round 2 merges `main` only. FLAKE-2 filed.
+- **C-2b builder's question → A184.** 0025 §4.4 amended: untouched generic-default rows with no cable are free. C-2b merges under the old rule; SC6c filed (`review: design`).
+- **Starved:** every ready WR task shares `tools/lab/**` with PR #1095; FLAKE-2 (host test) is disjoint and can start now. #1088 still waits on the owner.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `batch`, WR-2, SNAP-1, C-2b)
+- **#1092 WR-2 approved** at `a698048` (Lab CI green, `tools/lab/**` only). A trusted `Released: reset` newer than the last fixer dispatch gives the open PR one fresh round 1 on its head, once. Lows: one extra timeline read per tracked PR per Tick; the reset also lifts a `needs/lead` set for another reason on that path.
+- **#1089 SNAP-1 approved** at `e1f9ecd`. Lows: dead `STUCK_NEXT`; Codex presence and timeline reading copy `tick.py` (fold when the board moves onto the snapshot, 0032 Stage 2); push time is the committer date; `fetch()` untested live.
+- **#1043 C-2b → A182.** Both attempts stopped correctly: only App holds the module id, `doc.ui`, history and module creation. SR7 grants `App.ts` for a three-item seam (written in the body); attempts reset.
+- **Queue:** 18 ready + queued with #1043 back to ready = `queue_low`; nothing filed. #1088 still waits on the owner.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `queue`, #1088 and WR-1)
+- **#1069 WR-1 approved** at `0c4593c` (lab suite green; `tools/lab/**`-only head). A failed dispatch of any kind restores the state and labels it assumed; a canceled claim does not count as an attempt. Lows: a dispatch accepted by GitHub but reported as an error is retried (WR-8 limits it); a failed release comment leaves the task to claim expiry.
+- **#1088 (8 slots):** the written plan holds no further product rows an automated run can file; every remaining row waits on P3, on network or a dispatch, on Windows, or is parked (TASKS "Not filed yet"). The owner is asked on #1088: (a) a cloud `architect:run` for the network items plus the next batch, (b) a `planner: run`, or (c) wait. TASKS refreshed (C-1a/C-1b merged; #1043–#1045, #1084–#1087; #844 after PR #1083 + `reset_attempts`).
+- **WR-15 filed** (order 355): Tick also wakes the Architect, reason `queue`, when fewer than `slots` tasks run or could start now.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `starved`)
+- **#1036 (M4 capture):** owner said yes. CN-5 merged (`cc41995`); recorded in M4.md. An automated run cannot dispatch `continuity.yml`, so #1036 goes back to `needs/owner`: start a cloud `architect:run` for it.
+- **#844 (PROMO Random):** two attempts blocked on the same offline `wire-describe` rebuild (no nlohmann_json). A181: the trusted inputs step stages `build/deps-cache` via `tools/cloud/git_deps.py`; cloud-run issue filed. #844 stays blocked; P2–P5b (#975, #976, #1040–#1042) wait behind it.
+- **Starved:** the 8 ready WR tasks all share `tools/lab/**` with WR-1 #1055 (PR #1069, awaiting a green head per A180). Queue 18 (8 ready + 10 queued) = `queue_low`; nothing filed. The next unfiled rows are `.github/**` (cloud run) or wait for Stage 1.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `batch`, J3 and WR-8 approvals)
 - **#1051 M8-2 J3 approved** at `baf377f` (Lab CI, golden same-runner gate, M1 paired, instruction count, SDK drop-in, Cortex-M7 advisory green). GUTTR's 768 KiB FFT tables move to prepare scratch (permanent block 4,583,680 → 3,815,680 B at 44.1/48 kHz); `module_cpu_probe` lends scratch around `prepare` as `engine/build.cpp` does, outside the watched region (A177). Low 1: the GUTTR test rig lends 16-byte-aligned scratch against a declared 64 (the module needs 8). Low 2: the benchmark aligns by hand instead of using the declared alignment. LR-6 closes with the merge.
 - **#1071 WR-8:** the cloud run's approval at `1e273da` came from the owner's account; re-issued as an action at the same head, no new review.

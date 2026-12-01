@@ -14,7 +14,7 @@ in what order, and what comes next.
 3. **Order** is the block's `order`, then the issue number. Tick does not start a task whose `paths`
    overlap a task in flight (SR16), so tracks still run side by side and never collide.
 4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect or the Codex lead
-   approves that head first (A182). Control paths are always `merge: architect`.
+   approves that head first (A187). Control paths are always `merge: architect`.
 5. **Tier** (`effort`): light = Haiku, standard = Sonnet, heavy = Opus. A failed attempt or fixer round
    moves one tier up.
 6. **Design review.** A task whose result a player sees, touches or hears carries `review: design`;
@@ -103,11 +103,11 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | Row (order) | Task | Tier | Merge | Depends |
 |---|---|---|---|---|
 | P0 | [#974](https://github.com/kalharbi11/wirescape-lab/issues/974) `wirescape-test`: drop the private `beat_clock.h` copies (its LR-8), bump LAB_PIN. Not a Tick task: Codex or the owner's workshop session; a cloud run after 2026-12-01 | — | — | — |
-| P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`) | standard | architect | #950, #974 |
+| P1 (400) | [#844](https://github.com/kalharbi11/wirescape-lab/issues/844) PROMO Random (`inputs: wirescape-test`). **Blocked (2026-12-01, A181):** two attempts could not rebuild `wire-describe` offline (no nlohmann_json); the trusted inputs step must stage `build/deps-cache` (cloud run asked). The build step is in PR #1083 with the roles revision A187, for the owner's merge; after it, #844 needs `reset_attempts`. The chain P2–P5b waits on it | standard | architect | #950, #974 |
 | P2 (401) | [#975](https://github.com/kalharbi11/wirescape-lab/issues/975) PROMO Clock Div/Mult | standard | architect | + #844 |
 | P3 (402) | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) PROMO Rhythm Lanes | standard | architect | + #975 |
-| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run (#1009). #844 held for the same step. **Cause found (cloud run, 2026-11-30):** `safe.directory` step could not stat the runner work dir; fix in #1038 (`cd /`, plus `WIRESCAPE_CHROMIUM`), owner merges; then #1009 closes and releases #972, #844, #1047 | light | lead | #950 |
-| C-1b (420) | [#973](https://github.com/kalharbi11/wirescape-lab/issues/973) desktop main supervises the runner | standard | lead | #972 |
+| C-1a (410) | [#972](https://github.com/kalharbi11/wirescape-lab/issues/972) vendor `wsrun.py`, `ws.py` at H-10 `d31ff88` (`inputs: wirescape-headless`). **Blocked (2026-11-30):** both jobs ended before the model (0 tokens); the trusted inputs step needs a cloud run (#1009). #844 held for the same step. **Cause found (cloud run, 2026-11-30):** `safe.directory` step could not stat the runner work dir; fix in #1038 (`cd /`, plus `WIRESCAPE_CHROMIUM`), owner merges; then #1009 closes and releases #972, #844, #1047. **Merged** `087d7e8` (#1078) | light | lead | #950 |
+| C-1b (420) | [#973](https://github.com/kalharbi11/wirescape-lab/issues/973) desktop main supervises the runner. **Merged** `7b56c2f` (#1079) | standard | lead | #972 |
 
 **Batch 3 (cloud run 2, 2026-11-30, A166, A167, A169):** filed as issues with these titles; the board has the numbers.
 | Row (order) | Task | Tier | Merge | Depends |
@@ -121,11 +121,15 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-2 J1 (435) | scratch fields in `ws2_memory`/`ws2_config`, `Setup::scratch()`. #1016 approved at `cc42f23` (2026-11-30); legacy-size config/memory stay accepted (0031 §7 test 1) | standard | architect | M8-1b J1 |
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6). #997 / PR #1051: MB2 and M1 paired red because `module_cpu_probe` lends no scratch; **A177** grants `engine/tests/module_cpu_probe.cpp`, attempts reset 2026-12-01. **Approved** `baf377f` (2026-12-01) | standard | architect | M8-2 J2, M8-1b J5 |
-| SC5a (440) | workspace script files in desktop main | standard | lead | C-1b #973 |
+| SC5a (440) | [#998](https://github.com/kalharbi11/wirescape-lab/issues/998) workspace script files in desktop main (PR #1082) | standard | lead | C-1b #973 |
+| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`; `App.ts` seam granted A187). PR #1094: Windows flake again (A183), fixer round 2 merges `main` only | heavy | lead | #973, #998 |
+| SC5b (442) | [#1044](https://github.com/kalharbi11/wirescape-lab/issues/1044) a script save runs the sync (one test) | light | lead | #1043, #998 |
+| SC7 (443) | [#1045](https://github.com/kalharbi11/wirescape-lab/issues/1045) script controls and run state in the generic panel (C-3) | standard | lead | #1043 |
+| SC6c (444) | untouched generic-default rows with no cable count as free when syncing (0025 §4.4 as amended, A184; `review: design`). Filed 2026-12-01. PR #1104 red on the desktop runner race (A186): held until FLAKE-3 merges, then merges `main` | standard | lead | #1043 |
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
 | A171 (446) | [#1010](https://github.com/kalharbi11/wirescape-lab/issues/1010) no bare `std::min(`/`std::max(` in SDK headers, with a scan test. **PR #1013 → fixer round 2 (A172):** the scan matches only `std::(min|max)\s*\(`; template-argument calls are not bare; no path grant | light | lead | M8-1b J1 #990 |
 | J3b (447) | catalogue `readouts` follow the engine's table validation and the schema bounds (A174); #1023 approved at `ab95039` (2026-11-30) | light | architect | M8-1b J3 #992 |
-| CN-5 (448) | continuity harness rows: `setData` per data user, `setTransport bpm` (M4 A-1 gap 3, A176). Filed 2026-11-30. **PR #1046 approved at `a4e5015` (2026-11-30).** The capture itself is an Architect cloud run (#1036, `needs/owner`) | standard | architect | none |
+| CN-5 (448) | continuity harness rows: `setData` per data user, `setTransport bpm` (M4 A-1 gap 3, A176). Filed 2026-11-30. **PR #1046 approved at `a4e5015` (2026-11-30).** Merged `cc41995`. The capture itself is an Architect cloud run (#1036; owner said yes 2026-12-01; waits for an owner-started `architect:run`) | standard | architect | none |
 
 **Next (after batch 3):** S-5 filed (lead run, 2026-11-30); SC5b after SC6; Q-4 split of #939; P4 onward after P3; W6 A-1 to A-3. Earlier note: Q-1 and M8-1a design rows (drafted this run, see CURRENT), then Q-2, M8-1b jobs, M8-2; C-4, S-4 design rows; Q-4 split of #939; P4 onward after P3 (folders `function_envelope`, `adsr`, `lfo` in `wirescape-test`). W6 A-1 to A-3 (Architect) in the next run with room.
 
@@ -145,8 +149,13 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |
 | 345 | [#1064](https://github.com/kalharbi11/wirescape-lab/issues/1064) WR-10 | Board: the checkpoint meter reading ("not seen") | architect |
 | 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on | architect |
+| 307 | [#1084](https://github.com/kalharbi11/wirescape-lab/issues/1084) WR-14 | Tick starts an independent review job for green `merge: architect` PRs (filed 2026-12-01, cloud run). PR #1095 → fixer: off by default (`review_enabled`) until a cloud run adds the workflow role and `docs/roles/REVIEW.md`. `318089d` has the switch; an unrelated arm64 failure (A185) sent it to merge `main`; `39afe02` then hit the desktop runner race (A186): held until FLAKE-3 merges | architect |
+| 355 | WR-15 (filed 2026-12-01, run for #1088) | Tick wakes the queue on dispatchable work: in-progress plus ready tasks not path-blocked and not waiting for Codex, against `slots`, beside `queue_low` | architect |
+| 360 | [#1085](https://github.com/kalharbi11/wirescape-lab/issues/1085) SNAP-1 | `tools/lab/snapshot.py`: one read of the lab's state (0032 Stage 2, filed early; disjoint paths) | architect |
 | 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents (A179: three link targets in `README.md` and the planner notes, `ed38fe8`) | lead |
 | 300 | [#1072](https://github.com/kalharbi11/wirescape-lab/issues/1072) FLAKE-1 | `abi2_sidecar_audio_recovery_tests` dies silently on Windows: report how, fix if found (A180) | lead |
+| 301 | FLAKE-2 (filed 2026-12-01) | the third event (A183): name the failed check and section; `test_631` waits on its expected sentinel | lead |
+| 299 | FLAKE-3 (filed 2026-12-01) | desktop `scripting-runner.spec.cjs` polls for the stub's args and pid files instead of reading them at `running` (A186); #1095 and #1104 wait on it | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
 Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for skipped runs (try in `wirescape-test` first); a `pull_request_review` trigger after WR-4; delete the dead App-key fallback in the model jobs; thin workflow files. Stage 2 rows (one snapshot module, generated state cells here, the RULINGS split, checkpoint `plan-0032`) are filed when Stage 1 merges.
@@ -160,11 +169,12 @@ Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for s
 | Windows telemetry cadence flake [#775](https://github.com/kalharbi11/wirescape-lab/issues/775) (Q1) | Needs Windows timings: `runner: local` |
 | libremidi pin under MSVC 19.52 [#734](https://github.com/kalharbi11/wirescape-lab/issues/734) (I1) | Needs the Architect's pin scope and `.github/` edits: an Architect cloud run |
 | S3 "Lock structure" toggle, Player preview | Design row S-4 done ([0030](../../proposals/0030-lock-structure-player-preview.md), A168). **Builds S-6a/S-6b parked by the owner (2026-11-30)** until the owner raises it again |
-| C1 scripts SC6 → SC7 (0028 C-2, C-3) | C-1 filed as C-1a/C-1b (batch 2). C-2 after C-1b merges |
+| C1 scripts SC6 → SC7 (0028 C-2, C-3) | **Filed** (2026-12-01): C-2b #1043, SC5b #1044, SC7 #1045 behind SC5a #998 |
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | S1 plan-order numbers (M10 acceptance 1) | #1006 merged the probe, collector and checker without a run (the build needs network); `facts/code/plan_order.md` does not exist yet. The three-platform run needs a CI or dev-run job: Architect cloud run |
-| S5, S6 (Daisy Seed and CLAP facts at pinned sources) | Need a fetched source; the trusted inputs step is broken (#1009). File after it is fixed (A170 idle slots) |
+| S5, S6 (Daisy Seed and CLAP facts at pinned sources) | **Filed** (2026-12-01, cloud run): S5 #1086, S6 #1087, `runner: local` (Codex) |
 | W6 A-1 M4 acceptance | A176: not accepted on numbers (four gaps). CN-5 adds the rows; then a cloud-run capture at main (`continuity.yml` dispatch), then the Architect records items 1–3. A-2 (M7) and A-3 (OB1) are next for a run with room |
+| More disjoint product rows (#1088, owner 2026-12-01: 8 builders) | **Checked 2026-12-01: none fileable from an automated run.** Every remaining 0028 row waits on P3 (P4–P7, M6-2 → M8-3), on network (S1 numbers, Q-OBc row 5 counts, M7 acceptance 3 `offline-facts` dispatch, #939 text for Q-4, #1036), on Windows (#775), or is parked (S-6, M5, M9–M12). The next product batch needs a planning pass: the owner's choice, asked on #1088 |
 | W-7 | When the first real Claude limit is hit: copy its ledger line into `facts/` |
 | `lab/verdict` as a required check | The owner's list (SR3), after it has reported on real PRs |
 

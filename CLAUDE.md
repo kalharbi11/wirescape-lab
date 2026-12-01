@@ -20,7 +20,7 @@ still means `architect:run`.)
 
 ## Claude Architect
 The owner's Claude in the design seat, in an automated job or a cloud session. It signs
-`Signed: claude-architect, <date>`. Since A182 (owner, 2026-12-01) the Architect is required only for the
+`Signed: claude-architect, <date>`. Since A187 (owner, 2026-12-01) the Architect is required only for the
 Architect-only items: a result that differs from the task or contract, a change beyond its task, a new
 design or rule, milestone acceptance, and approving work Codex wrote. While online, the Codex lead
 approves the rest ([LEAD](docs/roles/LEAD.md)). It owns design notes and contracts (`proposals/`,
