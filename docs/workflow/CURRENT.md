@@ -9,6 +9,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `starved`, J3 path grant)
+- **#1051 / #997 M8-2 J3 (lead, out-of-path stop) → A177.** The fixer's cause holds: `engine/tests/module_cpu_probe.cpp:157-162` calls `prepare` with no scratch, so GUTTR's correct refusal fails MB2 isolation and M1 paired (Lab CI and golden same-runner gate green). SR7 grants the probe file; the fix lends scratch as `engine/build.cpp:82-102` does, outside the watched region. Attempts reset. The open uninitialised-scratch question is settled: `pulses.build` writes every scratch value before reading it.
+- **Queue:** 13; nothing fileable (Not-filed table unchanged: #1038/#1009, cloud runs, P3, C-1b or the owner).
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-11-30 (automated, reason `starved`, J5 approved)
 - **#1032 M8-1b J5 approved** at `296e82b` (Lab CI, golden same-runner gate, instruction count, SDK drop-in green; Cortex-M7 advisory red is #1025's). Seven readouts declared and written every 4th block from state only; audio path and `panel.json` untouched. S0 fixture is the A175 pure insertion (69720 → 70407 bytes) with its provenance bullet, confirmed by the S0 snapshot test in Lab CI. Low 2: `readout_phase` is not cleared in `reset()` (refresh phase only, no sound); the handoff's tap headroom (19 of 256 in the largest stock patch with GUTTR) is computed from `plan()` rules, not measured by the engine. Merging J5 releases M8-2 J3 #997.
 - **Queue:** 14 (13 after the merge, + #997 ready); nothing fileable, as in the previous run (every Not-filed row waits on #1038/#1009, a cloud run, P3, C-1b or the owner).
