@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `batch`, J3 and WR-8 approvals)
+- **#1051 M8-2 J3 approved** at `baf377f` (Lab CI, golden same-runner gate, M1 paired, instruction count, SDK drop-in, Cortex-M7 advisory green). GUTTR's 768 KiB FFT tables move to prepare scratch (permanent block 4,583,680 → 3,815,680 B at 44.1/48 kHz); `module_cpu_probe` lends scratch around `prepare` as `engine/build.cpp` does, outside the watched region (A177). Low 1: the GUTTR test rig lends 16-byte-aligned scratch against a declared 64 (the module needs 8). Low 2: the benchmark aligns by hand instead of using the declared alignment. LR-6 closes with the merge.
+- **#1071 WR-8:** the cloud run's approval at `1e273da` came from the owner's account; re-issued as an action at the same head, no new review.
+- **Queue:** 22 (14 queued + 8 ready), above `queue_low`; nothing filed.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (cloud, owner `architect:run`, WR review and lead items)
 - **#1071 WR-8 approved** at `1e273da` (Lab CI green). Build publishing now requires the live trusted claim to match the run's attempt (from the server-side run title) and the prepared branch. Low 2: the tier pattern is a second copy of the tier names; fixers still have no claim to check (the issue's Open point).
 - **#1070 WR-12 (lead) → A179.** Three links that `test_doc_links.py` checks broke in protected files. SR7 grants link targets in `README.md` and `docs/context/planner/02_PLANNER_RUNS.md`; `KNOWN_BROKEN` refused. The retargets were pushed as `ed38fe8` (the fixer had pushed nothing).
