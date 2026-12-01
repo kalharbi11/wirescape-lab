@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `batch`, WR-4 and Random)
+- **#1128 WR-4 approved** at `59a8b15`. The Codex-authored correction has `Reviewed 59a8b15: ok`, which came after the cloud approval, so the approval is restated at the same head. Tick tests pass.
+- **#1114 PROMO Random: held under A192** until #1130 STOCK-ISO merges (runner local, Codex offline). After that: merge `main`, stock cards green at the new head, and a fresh approval.
+- **Still held:** `--render` is missing from the PROMO blocks' `matrix.py` must_pass line (#975 and later).
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (cloud, pre-Fable preparation for #929)
 - **#1128 WR-4 approved** at `59a8b15` (Codex-authored correction; 306 tests rerun; lab/verdict green). Low: live timeline shapes still to be watched on the first Tick board.
 - **A192, #1114 Random stock cards:** the GUTTR z-index 57→58 is a page-global counter in the sequential capture, not a panel change. The fix goes in the spec only, as task #1130 (codex-lead, runner: local); #1114 waits for it. No field is ignored.
