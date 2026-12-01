@@ -32,6 +32,17 @@ class ChangedScopeTests(unittest.TestCase):
     def test_specs(self):
         self.assertTrue(scope.requires_code(["docs/specs/ENGINE_PROTOCOL.md"]))
 
+    def test_lab_workflow_scripts_are_notes(self):
+        # A178: tools/lab/** is covered by its own suite in `foundation`, not by the product jobs.
+        self.assertFalse(scope.requires_code(["tools/lab/tick.py", "tools/lab/tests/test_tick.py",
+                                              "tools/lab/config.json", "docs/workflow/CURRENT.md"]))
+        self.assertTrue(scope.is_notes_path("tools/lab/README.md"))
+        for path in ["tools/lab", "tools/dev.py", "tools/ci/changed_scope.py", "tools/foundation/acceptance.py",
+                     "tools/promote.py", "tools/labs/x.py", ".github/workflows/ci.yml"]:
+            self.assertFalse(scope.is_notes_path(path), path)
+        self.assertTrue(scope.requires_code(["tools/lab/tick.py", ".github/workflows/agent-tick.yml"]))
+        self.assertTrue(scope.requires_code(["tools/lab/tick.py", "engine/render.cpp"]))
+
     def test_dsp_facts(self):
         self.assertTrue(scope.requires_code(["facts/dsp/coverage/case.json"]))
 

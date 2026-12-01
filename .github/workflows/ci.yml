@@ -50,6 +50,9 @@ jobs:
       - run: python -m pip install cmake==4.2.3 ninja==1.13.0
       - name: Python foundation regression suite
         run: python -m unittest discover -s tools/foundation/tests -v -b
+      # The workflow scripts' own suite. It runs on every head, because `tools/lab/**` skips the product jobs.
+      - name: Lab workflow scripts suite
+        run: python -m unittest discover -s tools/lab/tests -b
 
   native:
     needs: scope

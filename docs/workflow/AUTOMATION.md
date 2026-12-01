@@ -20,7 +20,7 @@ Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
 | Answer a question | Comment on the `needs/owner` issue. Tick hands your answer to the Architect |
 | Check the setup | Actions → Agent tick → Run workflow → `doctor`. It prints a checklist |
 | See what Tick would do | Actions → Agent tick → Run workflow → `dry-run` |
-| Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (empty uses `slots` in `tools/lab/config.json`: 6 since 2026-11-30, owner, A162; a set variable wins) |
+| Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (empty uses `slots` in `tools/lab/config.json`: 8 since 2026-12-01, owner, A178; a set variable wins) |
 | Add a usage cap (optional) | Variables `AGENT_WEEKLY_TOKEN_CAP` (tokens per ET week, cache reads included) and `AGENT_MAX_JOBS_PER_DAY`. Off by default: Claude's own plan limits are the cap |
 | Use Codex | Start a Codex session on the laptop with `lead:run` or `build: #N`. It reports itself online on #857 |
 | Stop using Codex | Close it. Its line goes stale in 15 minutes and Tick routes around it |

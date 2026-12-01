@@ -24,6 +24,10 @@ def is_notes_path(path: str) -> bool:
         return path.endswith(".md")
     if parts[0] == "proposals":
         return True
+    if parts[:2] == ["tools", "lab"]:
+        # The workflow scripts (Tick, packs, publish). No native, Studio or desktop job builds or runs
+        # them; their own suite runs in the always-on `foundation` job (owner, 2026-12-01, A178).
+        return len(parts) >= 3
     if parts[:2] in (["docs", "context"], ["docs", "workflow"]):
         return len(parts) >= 3
     if parts[0] == "docs":
