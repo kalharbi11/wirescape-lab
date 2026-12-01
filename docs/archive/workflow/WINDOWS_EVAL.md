@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Windows owner evaluation: sound, MIDI to CV, OSC In, OSC Out (2026-11-20)
 
 The owner is testing on a Windows laptop. **This is not an OB0 or OB1 gate.** It does not change

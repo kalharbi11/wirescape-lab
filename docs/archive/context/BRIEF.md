@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Brief for Fable (from the owner)
 
 This is what I need and what matters to me. It is not a method: how to get there is yours to decide.

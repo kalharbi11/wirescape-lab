@@ -5,7 +5,7 @@
 **r2 (Architect, 2026-11-28; transcribes [0026](../../../proposals/0026-post-ob1-replan.md) D1, §4.1, D3, D4; final as planner rulings).** MM4 folds into MM3, split as **MM3a** (controller-stream client, no UI) and **MM3b** (map mode). No hidden-Monitor OSC learn path is written. MM acceptance takes hosted MM-f rows plus explicit "unmeasured (owner)" Pi rows (R1.3). MM2 is filed as [#785](https://github.com/kalharbi11/wirescape-lab/issues/785) (bundle S1). Lanes are history: the `Lane` column now names the track bundle ([TASKS](../TASKS.md)).
 
 The design is 0024 §3. This contract adds only tasks, paths, writers, evidence and merge rules. A question
-0024 §3 does not answer goes to the [inbox](../ARCHITECT_INBOX.md); it is not settled in a PR.
+0024 §3 does not answer goes to the [inbox](../../archive/workflow/ARCHITECT_INBOX.md); it is not settled in a PR.
 
 **Scope.** Studio's macro and mapping layer: one model for macro, CC and OSC mappings, the Mappings
 panel and map mode. **No engine, host, SDK or schema change is in scope.** The Macro module itself is

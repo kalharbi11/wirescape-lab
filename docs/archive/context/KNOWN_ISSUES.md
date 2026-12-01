@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Known issues at the snapshot
 
 Numbers are issues/PRs in `kalharbi11/wirescape` (frozen). Open PRs there were not merged into the snapshot.

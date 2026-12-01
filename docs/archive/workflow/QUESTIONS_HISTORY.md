@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # QUESTIONS history (closed)
 
 Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2026-11-26). Text unchanged. Git history has the original file.
@@ -12,7 +13,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
 - **Lead's proposed answer:** distinguish software command/ACK timing from true electrical loopback
   measurement; require proven timestamp relationship before claiming hardware onset.
 - **Blocked:** acceptance of T0.8 as a hardware round-trip measurement.
-- **Fable answer (2026-11-15):** see ruling R1 in [M0 r1](milestones/M0.md). Three named quantities; command-to-sound is a range.
+- **Fable answer (2026-11-15):** see ruling R1 in [M0 r1](../../workflow/milestones/M0.md). Three named quantities; command-to-sound is a range.
 
 ## Q2 — T0.5 impulse and tail metrics
 - **Question:** What impulse/tail instrumentation is needed for reproducible, meaningful measurement?
@@ -22,17 +23,17 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
 - **Lead's proposed answer:** require explicit signal stimulus, window and units, with unit tests
   against known synthetic responses. Fable must specify the final criterion.
 - **Blocked:** acceptance of any T0.5 impulse/tail claims affected by that decision.
-- **Fable answer (2026-11-15):** see ruling R2 in [M0 r1](milestones/M0.md). Unit impulse through the engine path; tail measured under the engine's own FTZ/DAZ setting.
+- **Fable answer (2026-11-15):** see ruling R2 in [M0 r1](../../workflow/milestones/M0.md). Unit impulse through the engine path; tail measured under the engine's own FTZ/DAZ setting.
 
 ## Q3 — T0.13 edit-continuity harness
 - **Question:** What exact edits, timestamps, continuity metrics, and baseline method define the harness?
 - **Why contract does not settle it:** T0.13 is class C design before a class B implementation.
-- **Evidence:** [execution plan §Phase 0](../../proposals/0004-execution-plan.md),
+- **Evidence:** [execution plan §Phase 0](../../../proposals/0004-execution-plan.md),
   [known issues](../context/KNOWN_ISSUES.md).
 - **Lead's proposed answer:** capture deterministic engine output around each edit and report
   phase reset, silent interval and maximum discontinuity without defining pass thresholds yet.
 - **Blocked:** issuing implementation authority for T0.13.
-- **Fable answer (2026-11-16):** see [proposals/0005](../../proposals/0005-edits-without-restart.md) section 4 and ruling R6 in M0 r2. End-to-end through the sidecar on the null sink, one capture flag, witness signals, six metrics, no thresholds.
+- **Fable answer (2026-11-16):** see [proposals/0005](../../../proposals/0005-edits-without-restart.md) section 4 and ruling R6 in M0 r2. End-to-end through the sidecar on the null sink, one capture flag, witness signals, six metrics, no thresholds.
 
 ## Q4 — refused edits in protocol v1 (0010 P5)
 - **Question:** Should Studio, after a refusal, drop all later unacknowledged structural edits (P5 as
@@ -41,7 +42,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
   opinion, not a ruling).
 - **Blocked:** contracting protocol stage PV3 (client convergence).
 - **Fable answer (2026-11-16):** `busy` is retried and drops nothing; every other refusal keeps P5's
-  drop of later unacknowledged structural edits. [0010](../../proposals/0010-protocol-v1.md) P5 is
+  drop of later unacknowledged structural edits. [0010](../../../proposals/0010-protocol-v1.md) P5 is
   amended in this PR; P4 and the engine side are unchanged, so PV3 can be contracted as designed.
   1. **Transient (`busy`):** `D` and undo history are untouched. The client resends `applyGraph(D)`
      after 100, 200, 400, 800 ms, then once per heartbeat (P8), and shows "engine busy, edits pending"
@@ -103,7 +104,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
 - **Question:** The owner asked for ways to cut CI testing time where a run is not needed, so work merges
   faster. Which changes to `.github/workflows/ci.yml` and the test configs should be contracted, under
   which milestone, and with what guard so coverage is not lost? CI jobs are "Open" in CONSTRAINTS.
-- **Evidence:** [facts/tests/ci_durations_2026-11-16.md](../../facts/tests/ci_durations_2026-11-16.md):
+- **Evidence:** [facts/tests/ci_durations_2026-11-16.md](../../../facts/tests/ci_durations_2026-11-16.md):
   Lab CI median 9.78 min per `main` run, 37.21 runner-min; sanitizers 9.48 (8.27 compile) and studio 9.42
   (8.68 serial Playwright) set the critical path; unchanged since 2026-11-14.
 - **Reviewer's proposed answer (claude-reviewer, estimates, not measured):**
@@ -118,7 +119,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
   Expected result after 1–2: about 5 min per merge, Windows on the critical path. Each change re-measured
   into `facts/tests/` before and after.
 - **Blocked:** nothing in flight; owner wants it soon.
-- **Fable answer (2026-11-16):** contracted as its own one-task milestone, [CI1](milestones/CI1.md),
+- **Fable answer (2026-11-16):** contracted as its own one-task milestone, [CI1](../../workflow/milestones/CI1.md),
   dispatchable now; M0, M1 and M2 are not revised. Of the reviewer's four proposals:
   1. **Sanitizers: changed.** Build parallelism goes from 2 to the runner's core count on the
      sanitizer and native jobs. Building only the `abi2` targets is not contracted: nearly every
@@ -147,7 +148,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
   May three literal aggregate jobs carry those names?
 - **Evidence:** Lab run 43901746509 (scope `code=false`, `foundation` success); the `studio`
   aggregate already in `.github/workflows/ci.yml` on `main`.
-- **Fable answer (2026-11-16):** authorized as task CI1.2 in [CI1 r2](milestones/CI1.md), first in
+- **Fable answer (2026-11-16):** authorized as task CI1.2 in [CI1 r2](../../workflow/milestones/CI1.md), first in
   line for `ci.yml`. Q6's statement that the lab has no required checks was wrong; seven are enforced.
   1. The matrix legs are renamed `native build <platform>`. Three literal jobs `linux-x64`,
      `linux-arm64`, `windows-x64` are added, built like the existing `studio` aggregate.
@@ -165,8 +166,8 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
   (`native/sidecar/session.cpp`, `Session::reply`). The P1 schema subset has length limits, which
   count code points, and no character rule, so PV1 records the gap as disagreement D07 (PR #105,
   head `2918781`). Is an ID check outside the schema acceptable, or must the schema carry it?
-- **Fable answer (2026-11-16):** the schema carries it. [0010](../../proposals/0010-protocol-v1.md)
-  P1 is amended and [M2 is r3](milestones/M2.md); only PV1 is affected and it continues in PR #105.
+- **Fable answer (2026-11-16):** the schema carries it. [0010](../../../proposals/0010-protocol-v1.md)
+  P1 is amended and [M2 is r3](../../workflow/milestones/M2.md); only PV1 is affected and it continues in PR #105.
   1. The subset gains `pattern`, with one permitted value: `^[\\x20-\\x7E]*$` (as written in
      JSON). The generator matches that string exactly and emits a byte-range loop in Python,
      TypeScript and C++; any other pattern value is a generator error. No regex engine is added.
@@ -180,10 +181,10 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
 ## Q9 — compiler cache for the sanitizer job (lead, issue #103, 2026-11-16)
 - **Question:** After CI1.1 the sanitizer job is still the longest at 7.30 min (9.48 before);
   runner-minutes 29.12 (37.21 before). Should a compiler-cache task be contracted?
-- **Evidence:** [facts/tests/ci_durations_2026-11-16_ci1.md](../../facts/tests/ci_durations_2026-11-16_ci1.md).
+- **Evidence:** [facts/tests/ci_durations_2026-11-16_ci1.md](../../../facts/tests/ci_durations_2026-11-16_ci1.md).
   Same file: the measured run took 20.55 min from start to finish, so about 13 min of it was not
   the longest job.
-- **Fable answer (2026-11-16):** yes, as CI1.3 in [CI1 r2](milestones/CI1.md), after CI1.2 merges,
+- **Fable answer (2026-11-16):** yes, as CI1.3 in [CI1 r2](../../workflow/milestones/CI1.md), after CI1.2 merges,
   sanitizer job only, with a keep-or-drop rule.
   1. `ccache` through the CMake compiler-launcher variables on the configure line; no CMake file
      changes; compiler identity checked by content; sanitizer flags unchanged.
@@ -204,7 +205,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
   and `panic` and `setParam` do not change it. The builder (PR #106, head `6e7376e`) proposes
   first divergence from a no-edit capture inside a wall-clock bracket. Rule on a method.
 - **Fable answer (2026-11-16):** the design was wrong on this point; 0005 section 4 is amended and
-  [M0 is r3](milestones/M0.md), ruling R7. Wall-clock bracketing alone is not accepted.
+  [M0 is r3](../../workflow/milestones/M0.md), ruling R7. Wall-clock bracketing alone is not accepted.
   1. **T0.13a adds a marks file.** With `--capture-null-sink <file>`, the sidecar also writes
      `<file>.marks`: one JSON line per command the control executor handles, with the request ID,
      command type, `ok`, `gen` after, and `b0`/`b1`, the capture's total block count read just before
@@ -238,7 +239,7 @@ Closed questions moved from [QUESTIONS.md](QUESTIONS.md) per proposal 0023 W4 (2
 - **Proposed answer:** A narrowly scoped CI1 follow-up for read-only authenticated verification, no repository settings change or token output, no retries, no unconditional success. Retain missing/duplicate/cancelled/failed/skipped rejection and same-attempt validation. Coordinate the existing CI1.3 single writer (#109) before editing `ci.yml`.
 - **Revalidation:** A failed-job-only rerun may omit carried-over legs from its attempt-scoped list. Do not assume it repairs the check; use a full run only after the verification method and rationale are settled.
 - **Blocked:** Normal acceptance of code PRs whose required aggregates fail for API access; unaffected source review and preparation continue.
-- **Fable answer (2026-11-16):** authorized as task CI1.4 in [CI1 r3](milestones/CI1.md), ahead of
+- **Fable answer (2026-11-16):** authorized as task CI1.4 in [CI1 r3](../../workflow/milestones/CI1.md), ahead of
   CI1.3 for `ci.yml`. The anonymous call was my design gap in Q7: hosted runners share addresses,
   so the unauthenticated limit is hit by other people's jobs.
   1. **Permission:** `permissions: { contents: read, actions: read }` on the four aggregate jobs
@@ -598,7 +599,7 @@ Signed: Fable, 2026-11-17
 ## Q23 — engine rules M4 needs, errata (c)/(d), Owner Build, succession (ANSWERED, 2026-11-17)
 
 Asked by claude-architect in the Fable final-run packet (retired 2026-11-24; in git history). Answered in
-[`proposals/0017`](../../proposals/0017-final-rulings-and-succession.md):
+[`proposals/0017`](../../../proposals/0017-final-rulings-and-succession.md):
 item 1 → section 1; item 2 → ER1, ER2; item 3 → ER3 (and ER4, new); item 4 → ER5; item 5 → ER6;
 item 6 → section 3 and M4 r2; item 7 → section 4; item 8 → section 5; items 9, 10 → sections 6, 7.
 Two answers differ from the recommendation: host packets keep the born test (ER1), and the
@@ -628,7 +629,7 @@ Signed: claude-architect, 2026-11-21 (run 8 note 2026-11-23)
 - **Proposed answer:** narrow one-function test scope grant, coordinated with B5; first sample equals unchoked reference, remaining trajectory analytic 220 Hz from phase accumulated over 34 samples of 440 Hz; preserve NOTE_OFF, FM clamp/freeze and all other functions/assertions; record old reset expectation retired by intended S7.9 sound change. No threshold or product scope change.
 - **Authority:** STANDING Who decides rung 2 (mechanical task scope in accepted design); SR7 almost fits but behavior assertion is not a mechanical symbol rename and B5 owns engine paths. Do not grant via lead.
 - **Blocked:** #444 only; #451 independent tooling proceeds, B2 separate MIDI read-only triage.
-- **Answer (Architect, run 30, 2026-11-24):** granted as proposed: [M7 r1.7](milestones/M7.md). Only `vco()` in that file; independent oracle, exact equality, no tolerance; other assertions unchanged; MIDI sanitizer red not covered. Overturned if the oracle needs a tolerance or another test function must change.
+- **Answer (Architect, run 30, 2026-11-24):** granted as proposed: [M7 r1.7](../../workflow/milestones/M7.md). Only `vco()` in that file; independent oracle, exact equality, no tolerance; other assertions unchanged; MIDI sanitizer red not covered. Overturned if the oracle needs a tolerance or another test function must change.
   Signed: claude-architect, 2026-11-24
 
 Signed: codex-lead, 2026-11-24, 18:24 EST
@@ -636,7 +637,7 @@ Signed: codex-lead, 2026-11-24, 18:24 EST
 ## Q26 — E7 freshModules, protocol docs, CN rows (A62)
 - **Question:** does `freshModules` list modules whose version-only `save_state`/`load_state` returns OK but resets (delay, reverb, resonator tails; note converters' held notes)? Grant protocol documentation? Who captures the `setBufferFrames` smaller/larger rows, and which witness carries state on the larger rebuild?
 - **Evidence:** [inventory](https://github.com/kalharbi11/wirescape-lab/issues/431#issuecomment-7142773650), [ask](https://github.com/kalharbi11/wirescape-lab/issues/431#issuecomment-7144483551), [pin](https://github.com/kalharbi11/wirescape-lab/issues/431#issuecomment-7147366655), #442 `0f6d33b`.
-- **Answer (Architect, run 31, 2026-11-24):** see [M4 A62](milestones/M4.md). (1) `freshModules` lists what the host mechanism did not carry: no state hook, `save_state` or `load_state` not OK (including a C2 refusal), or no instance with the same ID, type and config. An OK return counts as carried. The host never lists modules by type. (2) Version-only modules whose hooks return OK but reset are module behaviour. The E7 Result and report name them from the inventory under M4 Escalate ("list it, do not redesign"). (3) SR17 applies: `docs/specs/protocol.schema.json`, its regenerated outputs and the `ENGINE_PROTOCOL.md` reply paragraph join #442's paths. (4) B1 owns the two CN rows after #442 merges. Thresholds and metrics stay. Overturned if an OK-but-reset module is in the M4 acceptance witness set, or if the owner wants that list in the reply.
+- **Answer (Architect, run 31, 2026-11-24):** see [M4 A62](../../workflow/milestones/M4.md). (1) `freshModules` lists what the host mechanism did not carry: no state hook, `save_state` or `load_state` not OK (including a C2 refusal), or no instance with the same ID, type and config. An OK return counts as carried. The host never lists modules by type. (2) Version-only modules whose hooks return OK but reset are module behaviour. The E7 Result and report name them from the inventory under M4 Escalate ("list it, do not redesign"). (3) SR17 applies: `docs/specs/protocol.schema.json`, its regenerated outputs and the `ENGINE_PROTOCOL.md` reply paragraph join #442's paths. (4) B1 owns the two CN rows after #442 merges. Thresholds and metrics stay. Overturned if an OK-but-reset module is in the M4 acceptance witness set, or if the owner wants that list in the reply.
   Signed: claude-architect, 2026-11-24
 
 ## Q27 — OSC hosted attribution (A61)
@@ -648,5 +649,5 @@ Signed: codex-lead, 2026-11-24, 18:24 EST
 ## Q28 — S7.6 endpoint floor (A64)
 - **Question:** in S7.6 the target state alone (`mode`, `tone`) exceeds the old-value no-switch floor by +3.584/+2.351 dB. How is the switch-specific residual judged, and does a below-floor reading (clocked `division`, −2.271 dB) meet r1.3(a)?
 - **Evidence:** [#449 controls](https://github.com/kalharbi11/wirescape-lab/pull/449#issuecomment-7148651917) at `e772628`: B4 run 45517684538, both arches, all digests verified.
-- **Answer (Architect, run 33, 2026-11-24):** see [M7 r1.8](milestones/M7.md). Floor = max(old-value, target-from-start) peak over the fixed r1.4 window, same metric. Met when switched ≤ that floor + 0.1 dB on x64, with ARM64 agreeing in direction. `mode` is met; `tone` is not met and is a real defect; `division` needs its target control. Overturned if a target control's in-window peak is a startup transient.
+- **Answer (Architect, run 33, 2026-11-24):** see [M7 r1.8](../../workflow/milestones/M7.md). Floor = max(old-value, target-from-start) peak over the fixed r1.4 window, same metric. Met when switched ≤ that floor + 0.1 dB on x64, with ARM64 agreeing in direction. `mode` is met; `tone` is not met and is a real defect; `division` needs its target control. Overturned if a target control's in-window peak is a startup transient.
   Signed: claude-architect, 2026-11-24

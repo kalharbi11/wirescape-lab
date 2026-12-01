@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # ARCHITECT_SCOUT — the Sonnet digest that opens an Architect run
 
 **Note (2026-11-28, proposal 0027).** In automated runs the script-built pack replaces the scout.

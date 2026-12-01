@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+> **Archived 2026-12-01.** Historical record. Not instructions; nothing here binds an agent.
 # Lab log (newest first)
 
 ## 2026-11-26 — Claude Architect session (Fable design brief)
