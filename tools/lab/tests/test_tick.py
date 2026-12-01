@@ -810,6 +810,28 @@ class WakeTest(Base):
         st["flags"] = {"queue_exhausted": True}
         self.assertEqual(self.wake(self.decide(snapshot(flight=self.busy, state=st))[0]), [])
 
+    def test_queue_wake_when_slots_cannot_fill(self):
+        """WR-15: 18 ready tasks on one path run one builder: the Architect wakes with reason `queue`."""
+        same = [issue(n, paths="engine/core/**", order=n) for n in range(1, 19)]
+        actions, md, _ = self.decide(snapshot(issues=same, flight=self.busy))
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "queue"}])
+        self.assertIn("**Queue low:** 1 of 8 slots can start; 18 tasks ready, queued or in progress", md)
+        st = {"flags": {"queue_exhausted": True}}
+        actions, _, _ = self.decide(snapshot(issues=same, flight=self.busy, state=st))
+        self.assertEqual(self.wake(actions), [])
+
+    def test_no_queue_wake_when_slots_can_fill(self):
+        many = [issue(n, paths=f"p{n}/**", order=n) for n in range(1, 19)]
+        actions, md, _ = self.decide(snapshot(issues=many, flight=self.busy))
+        self.assertEqual(self.wake(actions), [])
+        self.assertNotIn("Queue low", md)
+
+    def test_runner_local_counts_only_with_codex(self):
+        local = [issue(n, paths=f"p{n}/**", runner="local") for n in range(1, 19)]
+        for line, expected in (("", [{"role": "architect", "reason": "queue"}]), (CODEX_ON, [])):
+            actions, _, _ = self.decide(snapshot(issues=local, flight=self.busy, codex_line=line))
+            self.assertEqual(self.wake(actions), expected)
+
     def test_cooldown_sets_missed(self):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         st = {"architect": {"last_run_at": t(300)}, "cooldown": {"since": t(10), "until": t(-60)}}

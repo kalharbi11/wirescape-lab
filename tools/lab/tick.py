@@ -223,6 +223,7 @@ class _Decider:
         self.blocks = {n: block.parse_block(i["body"]) for n, i in self.issues.items()}
         self.flight = snap.get("runs_in_flight", [])
         self.dispatched = 0
+        self.dispatchable = 0
         self.pr_next: dict[int, str] = {}
         self.pr_verdict: dict[int, str] = {}
         self.ready_note: dict[int, str] = {}
@@ -788,6 +789,33 @@ class _Decider:
         return ((cap > 0 and week.get("tokens", 0) >= cap)
                 or (jobs > 0 and day.get("jobs", 0) >= jobs))
 
+    @staticmethod
+    def path_busy(b, busy: list) -> bool:
+        """SR16: the task's paths overlap a task in flight or one started before it."""
+        return any(block.paths_overlap(b.paths, p) for p in busy)
+
+    def count_dispatchable(self) -> int:
+        """WR-15: tasks in progress plus ready tasks Tick would start now if slots were free: same order,
+        same SR16 test as `builds`; not workflow paths, not `runner: local` while Codex is offline."""
+        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
+        busy = [self.task(n).paths for n in self.issues
+                if self.status(n) == "status/in-progress" and self.task(n)]
+        busy += [b.paths for _, _, _, b in self.tracked() if b]
+        count = sum(1 for n in self.issues if self.status(n) == "status/in-progress")
+        interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
+        cands = [n for n in self.issues if self.status(n) == "status/ready" and self.issue_trusted(n)
+                 and self.task(n) and self.issues[n].get("comments_loaded")]
+        cands.sort(key=lambda n: (n not in interrupted, self.task(n).order, n))
+        for n in cands:
+            b = self.task(n)
+            if (b.runner == "local" and not online) or block.touches(b.paths, self.cfg["never_dispatch_paths"]):
+                continue
+            if self.path_busy(b, busy):
+                continue
+            busy.append(b.paths)
+            count += 1
+        return count
+
     def builds(self, hold: bool, can_dispatch: bool) -> None:
         if hold:
             self.add(self.board, "agents/budget-hold")
@@ -815,7 +843,7 @@ class _Decider:
             if hold or not can_dispatch:
                 self.ready_note[n] = "budget hold" if hold else "not dispatching"
                 continue
-            if any(block.paths_overlap(b.paths, p) for p in busy):
+            if self.path_busy(b, busy):
                 self.ready_note[n] = "paths overlap a task in flight"
                 continue
             if self.free_slots() <= 0:
@@ -911,14 +939,17 @@ class _Decider:
             locked = False
         queue = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         last = minutes(self.now, arch.get("last_run_at"))
+        open_q = not (st.get("flags") or {}).get("queue_exhausted")
+        daily_due = last is None or last >= cfg["architect_daily_hours"] * 60
+        thin = queue < cfg["queue_low"]
+        slots_idle = self.dispatchable < cfg["slots"]
         reasons = [("batch", len(A) >= cfg["architect_batch"]),
                    ("waited", bool(A) and self.oldest(A) >= cfg["architect_wait_minutes"]),
                    ("lead", lead),
                    ("starved", starved_ok and bool(A or L)),
                    ("missed", bool(arch.get("missed"))),
-                   ("daily", (last is None or last >= cfg["architect_daily_hours"] * 60)
-                    and bool(A or L or (queue < cfg["queue_low"]
-                                        and not (st.get("flags") or {}).get("queue_exhausted"))))]
+                   ("daily", daily_due and bool(A or L or (thin and open_q))),
+                   ("queue", daily_due and slots_idle and open_q)]
         if locked or self.runs("architect") or (st["day"].get("architect_runs", 0) >= cfg["architect_max_runs_per_day"]):
             return
         keys = {item_key(i) for i in A + L}
@@ -929,7 +960,7 @@ class _Decider:
             gap = cfg["architect_starved_gap_minutes"] if reason == "starved" else cfg["architect_min_gap_minutes"]
             if not self.gap_ok(arch, gap):
                 continue
-            if reason not in ("daily", "missed") and keys <= seen:
+            if reason not in ("daily", "missed", "queue") and keys <= seen:
                 continue
             if self.in_cooldown():
                 arch["missed"] = True
@@ -1140,8 +1171,9 @@ class _Decider:
                 *self.since_lines(st),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
-        if active < self.cfg["queue_low"]:
-            out.append(f"**Queue low:** {active} tasks ready, queued or in progress")
+        if active < self.cfg["queue_low"] or self.dispatchable < self.cfg["slots"]:
+            out.append(f"**Queue low:** {self.dispatchable} of {self.cfg['slots']} slots can start; "
+                       f"{active} tasks ready, queued or in progress")
         out.append("Last tick: see `last_tick` in the state below.")
         return "\n".join(out[:59] + (["…"] if len(out) > 59 else []))
 
@@ -1150,6 +1182,7 @@ class _Decider:
         self.verdicts()
         paused = "agents/paused" in self.labels[self.board]
         hold = self.budget_hold()
+        self.dispatchable = self.count_dispatchable()
         if not paused:
             self.cooldown()
             cool = self.in_cooldown()
