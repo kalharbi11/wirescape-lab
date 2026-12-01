@@ -10,12 +10,13 @@ Builders are short `claude -p` jobs that end at their push. "Fixed" items in
 ## Who's who
 | Name | Runs on | Does |
 |---|---|---|
-| **Claude Architect** | Claude (Opus) | design, contracts, rulings, reviews, acceptance, lead work; role file [ARCHITECT](docs/roles/ARCHITECT.md) |
+| **Claude Architect** | Claude (Opus) | design authority; required only for the Architect-only items (A182); lead work while Codex is away; [ARCHITECT](docs/roles/ARCHITECT.md) |
 | **Claude reviewer** | Claude (Opus) | design, UI and musical review under `needs/design-review`; [REVIEWER](docs/roles/REVIEWER.md) |
 | `claude-planner` | Claude (Opus) | two bounded planning runs (owner, 2026-11-26); rulings final; [brief](docs/context/planner/README.md) |
 | **Tick** | script, no model | reads GitHub, releases and dispatches tasks, posts `lab/verdict`, merges |
 | Builder / fixer | `claude -p` job by tier (Haiku, Sonnet, Opus); Codex on the laptop for `runner: local` tasks and Claude-cooldown overflow | one task, ends at its push; [BUILDER](docs/roles/BUILDER.md) |
-| Codex lead | Codex, owner's laptop, only while online on #857 | lead work while online; [LEAD](docs/roles/LEAD.md) |
+| Codex lead | Codex, owner's laptop, only while online on #857 | main lead coordinator: lead work, reviews, approvals, queue; [LEAD](docs/roles/LEAD.md) |
+| Independent reviewer | review job (Sonnet or Haiku), Codex, or a cloud session's subagent; never the author | reviews and prepares, never approves; [REVIEW](docs/roles/REVIEW.md) |
 
 **Triggers when a person starts a session by hand:**
 | Trigger | Read |
@@ -27,6 +28,12 @@ Builders are short `claude -p` jobs that end at their push. "Fixed" items in
 | `planner: run 2a` / `2b` (or `2`) | [Planner brief](docs/context/planner/README.md) |
 
 A trigger never grants authority beyond the accepted contract.
+
+## Who decides
+Owner: Fixed items, settings, `release: owner`, sound by ear. Architect: design, contracts, rulings,
+milestone acceptance, and the Architect-only items. Codex lead (while online): everything else, with
+approvals. Independent reviewer: findings only. See
+[STANDING.md "Who decides what"](docs/workflow/STANDING.md) (A182).
 
 ## How work moves
 1. The Architect files tasks ahead (`status/queued`), each with a task block.
@@ -47,7 +54,8 @@ A builder never merges, never pushes (a script pushes) and never applies labels.
   musical look; never `needs/architect` for that). Only Tick applies `architect-ready` and
   `lead-ready`, and only on the board (#855). Nobody applies a wake label by hand.
 - **Merges:** Tick merges a `merge: lead` PR on a green `lab/verdict` at the exact head; a
-  `merge: architect` PR also needs the Architect's `Approved for merge <sha7>`. Agents never merge by hand.
+  `merge: architect` PR also needs `Approved for merge <sha7>` from the Architect or the Codex lead (never
+  the author's engine). Agents never merge by hand, except the Codex lead when Tick's merge failed (LEAD).
 - **Control paths** (`.github/**`, `tools/lab/**`, `docs/roles/**`, `CLAUDE.md`, `AGENTS.md`, `CODEX.md`)
   change only in a `merge: architect` task; agents never push `.github/**`.
 - **Never loosen to pass:** no skipped test, raised tolerance, widened path list or changed load

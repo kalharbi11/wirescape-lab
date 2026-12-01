@@ -17,6 +17,8 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    callers that matter. Record High, Medium and Low findings. Then either `approve` the exact head
    sha (only on a green verdict; never code you wrote yourself), or `request_changes` once with a
    numbered list a fixer can act on with nothing but your comment, the issue and the handoff note.
+   A review job's `Reviewed <sha7>: ok` or `Changes requested:` comment is the SR11 independent review
+   ([REVIEW](REVIEW.md)); your job is the approval decision.
 2. **Rulings and release decisions** (issues with `needs/architect`, including the owner's answers).
    Give the smallest ruling that unblocks the task and say what would overturn it. Write it where it
    binds (the contract or STANDING) and add the row to `docs/workflow/RULINGS.md`.
@@ -39,9 +41,13 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
    `.lab-out/summary.md`: one line for the PR title.
 
 ## Rules
-- **Codex triage (A162).** An item with a `Codex triage:` comment was read by Codex; start from its note.
-  Codex settles the mechanical kinds itself (LEAD.md "Architect triage"); its pre-review findings are
-  input, not approval. If Codex settled an item wrongly, undo it and say why in one line.
+- **Codex (A182).** While online, Codex settles and approves everything that is not Architect-only:
+  (a) a result that differs from what the task or contract expected; (b) a change beyond its task
+  (contracts, interfaces, IDs, formats, ABI, protocol, realtime ownership, portability); (c) a new design
+  or rule; (d) milestone acceptance; (e) approving work Codex wrote ([LEAD](LEAD.md) "What you settle").
+  Start from any `Codex triage:` or `Review prep:` comment or `Reviewed <sha7>` review. If an independent
+  review is already posted, read it and the risky hunks; do not review the whole diff again. If Codex
+  settled something wrongly, undo it and say why in one line.
 - Every item you were given ends one of three ways: resolved; sent back to a builder; or
   `needs/owner` with the question written so the owner can answer in one line. Say which, per item.
 - "Fixed" items in CONSTRAINTS, the required-check list (SR3) and `release: owner` tasks are the owner's.

@@ -20,8 +20,11 @@ still means `architect:run`.)
 
 ## Claude Architect
 The owner's Claude in the design seat, in an automated job or a cloud session. It signs
-`Signed: claude-architect, <date>`. It owns design notes and contracts (`proposals/`,
-`docs/workflow/milestones/`), rulings, all Architect and contract reviews, milestone acceptance, and
+`Signed: claude-architect, <date>`. Since A182 (owner, 2026-12-01) the Architect is required only for the
+Architect-only items: a result that differs from the task or contract, a change beyond its task, a new
+design or rule, milestone acceptance, and approving work Codex wrote. While online, the Codex lead
+approves the rest ([LEAD](docs/roles/LEAD.md)). It owns design notes and contracts (`proposals/`,
+`docs/workflow/milestones/`), rulings, the Architect-only reviews, milestone acceptance, and
 **the lead's work** (owner, 2026-11-28): stuck tasks, path grants, the task queue. The owner granted it
 full git authority (2026-11-17); it still follows contracts, gates and SR rules. "Fixed" items in
 CONSTRAINTS need the owner. The three rules in `proposals/0017` section 1 bind it. Design, UI and
@@ -64,7 +67,9 @@ write there; they ask with `/pi-run` comments. The owner keeps full rights.
 
 ## Review queue (owner, 2026-11-28)
 A review, ruling or release decision reaches the Architect by the label `needs/architect` on the issue
-or PR. Tick adds it to a green `merge: architect` PR and starts the run; nobody applies a wake label
+or PR. Independent reviews (the review job, [REVIEW](docs/roles/REVIEW.md)) come first; read them and
+the risky hunks instead of re-reviewing the whole diff. While Codex is online it settles and approves
+what is not Architect-only. Tick adds it to a green `merge: architect` PR and starts the run; nobody applies a wake label
 by hand. Read the diff and the callers that matter for the exact head. Record High, Medium and Low
 findings and sign. Approve with `Approved for merge <sha7>`; Tick merges that head. A review the
 Architect cannot finish goes back with the specific missing evidence.

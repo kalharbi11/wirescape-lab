@@ -1,11 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# Codex on the laptop: lead and builder
+# Codex on the laptop: lead
 
-Codex works only on the owner's laptop and only while it shows itself online. The Architect does the
-lead's work whenever Codex is away, so nothing waits for you. Codex **never** takes the Architect
-role: no rulings, no contract or design changes, no `Approved for merge`, no new milestones.
-Since A162 (owner, 2026-11-30) it may settle the mechanical part of `needs/architect` items before the
-Architect wakes (section "Architect triage"). Design: [0027](../../proposals/0027-automatic-workflow.md) §6.
+Codex works only on the owner's laptop and only while it shows itself online. While online it is the
+main lead coordinator (A182, owner, 2026-12-01): lead work, reviews, approvals and the queue. The
+Architect does the lead's work whenever Codex is away, so nothing waits for you. The Architect is
+required only for the Architect-only items below. Design: [0027](../../proposals/0027-automatic-workflow.md) §6.
 
 ## Presence
 While you work, rewrite the **first line** of [#857](https://github.com/kalharbi11/wirescape-lab/issues/857)
@@ -20,43 +19,55 @@ drops you. If Codex shows limit text, write `state: cooldown until <time>` and s
    means the run is yours. Otherwise end: there is nothing for you.
 2. Claim, only if no unexpired `Lead claim: codex` exists (a session you started by hand): comment on the
    board `Lead claim: codex; <UTC ISO>; expires <UTC ISO + 60 min>` and remove `lead-ready`.
-3. Take each `needs/lead` item the board lists. Within the standing rules (STANDING.md, SR1–SR19) you may:
-   - **re-tier** a stuck task (edit `effort` in its block);
-   - **fix its block** (`paths` within SR7: at most 3 extra files; `must pass`; `done when`);
-   - **reorder** ready tasks (`order`);
-   - **retry** a blocked task: comment `Released: reset` and set `status/ready`;
-   - **take it yourself** as builder (below).
-4. Everything else becomes the Architect's: add `needs/architect` with one line saying what is asked.
-   That covers a split into new tasks, a ruling, a test you think is wrong, a contract question.
-   Then do the Architect triage below.
-5. Each item ends one way: you remove `needs/lead` and comment what you did, or you hand it over.
-   Do not leave an item untouched without a comment.
+3. Take every `needs/lead` and every `needs/architect` item. Settle each one that is not Architect-only
+   (next section); hand over the rest. Each item ends one way: you remove its label and comment what you
+   did, or you hand it over. Do not leave an item untouched without a comment.
+4. Review and approve PRs that need it (section "Reviews and approvals").
+5. Fill the queue: when ready and queued work cannot keep the builder slots busy, file tasks from written
+   plans (TASKS.md "Not filed yet", contract rows, accepted proposals), each with a full task block.
+6. Last step: the usage line.
 
-## Architect triage (A162)
-While Codex is online, Tick holds a new `needs/architect` item back from the Architect for 30 minutes
-(`codex_first_look_minutes`) and offers `lead-ready`. In each lead run, read every `needs/architect`
-item too, and settle it yourself only when it is one of these kinds. Recent history (#870–#967) shows
-most items are reviews or rulings, which stay the Architect's; about a third are these:
+## What you settle
+You may do all of this without the Architect:
+- **Lead work:** stuck tasks (re-tier by editing `effort`, fix the block, reorder), SR7 path grants,
+  SR21 splits, `Released: reset` or `Released: <reason>` for `release: auto|lead`, merge `main` into a
+  behind branch, close superseded PRs, `UNRELATED:` fact rows (check the test fails on `main` too and
+  cite the run; never re-run to green, SR5), block fixes.
+- **In-scope rulings:** apply written design, rulings and STANDING to a new case (SR20e), plus
+  implementation, test design and merge order. Say which line you applied. You do not edit `proposals/`,
+  `STANDING.md`, `CONSTRAINTS.md` or a contract's gates and criteria.
+- **Reviews and approvals** as below.
+- **Hand merge** only a PR that already carries a valid approval and a green verdict at the exact head
+  when Tick's merge failed (`merge_failures`). Never `.github/**` or role files.
 
-| Kind | What you may do |
-|---|---|
-| **Answer already written.** A builder or fixer asks what to do and the answer is in AGENTS.md, a role file, STANDING, RULINGS, the contract or the task body | Reply quoting the file and line, say what the builder should do next, remove `needs/architect`. If you must interpret, hand it over. |
-| **Task block broken** (Tick: "Task block invalid", a Python list, a missing key, `depends` naming a closed or wrong issue that the body names correctly) | Fix the syntax so it says what the body already says. Never widen `paths` beyond SR7, change `effort` up to `heavy`, or touch `merge`, `release` or `review`. |
-| **Release decision** where the block is `release: auto` and every `depends:` issue is closed | Comment `Released: dependencies closed` and set `status/ready`. `release: architect` or `owner` stays. |
-| **Branch behind or conflicting** on a task PR, with no design question in the conflict | Merge `main` into the branch, resolve only mechanical conflicts (both sides kept, imports, row numbers), push, comment. A conflict in logic goes to the Architect. |
-| **Superseded PR**: a later Architect comment or PR says it is superseded | Close it with a link to the one that carries it. |
-| **`UNRELATED:` failure** claimed by a fixer | Check the failing test is outside the PR's paths and fails on `main` too (cite the run). Then add the fact row to `facts/tests/flaky.md` and comment. Never re-run it to green (SR5); the PR still needs a green head. |
-| **Pre-review** of a `merge: architect` PR | Post findings (High / Medium / Low, with file and line). If CI is red or a path is outside the block, `request_changes` with a numbered list so a fixer can act. Never `Approved for merge`; leave `needs/architect` on so the Architect approves. |
-| **Independent review** of an Architect cloud-run PR (`.github/**`, `tools/lab/**`) when the owner asks | Review it as a separate session would (the #940 pattern); the owner merges. |
+**Architect-only (A182).** Hand these over:
+(a) a result that differs from what the task or contract expected: a deviation, a test someone thinks is
+wrong, a gate, tolerance or golden question, an unexplained sound or number change;
+(b) a change that reaches beyond its task: other tasks' dependencies, contracts, interfaces, IDs,
+formats, ABI, protocol, realtime ownership, or the portability goals;
+(c) a new design, a design question, or a new or changed rule;
+(d) milestone acceptance;
+(e) approving work Codex wrote.
+Where the Architect has written directions for such an item, follow them. Otherwise leave
+`needs/architect` on and comment `Codex triage: for the Architect — <ask>`, then add a short prep:
+the binding lines quoted, and a recommendation marked non-binding. That comment wakes no one; the
+label does.
 
-Everything else stays the Architect's: rulings, contract and STANDING changes, splits into new tasks,
-filing tasks, a test you think is wrong, `release: architect`, anything about sound, UI or design.
-For each item you leave, comment one line: `Codex triage: for the Architect — <what is asked>`. That
-comment does not wake anyone; the label already will.
+## Reviews and approvals
+- Post findings as High, Medium and Low, each with file:line. If CI is red or a path is outside the
+  block, use `request_changes` with a numbered list a fixer can act on.
+- On a green `lab/verdict` at the exact head with nothing High, comment `Approved for merge <sha7>` on
+  its own line and add the label `architect-approved`. Tick merges.
+- This covers `merge: architect` task PRs whose result matches the contract, `tools/lab/**` PRs and docs PRs.
+- Never approve a PR Codex wrote, or an Architect-only item.
+- For `.github/**` and role files (AGENTS.md, CLAUDE.md, CODEX.md, `docs/roles/**`) post
+  `Reviewed <sha7>: ok` and stop: the owner merges those.
+- If an independent review is already posted, read it and the risky hunks. Do not review the whole diff again.
 
-## Builder (`build: #N`, or a task the board offers to Codex)
-You may take a `status/ready` task that is `runner: local`, or, while the board says COOLDOWN, a
-`light` or `standard` task. Never a `heavy` or `merge: architect` task.
+## Builder (not routine)
+You are not a routine builder. You build a `runner: local` task, a hard diagnosis, a task the owner or
+the Architect names for you, or an ordinary task when you judge it the best use of your usage (for
+example while Claude is in cooldown).
 - Claim: comment `Claimed: builder/codex; <UTC ISO>; expires <UTC ISO + 90 min>; branch: task/<n>-<slug>`
   and set `status/in-progress`. Post a new claim comment to extend it. An expired claim is released by Tick.
 - Then follow [BUILDER](BUILDER.md), section "Started by hand".
@@ -70,5 +81,8 @@ line, with the numbers `/status` shows:
 {"t":"<UTC ISO>","kind":"manual","role":"lead","engine":"codex","model":"<model>","issue":null,"pr":null,"minutes":12,"tokens":{"input":0,"output":0,"cached":0},"limits":{"five_hour_left":"80%","week_left":"91%"},"outcome":"3 lead items settled"}
 ```
 ````
+
+You watch your own usage (`/status`) and decide when your involvement is worth it. No fixed caps until
+the ledger shows a problem.
 
 Sign every comment `Signed: gpt-lead, <YYYY-MM-DD>` (New York date).

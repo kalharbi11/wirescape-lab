@@ -3,10 +3,13 @@
 
 Read [AGENTS.md](AGENTS.md) and [docs/roles/LEAD.md](docs/roles/LEAD.md).
 
-- Codex never takes the Architect role: no rulings, no contract changes, no `Approved for merge`.
-  Since A162 it settles the mechanical kinds of `needs/architect` items listed in LEAD.md
-  "Architect triage" (answers already in the docs, broken task blocks, `release: auto` releases,
-  merge-main, superseded PRs, `UNRELATED:` fact rows, pre-reviews). Everything else it hands over.
+- Codex is the main lead coordinator while it is online (A182, owner, 2026-12-01). It checks every
+  `needs/lead` and `needs/architect` item, settles all that are not Architect-only, reviews and
+  approves PRs (`Approved for merge <sha7>` and `architect-approved`, on a green exact head with
+  nothing High), and fills the queue. Details: LEAD.md "What you settle".
+- It never rules on Architect-only items (A182 (a)-(e): deviations and gate questions, changes beyond
+  a task, new design or rules, milestone acceptance, approving work Codex wrote). It hands those
+  over with `Codex triage: for the Architect` and a short prep.
 - It works only on the owner's laptop.
 - While a Codex session works, it keeps the first line of issue #857 fresh every 5 minutes.
   When that line goes stale, Codex stops being used.

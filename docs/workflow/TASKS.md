@@ -13,8 +13,8 @@ in what order, and what comes next.
    writes the claim. One issue, one branch `task/<n>-<slug>`, one PR.
 3. **Order** is the block's `order`, then the issue number. Tick does not start a task whose `paths`
    overlap a task in flight (SR16), so tracks still run side by side and never collide.
-4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect
-   approves that head first. Control paths are always `merge: architect`.
+4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect or the Codex lead
+   approves that head first (A182). Control paths are always `merge: architect`.
 5. **Tier** (`effort`): light = Haiku, standard = Sonnet, heavy = Opus. A failed attempt or fixer round
    moves one tier up.
 6. **Design review.** A task whose result a player sees, touches or hears carries `review: design`;
