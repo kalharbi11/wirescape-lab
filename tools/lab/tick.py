@@ -547,6 +547,44 @@ class _Decider:
         matches = pr["head_sha"].startswith(sha7) or bool(pr.get("approval_carry"))
         return matches and "architect-approved" in self.labels[pr["number"]], sha7
 
+    def review_state(self, pr: dict) -> str:
+        """Review state of a PR at its current head, from snapshot evidence (WR-4). Reviews match by full
+        commit id, disposition comments by sha7; a plain trusted comment counts only when it is newer than
+        the moment the head arrived."""
+        head, ev = pr["head_sha"], pr.get("review_evidence") or {}
+        sha7 = head[:7]
+        since = ev.get("head_since") or pr.get("head_pushed_at") or ""
+        activity, found = False, []  # found: (time, rank, id, "changes" | "ok")
+        for r in ev.get("reviews", []):
+            if not self.is_trusted(r.get("author")) or r.get("commit_id") != head:
+                continue
+            state, body = (r.get("state") or "").upper(), r.get("body") or ""
+            if state in ("DISMISSED", "PENDING"):
+                continue
+            activity = True
+            kind = ("changes" if state == "CHANGES_REQUESTED" or body.startswith(f"Reviewed {sha7}: changes requested")
+                    else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
+            if kind:
+                found.append((r.get("submitted_at") or "", int(kind == "changes"), str(r.get("id", "")), kind))
+        for c in ev.get("comments", []):
+            if not self.is_trusted(c.get("author")):
+                continue
+            body = c.get("body") or ""
+            kind = ("changes" if body.startswith(f"Reviewed {sha7}: changes requested")
+                    else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
+            if kind:
+                activity = True
+                found.append((c.get("created_at") or "", int(kind == "changes"), str(c.get("id", "")), kind))
+            elif not _REVIEWED.match(body) and (c.get("created_at") or "") >= since:
+                activity = True
+        if found:
+            kind = max(found, key=lambda f: (ts(f[0]) or datetime.min.replace(tzinfo=timezone.utc), f[1], f[2]))[3]
+            if kind == "changes":
+                return "changes requested"
+            v = self.pr_verdict.get(pr["number"])
+            return "reviewed ok, waits for the owner" if v == "success" else f"reviewed ok, verdict {v}"
+        return "in review" if activity else "no review yet"
+
     def prs_rule(self, can_dispatch: bool) -> None:
         st = self.state
         upd = st.get("updating") or {}
@@ -1137,7 +1175,11 @@ class _Decider:
         out.append("### Pull requests")
         for pr, _, _, _ in list(self.tracked())[:8]:
             n = pr["number"]
-            out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {self.pr_next.get(n, 'wait')}")
+            nxt = self.pr_next.get(n, "wait")
+            if nxt == "merge" and self.review_state(pr) == "changes requested":
+                nxt = "changes requested, no merge"
+            out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {nxt}")
+        others_at = len(out)
         ready = sorted((n for n in self.issues if self.status(n) == "status/ready" and self.task(n)),
                        key=lambda n: (self.task(n).order, n))
         online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
@@ -1175,6 +1217,13 @@ class _Decider:
             out.append(f"**Queue low:** {self.dispatchable} of {self.cfg['slots']} slots can start; "
                        f"{active} tasks ready, queued or in progress")
         out.append("Last tick: see `last_tick` in the state below.")
+        others = [f"- #{pr['number']} {t(pr['number'])}: {self.pr_verdict.get(pr['number'])}; {self.review_state(pr)}"
+                  for pr in self.verdict_prs() if not self.pr_task(pr)[0]]
+        room = 59 - len(out) - 1  # lines left after the header
+        if others and room >= 1:
+            shown = others if len(others) <= room else others[:room - 1] + [
+                f"- {len(others) - room + 1} more pull requests not shown"]
+            out[others_at:others_at] = ["### Other pull requests"] + shown
         return "\n".join(out[:59] + (["…"] if len(out) > 59 else []))
 
     def run(self):
@@ -1223,10 +1272,29 @@ def decide(snapshot: dict, cfg: dict, now: datetime) -> tuple[list[dict], str, d
 
 # ---------- network: snapshot ----------
 
-def _timeline(gh, n: int) -> tuple[dict, list[dict], dict | None, str | None]:
+def _review_evidence(gh, n: int, events: list[dict], head: str, pushed: str | None) -> dict:
+    """Trusted comments and reviews of an open PR, and when its current head arrived (WR-4)."""
+    since = pushed or ""
+    comments = []
+    for ev in events:
+        if ev.get("event") == "head_ref_force_pushed" and ev.get("commit_id") == head:
+            since = max(since, ev.get("created_at") or "")
+        elif ev.get("event") == "commented":
+            who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
+            if ghmod.is_trusted(who):
+                comments.append({"id": ev.get("id"), "author": who, "body": ev.get("body") or "",
+                                 "created_at": ev.get("created_at")})
+    reviews = [{"id": r.get("id"), "state": r.get("state"), "author": (r.get("user") or {}).get("login", ""),
+                "submitted_at": r.get("submitted_at"), "commit_id": r.get("commit_id"), "body": r.get("body") or ""}
+               for r in gh.get_all(f"/repos/{{repo}}/pulls/{n}/reviews")
+               if ghmod.is_trusted((r.get("user") or {}).get("login", ""))]
+    return {"head_since": since, "comments": comments, "reviews": reviews}
+
+
+def _timeline(gh, n: int, events: list[dict] | None = None) -> tuple[dict, list[dict], dict | None, str | None]:
     """(label -> last labeled time, comments, last comment, actor of the last status/ready label)."""
     since, comments, ready_actor = {}, [], None
-    for ev in gh.get_all(f"/repos/{{repo}}/issues/{n}/timeline"):
+    for ev in (gh.get_all(f"/repos/{{repo}}/issues/{n}/timeline") if events is None else events):
         if ev.get("event") == "labeled":
             name = (ev.get("label") or {}).get("name", "")
             since[name] = ev.get("created_at")
@@ -1293,8 +1361,9 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "verdict": None, "mergeable_state": None, "approval_carry": None}
         tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
         verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
+        events = list(gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline")) if (tracked or verdict_only) else None
         if tracked or any(lb.startswith("needs/") for lb in labels):
-            pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"])
+            pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"], events)
         if tracked or verdict_only:
             sha = pr["head_sha"]
             pr["mergeable_state"] = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}").get("mergeable_state")
@@ -1302,6 +1371,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                                                  "html_url", "event")}
                           for r in gh.get_all("/repos/{repo}/actions/runs", head_sha=sha)]
             pr["head_pushed_at"] = gh.get(f"/repos/{{repo}}/git/commits/{sha}")["committer"]["date"]
+            pr["review_evidence"] = _review_evidence(gh, raw["number"], events, sha, pr["head_pushed_at"])
             status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
             cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
             pr["verdict"] = {"state": cur["state"], "description": cur.get("description")} if cur else None
