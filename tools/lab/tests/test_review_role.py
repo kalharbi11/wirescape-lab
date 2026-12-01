@@ -108,7 +108,7 @@ class WakeRulesTest(unittest.TestCase):
         prs = [pr(10 + i, i, head=str(i) * 40, pushed_minutes_ago=30) for i in (1, 2, 3)]
         s = snap(prs=prs, issues=self.two_more())
         self.assertEqual(len(reviews(decide(s)[0])), 1)  # enabled: would dispatch
-        self.assertFalse(cfg().get("review_enabled"))  # shipped default is off
+        self.assertTrue(cfg().get("review_enabled"))  # shipped default is on (WR-14b)
         acts_off, _, new_off = decide(s, review_enabled=False)
         self.assertEqual(reviews(acts_off), [])
         self.assertNotIn("review_runs", new_off["day"])
