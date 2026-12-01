@@ -90,6 +90,22 @@ class VerdictTest(unittest.TestCase):
             r["created_at"] = bad
             self.assertEqual(self.compute([r], pushed=600)[0], "pending", bad)
 
+    def test_naive_timestamp_is_pending_not_error(self):
+        r = run(minutes_ago=500)
+        r["created_at"] = "2026-12-01T12:00:00"
+        state, desc = self.compute([r], pushed=600)
+        self.assertEqual(state, "pending")
+        self.assertIn("no run timestamp", desc)
+
+    def test_partial_or_empty_map_falls_back_to_unknown_rule(self):
+        fresh = [run(minutes_ago=0)]
+        for opt in ({GOLDEN: ["docs/**"]}, {}, {GOLDEN: ["docs/**"], M1: "bad"}):
+            state, desc = self.paths(fresh, ["docs/a.md"], pushed=0, opt=opt)
+            self.assertEqual(state, "pending", opt)
+            self.assertIn("settling", desc)
+        old = [run(minutes_ago=500)]
+        self.assertEqual(self.paths(old, ["docs/a.md"], opt={GOLDEN: ["docs/**"]})[0], "success")
+
     def test_unknown_paths_keep_existing_run_selection(self):
         base = run(minutes_ago=500)
         self.assertEqual(self.paths([base], None)[0], "success")

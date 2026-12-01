@@ -26,25 +26,24 @@ def _cut(text: str) -> str:
 
 def _safe_time(iso: str | None) -> datetime | None:
     try:
-        return parse_time(iso)
+        dt = parse_time(iso)
     except (ValueError, AttributeError, TypeError):
         return None
+    return dt if dt is not None and dt.tzinfo is not None else None
 
 
 def _expected_optional(latest: dict, cfg, changed_paths, optional_paths) -> tuple[list[str], list[str], bool]:
     """Return (optional names to require, names expected but missing, paths_known)."""
     configured = cfg.get("verdict_optional_workflows", [])
-    if not isinstance(changed_paths, (list, tuple)) or not isinstance(optional_paths, dict):
+    if (not isinstance(changed_paths, (list, tuple)) or not isinstance(optional_paths, dict)
+            or not all(isinstance(optional_paths.get(n), (list, tuple))
+                       and all(isinstance(g, str) for g in optional_paths[n]) for n in configured)):
         return [n for n in configured if n in latest], [], False
     from block import glob_match
     names: list[str] = []
     missing: list[str] = []
     for name in configured:
-        globs = optional_paths.get(name)
-        if globs is None:  # no path map for this workflow: keep selection by existing run
-            if name in latest:
-                names.append(name)
-            continue
+        globs = optional_paths[name]
         if any(glob_match(p, g) for p in changed_paths for g in globs):
             names.append(name)
             if name not in latest:
