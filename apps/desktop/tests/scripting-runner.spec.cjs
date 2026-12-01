@@ -19,6 +19,13 @@ async function launch(env) {
   const page = await app.firstWindow();
   return { app, page, dir };
 }
+// The stub writes its files after it starts; the phase turns `running` at spawn. Poll, never read early.
+const readPids = file => {
+  try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean); } catch { return []; }
+};
+const readArgs = file => {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+};
 const getState = page => page.evaluate(() => window.wirescapeScripting.state());
 
 test('starts the runner, round-trips a message, restarts after a kill with backoff', async () => {
@@ -28,7 +35,8 @@ test('starts the runner, round-trips a message, restarts after a kill with backo
     STUB_PY_PID_FILE: pidFile, STUB_PY_ARGS_FILE: argsFile });
   try {
     await expect.poll(async () => (await getState(page))?.phase).toBe('running');
-    const args = JSON.parse(fs.readFileSync(argsFile, 'utf8'));
+    await expect.poll(() => readArgs(argsFile)).not.toBeNull();
+    const args = readArgs(argsFile);
     expect(args.slice(0, 1)).toEqual(['-I']);
     expect(args).toContain('serve');
     expect(args.some(a => a.endsWith('wsrun.py'))).toBe(true);
@@ -41,11 +49,13 @@ test('starts the runner, round-trips a message, restarts after a kill with backo
     await expect.poll(() => page.evaluate(() => window.__got.length)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.__got[0])).toMatchObject({ type: 'reply', re: 'a1', ok: true });
 
-    const pid1 = Number(fs.readFileSync(pidFile, 'utf8').trim().split('\n').pop());
+    await expect.poll(() => readPids(pidFile).length).toBe(1);
+    const pid1 = Number(readPids(pidFile).pop());
     process.kill(pid1, 'SIGKILL');
     await expect.poll(async () => (await getState(page))?.restarts).toBe(1);
     await expect.poll(async () => (await getState(page))?.phase).toBe('running');
-    let pids = fs.readFileSync(pidFile, 'utf8').trim().split('\n');
+    await expect.poll(() => readPids(pidFile).length).toBe(2);
+    const pids = readPids(pidFile);
     expect(pids).toHaveLength(2);
     // Second kill right away: the delay doubles from 250 ms to 500 ms.
     process.kill(Number(pids[1]), 'SIGKILL');
