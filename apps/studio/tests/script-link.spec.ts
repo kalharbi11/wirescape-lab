@@ -3,6 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { boot, settle, state } from './helpers';
 import { mockBridge } from './mock-bridge/bridge';
+import { onScriptSaved, type ScriptingApi, type ScriptSaveTarget } from '../src/app/scriptLink';
 
 type Row = Record<string, unknown>;
 const decl = (label: string, extra: Row = {}): Row => ({
@@ -177,4 +178,43 @@ test('browser build: link controls are disabled with a one-line reason', async (
   await expect(page.getByTestId('osc-script-sync')).toHaveCount(0);
   await expect(page.getByTestId('osc-script-banner')).toHaveText('Linked to gen.py · part 0');
   await expect(page.getByTestId('osc-row1-pattern')).toBeDisabled();
+});
+
+// SC5b (0025 §4.4 "on each script save in the editor"): a save runs the sync; no browser page needed.
+test('a save of a linked script runs the sync and an unlinked save changes nothing', async () => {
+  const fakeRunner = (answers: Record<string, unknown>) => {
+    const sent: Row[] = [];
+    let listener: ((m: Row) => void) | undefined;
+    const api: ScriptingApi = {
+      async send(message) {
+        sent.push(message);
+        const answer = answers[String(message.file)];
+        queueMicrotask(() => listener?.({ type: 'reply', re: message.id, ...(answer as Row) }));
+        return true;
+      },
+      onMessage(l) { listener = l; return () => { listener = undefined; }; },
+    };
+    return { api, sent };
+  };
+  const applied: { moduleId: number; rows: Row[] }[] = [];
+  const target = (moduleId: number, script: string): ScriptSaveTarget => ({
+    moduleId, link: { script, part: 0 }, current: freeRows() as ScriptSaveTarget['current'],
+    async apply(_link, rows) { applied.push({ moduleId, rows: rows as unknown as Row[] }); return true; },
+  });
+
+  const runner = fakeRunner({ 'gen.py': { ok: true, result: JSON.stringify(doc([decl('Kick', { kind: 'trigger' }), decl('Filter')])) } });
+  const outcomes = await onScriptSaved('gen.py', runner.api, [target(1, 'gen.py'), target(2, 'other.py')]);
+  expect(outcomes).toEqual([{ moduleId: 1, ok: true, overflow: [] }]);
+  expect(runner.sent).toEqual([{ type: 'printConfig', id: expect.any(Number), file: 'gen.py' }]);
+  expect(applied.map(a => a.moduleId)).toEqual([1]);
+  expect(applied[0].rows[0]).toMatchObject({ label: 'Kick', pattern: '/ws/kick', kind: 'trigger' });
+  expect(applied[0].rows[1]).toMatchObject({ label: 'Filter', pattern: '/ws/filter' });
+  expect(applied[0].rows[2].enabled).toBe(false);
+
+  // Unlinked save: no request, no commit.
+  applied.length = 0;
+  const idle = fakeRunner({ 'gen.py': { ok: true, result: JSON.stringify(doc([decl('Kick')])) } });
+  expect(await onScriptSaved('gen.py', idle.api, [target(2, 'other.py')])).toEqual([]);
+  expect(idle.sent).toEqual([]);
+  expect(applied).toEqual([]);
 });
