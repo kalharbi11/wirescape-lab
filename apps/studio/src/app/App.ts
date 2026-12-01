@@ -27,6 +27,7 @@ import { showBundleExport } from './bundleExportDialog';
 import { showOscEditor, genericOscDefaults, readOscConfig, type OscConfig, type OscRow } from './OscEditor';
 import { showOscOutEditor, genericOscOutDefaults, type OscOutConfig } from './OscOutEditor';
 import { readOscRaw } from './oscCapture';
+import { readScriptLink, type ScriptLink, type ScriptLinkNotice, type ScriptingApi, type ScriptFilesApi } from './scriptLink';
 import { oscEditorSource, oscConstructionChanged, splitOscEditorSave } from './ioData';
 import { STARTERS, BUNDLED_STARTERS, DEFAULT_STARTER, type Starter } from './starters';
 import { CURATED_PATCHES } from './curated';
@@ -1311,15 +1312,84 @@ export class App {
    * The UI draws a change at once, sends it to the engine, and rolls back
    * with a message if the engine refuses.
    */
-  private openOscEditor(id: number): void {
+  private openOscEditor(id: number, notice?: ScriptLinkNotice): void {
     const mod = this.doc.modules.get(id);
     if (this.documentBusy || !mod) return;
+    const w = window as unknown as { wirescapeScripting?: ScriptingApi; wirescapeScriptFiles?: ScriptFilesApi };
     if (mod.module === 'osc.in') showOscEditor(this.oscEditor, oscEditorSource(mod),
       async (config: OscConfig) => this.commitOscConfig(id, config, 'osc.in'),
       row => readOscRaw(this.doc, this.ticker.last, id, row),
-      refresh => this.ticker.bindGlobal(refresh));
+      refresh => this.ticker.bindGlobal(refresh), {
+        moduleId: id, link: readScriptLink(this.doc.ui.scriptLinks, id),
+        scripting: w.wirescapeScripting, files: w.wirescapeScriptFiles, notice,
+        apply: (link, rows) => this.applyScriptSync(id, link, rows),
+        reopen: next => { if (this.oscEditor.isOpen) this.openOscEditor(id, next); },
+        linkAnother: async link => {
+          const added = await this.linkAnotherOscIn(id, link);
+          if (added !== null) this.openOscEditor(added, { syncNow: true });
+          return added !== null;
+        },
+      });
     else if (mod.module === 'osc.out') showOscOutEditor(this.oscEditor, oscEditorSource(mod),
       async (config: OscOutConfig) => this.commitOscConfig(id, config, 'osc.out'));
+  }
+
+  /** SC6 (0025 §4.4): write or delete `ui.scriptLinks[id]` and commit synced rows as one undo step. */
+  private async applyScriptSync(id: number, link: ScriptLink | null, rows: OscRow[] | null): Promise<boolean> {
+    if (this.documentBusy || !await this.waitBeforeGraphAuthoring()) return false;
+    const mod = this.doc.modules.get(id);
+    if (this.documentBusy || mod?.module !== 'osc.in') return false;
+    const epoch = this.viewEpoch, key = String(id);
+    const prior = this.doc.ui.scriptLinks === undefined ? undefined : structuredClone(this.doc.ui.scriptLinks);
+    const links = { ...(this.doc.ui.scriptLinks as Record<string, unknown> | undefined) };
+    if (link) links[key] = { script: link.script, part: link.part }; else delete links[key];
+    const write = (value: unknown) => {
+      if (value === undefined || !Object.keys(value as object).length) delete this.doc.ui.scriptLinks;
+      else this.doc.ui.scriptLinks = value;
+    };
+    this.history.flush();
+    write(links);
+    if (!rows) {
+      // UI-only change: a same-value label write records it as its own undo step.
+      this.doc.setLabel(id, this.doc.label(id) ?? '');
+      this.history.flush();
+      return true;
+    }
+    const { config } = readOscConfig(oscEditorSource(mod));
+    config.rows = rows;
+    const ok = await this.commitOscConfig(id, config, 'osc.in');
+    if (!ok && epoch === this.viewEpoch) write(prior);
+    return ok;
+  }
+
+  /** SC6 overflow: one OSC In beside `id`, on the same port, rows off, linked to `part + 1`. */
+  private async linkAnotherOscIn(id: number, link: ScriptLink): Promise<number | null> {
+    if (this.documentBusy || !await this.waitBeforeGraphAuthoring() || this.documentBusy) return null;
+    const d = this.registry.get('osc.in'), mod = this.doc.modules.get(id);
+    if (!d || mod?.module !== 'osc.in') return null;
+    const params = Object.fromEntries(d.parameters.map(p => [p.id, p.default]));
+    const config = genericOscDefaults();
+    config.port = readOscConfig(oscEditorSource(mod)).config.port;
+    config.rows.forEach(r => { r.enabled = false; }); // free rows for the script (0025 §4.4)
+    this.history.flush();
+    const before = { patch: this.doc.toJSON(), dirty: this.doc.dirty, restoreHistory: this.history.checkpoint() };
+    const added = this.allocateId(), [x, y] = this.doc.position(id);
+    this.beginDocumentOperation();
+    try {
+      this.doc.addModule('osc.in', params, x + (this.canvas.cardFor(id)?.width ?? 320) + 40, y, added);
+      const edit = splitOscEditorSave(this.doc.modules.get(added)!, config);
+      this.doc.ui.scriptLinks = { ...(this.doc.ui.scriptLinks as Record<string, unknown> | undefined),
+        [String(added)]: { script: link.script, part: link.part + 1 } };
+      this.doc.setIoFields(added, edit.authored.config, edit.authored.data);
+      this.history.flush();
+      await this.applyAuthoredGraph(before, this.doc.toJSON());
+      this.canvas.invalidateAnchors();
+      this.toasts.show(`OSC In added, linked to ${link.script} part ${link.part + 2}.`);
+      return added;
+    } catch (err) {
+      this.toasts.show(err instanceof Error ? err.message : 'The engine refused that module.', 'error');
+      return null;
+    } finally { this.endDocumentOperation(); }
   }
 
   /** SC1 quick kind edit explicitly uses the acknowledged ordinary graph path. */

@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 
 /** Electron's five-member bridge, injected before any Studio module runs. */
-export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; statusAfterHello?: boolean; dataSlots?: Record<string, string[]>; controllerStream?: boolean } = {}): Promise<void> {
+export async function mockBridge(page: Page, options: { applyGraph?: boolean; configDeferred?: boolean; dropHelloAck?: boolean; noTransport?: boolean; transportBusy?: boolean; statusAfterHello?: boolean; dataSlots?: Record<string, string[]>; controllerStream?: boolean; scripting?: boolean } = {}): Promise<void> {
   await page.addInitScript((options) => {
     type Message = Record<string, any>;
     const listeners = new Set<(m: Message) => void>();
@@ -279,6 +279,29 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
       },
       platform: 'linux',
     };
+    // SC6: fake desktop scripting and workspace script files; printConfig answers come from `printConfigs`.
+    const printConfigs: Record<string, Message | 'silent'> = {};
+    const scriptListeners = new Set<(m: Message) => void>();
+    if (options.scripting) {
+      (window as any).wirescapeScriptFiles = Object.freeze({
+        list: async () => Object.keys(printConfigs).sort(),
+        read: async () => '', save: async () => true,
+      });
+      (window as any).wirescapeScripting = Object.freeze({
+        state: async () => ({ type: 'app.scriptingState', phase: 'running' }),
+        send: async (m: Message) => {
+          sent.push(copy(m));
+          const answer = printConfigs[m.file];
+          if (m.type === 'printConfig' && answer !== 'silent') setTimeout(() => {
+            const reply = answer === undefined ? { ok: false, message: 'no such script' } : copy(answer);
+            for (const l of [...scriptListeners]) l({ type: 'reply', re: m.id, ...reply });
+          }, 0);
+          return true;
+        },
+        onMessage: (l: (m: Message) => void) => { scriptListeners.add(l); return () => { scriptListeners.delete(l); }; },
+        onState: () => () => {},
+      });
+    }
     (window as any).__mockBridge = {
       deferNextGraph: (id: string) => { deferNext = id; },
       completeConfig: terminal,
@@ -310,6 +333,8 @@ export async function mockBridge(page: Page, options: { applyGraph?: boolean; co
       refuseHeld: (code = 'refused') => { for (const h of held.splice(0))
         reply(h.cmd, false, { code, message: 'Scripted ' + code }, h.session, h.gen); },
       setOpen: (value: { text: string; name: string } | null) => { openText = value; },
+      /** SC6: `{ok:true,result:doc}`, `{ok:false,message}` or 'silent' (no reply) for a script file. */
+      setPrintConfig: (file: string, answer: Message | 'silent') => { printConfigs[file] = copy(answer); },
       setDelay: (ms: number) => { delay = ms; },
       setUnapplied: (items: { moduleId: number; paramId: string }[]) => { nextUnapplied = copy(items); },
       setNativeReplaced: (items: number[]) => { nextReplaced = copy(items); },
