@@ -5,7 +5,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { ScriptingRunner, RunnerState, defaultCandidates, Interpreter } from './scripting-runner';
+import type { ScriptingRunner, RunnerState, Interpreter } from './scripting-runner';
+// Loaded on first use so the startup-only VM tests (profile-guard) need no sibling modules.
+const loadScripting = (): typeof import('./scripting-runner') => require('./scripting-runner');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true }
@@ -308,7 +310,7 @@ function scriptingCandidates(): Interpreter[] {
     return [{ command: process.execPath, args: [process.env.WIRESCAPE_TEST_PYTHON],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }];
   }
-  return defaultCandidates();
+  return loadScripting().defaultCandidates();
 }
 function toRenderer(channel: string, payload: unknown): void {
   if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(channel, payload);
@@ -316,7 +318,7 @@ function toRenderer(channel: string, payload: unknown): void {
 function startScripting(): void {
   const root = path.join(app.getPath('userData'), 'scripts');
   try { fs.mkdirSync(root, { recursive: true }); } catch (e) { console.error('scripting root:', e); }
-  scriptingRunner = new ScriptingRunner({
+  scriptingRunner = new (loadScripting().ScriptingRunner)({
     script: path.join(app.getAppPath(), 'scripting', 'wsrun.py'), root,
     candidates: scriptingCandidates,
     onState: (state: RunnerState) => toRenderer('wirescape:scripting-state', state),
