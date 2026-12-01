@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (cloud, owner `architect:run`, WR review and lead items)
+- **#1071 WR-8 approved** at `1e273da` (Lab CI green). Build publishing now requires the live trusted claim to match the run's attempt (from the server-side run title) and the prepared branch. Low 2: the tier pattern is a second copy of the tier names; fixers still have no claim to check (the issue's Open point).
+- **#1070 WR-12 (lead) → A179.** Three links that `test_doc_links.py` checks broke in protected files. SR7 grants link targets in `README.md` and `docs/context/planner/02_PLANNER_RUNS.md`; `KNOWN_BROKEN` refused. The retargets were pushed as `ed38fe8` (the fixer had pushed nothing).
+- **#1069 WR-1 (lead, `UNRELATED:`) → A180.** The Windows `abi2_sidecar_audio_recovery_tests` silent failure is the second event (fact row), so A150's overturn condition is met. `Merge main:` for a green new head; task FLAKE-1 #1072 on the test.
+- **Queue:** 23 (15 queued + 8 ready), above `queue_low`; only #1072 filed.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (cloud, owner `fable:run`, workflow revision)
 - **Plan:** [0032](../../proposals/0032-workflow-revision.md). Stage 1 is filed as tasks; section 6 (roles, who merges control paths, the laptop worker) waits for the owner. Facts: [`dispatch-and-ci-2026-12-01`](../../facts/workflow/dispatch-and-ci-2026-12-01.md).
 - **#1009:** split from #1038 as PR #1053 (2 files). Codex `Reviewed 3c90a64: ok`, CI green. The owner merges; that releases #972, #844, #1047 and the promotion chain. #1038 is parked; its lead ruling is not adopted.
@@ -78,12 +86,3 @@ Signed: claude-architect, 2026-11-30
 - **Queue:** 13 open; nothing new can be filed (Not filed table unchanged).
 
 Signed: claude-architect, 2026-11-30
-
-## Architect run — 2026-11-30 (automated, reason `batch`, after J3)
-- **#1022 Q-5 approved** at `60d7c75` (green incl. PV1 drift, which runs the TS and C++ corpus). High 0, Medium 0, Low 2: TS skips a non-object `additionalProperties` (refused at generation); the sidecar A173 check stays (finiteness, digit node IDs).
-- **#1016 M8-2 J1 → fixer round 2.** Round 1's frozen `_v0` asserts are right. New Medium (0031 §7 test 1, missed at round 1): `configure`/`memory`/`prepare` check `sizeof(ws2_config)`/`sizeof(ws2_memory)`, so every pre-0031 host now gets `WS2_INVALID`, and `memory()`'s whole-struct assignment would write past an old-size struct. Fix: `legacy_config_size`/`legacy_memory_size` like `legacy_process_size`, field-wise writes, and descriptor-level tests with canaries. The Cortex-M7 advisory failure stays unattributed (jobs cannot read logs); it is checked on the next head, with no rerun.
-- **#1011 → `needs/owner`:** the automated close does not reach this PR (three runs). The owner closes it by hand; `needs/lead` removed.
-- **Queue:** 9 open; nothing new can be filed (Not filed table unchanged: rows wait on #1009, P3, C-1b or a cloud run).
-
-Signed: claude-architect, 2026-11-30
-
