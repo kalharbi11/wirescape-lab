@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (automated, reason `queue`, #1088 and WR-1)
+- **#1069 WR-1 approved** at `0c4593c` (lab suite green; `tools/lab/**`-only head). A failed dispatch of any kind restores the state and labels it assumed; a canceled claim does not count as an attempt. Lows: a dispatch accepted by GitHub but reported as an error is retried (WR-8 limits it); a failed release comment leaves the task to claim expiry.
+- **#1088 (8 slots):** the written plan holds no further product rows an automated run can file; every remaining row waits on P3, on network or a dispatch, on Windows, or is parked (TASKS "Not filed yet"). The owner is asked on #1088: (a) a cloud `architect:run` for the network items plus the next batch, (b) a `planner: run`, or (c) wait. TASKS refreshed (C-1a/C-1b merged; #1043–#1045, #1084–#1087; #844 after PR #1083 + `reset_attempts`).
+- **WR-15 filed** (order 355): Tick also wakes the Architect, reason `queue`, when fewer than `slots` tasks run or could start now.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `starved`)
 - **#1036 (M4 capture):** owner said yes. CN-5 merged (`cc41995`); recorded in M4.md. An automated run cannot dispatch `continuity.yml`, so #1036 goes back to `needs/owner`: start a cloud `architect:run` for it.
 - **#844 (PROMO Random):** two attempts blocked on the same offline `wire-describe` rebuild (no nlohmann_json). A181: the trusted inputs step stages `build/deps-cache` via `tools/cloud/git_deps.py`; cloud-run issue filed. #844 stays blocked; P2–P5b (#975, #976, #1040–#1042) wait behind it.
