@@ -25,6 +25,8 @@ export interface ScriptLinkContext {
   scripting: ScriptingApi | undefined;
   files: ScriptFilesApi | undefined;
   notice?: ScriptLinkNotice;
+  /** 0-based rows of this module whose output has a cable (A184). */
+  cabledRows?: ReadonlySet<number>;
   /** Write (link) or delete (null) the link and commit `rows` as one undo step; null rows leave rows alone. */
   apply(link: ScriptLink | null, rows: OscRow[] | null): Promise<boolean>;
   /** Re-render the editor from the patch, keeping a notice. */
@@ -57,7 +59,7 @@ export async function onScriptSaved(fileName: string, scripting: ScriptingApi | 
   if (!scripting) return outcomes;
   for (const target of targets) {
     if (target.link.script !== fileName) continue;
-    const result = await syncFromScript(scripting, target.link, target.current);
+    const result = await syncFromScript(scripting, target.link, target.current, undefined, target.cabledRows);
     if (!result.ok) { outcomes.push({ moduleId: target.moduleId, ok: false, error: result.error }); continue; }
     if (await target.apply(target.link, result.rows)) outcomes.push({ moduleId: target.moduleId, ok: true, overflow: result.overflow });
     else outcomes.push({ moduleId: target.moduleId, ok: false, error: 'The engine refused the synced rows; the patch is unchanged.' });
@@ -75,6 +77,8 @@ export interface ScriptSaveTarget {
   link: ScriptLink;
   /** The module's rows now. */
   current: OscRow[];
+  /** 0-based rows whose output has a cable (A184). */
+  cabledRows?: ReadonlySet<number>;
   /** Commit the synced rows as one undo step, as the editor's "Sync now" does. */
   apply(link: ScriptLink, rows: OscRow[]): Promise<boolean>;
 }
@@ -84,7 +88,7 @@ export type ScriptSaveOutcome =
 
 /** Ask the runner for `file`'s print-config, then sync `current` against `oscIn[part]`. */
 export async function syncFromScript(api: ScriptingApi, link: ScriptLink, current: OscRow[],
-  timeoutMs = PRINT_CONFIG_TIMEOUT_MS): Promise<SyncResult> {
+  timeoutMs = PRINT_CONFIG_TIMEOUT_MS, cabledRows?: ReadonlySet<number>): Promise<SyncResult> {
   const id = nextRequest++;
   let stop = () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -107,7 +111,7 @@ export async function syncFromScript(api: ScriptingApi, link: ScriptLink, curren
     if (!parsed.ok) return { ok: false, error: `${link.script}: ${parsed.errors[0]}${parsed.errors.length > 1 ? ` (+${parsed.errors.length - 1} more)` : ''}` };
     const part = parsed.value.oscIn[link.part];
     if (!part) return { ok: false, error: `${link.script} declares no OSC In part ${link.part + 1}.` };
-    return { ok: true, ...syncRows(current, part.rows) };
+    return { ok: true, ...syncRows(current, part.rows, cabledRows) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Could not reach the script runner.' };
   } finally {

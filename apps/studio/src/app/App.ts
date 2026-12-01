@@ -1322,6 +1322,7 @@ export class App {
       refresh => this.ticker.bindGlobal(refresh), {
         moduleId: id, link: readScriptLink(this.doc.ui.scriptLinks, id),
         scripting: w.wirescapeScripting, files: w.wirescapeScriptFiles, notice,
+        cabledRows: this.cabledOscRows(id),
         apply: (link, rows) => this.applyScriptSync(id, link, rows),
         reopen: next => { if (this.oscEditor.isOpen) this.openOscEditor(id, next); },
         linkAnother: async link => {
@@ -1332,6 +1333,16 @@ export class App {
       });
     else if (mod.module === 'osc.out') showOscOutEditor(this.oscEditor, oscEditorSource(mod),
       async (config: OscOutConfig) => this.commitOscConfig(id, config, 'osc.out'));
+  }
+
+  /** 0-based OSC In rows whose output `rowN` has a cable (A184). */
+  private cabledOscRows(id: number): Set<number> {
+    const rows = new Set<number>();
+    for (const c of this.doc.connections) {
+      const m = c.from.module === id ? /^row([1-8])$/.exec(c.from.port) : null;
+      if (m) rows.add(Number(m[1]) - 1);
+    }
+    return rows;
   }
 
   /** SC6 (0025 §4.4): write or delete `ui.scriptLinks[id]` and commit synced rows as one undo step. */

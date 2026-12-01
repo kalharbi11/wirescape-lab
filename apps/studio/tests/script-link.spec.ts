@@ -218,3 +218,68 @@ test('a save of a linked script runs the sync and an unlinked save changes nothi
   expect(idle.sent).toEqual([]);
   expect(applied).toEqual([]);
 });
+
+// A184 / SC6c: untouched generic-default rows count as free.
+const genericRows = (): Row[] => Array.from({ length: 8 }, (_, i) => ({
+  pattern: `/ws/knob/${i + 1}`, argument: 0, kind: 'cv', input_min: 0, input_max: 1,
+  output_min: 0, output_max: 1, smoothing_ms: 5, timeout_ms: 0, stale: 'hold' }));
+const picoRows = (): Row[] => genericRows().map((r, i) => ({ ...r, pattern: `/pico1/knob/${i + 1}`, timeout_ms: 1000 }));
+// The editor save writes `enabled: true` on rows it keeps; compare without it.
+const plain = (r: Row): Row => { const { enabled, ...rest } = r; return enabled === false ? r : rest; };
+async function setupRows(page: Page, rows: Row[], cabled = false) {
+  await mockBridge(page, { applyGraph: true, scripting: true });
+  await boot(page);
+  const p = patch();
+  (p.modules[0] as any).data = { routes: { rows } };
+  if (cabled) {
+    (p.modules as any[]).push({ id: 2, module: 'essentials.lfo', parameters: { depth: .25 } });
+    (p.connections as any[]).push({ kind: 'modulation', from: { module: 1, port: 'row1' }, to: { module: 2, port: 'depth' }, amount: 1 });
+    (p.ui.positions as any)['2'] = [500, 30];
+  }
+  await page.evaluate(x => window.__wirescapeTest.load(x, 'SC6c'), p);
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__mockBridge.getGraph())).modules.length).toBe(cabled ? 2 : 1);
+  await settle(page);
+}
+
+test('SC6c: a fresh OSC In takes a first link into rows 1-3 with no overflow; undo restores the defaults', async ({ page }) => {
+  await setupRows(page, genericRows());
+  await setPrint(page, 'gen.py', { ok: true, result: doc([decl('Kick'), decl('Snare'), decl('Filter')]) });
+  await link(page, 'gen.py');
+  const rows = await rowsOf(page);
+  expect(rows.slice(0, 3).map(r => [r.label, r.pattern])).toEqual([['Kick', '/ws/kick'], ['Snare', '/ws/snare'], ['Filter', '/ws/filter']]);
+  await expect(page.getByTestId('osc-script-overflow')).toHaveCount(0);
+  await page.getByTestId('osc-editor-close').click();
+  await page.evaluate(() => window.__wirescapeTest.undo());
+  await settle(page);
+  expect(await rowsOf(page)).toEqual(genericRows());
+});
+
+test('SC6c: a cabled row 1 is kept and outputs go to rows 2-4', async ({ page }) => {
+  await setupRows(page, genericRows(), true);
+  await setPrint(page, 'gen.py', { ok: true, result: doc([decl('A'), decl('B'), decl('C')]) });
+  await link(page, 'gen.py');
+  const rows = await rowsOf(page);
+  expect(plain(rows[0])).toEqual(genericRows()[0]);
+  expect(rows.slice(1, 4).map(r => r.label)).toEqual(['A', 'B', 'C']);
+});
+
+test('SC6c: an edited unlabelled row is not taken', async ({ page }) => {
+  const rows = genericRows();
+  rows[0].pattern = '/mine/1';
+  rows[1].output_max = 5;
+  await setupRows(page, rows);
+  await setPrint(page, 'gen.py', { ok: true, result: doc([decl('A'), decl('B')]) });
+  await link(page, 'gen.py');
+  const got = await rowsOf(page);
+  expect(plain(got[0])).toEqual(rows[0]);
+  expect(plain(got[1])).toEqual(rows[1]);
+  expect(got.slice(2, 4).map(r => r.label)).toEqual(['A', 'B']);
+});
+
+test('SC6c: a legacy Pico-preset OSC In still overflows', async ({ page }) => {
+  await setupRows(page, picoRows());
+  await setPrint(page, 'gen.py', { ok: true, result: doc([decl('A'), decl('B')]) });
+  await link(page, 'gen.py');
+  await expect(page.getByTestId('osc-script-overflow')).toContainText('No free row for: A, B.');
+  expect((await rowsOf(page)).map(plain)).toEqual(picoRows());
+});

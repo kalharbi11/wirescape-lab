@@ -456,7 +456,7 @@ function scriptLinkControls(ctx: ScriptLinkContext, current: OscRow[]): HTMLElem
     busy = true; buttons.forEach(b => { b.disabled = true; });
     error.textContent = ''; status.textContent = `Syncing from ${link.script}…`;
     try {
-      const result = await syncFromScript(tapPrintConfig(scripting), link, current);
+      const result = await syncFromScript(tapPrintConfig(scripting), link, current, undefined, ctx.cabledRows);
       if (!result.ok) { status.textContent = ''; error.textContent = result.error; return; }
       if (!await ctx.apply(link, result.rows)) {
         status.textContent = ''; error.textContent = 'The engine refused the synced rows; the patch is unchanged.'; return;
