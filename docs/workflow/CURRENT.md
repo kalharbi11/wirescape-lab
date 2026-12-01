@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-01 (cloud, owner: #1036, #1088, Claude role docs)
+- **#1036 → A189.** `continuity.yml` `head_capture` at `15661d4` (= main `982d9a6`, workflow-only diff; run 46740680644). Gaps 1 and 4 closed (voice-count held note 3/3 identical; A50 285/285; A83 row in caps); `setTransport` 15/15. The three `setData` rows were **refused** (`invalid`, payload shape): CN-6 #1121. Gap 2 ruled: reply-based `restarted`. M4 not accepted yet.
+- **#1088 (option (a)).** Q-OBc row 5 measured (8 gestures, 0 clicks; local Windows run). M7: `offline-facts` at main (run 46740983793), Linux x64 pack committed; M7-A3 filed. S1: S1b merged `f1e6468`; the probe does not compile at main → S1c #1122. #939 item 3 → contract 0033 (A188) for the headless session.
+- **Role docs** (control-path PR `claude/architect-cloud-2026-12-01b`, independent review then the owner's merge): ARCHITECT (lead work only while Codex is offline; cloud-run mechanics), BUILDER (deps cache A181, SR21 slices), REVIEWER and REVIEW (A187 routing), CLAUDE.md; plus the `head_capture` and plan-order workflow steps.
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `waited`, WR-14 and the slots)
 - **#1095 WR-14 agreed.** Codex reviewed it (`Reviewed ec9c90d: ok`, one Low) and approved `ec9c90d` on a green verdict. That approval is valid: Claude wrote the code (A187). I read the `tick.py` and `config.json` hunks. The role is off (`review_enabled: false`), and the run title `review …` is classified correctly. `needs/architect` is removed, so Tick merges.
 - **WR-14b filed** (order 308, depends #1084): turn on `review_enabled`. #1083 landed the workflow role and `docs/roles/REVIEW.md`, so #1098 closes.
