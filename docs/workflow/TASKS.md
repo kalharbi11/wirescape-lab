@@ -122,7 +122,7 @@ Workstreams W1 promotions, W2 M6/M8, W3 Studio and panels, W4 stability, W5 scri
 | M8-2 J2 (436) | engine allocates around `prepare` and frees it, with tests | standard | architect | M8-2 J1, M8-1b J2 |
 | M8-2 J3 (437) | GUTTR's FFT scratch moves to prepare scratch (LR-6). #997 / PR #1051: MB2 and M1 paired red because `module_cpu_probe` lends no scratch; **A177** grants `engine/tests/module_cpu_probe.cpp`, attempts reset 2026-12-01. **Approved** `baf377f` (2026-12-01) | standard | architect | M8-2 J2, M8-1b J5 |
 | SC5a (440) | [#998](https://github.com/kalharbi11/wirescape-lab/issues/998) workspace script files in desktop main (PR #1082) | standard | lead | C-1b #973 |
-| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`) | heavy | lead | #973, #998 |
+| C-2b (441) | [#1043](https://github.com/kalharbi11/wirescape-lab/issues/1043) script link, Sync now and unlink in the OSC In editor (SC6 part 2; C-2a merged `30f0a67`; `App.ts` seam granted A182) | heavy | lead | #973, #998 |
 | SC5b (442) | [#1044](https://github.com/kalharbi11/wirescape-lab/issues/1044) a script save runs the sync (one test) | light | lead | #1043, #998 |
 | SC7 (443) | [#1045](https://github.com/kalharbi11/wirescape-lab/issues/1045) script controls and run state in the generic panel (C-3) | standard | lead | #1043 |
 | S-5 (445) | Studio shows readouts in the generic panel (0029 §5 Studio side; `review: design`); a row appears only once a value has arrived, so stock cards stay byte-identical. Filed 2026-11-30 (lead run) | standard | lead | M8-1b J4 #993 |
