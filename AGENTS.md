@@ -36,7 +36,7 @@ approvals. Independent reviewer: findings only. See
 [STANDING.md "Who decides what"](docs/workflow/STANDING.md) (A182).
 
 ## How work moves
-1. The Architect files tasks ahead (`status/queued`), each with a task block.
+1. The Architect or the Codex lead files tasks ahead (`status/queued`), each with a task block.
 2. Tick releases a task when every `depends:` issue is closed.
 3. Tick starts a builder job, writes the claim and sets `status/in-progress`.
 4. The builder writes the test and the fix, runs `must pass`, and ends with a handoff note.
