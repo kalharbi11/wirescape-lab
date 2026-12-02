@@ -159,6 +159,7 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents (A179: three link targets in `README.md` and the planner notes, `ed38fe8`) | lead |
 | 300 | [#1072](https://github.com/kalharbi11/wirescape-lab/issues/1072) FLAKE-1 | `abi2_sidecar_audio_recovery_tests` dies silently on Windows: report how, fix if found (A180) | lead |
 | 301 | FLAKE-2 (filed 2026-12-01) | the third event (A183): name the failed check and section; `test_631` waits on its expected sentinel | lead |
+| 302 | FLAKE-4b (filed 2026-12-02) | null-sink edit soak reports a wake-only overrun instead of failing; render overruns and faults still fail (owner direction #1205, A206). Queued behind #1205, which closes when the owner confirms on github.com | architect |
 | 299 | FLAKE-3 (filed 2026-12-01) | desktop `scripting-runner.spec.cjs` polls for the stub's args and pid files instead of reading them at `running` (A186); #1095 and #1104 wait on it | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
@@ -170,12 +171,14 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 | Order | Issue | Task | State |
 |---|---|---|---|
 | 261 | [#1196](https://github.com/kalharbi11/wirescape-lab/issues/1196) W1a | Tick folds inbox and assessment entries (flag off) | PR #1200 approved at `6a2736f` (2026-12-02) |
-| 262 | [#1197](https://github.com/kalharbi11/wirescape-lab/issues/1197) W1b | owner answers and shadow reader log (flags off) | queued behind #1196 |
-| 263 | W2a (filed 2026-12-02) | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | queued behind #1197 |
-| 264 | W2b (draft) | Lead wake, pace, lock, fallback (`lead.enabled` off) | filed once W2a has a number |
+| 262 | [#1197](https://github.com/kalharbi11/wirescape-lab/issues/1197) W1b | owner answers and shadow reader log (flags off) | PR #1212 approved at `13dda44` (2026-12-02, A207) |
+| 263 | [#1207](https://github.com/kalharbi11/wirescape-lab/issues/1207) W2a | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | queued behind #1197 |
+| 264 | W2b (filed 2026-12-02) | Lead wake, pace, lock, fallback (`lead.enabled` off) | queued behind #1207 |
 | 265 | W2c (draft) | routing: green `merge: architect` PRs go to the Lead (P14) | after W2b |
 | 266 | W2d (draft) | merge-time check (`merge_check.enabled` off) | after W2c |
-| 267 | W2e (filed 2026-12-02) | the Architect pack lists the Lead's approvals (P24) | ready, disjoint paths |
+| 267 | [#1208](https://github.com/kalharbi11/wirescape-lab/issues/1208) W2e | the Architect pack lists the Lead's approvals (P24) | PR #1210 approved at `f6edff9` (2026-12-02) |
+| 268 | W1c (filed 2026-12-02) | an `Owner question:` in the item's own body counts (found reviewing #1212; before `owner_answers.enabled`) | queued behind #1207 |
+| 269 | W2e-b (filed 2026-12-02) | Lead-approvals file: no `none` without a login; paging stops at `since` (Lows from #1210) | queued behind #1208 |
 | — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
 | — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
 
