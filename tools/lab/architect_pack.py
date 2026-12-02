@@ -117,11 +117,14 @@ def recovery_items(issues_with_comments, prs_with_status, now, cfg):
     out = []
     for it in sorted(issues_with_comments, key=lambda i: i["number"]):
         names = [lb["name"] if isinstance(lb, dict) else lb for lb in it.get("labels", [])]
-        if "status/in-progress" not in names:
+        in_progress = "status/in-progress" in names
+        if not in_progress and "status/ready" not in names:
             continue
         trusted = _trusted_comments(it.get("comments"))
         if trusted and (trusted[-1].get("body") or "").startswith("Released: dispatch failed"):
             out.append({"number": it["number"], "kind": "issue", "why": "dispatch failed: released, not retried"})
+            continue
+        if not in_progress:  # a ready task is listed only for a failed dispatch
             continue
         claims = [c for c in trusted if (c.get("body") or "").startswith("Claimed:")]
         m = tick._CLAIM.match(claims[-1]["body"]) if claims else None
@@ -403,7 +406,7 @@ def prompt_text(role, work, d, reason):
 
 
 def gather_recovery(gh, issues, now, cfg):
-    """Fetch the comments of in-progress issues and the pending-verdict PRs, then run recovery_items."""
+    """Fetch the comments of in-progress and ready issues and the pending-verdict PRs, then run recovery_items."""
     ips, prs = [], []
     for raw in issues:
         names = [lb["name"] for lb in raw.get("labels", [])]
@@ -414,7 +417,7 @@ def gather_recovery(gh, issues, now, cfg):
             if cur and cur.get("state") == "pending":
                 prs.append({"number": raw["number"], "verdict": "pending",
                             "since": cur.get("updated_at") or cur.get("created_at")})
-        elif "status/in-progress" in names:
+        elif "status/in-progress" in names or "status/ready" in names:
             ips.append({"number": raw["number"], "labels": names,
                         "comments": gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/comments")})
     return recovery_items(ips, prs, now, cfg)

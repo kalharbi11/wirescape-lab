@@ -69,6 +69,36 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual([(r["number"], r["kind"]) for r in rows], [(1, "issue"), (3, "issue"), (10, "pr")])
 
 
+class RollbackShapeTest(unittest.TestCase):
+    ENV = {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"}
+
+    @staticmethod
+    def released(mins=5):
+        return {"body": f"Released: dispatch failed; canceled claim {t(mins)}",
+                "user": {"login": "lab-app[bot]"}, "created_at": t(mins)}
+
+    def test_recovery_lists_failed_dispatch_on_ready_task(self):
+        claim = {"body": f"Claimed: builder/claude; {t(60)}; expires {t(30)}",
+                 "user": {"login": "lab-app[bot]"}, "created_at": t(60)}
+        issues = [{"number": 7, "labels": ["status/ready"], "comments": [claim, self.released()]},
+                  {"number": 8, "labels": ["status/ready"], "comments": [claim]}]
+        with mock.patch.dict(os.environ, self.ENV):
+            rows = ap.recovery_items(issues, [], NOW, cfg())
+        self.assertEqual([(r["number"], r["kind"]) for r in rows], [(7, "issue")])
+
+    def test_gather_recovery_reads_ready_task_comments(self):
+        class FakeGh:
+            def get(self, path):
+                raise AssertionError(path)
+
+            def get_all(self, path):
+                return {"/repos/{repo}/issues/7/comments": [RollbackShapeTest.released()]}[path]
+        issues = [raw(7, "status/ready"), raw(9, "status/blocked")]
+        with mock.patch.dict(os.environ, self.ENV):
+            rows = ap.gather_recovery(FakeGh(), issues, NOW, cfg())
+        self.assertEqual([r["number"] for r in rows], [7])
+
+
 class ReadmeTest(unittest.TestCase):
     def test_lead_readme_lists_lead_ops_and_pause_line(self):
         text = ap.render_readme("lead", [{"number": 3, "kind": "issue"}], set(), "x", recovery=[])
