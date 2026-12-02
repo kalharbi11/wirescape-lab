@@ -467,40 +467,61 @@ Single stock patch SHA-256 `efc1e0352bcdd082cfa11a07f9106e40f0706e23270c974a65ed
 `.github/workflows/continuity.yml`, so the engine and harness are `main`'s (after CN-5 `cc41995`, M8-1b and
 M8-2). Run [46740680644](https://github.com/kalharbi11/wirescape-lab/actions/runs/46740680644), Linux x86_64,
 AMD EPYC 9V45, GCC 13.3.0, CMake 4.2.3, Release null-sink sidecar, 48 kHz, 256 frames, 3 repeats, devices
-off. Artifacts (30-day retention): `a176-default` `sha256:fc8037bc…f9f3`, `a176-buffer`
-`sha256:ba1af26f…d2b1`. Reports copied unchanged to `continuity-a176-15661d4/{default,buffer}/` (SHA-256
-`report.json` `5744306c…dbaf` and `e1affcc7…5781`). No case skipped or unsupported.
+off. Artifacts (30-day retention): `a176-default` `sha256:1c0fc5c6de163f4f34f20027adf44fa1679f16ccf798f677b7cc1b1b1e15cbc1`, `a176-buffer`
+`sha256:134fab2974e1d099171ce1b5baf4df237c12f4746dbf56e70f946e3535358093` (archive digests). `report.json` SHA-256:
+default (190 rows) `e079ddd25bee46e8d915011a4bfa63a22362bbc0247f7a3ff34a77cd017c80fd`; buffer (11 rows)
+`ac272df6d67b2db2b6382a9ca4af36606c6f2814376b10c34b4c9c01ebe36216`.
+`unsupported` and `skipped` are empty in both reports. The reports are not copied into the repo; the numbers
+below were read from the downloaded `report.json` files (`control_comparison.identical` per repeat,
+`replies`, `results`, `restarted`).
 
-**Aligned no-edit comparisons** (gated witnesses tone, slip_tone, tail, held_note, clock; 3 repeats):
+**Aligned no-edit comparisons** (gated witnesses tone, slip_tone, tail, held_note, clock; 3 repeats; counts
+are sample-identical / total):
 
 | Edits | Comparisons | Sample-identical |
 |---|---|---|
 | 11 primitive edits (A50 set, incl. `ccMap.set`) | 165 | 165 |
-| legacy default `setBufferFrames` row | 15 | 15 |
-| 8 `applyGraph` edits (A50 set), incl. **voice count held_note 3/3** | 120 | 120 |
-| `setData` Groove pattern, OSC In routes, CC to CV mapping | 45 | 45, **but every reply was refused** (see below) |
-| `setTransport bpm` (120 → 121, playing) | 15 | 15; clock slip 0, onsets equal |
-| `loadGraph` comparison rows (8 cases, full reload) | 120 | 0 (held_note silence 12.5 ms, tail up to 102 ms) |
+| legacy default `setBufferFrames` row (`default` job) | 15 | 15 |
+| `setBufferFrames smaller` (`buffer` job) | 15 | 15 |
+| 8 `applyGraph` edits (identical, Groove steps, Groove length, voice count, OSC In row, one parameter, deleted module, restored module) | 120 | 120 |
+| `setData` Groove pattern | 15 | 15 |
+| `setData` OSC In routes | 15 | 15 |
+| `setData` CC to CV mapping | 15 | 15 |
+| `setTransport bpm` | 15 | 15; clock slip 0, extra 0, missing 0 |
+| `loadGraph` rows (8 cases) | 120 | 0 |
 | `panic` (reported, not gated) | 15 | 0 |
-| latency compensation limit (report only) | 15 | — |
+| `setBufferFrames larger` (A83 row; tone, slip_tone, tail, held_note, clock, slew) | 18 | 3 (clock only); the other 15 first differ at 256 (repeats 1, 2) or 512 (repeat 3) samples |
+| latency compensation limit (report only) | 15 | 15 |
 
-**`setData` rows were refused.** All three replies are `ok:false`, `code:"invalid"`, in every repeat, so
-nothing was edited and their identical witnesses show no data edit. The messages, read by sending the same
-payloads (`bench/continuity/probe.py:235-249`) to a local Windows Release build of `982d9a6` (devices off):
-`pattern.count_1: unknown field`; `routes.rows: invalid type, value or length`; `mapping.rows: invalid type,
-value or length`. The harness records only `ok` and `code` and still lists the rows as measured.
+**`setData` rows (open since A191).** All 3 replies of each of the three rows are `ok:true`, `code:null`
+(9 of 9); `results` `null`. Their `replies` carry only `ok` and `code`; no message text is recorded. Brackets
+1, 3 and 1 blocks (Groove pattern, OSC In routes, CC to CV mapping). Worst `disturbed_ms` 0, `jump_ratio`
+1 (Groove pattern 1.0000000000376), `silence_ms` 0.0208 (one sample). Subject `restarted` for Groove
+pattern: `—` ("not testable: the edit changes the subject's own sound"). OSC In routes and CC to CV mapping
+have no `subject` row in the report.
 
-**Subject `restarted`.** `false` for `applyGraph identical` and `voice count`. `—` (not testable: the edit
-changes the subject's own sound) for Groove steps, Groove length, one parameter and `setData` Groove pattern.
-The same local build answers `applyGraph` Groove steps, voice count and one parameter with
-`{"path":"live","replaced":[],"unapplied":[]}`; the CI report does not record `result`.
+**Subject `restarted`** (per repeat, 3 of 3 alike): `false` for `connect event`, `applyGraph identical`,
+`applyGraph voice count`; `true` for `loadGraph identical`, `loadGraph Groove steps`,
+`loadGraph Groove length`; `—` for `removeModule connected`, `connect signal`, `disconnect signal`,
+`disconnect event`, `connect modulation`, `disconnect modulation`, `setModAmount`, `loadGraph voice count`,
+`loadGraph one parameter`, `panic`, `applyGraph Groove steps`, `applyGraph Groove length`,
+`applyGraph one parameter`, `setData Groove pattern` (reasons in the report: subject's own sound changes, or
+a silent reference).
 
-**`setBufferFrames`.** Smaller: 15/15 comparisons identical; `freshModules` absent. Larger (A83 row):
-first mismatch at 0, 512 and 256 samples after the edit block; `disturbed_ms` 9.98 (worst); control-differenced
-`silence_ms` ≤ 0.0208 (one sample); `dip_db` −23.5 to −28.3 and `jump_ratio` up to 14.1 (held_note) and
-1.94e5 (slew) inside the bracket; clock identical, slip 0; `freshModules` `[]` in 3/3; tail, held-note and slew
-sounding-sample counts equal the control. The 48 000 samples from the end of the bracket are sample-identical
-to the setup-matched control in 3/3 repeats on all six witnesses (offset 0, 0 and 256 samples, the
-repeat's load alignment; computed from the raw captures with numpy `array_equal`, not by the harness).
+**`applyGraph` replies.** All 24 replies (8 edits × 3) are `{"path":"live","replaced":[],"unapplied":[]}`,
+including Groove steps, voice count and one parameter. `loadGraph` replies are `ok:true`, `result` null.
+Worst `disturbed_ms` for every `loadGraph` row 1026.67 and `panic` 1005.33; first mismatch at 512 or 768
+samples (`loadGraph`) and 0 (`panic`).
 
-Signed: claude-architect, 2026-12-01
+**`setBufferFrames`.** `smaller`: 15/15 identical; worst `silence_ms` 0.0208, `disturbed_ms` 0; `freshModules`
+absent in 3/3. `larger`: replies `ok:true`; `result` fields `path`, `replaced`, `unapplied` are null in the
+report; `freshModules` `[]` in 3/3; bracket 4 blocks; worst `disturbed_ms` 9.98 (tone, tail, held_note, slew);
+`dip_db` (worst) tone −24.7, tail −109, held_note −28.3, slew −23.8 (per-repeat tail −25.7 to −24.7 in the aligned comparison); `jump_ratio` tone
+7.06, held_note 14.1, slew 1.95e5; clock identical 3/3, slip 0; `silence_ms` ≤ 0.0208. Tail, held-note and
+slew sounding-sample counts equal the control in every repeat shown by the report. The post-bracket window
+(48 000 samples) was not recomputed in this section.
+
+**Not recorded in this section.** The raw `.f32` captures were read only through the report; no numpy
+comparison of the post-bracket window was run. The `setData` payload messages are not in the report.
+
+Signed: builder/claude-sonnet, 2026-12-01
