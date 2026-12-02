@@ -76,6 +76,24 @@ class LedgerV3Test(unittest.TestCase):
         self.assertEqual(ledger.run_start({"t": "2026-12-02T10:05:00Z", "duration_ms": 60000}), "2026-12-02T10:04:00Z")
         self.assertIsNone(ledger.period_of({"t": "2020-01-01T00:00:00Z"}, periods))
 
+    def test_run_start_converts_offset_to_utc(self):
+        line = {"t": "2026-12-02T04:00:00-05:00", "duration": 60}
+        self.assertEqual(ledger.run_start(line), "2026-12-02T08:59:00Z")
+
+    def test_fractional_start_at_checkpoint_boundary(self):
+        periods = [("a", "2026-12-01T00:00:00Z"), ("b", "2026-12-02T10:00:00Z")]
+        line = {"t": "2026-12-02T10:00:00.500Z", "duration": 1}
+        self.assertEqual(ledger.run_start(line), "2026-12-02T09:59:59.5Z")
+        self.assertEqual(ledger.period_of(line, periods), ("a", "2026-12-01T00:00:00Z"))
+        line = {"t": "2026-12-02T10:00:01.5Z", "duration": 1}
+        self.assertEqual(ledger.period_of(line, periods), ("b", "2026-12-02T10:00:00Z"))
+
+    def test_archive_record_skips_checkpoints_not_before_boundary(self):
+        periods = [("a", "2026-11-01T00:00:00Z"), ("new", "2026-12-01T00:00:00Z"), ("late", "2026-12-05T00:00:00Z")]
+        rec = ledger.archive_record(periods, None, "2026-12-01T00:00:00Z")
+        self.assertEqual(rec["checkpoints"], [
+            {"name": "a", "start": "2026-11-01T00:00:00Z", "end": "2026-12-01T00:00:00Z", "totals": None}])
+
     def test_archive_record_start_end_totals(self):
         periods = [("a", "2026-11-01T00:00:00Z"), ("b", "2026-11-15T00:00:00Z")]
         rec = ledger.archive_record(periods, {"2026-11-01T00:00:00Z": {"tokens": 5}}, "2026-12-01T00:00:00Z")

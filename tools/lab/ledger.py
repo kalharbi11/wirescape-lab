@@ -129,7 +129,8 @@ def run_start(line: dict):
         dur = v3_fields(line, {})["duration"]
     if when is None or dur is None:
         return t
-    return (when - timedelta(seconds=dur)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    start = (when - timedelta(seconds=dur)).astimezone(timezone.utc)
+    return start.strftime("%Y-%m-%dT%H:%M:%S") + (f".{start.microsecond:06d}".rstrip("0") if start.microsecond else "") + "Z"
 
 
 def period_of(line: dict, periods):
@@ -149,6 +150,9 @@ def archive_record(periods, totals, boundary) -> dict:
     """One frozen record of the earlier checkpoints: start, end (next start, or `boundary`) and totals.
     `totals` maps a period's start to its totals; it may be None, and so may any entry. Pure."""
     ordered = sorted(periods, key=lambda p: _when(p[1]) or datetime.max.replace(tzinfo=timezone.utc))
+    limit = _when(boundary)
+    if limit is not None:  # only checkpoints that start before the boundary: never a zero or negative period
+        ordered = [p for p in ordered if (_when(p[1]) or limit) < limit]
     totals = totals or {}
     out = []
     for i, (name, start) in enumerate(ordered):
