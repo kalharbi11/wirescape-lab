@@ -467,10 +467,57 @@ Single stock patch SHA-256 `efc1e0352bcdd082cfa11a07f9106e40f0706e23270c974a65ed
 `.github/workflows/continuity.yml`, so the engine and harness are `main`'s (after CN-5 `cc41995`, M8-1b and
 M8-2). Run [46740680644](https://github.com/kalharbi11/wirescape-lab/actions/runs/46740680644), Linux x86_64,
 AMD EPYC 9V45, GCC 13.3.0, CMake 4.2.3, Release null-sink sidecar, 48 kHz, 256 frames, 3 repeats, devices
-off. Artifacts (30-day retention): `a176-default` `sha256:1c0fc5c6de163f4f34f20027adf44fa1679f16ccf798f677b7cc1b1b1e15cbc1`, `a176-buffer`
-`sha256:134fab2974e1d099171ce1b5baf4df237c12f4746dbf56e70f946e3535358093` (archive digests). `report.json` SHA-256:
-default (190 rows) `e079ddd25bee46e8d915011a4bfa63a22362bbc0247f7a3ff34a77cd017c80fd`; buffer (11 rows)
-`ac272df6d67b2db2b6382a9ca4af36606c6f2814376b10c34b4c9c01ebe36216`.
+off. Artifacts (30-day retention): `a176-default` `sha256:fc8037bc…f9f3`, `a176-buffer`
+`sha256:ba1af26f…d2b1`. Reports copied unchanged to `continuity-a176-15661d4/{default,buffer}/` (SHA-256
+`report.json` `5744306c…dbaf` and `e1affcc7…5781`). No case skipped or unsupported.
+
+**Aligned no-edit comparisons** (gated witnesses tone, slip_tone, tail, held_note, clock; 3 repeats):
+
+| Edits | Comparisons | Sample-identical |
+|---|---|---|
+| 11 primitive edits (A50 set, incl. `ccMap.set`) | 165 | 165 |
+| legacy default `setBufferFrames` row | 15 | 15 |
+| 8 `applyGraph` edits (A50 set), incl. **voice count held_note 3/3** | 120 | 120 |
+| `setData` Groove pattern, OSC In routes, CC to CV mapping | 45 | 45, **but every reply was refused** (see below) |
+| `setTransport bpm` (120 → 121, playing) | 15 | 15; clock slip 0, onsets equal |
+| `loadGraph` comparison rows (8 cases, full reload) | 120 | 0 (held_note silence 12.5 ms, tail up to 102 ms) |
+| `panic` (reported, not gated) | 15 | 0 |
+| latency compensation limit (report only) | 15 | — |
+
+**`setData` rows were refused.** All three replies are `ok:false`, `code:"invalid"`, in every repeat, so
+nothing was edited and their identical witnesses show no data edit. The messages, read by sending the same
+payloads (`bench/continuity/probe.py:235-249`) to a local Windows Release build of `982d9a6` (devices off):
+`pattern.count_1: unknown field`; `routes.rows: invalid type, value or length`; `mapping.rows: invalid type,
+value or length`. The harness records only `ok` and `code` and still lists the rows as measured.
+
+**Subject `restarted`.** `false` for `applyGraph identical` and `voice count`. `—` (not testable: the edit
+changes the subject's own sound) for Groove steps, Groove length, one parameter and `setData` Groove pattern.
+The same local build answers `applyGraph` Groove steps, voice count and one parameter with
+`{"path":"live","replaced":[],"unapplied":[]}`; the CI report does not record `result`.
+
+**`setBufferFrames`.** Smaller: 15/15 comparisons identical; `freshModules` absent. Larger (A83 row):
+first mismatch at 0, 512 and 256 samples after the edit block; `disturbed_ms` 9.98 (worst); control-differenced
+`silence_ms` ≤ 0.0208 (one sample); `dip_db` −23.5 to −28.3 and `jump_ratio` up to 14.1 (held_note) and
+1.94e5 (slew) inside the bracket; clock identical, slip 0; `freshModules` `[]` in 3/3; tail, held-note and slew
+sounding-sample counts equal the control. The 48 000 samples from the end of the bracket are sample-identical
+to the setup-matched control in 3/3 repeats on all six witnesses (offset 0, 0 and 256 samples, the
+repeat's load alignment; computed from the raw captures with numpy `array_equal`, not by the harness).
+
+Signed: claude-architect, 2026-12-01
+
+## M4 CN — A176 head capture at `8703885` (2026-12-01 ET, #1036)
+
+**Source.** `continuity.yml` `head_capture=true` dispatched on lab `main` at
+`8703885aa5644751712474dc1d21f5961a5e4c4c` (`built_head_claim`, `harness_commit` equal; `harness_dirty` and
+`dirty` false; `engine_sha256` `2e5fe1ed…a9a3`). Run
+[46801403254](https://github.com/kalharbi11/wirescape-lab/actions/runs/46801403254), GitHub hosted
+ubuntu-24.04 (diagnostic), started 2026-12-02 03:16Z (2026-12-01 22:16 ET). GCC 13.3.0, CMake 4.2.3, Python
+3.12.16, Release null-sink sidecar, 48 kHz, 256 frames, 3 repeats, devices off. The report's `machine` line:
+`default` AMD EPYC 9V74 80-Core, `buffer` Intel Xeon 6975P-C (the two jobs ran on different CPUs). Artifacts
+(30-day retention): `a176-default` `sha256:1c0fc5c6de163f4f34f20027adf44fa1679f16ccf798f677b7cc1b1b1e15cbc1`,
+`a176-buffer` `sha256:134fab2974e1d099171ce1b5baf4df237c12f4746dbf56e70f946e3535358093` (archive digests).
+`report.json` SHA-256: default (190 rows) `e079ddd25bee46e8d915011a4bfa63a22362bbc0247f7a3ff34a77cd017c80fd`;
+buffer (11 rows) `ac272df6d67b2db2b6382a9ca4af36606c6f2814376b10c34b4c9c01ebe36216`.
 `unsupported` and `skipped` are empty in both reports. The reports are not copied into the repo; the numbers
 below were read from the downloaded `report.json` files (`control_comparison.identical` per repeat,
 `replies`, `results`, `restarted`).
