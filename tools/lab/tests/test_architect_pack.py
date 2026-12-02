@@ -149,7 +149,7 @@ class LeadApprovalsTest(unittest.TestCase):
 
     def test_read_failure_is_not_none(self):
         class Boom:
-            def get_all(self, *a, **k):
+            def get(self, *a, **k):
                 raise ap.ghmod.TruncatedRead("/pulls", 1000)
         rows = ap.gather_lead_approvals(Boom(), self.SINCE, APP_LOGIN)
         self.assertIsNone(rows)
@@ -161,14 +161,59 @@ class LeadApprovalsTest(unittest.TestCase):
         calls = []
 
         class Fake:
+            def get(self, path, **k):
+                calls.append(path)
+                return [{"number": 7, "updated_at": t(10)}, {"number": 8, "updated_at": t(500)}]
+
             def get_all(self, path, **k):
                 calls.append(path)
-                if path.endswith("/pulls"):
-                    return [{"number": 7, "updated_at": t(10)}, {"number": 8, "updated_at": t(500)}]
                 return [appr("lead", mins=20)]
         rows = ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN)
         self.assertEqual([r["pr"] for r in rows], [7])
         self.assertEqual(len(calls), 2)
+
+    def test_missing_app_login_is_read_failed_not_none(self):
+        class Fake:
+            def get(self, *a, **k):
+                return []
+
+            def get_all(self, *a, **k):
+                return []
+        self.assertIsNone(ap.gather_lead_approvals(Fake(), self.SINCE, None))
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"APP_SLUG": ""}):
+            self.run_main("architect", d)
+            text = open(os.path.join(d, "pack", "lead_approvals.md"), encoding="utf-8").read()
+        self.assertIn("read failed", text)
+        self.assertNotIn("none", text)
+
+    def test_gather_stops_paging_before_since(self):
+        pages = []
+
+        class Fake:
+            def get(self, path, **k):
+                pages.append(k["page"])
+                if k["page"] == 1:
+                    return [{"number": n, "updated_at": t(10)} for n in range(100)]
+                if k["page"] == 2:
+                    return [{"number": 200, "updated_at": t(20)}, {"number": 201, "updated_at": t(500)}]
+                raise AssertionError("page 3 must not be read")
+
+            def get_all(self, path, **k):
+                return []
+        rows = ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN)
+        self.assertEqual(rows, [])
+        self.assertEqual(pages, [1, 2])
+
+    def test_gather_page_error_is_none(self):
+        class Fake:
+            def get(self, path, **k):
+                if k["page"] == 2:
+                    raise ap.ghmod.GitHubError(500, "boom")
+                return [{"number": n, "updated_at": t(10)} for n in range(100)]
+
+            def get_all(self, path, **k):
+                return []
+        self.assertIsNone(ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN))
 
     def test_only_architect_role_pack_has_the_file(self):
         self.assertIn("lead_approvals.md", ap.render_readme("architect", [], set(), "x"))

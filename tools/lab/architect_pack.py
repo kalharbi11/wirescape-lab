@@ -176,14 +176,32 @@ def render_lead_approvals(rows):
     return "# The Lead's approvals since your last run\n\n" + "\n".join(lines) + "\n"
 
 
+MAX_PR_PAGES = 10  # 1000 PRs, the same cap as gh.MAX_ITEMS
+
+
 def gather_lead_approvals(gh, since, app_login):
-    """Strict read of the comments of the PRs updated since `since`; None when any read fails."""
+    """Strict read of the comments of the PRs updated since `since`; None when any read fails or when
+    there is no App login to match (never a false `none`). PRs are paged newest-updated first and the
+    read stops at the first one older than `since`, so only a real overflow hits the 1000-item cap."""
+    if not app_login:
+        return None
     try:
-        prs = gh.get_all("/repos/{repo}/pulls", state="all", sort="updated", direction="desc")
-        by_pr = {}
-        for p in prs:
-            if (tick.ts(p.get("updated_at")) or since) >= since:
-                by_pr[p["number"]] = gh.get_all(f"/repos/{{repo}}/issues/{p['number']}/comments")
+        numbers, page, done = [], 1, False
+        while not done:
+            if page > MAX_PR_PAGES:
+                raise ghmod.TruncatedRead("/pulls", MAX_PR_PAGES * 100)
+            prs = gh.get("/repos/{repo}/pulls", state="all", sort="updated", direction="desc",
+                         per_page=100, page=page)
+            if not isinstance(prs, list):
+                return None
+            for p in prs:
+                if (tick.ts(p.get("updated_at")) or since) < since:
+                    done = True
+                    break
+                numbers.append(p["number"])
+            done = done or len(prs) < 100
+            page += 1
+        by_pr = {n: gh.get_all(f"/repos/{{repo}}/issues/{n}/comments") for n in numbers}
         return lead_approvals(by_pr, since, app_login)
     except (ghmod.GitHubError, OSError, KeyError, ValueError):
         return None
