@@ -550,7 +550,17 @@ class _Decider:
                     st.setdefault("architect", {})["missed"] = True
             elif line.get("role") == "probe" and line.get("outcome") == "ok":
                 self.clear_cooldown()
-            if line.get("kind") == "architect":
+            if line.get("kind") == "architect" and line.get("role") == "lead":
+                # W2h (P12/P13): a Lead completion touches Lead state only, never the Architect's lock, seen or
+                # sightings. Monotone in the line's time, so a replay or a different order gives the same state.
+                lead = st.setdefault("lead", {})
+                last, sent = ts(lead.get("last_run_at")), ts(lead.get("dispatched_at"))
+                if not last or t > last:
+                    lead["last_run_at"] = iso(t)
+                    lead["failed_launches"] = 0
+                if not sent or sent <= t:  # a later dispatch keeps its lock
+                    lead["dispatched_at"] = None
+            elif line.get("kind") == "architect":
                 who = line.get("role") if line.get("role") in ("reviewer", "review") else "architect"
                 rec = st.setdefault(who, {})
                 rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]

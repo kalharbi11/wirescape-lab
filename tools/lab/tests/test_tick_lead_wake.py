@@ -184,3 +184,55 @@ class LeadWakeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LeadLedgerFoldTest(unittest.TestCase):
+    """W2h (P12/P13): a `role: lead` ledger line folds into `state["lead"]` only."""
+
+    @staticmethod
+    def line(cid, ago, role, **kw):
+        return {"_comment_id": cid, "t": t(ago), "kind": "architect", "role": role, "cost_usd": 1.0, **kw}
+
+    @staticmethod
+    def fold(lines, state=None, c=None):
+        return tick.decide(snapshot(state=state or {}, ledger=list(lines)), c or cfg(), NOW)[2]
+
+    def test_lead_line_leaves_architect_state_alone(self):
+        arch = {"last_run_at": t(300), "dispatched_at": t(2), "seen": ["1:x:"], "missed": True}
+        lead = {"dispatched_at": t(10), "seen": ["2:y:"], "failed_launches": 2}
+        new = self.fold([self.line(3, 5, "lead", seen=["9:z:"])], {"architect": dict(arch), "lead": lead})
+        self.assertEqual(new["architect"], arch)
+        self.assertEqual(new.get("architect_hist"), {})
+        self.assertEqual(new["lead"], {"last_run_at": t(5), "dispatched_at": None, "seen": ["2:y:"],
+                                       "failed_launches": 0})
+        self.assertEqual(new["day"]["jobs"], 1)
+
+    def test_order_independent_and_idempotent(self):
+        a = self.line(3, 20, "architect", seen=["1:x:"])
+        b = self.line(4, 5, "lead")
+        start = {"architect": {"dispatched_at": t(40)}, "lead": {"dispatched_at": t(30)}}
+        one = self.fold([a, b], json.loads(json.dumps(start)))
+        two = self.fold([dict(b, _comment_id=3), dict(a, _comment_id=4)], json.loads(json.dumps(start)))
+        for k in ("architect", "lead"):
+            self.assertEqual(one[k], two[k])
+        self.assertEqual(one["architect"]["last_run_at"], t(20))
+        self.assertEqual(one["lead"]["last_run_at"], t(5))
+        again = self.fold([b, b], {"lead": {"dispatched_at": t(30)}})
+        once = self.fold([b], {"lead": {"dispatched_at": t(30)}})
+        self.assertEqual(again["lead"], once["lead"])
+        replay = self.fold([b], dict(once, ledger_cursor=0))
+        self.assertEqual(replay["lead"], once["lead"])
+
+    def test_later_lead_dispatch_keeps_its_lock(self):
+        new = self.fold([self.line(3, 10, "lead")], {"lead": {"dispatched_at": t(2), "last_run_at": t(60)}})
+        self.assertEqual(new["lead"]["dispatched_at"], t(2))
+
+    def test_reviewer_and_review_folds_unchanged(self):
+        for who in ("reviewer", "review"):
+            new = self.fold([self.line(3, 5, who, seen=["1:x:"])], {who: {"dispatched_at": t(60)}})
+            self.assertEqual(new[who], {"last_run_at": t(5), "seen": ["1:x:"], "dispatched_at": None})
+            self.assertNotIn("lead", new)
+
+    def test_no_lead_lines_no_lead_state(self):
+        new = self.fold([self.line(3, 5, "architect", seen=[])])
+        self.assertNotIn("lead", new)
