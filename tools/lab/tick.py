@@ -19,6 +19,7 @@ import ledger  # noqa: E402
 import owner_answer  # noqa: E402
 import snapshot as snapmod  # noqa: E402
 import verdict  # noqa: E402
+import architect_apply  # noqa: E402  (W2d: its pure approval_role; a module import, as architect_pack imports tick)
 from state import human_part, read_state, render_body  # noqa: E402
 
 ET = ZoneInfo("America/New_York")
@@ -300,6 +301,10 @@ ENTRIES_START, ENTRIES_END = "<!-- entries:start -->", "<!-- entries:end -->"
 
 def lead_on(cfg: dict) -> bool:
     return bool((cfg.get("lead") or {}).get("enabled"))
+
+
+def merge_check_on(cfg: dict) -> bool:
+    return bool((cfg.get("merge_check") or {}).get("enabled"))
 
 
 def surfaces_on(cfg: dict) -> bool:
@@ -726,6 +731,34 @@ class _Decider:
         cands = [c for c in self.comments(pr) if c["body"].startswith(PR_PREFIXES) and c["created_at"] >= pushed]
         return max(cands, key=lambda c: c["created_at"]) if cands else None
 
+    def approval_comment(self, pr: dict) -> dict | None:
+        """The latest trusted `Approved for merge <sha>` comment, or None."""
+        cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
+        return max(cands, key=lambda c: c["created_at"]) if cands else None
+
+    def merge_check(self, pr: dict) -> str | None:
+        """0034 §3.2 (W2d, P7, P9, P10): the missing condition for merging a `merge: architect` PR, or None.
+        P8 (the approved head is the merged head) is `approval()`, checked before this."""
+        paths = pr.get("changed_paths")
+        c = self.approval_comment(pr)  # trusted only: the owner's login or the App
+        if not c:
+            return "no role-marked approval"
+        if (c.get("author") or "").lower() != (self.owner or "").lower():  # the App: its role marker decides
+            role = architect_apply.approval_role(c["body"])
+            if role not in ("architect", "lead"):
+                return "no role-marked approval"
+            if role == "lead" and (NA in self.labels[pr["number"]] or self.design_record_pr(pr)):
+                return "a Lead approval on an Architect-only item"
+        if paths is None:
+            return "changed paths unknown"
+        owner_paths = self.cfg.get("owner_merge_paths", [])
+        if any(block.glob_match(f, g) for f in paths for g in owner_paths):
+            return "protected path, the owner merges"
+        if (any(block.glob_match(f, "tools/lab/**") for f in paths)
+                and not self.review_state(pr).startswith("reviewed ok")):
+            return "tools/lab needs an independent review"
+        return None
+
     def approval(self, pr: dict) -> tuple[bool, str | None]:
         """(valid, sha7 of the latest approval comment)."""
         cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
@@ -832,6 +865,15 @@ class _Decider:
                 continue
             if pr.get("draft") or labels & set(HOLD_LABELS):
                 self.pr_next[n] = "held (draft or needs label)"
+                continue
+            missing = self.merge_check(pr) if cls == "architect" and merge_check_on(self.cfg) else None
+            if missing:
+                if missing.startswith("protected path"):
+                    asked = st.setdefault("owner_merge_asked", {})
+                    if asked.get(str(n)) != head:  # once per head: the owner may remove the label
+                        self.add(n, NO, "Protected path: the owner merges.")
+                        asked[str(n)] = head
+                self.pr_next[n] = f"merge check: {missing}"
                 continue
             if failures.get(str(n), 0) >= 3:
                 self.add(n, NL, "Merge failed 3 times; merges paused until needs/lead is removed.")
