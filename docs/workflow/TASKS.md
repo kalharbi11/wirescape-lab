@@ -183,10 +183,11 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 | 268 | [#1232](https://github.com/kalharbi11/wirescape-lab/issues/1232) W2g | merge-time path fence on every tracked PR | PR #1241 approved at `85dd5c7` (2026-12-02) |
 | 269 | [#1233](https://github.com/kalharbi11/wirescape-lab/issues/1233) W2h | ledger fold keeps Lead completions out of Architect state | PR #1248 approved at `217e68c` (2026-12-02) |
 | 270 | [#1234](https://github.com/kalharbi11/wirescape-lab/issues/1234) W2i | Tick routes `role:lead` inbox entries to the Lead wake | PR #1252 approved at `aaf38cf` (2026-12-02) |
-| 271 | [#1235](https://github.com/kalharbi11/wirescape-lab/issues/1235) W2j; [#1239](https://github.com/kalharbi11/wirescape-lab/issues/1239) W2f2 | packs deliver role entries; Lead stale items | queued |
+| 271 | [#1235](https://github.com/kalharbi11/wirescape-lab/issues/1235) W2j; [#1239](https://github.com/kalharbi11/wirescape-lab/issues/1239) W2f2 | packs deliver role entries; Lead stale items | #1235: PR #1254 sent back (A216, findings 1–2); #1239 queued |
+| 271 | W2n (filed 2026-12-02, A216) | pack/apply/Tick delivery acknowledgment: recorded live/fallback decision, delivered entry keys kept through completion and ledger replay | queued behind #1235 |
 | 271 | [#1244](https://github.com/kalharbi11/wirescape-lab/issues/1244) W2l (filed 2026-12-02, A212) | the `v3` usage checkpoint: fold by run start, crossing runs, pool and unknown totals (0034 §6.7, §8.2) | queued behind #1239 |
 | 271 | [#1250](https://github.com/kalharbi11/wirescape-lab/issues/1250) W2m (filed 2026-12-02, A214) | one idempotent archive record on ledger #856, linked from board #855 | queued behind #1244 |
-| 272 | [#1236](https://github.com/kalharbi11/wirescape-lab/issues/1236) W2k | v3 acceptance suite (0034 §8.1) | queued; body amended (A214) with the owner's #1243 rows; depends #1233, #1235, #1239, #1244, #1250; `needs/architect` removed (2026-12-02) |
+| 272 | [#1236](https://github.com/kalharbi11/wirescape-lab/issues/1236) W2k | v3 acceptance suite (0034 §8.1) | queued; body amended (A214) with the owner's #1243 rows; depends #1233, #1235, #1239, #1244, #1250; W2n added next run (A216; `needs/architect` set until then) |
 | — | cutover [#1163](https://github.com/kalharbi11/wirescape-lab/pull/1163) | v3 docs cutover | draft until W2k and W2l/W2m pass; then the Architect merges at a re-reviewed head (A212) |
 | — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
 | — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
