@@ -109,6 +109,29 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.clock_divmult",
+   "inputs": {
+    "clock": "signal",
+    "reset": "signal"
+   },
+   "name": "Clock Div/Mult",
+   "outputs": {
+    "out1": "signal",
+    "out2": "signal",
+    "out3": "signal",
+    "out4": "signal"
+   },
+   "parameters": {
+    "ratio1": 0,
+    "ratio2": 1,
+    "ratio3": 2,
+    "ratio4": 3,
+    "width": 4
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.cv_to_notes",
    "inputs": {
     "gate": "signal",
