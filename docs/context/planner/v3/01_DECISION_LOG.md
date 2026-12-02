@@ -21,9 +21,9 @@ product work** after the tasks already running finish
 still in force.
 
 **A2. Plan 0032, the "fable:run" of 2026-12-01 (#1038 review 6126121795;
-[`proposals/0032`](../../../proposals/0032-workflow-revision.md)). This is the initial plan this pack
+[`proposals/0032`](../../../../proposals/0032-workflow-revision.md)). This is the initial plan this pack
 reviews.** What it found: 1.3% of scheduled Ticks were delivered; four separate pieces of code each work
-out "what is waiting"; `CURRENT.md` was 136 KB; the lab suite ran in no CI job; Architect runs averaged
+out "what is waiting"; `CURRENT.md` was 136 KB; the lab suite ran in no CI job; Architect runs had a median of
 923k tokens, and 6 runs held only lead items. Its principles: one dispatcher and one live state; scripts
 find work and models do bounded work; local machines add capacity and are never a dependency; timers
 measure elapsed time; try a mechanism before ruling on it; four kinds of document, each with one home.

@@ -20,7 +20,7 @@ and that is intended.
    reasons. Read it **instead of** the threads. Afterwards read only the #929 comments newer than
    `7336241451`.
 2. [02_VERIFIED_STATE.md](02_VERIFIED_STATE.md): facts F1–F13, with file and line, at `d38f35a`.
-3. [`proposals/0034-workflow-v3.md`](../../../proposals/0034-workflow-v3.md): the Architect's draft. This
+3. [`proposals/0034-workflow-v3.md`](../../../../proposals/0034-workflow-v3.md): the Architect's draft. This
    is the main object of review.
 4. The current text of only the files you rewrite: `AGENTS.md`, `CLAUDE.md`, `CODEX.md`,
    `docs/roles/*.md`, and `docs/workflow/{STANDING,AUTOMATION}.md`. Together these are about 700 lines.

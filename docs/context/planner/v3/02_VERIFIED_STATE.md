@@ -23,6 +23,24 @@ touches that file.
 | F12 | Current settings, which are not v3 targets: `slots 8`, `queue_low 18`, review job Sonnet with 12 runs a day and a 20-minute gap, design reviewer Opus with 6 runs a day and a 60-minute gap, Architect Opus with 150 turns and $25. `weekly_token_cap 0` and `max_jobs_per_day 0` (both off). | `tools/lab/config.json` |
 | F13 | #265 is open, titled "Architect wake inbox — delivery lead dispatch only". It describes an older `/architect-run` plus `architect-wake` label protocol (codex-lead, 2026-11-19). It is a candidate for reuse as the inbox. Nothing reads it today. | #265 body |
 
+## Added by the Planner run (2026-12-02)
+
+F14 and F22 were run by the Planner. F21 comes from the Claude Code documentation. The others were read
+by a Sonnet scout at `d38f35a`; the Planner re-read the lines marked ✓.
+
+| # | Fact | Evidence |
+|---|---|---|
+| F14 ✓ | **GitHub records which app posted a comment.** In the comments API, `performed_via_github_app.slug` is `claude` for cloud Claude sessions, `chatgpt-codex-connector` for ChatGPT, `wirescape-agent` for the App, and empty for a comment typed on github.com **and** for a local CLI session using `gh`. Sampled on #929 and #1036: 7266105821 (owner, typed, empty); 7335229503 ("Recorded on behalf of the owner", `chatgpt-codex-connector`); 7328423575 (cloud Architect, `claude`); 7336682225 (local Architect session, empty). GitHub Mobile was not sampled. | `gh api repos/kalharbi11/wirescape-lab/issues/929/comments` |
+| F15 ✓ | **Roles are separated by op list, not by identity.** `architect_apply.py` gives each role its ops; a role it does not know gets the reviewer's list. `approve` needs the PR in the run's pack, the full head SHA, and a green verdict. It does not look at who wrote the PR. Every role posts as the App, so Tick accepts any trusted comment that matches `Approved for merge <sha7>` together with the `architect-approved` label. Different roles run at the same time (one concurrency group per role). | `architect_apply.py:36-45,85,109-125`; `tick.py:29,634-641`; `agent-architect.yml:23-25` |
+| F16 ✓ | **A starved wake exists.** When a slot is free, no build or fix job runs, nothing was dispatched in the pass and no verdict is pending, Tick wakes the Architect for any waiting `needs/architect` or `needs/lead` item, below the batch and wait thresholds, with `architect_starved_gap_minutes` (30). | `tick.py:1086-1148,1436-1438` |
+| F17 | **No trusted record links a commit to the run that wrote it.** Commits carry no run trailer; the author is a fixed bot name. The ledger line has `run`, `head` and `pr`. A build claim has attempt and branch, not a run ID. | `publish.py:152-185,281-290`; `tick.py:30-33` |
+| F18 ✓ | **Tick merges only tracked PRs.** A PR from a cloud or local session gets a verdict and is never merged by Tick. An `architect/*` PR merges on green with no approval; `architect_doc_paths` limits what it may contain. Non-Architect roles get no docs PR. | `tick.py:555-583`; `architect_apply.py:403-423` |
+| F19 ✓ | **Path classes are checked when a task block is parsed and at publish, not at merge.** `block.py` requires `merge: architect` for a block that touches `control_paths`. `publish.bad_files` rejects files outside the block's paths and anything under `.github/`. Tick's merge does not compare the PR's changed files with `control_paths`. | `block.py:141`; `publish.py:35-38`; `tick.py:699-745` |
+| F20 | **The Architect job has no egress allowlist.** The build job limits the `agent` user to the Anthropic API with `iptables`. The Architect workflow (roles architect, reviewer, review) has only the tool deny list and the sandbox preflight. | `agent-build.yml:257-273`; `agent-architect.yml:138-158`; AUTOMATION "Known limits" |
+| F21 | **Claude Code settings sources (documentation, not tested here).** `--setting-sources user` makes the CLI read neither the project's settings files nor its `.mcp.json`. The CLI pages do not say whether the project `CLAUDE.md` still loads; the Agent SDK ties it to the `project` source, so it must be tested, because builders rely on `AGENTS.md` being loaded. `/etc/claude-code/managed-settings.json` outranks every other source; `allowManagedHooksOnly` blocks user, project, local and plugin hooks. Without `--bare`, a `-p` run executes the hooks in a project's `.claude/settings.json` and connects its `.mcp.json` servers with no trust prompt. | code.claude.com/docs: `permissions`, `settings`, `managed-settings`, `hooks`, `headless`, `memory`, `cli-reference` |
+| F22 ✓ | **#1156 failed Lab CI on three links.** Files in `docs/context/planner/v3/` linked `../../../proposals/…`, one level short. Fixed in the Planner's PR. | Actions run 46822292086, `test_doc_links` |
+| F23 | The ledger line already records `model` and `by_model` (one row per model from the CLI's `modelUsage`). | `usage.py:165-196`; `publish.py:281-290` |
+
 ## Entry criteria in #1142
 
 | Criterion | State |
@@ -30,7 +48,7 @@ touches that file.
 | Workshop #98 / #103 security boundary merged, V5 recorded | **Not met.** #103 is open at `f2a7e6c`. The latest note on ws#98 (05:23Z) reports A197 applied and V1–V4 green at `bfff56f`, on a session branch that is not yet on #103. A qualifying Claude review, Architect approval and V5 are outstanding. |
 | WR-7 #1061 and WR-6 #1140 merged | Met (#1140 merged; #1061 closed). |
 | #1125 split | Met. #1143 merged the capture workflows; #1125 is closed and its role diff is kept as input (#1142 section C). |
-| #929 conflicts each have an owner answer or an Architect position | Met by [0034](../../../proposals/0034-workflow-v3.md) §9, which gives an Architect position for each. The owner answers the decisions listed there. |
+| #929 conflicts each have an owner answer or an Architect position | Met by [0034](../../../../proposals/0034-workflow-v3.md) §9, which gives an Architect position for each. The owner answers the decisions listed there. |
 | Authority model settled | Proposed in 0034 §3. Settled when the owner accepts it. |
 
 ## Live situation (board #855, 05:55Z)
