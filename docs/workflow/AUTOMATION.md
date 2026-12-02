@@ -86,6 +86,13 @@ and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the wo
 - **Disjoint packs.** While the Lead is live, the Architect's wake does not count lead items.
 - **Board.** `**Lead:** on|fallback (n failed launches); last run <ET>` under the Architect line, only with the flag on.
 
+## Merge-time check (W2d)
+0034 §3.2, §3.1, P7–P10. Flag: `merge_check.enabled` in `tools/lab/config.json`, **off** by default; off, Tick merges as before. On, Tick merges a green `merge: architect` PR only when all four hold; otherwise the board's `next:` names the missing one (`merge check: …`):
+1. **Role-marked approval (P7).** The latest valid `Approved for merge <sha7>` is by the App with the last line `Lab role: architect` or `Lab role: lead`, or by the owner's login. A `lead` approval does not count on a PR with `needs/architect` or one that touches the design record.
+2. **No protected path (P9).** No changed path matches `owner_merge_paths` (`.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`). Such a PR gets `needs/owner` with `Protected path: the owner merges.`, once per head; the owner merges it. Unknown changed paths also block.
+3. **Lab tooling reviewed (P10).** A PR touching `tools/lab/**` (alone or mixed with other paths) also needs an independent `Reviewed <sha7>: ok` at its head.
+4. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
+
 ## Owner answers (Stage 2a)
 0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
 queue-exhausted flag. With `owner_answers.enabled` (`tools/lab/config.json`, **off** by default), Tick
