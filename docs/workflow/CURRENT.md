@@ -10,6 +10,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, W2j approved, #1036 and #1088 closed)
+- **#1254 W2j:** approved at `8213c70` (two independent reviews ok; Lows accepted). A219.
+- **#1236 W2k:** `depends:` gains W2n #1255 and the W2n rows (fallback apply, entry-only delivery, failed-scan retry; cite W2n's tampered-manifest test). `needs/architect` removed.
+- **#1036 → A217:** M4 item 4 deferred by the owner to the next Pi session; blocks nothing. Issue closed; item 4 tracked in M4.md.
+- **#1088 → A218:** owner direction recorded (replenish automatically, v3 first, split within the plan without asking). Issue closed.
+- **W2o filed (A219):** one review-marker parser for wake, `review_state` and the review pack, behind #1250 and #1255.
+- **Product queue:** 0 of 8 slots can start. The next batch and the blocked product tasks (#1122, #1124, PROMO chain) need network reads: one cloud Architect run asked (`needs/cloud-architect`).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, owner answer #1245, W2j sent back)
 - **#1245 → A215:** the owner answered with their own login: "no, my own reply". A relayed approval is direction, not an answer to a gate question. 0034 §6.2 and the stage 2a tests stay as they are. #1245 closed.
 - **#1254 W2j → A216:** sent back for findings 1 and 2 from the independent review: the off-path check must compare every byte with a fixture made from the pre-change code, and `_full_text` must parse the comment the way `entries.parse` does. Both were checked against the code.
