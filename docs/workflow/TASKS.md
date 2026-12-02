@@ -143,7 +143,7 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 310 | [#1057](https://github.com/kalharbi11/wirescape-lab/issues/1057) WR-3 | Tick: an item the Architect saw and left wakes it again (6 h; then the owner) | architect |
 | 315 | [#1058](https://github.com/kalharbi11/wirescape-lab/issues/1058) WR-4 | Board: every trusted PR with one review state | architect |
 | 320 | [#1059](https://github.com/kalharbi11/wirescape-lab/issues/1059) WR-5 | Board: owner lines say why; four PR states (after WR-4) | architect |
-| 325 | [#1060](https://github.com/kalharbi11/wirescape-lab/issues/1060) WR-6 | Tick: branch conflict is not a failure; snapshot order; stuck-verdict age | architect |
+| 325 | [#1060](https://github.com/kalharbi11/wirescape-lab/issues/1060) WR-6 | Tick: branch conflict is not a failure; snapshot order; stuck-verdict age. PR #1140 sent back (A194, 2026-12-02) | architect |
 | 330 | [#1061](https://github.com/kalharbi11/wirescape-lab/issues/1061) WR-7 | Verdict: optional workflows a head must have, from its changed paths | architect |
 | 335 | [#1062](https://github.com/kalharbi11/wirescape-lab/issues/1062) WR-8 | `publish.py`: publish only for this job's own claim (PR #1071 approved at `1e273da`) | architect |
 | 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |

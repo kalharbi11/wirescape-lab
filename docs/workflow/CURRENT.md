@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-6 and Random)
+- **#1140 WR-6: changes requested** at `e74aab8`. The branch-conflict and snapshot-order parts are right. The new `stuck` rule escalates only a run that is still going and drops the case it was written for: a pending verdict with no run in progress (a required workflow that never started). A194: fall back to `head_pushed_at`, then `pending_seen`.
+- **#1114 PROMO Random:** still held under A192 at `3738944`, with `needs/owner` (the answer on #1130). Nothing changed.
+- **Queue:** 5 tasks against `queue_low` 18; nothing fileable from an automated run (#1088 waits for a planning pass).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, WR-3a and Random)
 - **#1138 WR-3a approved** at `756722e`. A builder wrote it within its paths; `Reviewed 756722e: ok`; Lab CI green. The legacy `seen` list now migrates before `fold_ledger` runs, so the order no longer matters. No findings.
 - **#1114 PROMO Random:** still held under A192 at `3738944`. It now also carries `needs/owner`, because it waits on the owner's one-line answer on #1130 (wait for Codex, or let a Claude builder take STOCK-ISO).
