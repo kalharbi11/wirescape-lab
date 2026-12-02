@@ -2052,6 +2052,21 @@ class PendingAgeTest(Base):
         self.assertFalse(self.stuck(no_head_time=True, state={"pending_seen": {HEAD: t(20)}})[0])
 
 
+class UsageCheckpointConfigTest(unittest.TestCase):
+    """The shipped config lists the named usage checkpoints in time order (0032 Stage 2)."""
+
+    def test_checkpoints_in_time_order_with_plan_0032_last(self):
+        import json
+        import os
+        path = os.path.join(os.path.dirname(__file__), "..", "config.json")
+        with open(path, encoding="utf-8") as f:
+            cks = json.load(f)["usage_checkpoints"]
+        self.assertEqual([c["name"] for c in cks], ["post-879", "plan-0028", "plan-0032"])
+        self.assertEqual(cks[-1], {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"})
+        times = [c["t"] for c in cks]
+        self.assertEqual(times, sorted(times))
+
+
 if __name__ == "__main__":
     unittest.main()
 
