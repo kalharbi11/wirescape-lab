@@ -116,6 +116,12 @@ test('A146: keyboard Space and Enter each send one edge', async ({ page }) => {
   await play(page).focus();
   await page.keyboard.press('Space');
   await expect.poll(() => edges(page, 'run')).toEqual([1, 0]);
+  // FLAKE-5: the pane counts an unconfirmed Start as running for 2 s only (GroovePane `runPending`). Confirm the
+  // start the way the engine does, so Enter meets a running groove however slow the runner is.
+  await telemetry(page, [4, 4]);
+  await expect(page.getByTestId('groove-status-1')).toHaveText('PLAYING 1.2.1');
+  await expect(play(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect.poll(() => edges(page, 'stop')).toEqual([1, 0]);
+  expect(await edges(page, 'run')).toEqual([1, 0]);
 });
