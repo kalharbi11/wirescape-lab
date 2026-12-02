@@ -8,10 +8,12 @@ into the pack: an untrusted author's item shows its number and labels, nothing i
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import architect_apply  # noqa: E402
 import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import ledger  # noqa: E402
@@ -19,7 +21,7 @@ import tick  # noqa: E402
 import verdict  # noqa: E402
 from prepare import DIGEST_BOT, DIGEST_MARKER, first_closes  # noqa: E402
 from safeio import git  # noqa: E402
-from state import human_part  # noqa: E402
+from state import human_part, read_state  # noqa: E402
 
 ROLE_LABELS = {"architect": ("needs/architect", "needs/lead"), "reviewer": ("needs/design-review",),
                "review": ("needs/architect", "needs/lead"), "lead": ("needs/lead",)}
@@ -144,6 +146,47 @@ def render_recovery(rows):
     out = ["# Recovery: stuck work", ""]
     out += [f"- #{r['number']} ({r['kind']}): {r['why']}" for r in rows] or ["- none"]
     return "\n".join(out) + "\n"
+
+
+APPROVAL = re.compile(r"Approved for merge ([0-9a-f]{7})\b")
+
+
+def lead_approvals(comments_by_pr, since, app_login):
+    """Pure (0034 §6.4, P24). One row {"pr", "sha", "time"} per approval comment by `app_login` whose
+    `Lab role:` line says lead and whose created_at is after `since` (a datetime). Oldest first."""
+    out = []
+    for pr, comments in comments_by_pr.items():
+        for c in comments or []:
+            body, login = c.get("body") or "", _login(c) or ""
+            m = APPROVAL.match(body)
+            when = tick.ts(c.get("created_at"))
+            if (m and app_login and login.lower() == app_login.lower() and when and when > since
+                    and architect_apply.approval_role(body) == "lead"):
+                out.append({"pr": pr, "sha": m.group(1), "time": tick.iso(when)})
+    return sorted(out, key=lambda r: (r["time"], r["pr"]))
+
+
+def render_lead_approvals(rows):
+    """`rows` is None when the read failed: never `none` then."""
+    if rows is None:
+        return "# The Lead's approvals since your last run\n\nread failed\n"
+    if not rows:
+        return "# The Lead's approvals since your last run\n\nnone\n"
+    lines = ["| PR | sha | time |", "|---|---|---|"] + [f"| #{r['pr']} | {r['sha']} | {r['time']} |" for r in rows]
+    return "# The Lead's approvals since your last run\n\n" + "\n".join(lines) + "\n"
+
+
+def gather_lead_approvals(gh, since, app_login):
+    """Strict read of the comments of the PRs updated since `since`; None when any read fails."""
+    try:
+        prs = gh.get_all("/repos/{repo}/pulls", state="all", sort="updated", direction="desc")
+        by_pr = {}
+        for p in prs:
+            if (tick.ts(p.get("updated_at")) or since) >= since:
+                by_pr[p["number"]] = gh.get_all(f"/repos/{{repo}}/issues/{p['number']}/comments")
+        return lead_approvals(by_pr, since, app_login)
+    except (ghmod.GitHubError, OSError, KeyError, ValueError):
+        return None
 
 
 def role_file(role, work):
@@ -329,6 +372,9 @@ def render_readme(role, items, gates, reason, *, paused=False, recovery=None, re
         files[2] = "- `items/<n>.md`: one file per waiting item (`needs/lead`, or a green `merge: architect` PR)."
     if rv:
         files[2] = "- `items/<n>.md`: one file per item to review (a green `merge: architect` PR, or a `needs/architect` / `needs/lead` issue)."
+    if role == "architect":
+        files.append("- `lead_approvals.md`: The Lead's approvals since your last run: undo a wrong one with "
+                     "`request_changes` and say why.")
     if arch:
         files[1:1] = (["- `recovery.md`: stuck work: expired claims, failed dispatches, verdicts pending too long."]
                       if recovery is not None else []) + ["- `queue.md`: every open task issue with status, tier, merge class, depends, order, age.",
@@ -466,6 +512,12 @@ def main(argv=None):
     if args.role == "lead" or (args.role == "architect" and cfg.get("pack_recovery", False)):
         recovery = gather_recovery(gh, issues, now, cfg)
         write("recovery.md", render_recovery(recovery))
+    if args.role == "architect":
+        since = tick.ts((read_state(board.get("body") or "").get("architect") or {}).get("last_run_at")) \
+            or now - timedelta(hours=24)
+        app_login = cfg.get("app_login") or (os.environ.get("APP_SLUG", "").strip() + "[bot]"
+                                             if os.environ.get("APP_SLUG", "").strip() else None)
+        write("lead_approvals.md", render_lead_approvals(gather_lead_approvals(gh, since, app_login)))
     paused = args.role == "lead" and "agents/paused" in [lb["name"] for lb in board.get("labels", [])]
     write("README.md", render_readme(args.role, items, gates, reason, paused=paused, recovery=recovery,
                                      reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False))))
