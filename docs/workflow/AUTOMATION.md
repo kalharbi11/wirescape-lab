@@ -77,6 +77,15 @@ and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the wo
 ## Lead runs (W2a)
 0034 §6.4. The `lead` block in `tools/lab/config.json` (`enabled` **off** by default) holds the Lead run's settings. Tick counts a run titled `lead …` as a Lead run, not an Architect run, and a `lead/run-*` docs PR from a trusted author in this repository merges on green like the Architect's `architect/run-*` PR.
 
+## Hosted Lead (Stage 3)
+0034 §6.3, §6.4 (Pace, Fallback), P13, P16. All of this runs only with `lead.enabled` on; off, Tick behaves as before (lead items reach the Architect after 45 minutes).
+- **Lead items** are the open `needs/lead` items without `needs/architect` (the Lead pack's set).
+- **Wake.** When one has a key (number, head or body hash, `needs/*` labels) not in the board state's `lead.seen`, Tick dispatches `agent-architect.yml` with role `lead`, reason `item`, and adds every current lead item key to `lead.seen`. One run per item state, so it cannot loop; a changed item (new head, body or labels) is a new state. Keys of closed items are dropped. No daily count. Not during a cooldown or a budget hold.
+- **Pace and lock.** No lead run while one is in flight, nor within `min_gap_minutes` (10) of `lead.dispatched_at`. That key is also the lock: it holds until a lead run is seen in flight (`lead.last_run_at`) or `lock_minutes` (90) pass. No board label.
+- **Fallback.** A dispatch that fails adds 1 to `lead.failed_launches` (and puts `dispatched_at` and `seen` back); a lead run seen in flight resets it to 0. At `max_failed_launches` (2) Tick stops starting lead runs and lead items go back to the Architect, as when the flag is off. A lead run started by hand, or clearing `lead.failed_launches` in the board state, makes the Lead live again.
+- **Disjoint packs.** While the Lead is live, the Architect's wake does not count lead items.
+- **Board.** `**Lead:** on|fallback (n failed launches); last run <ET>` under the Architect line, only with the flag on.
+
 ## Owner answers (Stage 2a)
 0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
 queue-exhausted flag. With `owner_answers.enabled` (`tools/lab/config.json`, **off** by default), Tick
