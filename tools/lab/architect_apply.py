@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""After an Architect or reviewer run: validate and apply actions.json, open the docs PR, clear the lock.
+"""After an Architect, Lead or reviewer run: validate and apply actions.json, open the docs PR, clear the lock.
 
 Runs in job 2 with the App token. Everything from job 1 (actions.json, report.md, summary.md,
 usage.json, handoff.md, pack/items.json) is untrusted data: every action is validated against
@@ -35,13 +35,27 @@ CONTROL_PREFIXES = ("approved for merge", "claimed:", "released:", "infra:", "un
                     "lead claim:", "handoff:", "**handoff")
 ARCHITECT_OPS = {"approve", "request_changes", "comment", "set_labels", "create_issue", "update_issue",
                  "close_issue", "reset_attempts", "set_flag"}
+LEAD_OPS = ARCHITECT_OPS
 REVIEWER_OPS = {"comment", "set_labels", "create_issue", "request_changes"}
 REVIEWER_ADD = {"needs/owner", "needs/architect", "design-reviewed"}
 REVIEWER_REMOVE = {"needs/design-review"}
 REVIEWER_CREATE_LABELS = {"owner-reviews", "owner-decides", "needs/owner", "design-proposal"}
 ARCHITECT_CREATE_EXTRA = {"owner-reviews", "owner-decides", "design-proposal"}
+# The Lead never adds needs/lead and never removes needs/architect (0034 §3.2, §6.4).
+LEAD_ADD = {"needs/architect", "needs/owner", "needs/design-review"}
+LEAD_REMOVE = {"needs/lead"}
+OWNER_MERGE_PATHS = [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md", "CLAUDE.md", "CODEX.md"]
+DESIGN_RECORD_PATHS = ["proposals/**", "docs/workflow/STANDING.md", "docs/context/CONSTRAINTS.md",
+                       "docs/workflow/milestones/**"]
+LEAD_DOC_PATHS = ["docs/workflow/TASKS.md", "docs/workflow/CURRENT.md", "facts/**"]
+MAX_PR_FILES = 3000
+# Only the apply step writes this line, on an approval; model-written text that holds it is refused.
+ROLE_MARKER = "Lab role: "
+MARKER_TEXT = re.compile(r"(?im)^\s*lab[ -]?role\s*:")
+ROLE_LINE = re.compile(r"^Lab role: ([a-z]+)$")
 TASK_HEADING = re.compile(r"(?im)^\s*##\s*task block\s*$")
-SIGNERS = {"architect": "claude-architect", "reviewer": "claude-reviewer", "review": "claude-review"}
+SIGNERS = {"architect": "claude-architect", "lead": "claude-lead", "reviewer": "claude-reviewer",
+           "review": "claude-review"}
 REVIEW_OPS = {"review", "prep"}
 REVIEWED_LINE = re.compile(r"^Reviewed ([0-9a-f]{7}): ok$")
 NUMBERED_LIST = re.compile(r"\A[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*1[.)][ \t]+\S")
@@ -82,9 +96,13 @@ def check_action(a, role, pack, ctx, done):
     if not isinstance(a, dict) or not isinstance(a.get("op"), str):
         return None, "not an object with an op"
     op = a["op"]
-    allowed = {"architect": ARCHITECT_OPS, "review": REVIEW_OPS}.get(role, REVIEWER_OPS)
+    allowed = {"architect": ARCHITECT_OPS, "lead": LEAD_OPS, "reviewer": REVIEWER_OPS, "review": REVIEW_OPS}.get(
+        role, set())  # an unknown role gets nothing (F15)
     if op not in allowed:
-        return None, f"op {op[:30]!r} is not allowed for the {role}"
+        return None, f"op {op[:30]!r} is not allowed for the {str(role)[:30]}"
+    for key in ("body", "note", "comment"):
+        if isinstance(a.get(key), str) and MARKER_TEXT.search(a[key]):
+            return None, f"{op}: model-written text may not hold a `{ROLE_MARKER.strip()}` line"
     special = ctx["special"]
 
     def target(key, kind=None, in_pack=False):
@@ -119,6 +137,10 @@ def check_action(a, role, pack, ctx, done):
             return None, f"approve: #{info['number']} sha is not the current head"
         if not info["green"]:
             return None, f"approve: #{info['number']} verdict is not green"
+        if role == "lead":
+            err = lead_approve_refusal(info, ctx)
+            if err:
+                return None, err
         if info["number"] in done:
             return None, f"approve: #{info['number']} already has a verdict action in this run"
         done.add(info["number"])
@@ -145,8 +167,8 @@ def check_action(a, role, pack, ctx, done):
         body = _body(a.get("body"))
         if body is None or _control(body):
             return None, "comment: bad body (empty, too long, or a control prefix)"
-        if role != "architect" and body.lstrip().lower().startswith("merge main:"):
-            return None, "comment: `Merge main:` is the Architect's"
+        if role not in ("architect", "lead") and body.lstrip().lower().startswith("merge main:"):
+            return None, "comment: `Merge main:` is the Architect's or the Lead's"
         return {"op": op, "number": info["number"], "body": body}, None
     if op == "set_labels":
         info, err = target("number", in_pack=role == "reviewer")
@@ -158,7 +180,12 @@ def check_action(a, role, pack, ctx, done):
         if role == "architect":
             if not all(x.startswith(("status/", "needs/")) for x in add + remove):
                 return None, "set_labels: only status/* and needs/* labels"
-        elif not set(add) <= REVIEWER_ADD or not set(remove) <= REVIEWER_REMOVE:
+        elif role == "lead":
+            if not all(x in LEAD_ADD or x.startswith("status/") for x in add) or \
+                    not all(x in LEAD_REMOVE or x.startswith("status/") for x in remove):
+                return None, "set_labels: label not allowed for the lead"
+        elif not set(add) <= REVIEWER_ADD | ({"needs/lead"} if ctx.get("reviewer_needs_lead") else set()) \
+                or not set(remove) <= REVIEWER_REMOVE:
             return None, "set_labels: label not allowed for the reviewer"
         statuses = [x for x in add if x.startswith("status/")]
         if len(statuses) > 1 or set(add) & set(remove):
@@ -224,6 +251,23 @@ def check_action(a, role, pack, ctx, done):
     if a.get("name") != "queue_exhausted" or not isinstance(a.get("value"), bool):
         return None, "set_flag: only queue_exhausted with a true/false value"
     return {"op": op, "name": "queue_exhausted", "value": a["value"]}, None
+
+
+def lead_approve_refusal(info, ctx):
+    """Why the Lead may not approve this PR, or None (0034 §6.4): Architect-only items, protected or design-record files."""
+    n = info["number"]
+    if "needs/architect" in info["labels"]:
+        return f"approve: #{n} carries needs/architect (the Architect's)"
+    files = info.get("files")
+    if not isinstance(files, list):
+        return f"approve: #{n} changed files could not be read in full"
+    for name, globs in (("protected", ctx.get("owner_merge_paths", OWNER_MERGE_PATHS)),
+                        ("design record", ctx.get("design_record_paths", DESIGN_RECORD_PATHS))):
+        hit = sorted(f for f in files if any(block.glob_match(f, g) for g in globs))
+        if hit:
+            return f"approve: #{n} changes {name} file(s), the Lead may not approve: " + \
+                ", ".join(f"`{f.replace('`', '')[:100]}`" for f in hit[:5])
+    return None
 
 
 def check_review(a, op, target, done):
@@ -304,8 +348,18 @@ def signed(body, role):
     return f"{body.rstrip()}\n\nSigned: {SIGNERS[role]}, {et_date()}"
 
 
+def approval_role(body):
+    """Pure, for Tick (W2): the role on an approval's last non-empty line `Lab role: <role>`, or None."""
+    if not isinstance(body, str):
+        return None
+    lines = [ln for ln in body.splitlines() if ln.strip()]
+    m = ROLE_LINE.match(lines[-1].rstrip()) if lines else None
+    return m.group(1) if m else None
+
+
 def report_text(role, reason, report, counts, skipped, docs, run_url):
-    head = [f"**{'Architect' if role == 'architect' else 'Review' if role == 'review' else 'Reviewer'} run** ({reason}; {run_url})", ""]
+    name = {"architect": "Architect", "lead": "Lead", "review": "Review"}.get(role, "Reviewer")
+    head = [f"**{name} run** ({reason}; {run_url})", ""]
     body = (report or "(no report.md)").strip().splitlines()[:45]
     tail = ["", "Actions applied: " + (", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "none")]
     tail += [f"Skipped: #{i if i is not None else '-'}: {r}" for i, r in skipped[:8]]
@@ -317,7 +371,26 @@ def report_text(role, reason, report, counts, skipped, docs, run_url):
 
 # I/O --------------------------------------------------------------------------------------------
 
-def item_info(gh, cfg, n, now):
+def pr_files(gh, n, expected):
+    """Every path the PR changes, a rename's old path included; None when the list is unreadable or short."""
+    try:
+        raw = gh.get_all(f"/repos/{{repo}}/pulls/{n}/files", max_items=MAX_PR_FILES)
+    except ghmod.GitHubError:
+        return None
+    if not isinstance(raw, list) or not isinstance(expected, int) or isinstance(expected, bool) \
+            or len(raw) != expected:
+        return None
+    out = set()
+    for f in raw:
+        if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
+            return None
+        out.add(f["filename"])
+        if isinstance(f.get("previous_filename"), str):
+            out.add(f["previous_filename"])
+    return sorted(out)
+
+
+def item_info(gh, cfg, n, now, role=None):
     try:
         raw = gh.get(f"/repos/{{repo}}/issues/{n}")
     except ghmod.GitHubError as exc:
@@ -342,10 +415,12 @@ def item_info(gh, cfg, n, now):
             if ghmod.is_trusted((t.get("user") or {}).get("login")):
                 blk, _ = block.parse_block(t.get("body") or "")
                 info["review"] = blk.review if blk else "none"
+        if role == "lead":  # the Lead's approve checks every changed file (§6.4)
+            info["files"] = pr_files(gh, n, pr.get("changed_files"))
     return info
 
 
-def build_ctx(gh, cfg, actions, now):
+def build_ctx(gh, cfg, actions, now, role=None):
     special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
     numbers = set()
     for a in (actions if isinstance(actions, list) else [])[:MAX_ACTIONS]:
@@ -354,15 +429,20 @@ def build_ctx(gh, cfg, actions, now):
                 n = _int(a.get(key))
                 if n and n not in special:
                     numbers.add(n)
-    return {"special": special, "info": {n: item_info(gh, cfg, n, now) for n in sorted(numbers)}}
+    return {"special": special,
+            "info": {n: item_info(gh, cfg, n, now, role=role) for n in sorted(numbers)},
+            "owner_merge_paths": cfg.get("owner_merge_paths", OWNER_MERGE_PATHS),
+            "design_record_paths": cfg.get("design_record_paths", DESIGN_RECORD_PATHS),
+            "reviewer_needs_lead": bool(cfg.get("reviewer_needs_lead", False))}
 
 
-def apply_action(gh, a, role, created):
+def apply_action(gh, a, role, created, cfg=None):
     sig = SIGNERS[role]
     op = a["op"]
     if op == "approve":
+        marker = f"\n{ROLE_MARKER}{role}" if (cfg or {}).get("approval_role_marker", False) else ""
         comment(gh, a["pr"], f"Approved for merge {a['sha'][:7]}\n\n{a['note']}".rstrip()
-                + f"\n\nSigned: {sig}, {et_date()}")
+                + f"\n\nSigned: {sig}, {et_date()}" + marker)
         add_labels(gh, a["pr"], ["architect-approved"])
         remove_label(gh, a["pr"], "needs/architect")
     elif op == "request_changes":
@@ -405,20 +485,23 @@ def docs_pr(gh, cfg, role, work, summary_line, run_id, token):
     files = changed_files(work)
     if not files:
         return "no doc edits"
-    if role != "architect":
+    if role not in ("architect", "lead"):
         return f"{len(files)} changed file(s) ignored (the reviewer opens no docs PR)"
+    key = f"{role}_doc_paths"
+    allowed = cfg["architect_doc_paths"] if role == "architect" else cfg.get(key, LEAD_DOC_PATHS)
     # Every commit on the docs branch is pushed: check each path any of them touches, renames split.
-    bad = paths_outside(sorted(set(files) | set(history_files(work, "origin/main"))), cfg["architect_doc_paths"])
+    bad = paths_outside(sorted(set(files) | set(history_files(work, "origin/main"))), allowed)
     if bad:
-        return "no docs PR: outside architect_doc_paths: " + ", ".join(f"`{f.replace('`', '')[:100]}`" for f in bad[:10])
+        return f"no docs PR: outside {key}: " + ", ".join(f"`{f.replace('`', '')[:100]}`" for f in bad[:10])
     if not (run_id or "").isdigit():
         return "no docs PR: no run id"
-    branch = f"architect/run-{run_id}"
+    name = "Architect" if role == "architect" else "Lead"
+    branch = f"{role}/run-{run_id}"
     if push_head(work, branch, token, gh.repo, os.environ.get("GITHUB_SERVER_URL", "https://github.com")) != "ok":
         return f"no docs PR: push to {branch} was rejected"
-    title = f"Architect run {et_date()}: {neutralise(summary_line or 'docs')}"[:200]
+    title = f"{name} run {et_date()}: {neutralise(summary_line or 'docs')}"[:200]
     # File names are the model's: no mentions or closing keywords in the body.
-    body = "Doc edits from an automated Architect run.\n\nFiles:\n" + pr_body_text(
+    body = f"Doc edits from an automated {name} run.\n\nFiles:\n" + pr_body_text(
         "\n".join("- `" + " ".join(f.replace("`", "").split())[:200] + "`" for f in files[:50]))
     pr = gh.post("/repos/{repo}/pulls", {"title": title, "head": branch, "base": "main", "body": body, "draft": False})
     return f"docs PR #{pr['number']} ({len(files)} files)"
@@ -473,7 +556,7 @@ def main(argv=None):
                 actions = []
                 if os.path.lexists(path):
                     skipped.append((None, "actions.json unreadable (not a regular file, too large, or not a list)"))
-            valid, bad = validate(actions, role, pack, build_ctx(gh, cfg, actions, now))
+            valid, bad = validate(actions, role, pack, build_ctx(gh, cfg, actions, now, role=role))
             skipped += bad
             created, touched = [], set()
             for a in valid:
@@ -482,7 +565,7 @@ def main(argv=None):
                     counts[a["op"]] += 1
                     continue
                 try:
-                    apply_action(gh, a, role, created)
+                    apply_action(gh, a, role, created, cfg)
                     counts[a["op"]] += 1
                     if a["op"] in ("comment", "request_changes"):
                         touched.add(a.get("number") or a.get("pr"))

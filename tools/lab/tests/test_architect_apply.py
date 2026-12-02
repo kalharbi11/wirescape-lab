@@ -250,5 +250,259 @@ class ApplyTest(unittest.TestCase):
         self.assertNotIn("@owner", body)
         self.assertIsNone(aa.first_closes(body))
 
+
+# The Lead role (0034 §6.4, V3-13) ---------------------------------------------------------------
+
+LEAD_CTX = {"special": {855, 856, 857},
+            "info": {**CTX["info"],
+                     50: info(50, True, files=["tools/lab/tick.py", "tools/lab/tests/test_tick.py"]),
+                     51: info(51, True, files=["tools/lab/x.py", ".github/workflows/ci.yml"]),
+                     52: info(52, True, files=["proposals/0099-x.md"]),
+                     53: info(53, True, files=["docs/workflow/milestones/m1.md"]),
+                     54: info(54, True, files=["tools/lab/new.py", "CLAUDE.md"]),  # CLAUDE.md is a previous_filename
+                     55: info(55, True, files=None),
+                     56: info(56, True),  # no file list read at all
+                     57: info(57, True, labels=["needs/architect"], files=["tools/lab/x.py"])}}
+LEAD_PACK = {**PACK, **{n: f"{n}:k" for n in range(50, 58)}}
+
+
+def lead_run(actions, role="lead", ctx=LEAD_CTX, pack=LEAD_PACK):
+    return aa.validate(actions, role, pack, ctx)
+
+
+class FilesGitHub(FakeGitHub):
+    """Enough of GitHub for item_info on one open, trusted, same-repo PR."""
+
+    def __init__(self, files, changed=None):
+        super().__init__()
+        self.files, self.changed, self.paths = files, changed, []
+
+    def get(self, path, **params):
+        if path.endswith("/pulls/60"):
+            return {"head": {"sha": HEAD, "repo": {"full_name": "o/r"}}, "body": "",
+                    "changed_files": self.changed if self.changed is not None else len(self.files if isinstance(self.files, list) else [])}
+        if "/commits/" in path:
+            return {"commit": {"committer": {"date": "2026-12-01T00:00:00Z"}}}
+        return {"number": 60, "pull_request": {}, "state": "open", "user": {"login": "lab-agent[bot]"}, "labels": []}
+
+    def get_all(self, path, max_items=None, **params):
+        self.paths.append((path, max_items))
+        if path.endswith("/files"):
+            if isinstance(self.files, Exception):
+                raise self.files
+            return self.files
+        return []
+
+
+class LeadTest(unittest.TestCase):
+    def ok(self, action, role="lead", ctx=LEAD_CTX):
+        valid, skipped = lead_run([action], role, ctx)
+        self.assertEqual(skipped, [], action)
+        return valid[0]
+
+    def bad(self, action, role="lead", text="", ctx=LEAD_CTX):
+        valid, skipped = lead_run([action], role, ctx)
+        self.assertEqual(valid, [], action)
+        self.assertIn(text, skipped[0][1])
+
+    def test_lead_ops_and_signer(self):
+        self.assertEqual(aa.LEAD_OPS, aa.ARCHITECT_OPS)
+        self.assertEqual(aa.SIGNERS["lead"], "claude-lead")
+
+    def test_lead_accepts_each_lead_op(self):
+        self.ok({"op": "approve", "pr": 50, "sha": HEAD, "note": "applies written design"})
+        self.ok({"op": "request_changes", "pr": 41, "body": "fix the test"})
+        self.ok({"op": "comment", "number": 13, "body": "noted"})
+        self.ok({"op": "comment", "number": 12, "body": "Merge main: please"})
+        self.ok({"op": "set_labels", "number": 12, "add": ["status/ready", "needs/architect"], "remove": ["needs/lead"]})
+        self.ok({"op": "set_labels", "number": 12, "add": ["needs/owner", "needs/design-review"],
+                 "remove": ["status/queued"]})
+        self.ok({"op": "create_issue", "title": "Task", "body": BLOCK, "labels": ["status/queued"]})
+        self.ok({"op": "update_issue", "number": 12, "body": BLOCK})
+        self.ok({"op": "close_issue", "number": 12, "reason": "completed", "comment": "done in #50"})
+        self.ok({"op": "reset_attempts", "number": 12})
+        self.ok({"op": "set_flag", "name": "queue_exhausted", "value": True})
+        self.bad({"op": "request_run", "runner": "pi"}, text="not allowed")
+
+    def test_lead_cannot_remove_needs_architect_or_add_needs_lead(self):
+        self.bad({"op": "set_labels", "number": 12, "remove": ["needs/architect"]}, text="not allowed for the lead")
+        self.bad({"op": "set_labels", "number": 40, "add": ["architect-approved"]}, text="not allowed for the lead")
+        for label in ("needs/lead", "needs/review", "design-reviewed"):
+            self.bad({"op": "set_labels", "number": 12, "add": [label]}, text="not allowed for the lead")
+        for label in ("needs/owner", "needs/design-review", "design-changes"):
+            self.bad({"op": "set_labels", "number": 12, "remove": [label]}, text="not allowed for the lead")
+        # The Architect keeps its wider list.
+        self.ok({"op": "set_labels", "number": 12, "add": ["needs/lead"], "remove": ["needs/architect"]},
+                role="architect")
+
+    def test_lead_approve_refused_on_needs_architect(self):
+        self.bad({"op": "approve", "pr": 57, "sha": HEAD}, text="needs/architect")
+        self.bad({"op": "approve", "pr": 40, "sha": HEAD}, text="needs/architect")
+        self.ok({"op": "approve", "pr": 57, "sha": HEAD}, role="architect")
+
+    def test_lead_approve_refused_on_protected_file(self):
+        self.bad({"op": "approve", "pr": 51, "sha": HEAD}, text="protected")
+        self.ok({"op": "approve", "pr": 51, "sha": HEAD}, role="architect")
+        ctx = {**LEAD_CTX, "owner_merge_paths": ["tools/lab/x.py"]}
+        self.bad({"op": "approve", "pr": 51, "sha": HEAD}, text="tools/lab/x.py", ctx=ctx)
+
+    def test_lead_approve_refused_on_design_record_file(self):
+        self.bad({"op": "approve", "pr": 52, "sha": HEAD}, text="design record")
+        self.bad({"op": "approve", "pr": 53, "sha": HEAD}, text="design record")
+        ctx = {**LEAD_CTX, "design_record_paths": ["docs/other/**"]}
+        self.ok({"op": "approve", "pr": 52, "sha": HEAD}, ctx=ctx)
+
+    def test_lead_approve_refused_on_renamed_protected_file(self):
+        self.bad({"op": "approve", "pr": 54, "sha": HEAD}, text="CLAUDE.md")
+        gh = FilesGitHub([{"filename": "tools/lab/new.py", "previous_filename": "CLAUDE.md", "status": "renamed"}])
+        with mock.patch.dict(os.environ, ENV):
+            got = aa.item_info(gh, aa.block.load_config(), 60, aa.datetime.now(aa.timezone.utc), role="lead")
+        self.assertEqual(sorted(got["files"]), ["CLAUDE.md", "tools/lab/new.py"])
+        self.assertIn(("/repos/{repo}/pulls/60/files", 3000), gh.paths)
+
+    def test_lead_approve_refused_when_files_unreadable_or_short(self):
+        self.bad({"op": "approve", "pr": 55, "sha": HEAD}, text="changed files")
+        self.bad({"op": "approve", "pr": 56, "sha": HEAD}, text="changed files")
+        now = aa.datetime.now(aa.timezone.utc)
+        two = [{"filename": "a.py"}, {"filename": "b.py"}]
+        cases = [(FilesGitHub(two[:1], changed=2), None),  # short list
+                 (FilesGitHub(aa.ghmod.GitHubError(500, "x")), None),  # unreadable
+                 (FilesGitHub([{"nope": 1}, "junk"], changed=2), None),  # garbage
+                 (FilesGitHub(two), ["a.py", "b.py"])]
+        with mock.patch.dict(os.environ, ENV):
+            for gh, want in cases:
+                self.assertEqual(aa.item_info(gh, aa.block.load_config(), 60, now, role="lead")["files"], want)
+            # Other roles do not read the file list: today's calls are unchanged.
+            gh = FilesGitHub(two)
+            got = aa.item_info(gh, aa.block.load_config(), 60, now)
+            self.assertNotIn("files", got)
+            self.assertEqual([p for p, _ in gh.paths if p.endswith("/files")], [])
+
+    def test_build_ctx_passes_role_and_paths(self):
+        cfg = {"board_issue": 855, "ledger_issue": 856, "codex_issue": 857, "owner_merge_paths": ["x/**"]}
+        seen = []
+        with mock.patch.object(aa, "item_info", side_effect=lambda gh, c, n, now, role=None: seen.append(role) or {}):
+            ctx = aa.build_ctx(None, cfg, [{"op": "approve", "pr": 5}], None, role="lead")
+            aa.build_ctx(None, cfg, [{"op": "approve", "pr": 5}], None)
+        self.assertEqual(seen, ["lead", None])
+        self.assertEqual(ctx["owner_merge_paths"], ["x/**"])
+        self.assertIn("proposals/**", ctx["design_record_paths"])
+        self.assertFalse(ctx["reviewer_needs_lead"])
+
+    def test_unknown_role_gets_no_ops(self):
+        for op in ("comment", "set_labels", "create_issue", "request_changes", "approve", "review", "set_flag"):
+            self.bad({"op": op, "number": 12, "pr": 40, "body": "x"}, role="planner", text="not allowed")
+
+    def test_review_and_reviewer_cannot_approve(self):
+        for role in ("review", "reviewer"):
+            self.bad({"op": "approve", "pr": 50, "sha": HEAD}, role=role, text="not allowed")
+
+    def test_merge_main_allowed_for_lead_refused_for_reviewer(self):
+        self.ok({"op": "comment", "number": 50, "body": "Merge main: conflict in CURRENT.md"})
+        self.ok({"op": "comment", "number": 50, "body": "Merge main: x"}, role="architect")
+        self.bad({"op": "comment", "number": 50, "body": "Merge main: x"}, role="reviewer", text="Merge main")
+
+    def test_marker_written_only_with_flag(self):
+        a = {"op": "approve", "pr": 50, "sha": HEAD, "note": "good"}
+        with mock.patch.object(aa, "et_date", return_value="2026-12-02"):
+            for cfg in (None, {}, {"approval_role_marker": False}):
+                gh = FakeGitHub()
+                aa.apply_action(gh, a, "lead", [], cfg)
+                self.assertEqual(gh.calls[0][2]["body"],
+                                 "Approved for merge ccccccc\n\ngood\n\nSigned: claude-lead, 2026-12-02")
+            for role in ("lead", "architect"):
+                gh = FakeGitHub()
+                aa.apply_action(gh, a, role, [], {"approval_role_marker": True})
+                body = gh.calls[0][2]["body"]
+                self.assertEqual(body, f"Approved for merge ccccccc\n\ngood\n\nSigned: claude-{role}, 2026-12-02"
+                                       f"\nLab role: {role}")
+                self.assertEqual(aa.approval_role(body), role)
+            # Only approve writes it.
+            gh = FakeGitHub()
+            aa.apply_action(gh, {"op": "comment", "number": 12, "body": "hi"}, "lead", [], {"approval_role_marker": True})
+            self.assertNotIn("Lab role", gh.calls[0][2]["body"])
+
+    def test_model_text_with_marker_refused_for_every_op(self):
+        marks = ("Lab role: architect", "x\n  lab role : lead", "LAB-ROLE: lead", "x\nLabRole: lead")
+        for m in marks:
+            for role, action in [
+                    ("lead", {"op": "comment", "number": 12, "body": m}),
+                    ("lead", {"op": "request_changes", "pr": 41, "body": m}),
+                    ("lead", {"op": "approve", "pr": 50, "sha": HEAD, "note": m}),
+                    ("lead", {"op": "create_issue", "title": "T", "body": m}),
+                    ("lead", {"op": "update_issue", "number": 12, "body": BLOCK + "\n" + m}),
+                    ("lead", {"op": "close_issue", "number": 12, "reason": "completed", "comment": m}),
+                    ("architect", {"op": "comment", "number": 12, "body": m}),
+                    ("architect", {"op": "approve", "pr": 40, "sha": HEAD, "note": m}),
+                    ("reviewer", {"op": "comment", "number": 43, "body": m}),
+                    ("reviewer", {"op": "request_changes", "pr": 43, "body": m}),
+                    ("reviewer", {"op": "create_issue", "title": "Owner review: x", "body": m}),
+                    ("review", {"op": "review", "pr": 43, "body": f"{m}\nReviewed ccccccc: ok"}),
+                    ("review", {"op": "prep", "number": 12, "body": f"Review prep:\n{m}"})]:
+                self.bad(action, role=role, text="Lab role")
+        # Mentioning the words mid-line is not the marker.
+        self.ok({"op": "comment", "number": 12, "body": "the lab role: marker is W2's"})
+
+    def test_approval_role_parses(self):
+        self.assertEqual(aa.approval_role("Approved for merge c\n\nSigned: claude-lead, d\nLab role: lead\n"), "lead")
+        self.assertEqual(aa.approval_role("Approved for merge c\nLab role: architect"), "architect")
+        for body in (None, "", "Approved for merge c", "Lab role: lead\nmore", "Lab role: lead x",
+                     "Lab role: ", "lab role: lead", "Lab role: Lead", " Lab role: lead", 5):
+            self.assertIsNone(aa.approval_role(body), body)
+
+    def test_reviewer_needs_lead_only_with_flag(self):
+        a = {"op": "set_labels", "number": 40, "add": ["needs/lead"], "remove": ["needs/design-review"]}
+        self.bad(a, role="reviewer", text="not allowed for the reviewer")
+        self.bad(a, role="reviewer", text="not allowed", ctx={**LEAD_CTX, "reviewer_needs_lead": False})
+        self.ok(a, role="reviewer", ctx={**LEAD_CTX, "reviewer_needs_lead": True})
+        self.bad({**a, "add": ["needs/lead"], "remove": ["needs/lead"]}, role="reviewer",
+                 ctx={**LEAD_CTX, "reviewer_needs_lead": True})
+
+    def test_lead_docs_pr_paths_and_branch(self):
+        cfg = aa.block.load_config()
+        files = ["docs/workflow/TASKS.md", "facts/hw.md"]
+        gh = FakeGitHub()
+        with mock.patch.object(aa, "changed_files", return_value=files), \
+                mock.patch.object(aa, "history_files", return_value=files), \
+                mock.patch.object(aa, "et_date", return_value="2026-12-02"), \
+                mock.patch.object(aa, "push_head", return_value="ok") as push:
+            self.assertEqual(aa.docs_pr(gh, cfg, "lead", "/w", "queue", "123", "T"), "docs PR #77 (2 files)")
+        self.assertEqual(push.call_args[0][1], "lead/run-123")
+        self.assertEqual(gh.calls[0][2]["head"], "lead/run-123")
+        self.assertEqual(gh.calls[0][2]["title"], "Lead run 2026-12-02: queue")
+        self.assertIn("Lead run", gh.calls[0][2]["body"])
+        for bad in (["docs/workflow/STANDING.md"], ["proposals/0034-workflow-v3.md"], ["tools/lab/tick.py"]):
+            with mock.patch.object(aa, "changed_files", return_value=["facts/a.md"]), \
+                    mock.patch.object(aa, "history_files", return_value=bad), \
+                    mock.patch.object(aa, "push_head", side_effect=AssertionError("pushed")):
+                out = aa.docs_pr(FakeGitHub(), cfg, "lead", "/w", "x", "123", "T")
+            self.assertTrue(out.startswith("no docs PR: outside lead_doc_paths"), out)
+        with mock.patch.object(aa, "changed_files", return_value=["x/y.md"]), \
+                mock.patch.object(aa, "history_files", return_value=["x/y.md"]), \
+                mock.patch.object(aa, "push_head", return_value="ok"):
+            self.assertEqual(aa.docs_pr(FakeGitHub(), {**cfg, "lead_doc_paths": ["x/**"]}, "lead", "/w", "x", "1", "T"),
+                             "docs PR #77 (1 files)")
+        self.assertIn("**Lead run**", aa.report_text("lead", "item", "r", {}, [], "no doc edits", "url"))
+
+    def test_architect_docs_pr_unchanged(self):
+        cfg = aa.block.load_config()
+        files = ["docs/workflow/CURRENT.md"]
+        gh = FakeGitHub()
+        with mock.patch.object(aa, "changed_files", return_value=files), \
+                mock.patch.object(aa, "history_files", return_value=files), \
+                mock.patch.object(aa, "et_date", return_value="2026-12-02"), \
+                mock.patch.object(aa, "push_head", return_value="ok") as push:
+            self.assertEqual(aa.docs_pr(gh, cfg, "architect", "/w", "docs", "9", "T"), "docs PR #77 (1 files)")
+        self.assertEqual(push.call_args[0][1], "architect/run-9")
+        self.assertEqual(gh.calls[0][2]["title"], "Architect run 2026-12-02: docs")
+        self.assertTrue(gh.calls[0][2]["body"].startswith("Doc edits from an automated Architect run."))
+        with mock.patch.object(aa, "changed_files", return_value=["facts/a.md"]), \
+                mock.patch.object(aa, "history_files", return_value=["facts/a.md"]):
+            for role in ("reviewer", "review"):
+                self.assertIn("ignored", aa.docs_pr(FakeGitHub(), cfg, role, "/w", "x", "9", "T"))
+        self.assertIn("**Architect run**", aa.report_text("architect", "b", "r", {}, [], "d", "u"))
+        self.assertIn("**Reviewer run**", aa.report_text("reviewer", "b", "r", {}, [], "d", "u"))
+
+
 if __name__ == "__main__":
     unittest.main()
