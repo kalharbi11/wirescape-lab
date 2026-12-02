@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `starved`, W2b approved; W2d filed)
+- **Approved:** #1222 W2b at `1375f53` (review job ok; High/Medium none; Low noted: a failed launch retries next tick, bounded by `max_failed_launches`). `lead.enabled` stays off.
+- **Filed:** W2d merge-time check, behind W2c #1220. The W2 chain is now all filed.
+- **Queue:** 4 open v3 tasks; all edit `tick.py`, so they run one at a time (#1214, then #1220, then W2d). Product work stays paused by the owner (#1088), so the queue is not filled to 18.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, W2a and W2e-b approved; W2c filed)
 - **Approved:** #1219 W2a at `622ed95` (review job ok; `lead` block off; `lead/` heads merge on green, A208); #1218 W2e-b at `b37db41` (review job ok; no login reads `read failed`; paging stops at `since`).
 - **Filed:** W2c routing (P14), behind #1213. W2d is filed next run, behind W2c.
