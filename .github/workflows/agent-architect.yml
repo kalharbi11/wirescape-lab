@@ -17,6 +17,10 @@ on:
       reason:
         type: string
         default: manual
+      # 0034 §6.4 (W2, #1206): Tick passes model_select.lead_model() here; empty keeps the role's config.json model.
+      model:
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -45,9 +49,11 @@ jobs:
       - name: Check inputs
         env:
           REASON: ${{ inputs.reason }}
+          MODEL_IN: ${{ inputs.model }}
         run: |
           set -euo pipefail
           [[ "$REASON" =~ ^[a-z_-]{1,20}$ ]] || { echo "bad reason"; exit 1; }
+          [[ "$MODEL_IN" =~ ^((opus|sonnet|haiku)|claude-[a-z0-9-]{1,40})?$ ]] || { echo "bad model"; exit 1; }
           sudo install -d -o "$(id -un)" -m 755 "$LAB"
           sudo useradd --create-home --shell /bin/bash agent
 
@@ -82,17 +88,21 @@ jobs:
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
           APP_SLUG: ${{ vars.AGENT_APP_SLUG || steps.appid.outputs.app-slug }}
           REASON: ${{ inputs.reason }}
+          MODEL_IN: ${{ inputs.model }}
         run: |
           set -euo pipefail
           git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/work"
           git -C "$RUNNER_TEMP/work" config user.name "wirescape-lab-agent"
           git -C "$RUNNER_TEMP/work" config user.email "wirescape-lab-agent@users.noreply.github.com"
           git -C "$RUNNER_TEMP/work" rev-parse HEAD > "$LAB/start_head"
-          python trusted/tools/lab/architect_pack.py --role "$ROLE" --reason "$REASON" --out "$LAB" --work "$RUNNER_TEMP/work"
+          python trusted/tools/lab/architect_pack.py --role "$ROLE" --reason "$REASON" --out "$LAB" --work "$RUNNER_TEMP/work" \
+            ${MODEL_IN:+--model "$MODEL_IN"}
+          # The pack's task.json holds the role's settings with the model override applied (role_settings), so the
+          # run and its ledger line use the same model.
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
-          cfg = json.load(open("trusted/tools/lab/config.json"))[os.environ["ROLE"]]
-          print(f"model={cfg['model']}\nmax_turns={cfg['max_turns']}\nbudget_usd={cfg['budget_usd']}")
+          task = json.load(open(os.path.join(os.environ["LAB"], "task.json")))
+          print(f"model={task['model']}\nmax_turns={task['max_turns']}\nbudget_usd={task['budget_usd']}")
           PY
 
       - name: Toolchain
