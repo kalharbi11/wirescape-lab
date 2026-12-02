@@ -179,6 +179,49 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(raw["issues"], [])
         self.assertEqual(raw["scan"], {"issues": "failed: HTTP 500", "prs": "failed: HTTP 500", "runs": "failed: HTTP 503"})
 
+    def test_live_fixer_beats_stale_pending_verdict(self):
+        runs = [{"workflow": "agent-build.yml", "display_title": "fix #10 pr 1", "status": "in_progress", "created_at": t(5)}]
+        p = self.one("prs", prs=[pr(verdict="pending", pushed=200)], runs=runs)
+        self.assertEqual((p["class"], p["role"]), ("waiting", None))
+
+    def test_fetch_reads_ready_timeline_and_dispatch_failure_is_stale(self):
+        class G:
+            def get(self, path, **kw):
+                return {"body": "codex: x"}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/issues"):
+                    return [{"number": 3, "title": "t", "body": block_body(), "labels": [{"name": "status/ready"}],
+                             "user": {"login": "owner"}, "updated_at": t(60)}]
+                if path.endswith("/issues/3/timeline"):
+                    return [{"event": "commented", "user": {"login": "owner"}, "created_at": t(5),
+                             "body": "Released: dispatch failed; canceled claim x"}]
+                return []
+        raw = snapshot.fetch(G(), cfg())
+        self.assertEqual(raw["issues"][0]["comments"][0]["body"][:9], "Released:")
+        self.assertEqual(snapshot.summarize(raw, cfg(), NOW)["tasks"][0]["class"], "stale")
+
+    def test_failed_prs_and_runs_are_unknown_not_empty(self):
+        s = self.run_s(issues=[issue(1, ["status/ready"])], scan={"prs": "failed: HTTP 502", "runs": "failed: HTTP 500"})
+        md = snapshot.render_markdown(s)
+        self.assertEqual(md.splitlines()[0], "Scan failed: prs, runs")
+        self.assertIn("## Pull requests\n- unknown", md)
+        self.assertIn("## Jobs in flight\n- unknown", md)
+        self.assertIn("- Jobs in flight: unknown", md)
+
+    def test_differences_skips_failed_sections(self):
+        old = self.old([helpers.issue(1), helpers.issue(2)],
+                       [helpers.pr(5, 10, head=OLD, labels=["needs/lead"], verdict={"state": "pending"}, author="owner")])
+        s = self.run_s(issues=[issue(1, ["status/ready"])], scan={"prs": "failed: HTTP 502"})
+        text = "\n".join(snapshot.differences(s, old))
+        self.assertIn("issue #2: open only in old", text)
+        self.assertNotIn("pr #5", text)
+        self.assertNotIn("#5", text)
+        s = self.run_s(prs=[pr(5, labels=["needs/lead"])], scan={"issues": "failed: HTTP 502"})
+        text = "\n".join(snapshot.differences(s, old))
+        self.assertNotIn("issue #", text)
+        self.assertIn("pr #5: head", text)
+
     def old(self, issues=(), prs=()):
         return helpers.snapshot(issues=issues, prs=prs)
 

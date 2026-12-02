@@ -112,10 +112,11 @@ def classify(item: dict, now: datetime, cfg: dict) -> dict:
         v = item.get("verdict") or "none"
         if v == "pending":
             a = age_min(now, item.get("head_pushed_at"))
+            if item.get("fixer"):
+                return _cls("waiting", None, "fixer job in flight")  # a live fixer wins over a stuck verdict
             if a is not None and a > cfg["verdict_stuck_minutes"]:
                 return _cls("stale", "lead", f"verdict pending {fmt_age(a)} since the head push")
-            if not item.get("fixer"):
-                return _cls("waiting", None, "verdict pending")
+            return _cls("waiting", None, "verdict pending")
         if item.get("fixer"):
             return _cls("waiting", None, "fixer job in flight")
         if v in ("failure", "error"):
@@ -244,7 +245,7 @@ def render_markdown(snap: dict, max_lines: int = MAX_LINES) -> str:
            "- Tasks: " + ", ".join(f"{'unknown' if unk else c[s]} {s.split('/')[1]}" for s in STATUSES),
            f"- Ready: {'unknown' if unk else q['ready_dispatchable']} dispatchable, "
            f"{'unknown' if unk else q['ready_blocked_by_overlap']} blocked by path overlap",
-           f"- Jobs in flight: {len(snap['jobs_in_flight'])}", ""]
+           f"- Jobs in flight: {'unknown' if 'runs' in scan else len(snap['jobs_in_flight'])}", ""]
 
     def section(title: str, rows: list[str], cap: int) -> None:
         out.append(f"## {title}")
@@ -259,9 +260,15 @@ def render_markdown(snap: dict, max_lines: int = MAX_LINES) -> str:
         section("Needs", [f"- {n['label']} {n['kind']} #{n['number']} {n['title'][:70]} ({fmt_age(n['age_min'])})" for n in snap["needs"]], 25)
     if snap.get("unlabelled"):
         section("Unlabelled", [f"- {u['kind']} #{u['number']} needs {u['label']}: {u['why']}" for u in snap["unlabelled"]], 10)
-    section("Pull requests", [f"- #{p['number']} {p['title'][:60]} {p['head_sha'][:7]}: verdict {p['verdict']}, review {p['review']}"
-                              for p in snap["prs"]], 30)
-    section("Jobs in flight", [f"- {j['workflow']} {j['title'][:60]} {j['status']} ({fmt_age(j['age_min'])})" for j in snap["jobs_in_flight"]], 10)
+    if "prs" in scan:
+        out += ["## Pull requests", "- unknown", ""]
+    else:
+        section("Pull requests", [f"- #{p['number']} {p['title'][:60]} {p['head_sha'][:7]}: verdict {p['verdict']}, review {p['review']}"
+                                  for p in snap["prs"]], 30)
+    if "runs" in scan:
+        out += ["## Jobs in flight", "- unknown", ""]
+    else:
+        section("Jobs in flight", [f"- {j['workflow']} {j['title'][:60]} {j['status']} ({fmt_age(j['age_min'])})" for j in snap["jobs_in_flight"]], 10)
     active = [t for t in snap["tasks"] if t["status"] in ("status/ready", "status/in-progress", "status/blocked")]
     section("Tasks (ready, in progress, blocked)", [f"- #{t['number']} {t['status'].split('/')[1]} {t['title'][:70]}" for t in active], 30)
     if len(out) > max_lines:
@@ -308,7 +315,7 @@ def fetch(gh, cfg: dict) -> dict:
             item = {"number": it["number"], "title": it["title"], "body": it.get("body") or "", "labels": ls,
                     "author": it["user"]["login"], "updated_at": it["updated_at"], "is_pr": "pull_request" in it,
                     "label_since": {}, "comments": []}
-            if any(x.startswith("needs/") for x in ls) or "status/in-progress" in ls:
+            if any(x.startswith("needs/") for x in ls) or "status/in-progress" in ls or "status/ready" in ls:
                 item["label_since"], item["comments"] = _timeline(gh, it["number"])
             issues.append(item)
         return issues
@@ -351,6 +358,8 @@ def differences(new: dict, old: dict) -> list[str]:
     PR heads, verdict states, needs/* pairs). Pure; sorted; empty when they agree."""
     names = set(old.get("trusted_logins") or [])
     ok = (lambda a: a in names) if names else ghmod.is_trusted
+    failed = set(new.get("scan") or {})  # a section that failed is unknown: no parity, no disagreement
+    skip = {k for k, sec in (("issue", "issues"), ("pr", "prs")) if sec in failed}
     o_items = {("issue", i["number"]): {"labels": set(_labels(i))} for i in old.get("issues", []) if ok(i.get("author"))}
     for p in old.get("prs", []):
         if ok(p.get("author")):
@@ -358,6 +367,8 @@ def differences(new: dict, old: dict) -> list[str]:
                                             "verdict": (p.get("verdict") or {}).get("state") or "none"}
     n_items = {(i["kind"], i["number"]): {"labels": set(i["labels"]), "head": i.get("head_sha"), "verdict": i.get("verdict")}
                for i in new.get("items", [])}
+    n_items = {k: v for k, v in n_items.items() if k[0] not in skip}
+    o_items = {k: v for k, v in o_items.items() if k[0] not in skip}
     out = []
     for k in sorted(n_items.keys() - o_items.keys()):
         out.append(f"{k[0]} #{k[1]}: open only in new")
