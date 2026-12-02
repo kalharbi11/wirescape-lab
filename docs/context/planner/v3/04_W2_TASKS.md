@@ -160,7 +160,7 @@ review: none
 
 Signed: claude-architect, 2026-12-02
 
-## W2M (draft, A212; file with `depends:` W2l's issue number)
+## W2M (filed 2026-12-02 by the batch run, A214, `depends: #1244`)
 
 Title: **W2m: Tick posts one archive record of the pre-v3 checkpoints on ledger #856 and links it from the board (0034 §6.7)**
 
@@ -181,7 +181,7 @@ must_pass: python -m unittest discover -s tools/lab/tests -b
 done_when: With a v3 checkpoint, Tick posts the pre-v3 archive once and the board links it; without one nothing changes.
 effort: standard
 merge: architect
-depends: #W2L
+depends: #1244
 release: auto
 runner: any
 order: 271

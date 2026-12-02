@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, W2h approved)
+- **#1248 W2h:** approved at `217e68c` (review job ok; High/Medium none). Low: `LeadLedgerFoldTest` sits after `__main__` in `test_tick_lead_wake.py`; it moves when that file is next touched.
+- **#1247 FLAKE-4b → A213:** sent back. `host/sidecar/protocol_tests.py:1919` still asserts `overruns == 0`, so a wake-only overrun still fails CI. SR7 grants that file (#1216 block amended). The Studio failure is `groove-stop-presses` A146 (second event): fact row, FLAKE-5 filed; no rerun.
+- **#1236 W2k → A214:** body amended with the owner's #1243 rows; depends #1233, #1235, #1239, #1244. W2m filed behind #1244. `needs/architect` stays only for adding W2m's number next run.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`)
 - **#1241 W2g:** approved again at `85dd5c7` by the bot, and `needs/architect` removed. The cloud approval was valid, but the label kept the PR in Tick's `HOLD_LABELS`.
 - **#1205 FLAKE-4:** the owner answered with their own login ("no report it", "yes"). A211: in the null-sink soak, a wake-only overrun is now a diagnostic. #1205 is closed and FLAKE-4b #1216 releases.
