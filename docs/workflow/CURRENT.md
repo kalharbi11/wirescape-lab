@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-9 and PROMO Random approved, A198)
+- **#1148 WR-9 (#1063): approved** at `72f7b8f`. The fix round does exactly the three requested items (`EVENT_ID_CAP = 256`, the 1,000-event test, the wrapped line). Lows carried: two lines with the same `<run>:<role>` fold once (by the task's ID scheme).
+- **#1114 PROMO Random (#844): approved** at `6ceafc1`. The head is a clean merge of `main` `8703885`; hosted stock cards and Lab CI green, so A192 held (no GUTTR difference after isolation). The S0 fixture change is a pure insertion of `essentials.random`. Both source pins `7074652e` and `d443a88b` verified byte-identical in the handoffs.
+- **#1036 / A198:** reading rules for the `8703885` capture (`setData` `ok:true` is the restart record; A83 post-bracket reading carries from A191, no engine/host change between). M4 items 1–3 are recorded from #1151's merged facts; `needs/architect` moves to #1151.
+- **Held:** further promotions (#975 on) behind the owner's product pause; #929 HOLD; #1088 with the owner.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, WR-9 sent back, Random unblocked)
 - **#1148 WR-9 (#1063): changes requested** at `b583d99`. Medium: `week["event_ids"]` grows without a limit inside the board-body state (65536-character cap; about 450 to 700 IDs a week). Fix: keep only the newest 256 IDs, and add a test for the cap. Low: one long line in `codex_worker.py`. The rest of the logic is accepted (two independent reviews: ok).
 - **#1114 PROMO Random:** STOCK-ISO is on main (`8703885`). `reset_attempts` on #844, then a `Merge main:` branch update (no model job). Approval follows once stock cards and Lab CI are green at the new head. A192 still applies.
