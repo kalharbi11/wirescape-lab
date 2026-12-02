@@ -266,7 +266,10 @@ counts as the owner's only when no agent comment came with it.
   `needs/architect`, `needs/owner`, `needs/design-review`; remove `needs/lead`; `status/*`),
   `create_issue`, `update_issue`, `close_issue`, `reset_attempts`, `set_flag`, the `Merge main:`
   comment, and `request_run` (§6.5). `approve` is refused on an item that carries `needs/architect`
-  and on a diff that touches the protected class or the design record.
+  and on a diff that touches the protected class or the design record. It is also refused when the
+  same batch adds `needs/architect`, `needs/owner` or `needs/design-review` to that PR, and when a
+  re-read just before applying finds a changed head or file list, or labels other than those read at
+  validation as changed by this batch's own applied `set_labels` on that PR (A202).
 - **Files.** The Lead's run may change only `docs/workflow/TASKS.md`, `docs/workflow/CURRENT.md` and
   `facts/**` (`lead_doc_paths`). It edits no proposal, STANDING, CONSTRAINTS or gate (A187).
 - **Delegation.** The Lead hands build work to builders by filing task issues. It does not build. It
