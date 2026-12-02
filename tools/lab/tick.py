@@ -550,15 +550,32 @@ class _Decider:
                     pr["head_sha"], self.nowiso)
         self.state["pending_seen"] = pending_seen
 
+    def pending_run_since(self, pr: dict) -> str | None:
+        """Creation time of the oldest still-pending run among the workflows the verdict considers (the latest
+        run per workflow: the required one and the configured optional ones seen on this head). None when
+        no such run has a readable time, so there is no run age to report."""
+        latest = verdict.latest_runs(pr.get("runs", []))
+        names = [self.cfg["verdict_required_workflow"]] + [
+            n for n in self.cfg.get("verdict_optional_workflows", []) if n in latest]
+        times = [(ts(latest[n].get("created_at")), latest[n]["created_at"]) for n in names
+                 if n in latest and latest[n].get("status") != "completed"]
+        times = [x for x in times if x[0] is not None]
+        return min(times, key=lambda x: x[0])[1] if times else None
+
     def stuck(self) -> None:
         for pr, _, _, _ in self.tracked():
             if self.pr_verdict[pr["number"]] != "pending":
                 continue
-            age = minutes(self.now, self.state["pending_seen"].get(pr["head_sha"])) or 0
-            running = any(r.get("status") != "completed" for r in pr.get("runs", []))
-            if age > self.cfg["verdict_stuck_minutes"] and not running:
-                self.add(pr["number"], NL, f"Verdict stuck pending since {et_label(self.state['pending_seen'][pr['head_sha']])} "
-                                          "with no run in progress.")
+            run_since = self.pending_run_since(pr)
+            since = run_since or pr.get("head_pushed_at") or (self.state.get("pending_seen") or {}).get(pr["head_sha"])
+            if since is None or (minutes(self.now, since) or 0) <= self.cfg["verdict_stuck_minutes"]:
+                continue
+            if run_since:
+                msg = f"Verdict stuck pending: a workflow run created {et_label(since)} is still not finished."
+            else:
+                msg = (f"Verdict stuck pending since {et_label(since)} (head pushed) "
+                       "with no relevant run in progress.")
+            self.add(pr["number"], NL, msg)
 
     def head_comment(self, pr: dict) -> dict | None:
         """The latest trusted Approved/Changes/INFRA/UNRELATED comment made after the head was pushed."""
@@ -1461,6 +1478,14 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     board_comments = [{"author": c["user"]["login"], "body": c.get("body") or "", "created_at": c["created_at"]}
                       for c in gh.get_all(f"/repos/{{repo}}/issues/{board_n}/comments", since=iso(now - timedelta(hours=6)))
                       if ghmod.is_trusted(c["user"]["login"])]
+    # Runs in flight first: a build that finishes and opens its PR while the lists below load must be seen
+    # as a PR, not missed as both a finished run and an absent PR.
+    flight = []
+    for wf in (BUILD_WF, ARCH_WF):
+        for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
+            if r.get("status") in IN_FLIGHT:
+                flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
+                               "status": r["status"], "created_at": r.get("created_at")})
     names = lambda obj: [lb["name"] for lb in obj.get("labels", [])]  # noqa: E731
     issues = []
     for raw in gh.get_all("/repos/{repo}/issues", state="open"):
@@ -1535,12 +1560,6 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     owner_closed = []
     if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
         owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)))
-    flight = []
-    for wf in (BUILD_WF, ARCH_WF):
-        for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
-            if r.get("status") in IN_FLIGHT:
-                flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
-                               "status": r["status"], "created_at": r.get("created_at")})
     last_tick = ts(st.get("last_tick"))
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
@@ -1600,6 +1619,12 @@ def apply_one(gh, a: dict, cfg: dict) -> None:
         gh.patch(f"{repo}/issues/{cfg['board_issue']}", {"body": a["body"]})
     elif op != "note":
         raise ValueError(f"unknown op {op}")
+
+
+def expected_conflict(a: dict, err: str | None) -> bool:
+    """An `update_branch` that GitHub refused with HTTP 422 because main conflicts with the branch. The
+    recovery in write_board (a fixer next tick) handles it, so it is a diagnostic, not a failed run."""
+    return bool(err) and a.get("op") == "update_branch" and "HTTP 422" in err and "merge conflict" in err.lower()
 
 
 def apply(gh, actions: list[dict], cfg: dict | None = None) -> list[tuple[dict, str | None]]:
@@ -1761,7 +1786,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     results = apply(gh, actions, cfg)
     board_err = write_board(gh, cfg, snap, md, new_state, results)
-    failed = [e for _, e in results if e] + ([board_err] if board_err else [])
+    failed = [e for a, e in results if e and not expected_conflict(a, e)] + ([board_err] if board_err else [])
     summary(f"Tick: {len(actions)} actions, {len(failed)} failed.")
     print(f"Tick: {len(actions)} actions, {len(failed)} failed.")
     return 1 if failed else 0
