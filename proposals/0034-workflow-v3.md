@@ -69,11 +69,11 @@ available never authorises a dispatch. A model escalation never widens a role's 
 | Architect-only items: (a) a result that differs from the task or contract; (b) a change beyond its task; (c) a new design or rule; (d) milestone acceptance (A187 a–d). Includes the design record (§3.1) | approves changes to roles or setup | **decides** | escalates with a prep | findings | — | flags | — | routes |
 | Approve a `merge: architect` PR that applies written design (exact head green, nothing High) | — | may | **approves** | never | never | never | never | merges |
 | Lab tooling and other docs (§3.1; R6 as revised by D2) | — | may | **approves** lab tooling | reviews | — | reviews (extra) | — | merges |
-| Stuck task, SR7 path grant, SR21 split, `reset_attempts`, re-tier, `Merge main:`, queue filling, in-scope rulings that apply written design | — | covers when the Lead is off, failed twice, or the pipeline is starved | **decides** | — | — | — | — | applies |
+| Stuck task, SR7 path grant, SR21 split, `reset_attempts`, re-tier, `Merge main:`, queue filling, in-scope rulings that apply written design | — | covers when the Lead is off or its job failed twice | **decides** | — | — | — | — | applies |
 | Approve a routine validation run (for example a workshop `action_required` T0/T1) | — | may | **may**, if delegated | — | — | — | — | — |
-| Waive a gate, add a tolerance, skip a test | the required-check list (SR3) | a bounded exception only: named rows, platforms, cap and expiry; never a required check | never | never | never | never | never | never |
+| Waive a gate, add a tolerance, skip a test | the required-check list (SR3) | a bounded exception only: named rows, platforms, cap and expiry; never a required check, and never to pass a PR that is failing the gate (0017 §1 rule 2) | never | never | never | never | never | never |
 | Design, UI or musical judgement | follow-up review | — | routes it | — | **prepares** | — | — | dispatches |
-| Ask for a run on the Pi (§6.5) | yes | yes | yes | — | — | — | — | **decides** |
+| Ask for a session on the Pi (§6.5). Windows work is asked for by a task with `runner: windows` | yes | yes | yes | — | — | — | — | **decides** |
 | Open docs-correction PRs | — | yes | yes | — | — | yes (D5) | — | — |
 
 Every row keeps these rules: the exact head, no self-review or self-approval, pause before refill, and
@@ -96,6 +96,13 @@ owner merge "control paths", and R6 lets Tick merge `tools/lab/**`. Both rulings
 the owner merges") would have stopped every R6 merge. `control_paths` in config stays as it is: it means
 "always `merge: architect`". A new key `owner_merge_paths` holds the protected class.
 
+One thing is unchanged on purpose: the Architect's own run docs merge on green with no second review
+(F18). They are the record of its rulings, and `architect_doc_paths` limits what they may contain.
+
+"Tick merges" means the PRs Tick tracks: task PRs and a run's own docs PR. A PR that a session or the
+Monitor opened is merged by the owner, or by an Architect session after an independent review (F18).
+A Fixed item in CONSTRAINTS needs the owner whatever the path class says; no code checks this.
+
 ### 3.2 Independence and the merge-time check
 
 **Independent** means: the reviewing or approving run wrote no commit on that head.
@@ -105,17 +112,24 @@ What enforces it, by where the work was written:
   and each role can only use its own op list (`architect_apply.py`). So a hosted approval is
   independent by construction. What is missing today is the role in the record: Tick cannot tell an
   Architect approval from any other App comment (F15). v3 adds a role marker that only the trusted
-  apply step writes, and Tick accepts an approval only from the roles `architect` and `lead`.
+  apply step writes, and Tick accepts an approval only from the roles `architect` and `lead`. The marker can be
+  trusted for two reasons. The apply step refuses any model-written comment that contains it, as it
+  already refuses one that starts `Approved for merge`. And only the `approve` op sets the
+  `architect-approved` label. The Lead's op list cannot remove `needs/architect`, so the Lead cannot
+  clear that label and then approve.
 - **Session work** (a cloud or local session, the Monitor, Codex). Tick never merges such a PR (F18).
   It is merged by the owner, or by the session's own role authority for the design record. Sessions
   share the owner's login, so Tick cannot tell two sessions apart. The rule is therefore a convention:
   a session never approves or merges code another session wrote without an independent review by a
-  hosted run or a different provider. Protected paths always wait for the owner.
+  hosted run or a different provider. A session may approve hosted work as it does today, with
+  `Approved for merge <sha7>` and the `architect-approved` label, signed. Protected paths always wait for the owner.
 
 **Merge-time check.** Tick merges only when all of these hold at the moment of the merge:
-- the full head SHA is the one approved (today's rule; a verified merge of `main` keeps the approval);
-- the approval carries the role marker `architect` or `lead`, and a Lead approval is not on an
-  Architect-only item;
+- the full head SHA is the one approved. A verified merge of `main` keeps the approval, as today, and
+  the verdict must be green again at the new head;
+- where the path class or the task asks for an approval (§3.1), that approval is from the App with the
+  role marker `architect` or `lead`, or from the owner's login (the owner, or an Architect or Lead
+  session, as today); a Lead approval is not on an Architect-only item;
 - the required CI and design verdicts are green at that head;
 - no file the PR really changes is in the protected class. Today the path classes are checked only when
   the task block is parsed (F19).
@@ -139,7 +153,7 @@ protected paths. It is never a requirement.
 
 | Venue | What it is | Who may start work there | Can do | Cannot do |
 |---|---|---|---|---|
-| `hosted` | GitHub Actions job | Tick | every role; the model step has no `gh`, no push, and acts through `actions.json` or a handoff | network, protected-path branches |
+| `hosted` | GitHub Actions job | Tick | every role; the model step has no `gh`, no push, and acts through `actions.json` or a handoff | protected-path branches; use the network (a firewall on build jobs; tool rules only on the Architect workflow, F20) |
 | `pi` | Raspberry Pi 5, 4 GB, always on | Tick, with no owner step | sessions that need a network or `gh`; branches on protected paths (the owner still merges); `runner: pi` tasks | Windows tests; large C++ builds (unmeasured, §6.5); audio or MIDI devices |
 | `windows` | the owner's laptop | Tick, **only while the owner runs the worker** | `runner: windows` tasks; Windows-only checks | anything while the owner has not started it |
 | `cloud` | a Claude cloud session | the owner | any role the owner names | run unattended (not validated, C3.4) |
@@ -161,7 +175,9 @@ A venue is not a role and not an authorisation. The role's authority is the same
   with optional `urgent` and `refs:#a,#b`. The rest of the comment is free text.
 - The entry's ID is its comment's ID. Tick shows it as `IB-<id>` or `WA-<id>`.
 - To close an entry, comment `Update IB-<id>: resolved <link>` or `Update IB-<id>: deferred <link>`. The
-  link points to the ruling, review, merge or result. Without a link the entry stays open.
+  link points to the ruling, review, merge or result. Without a link the entry stays open. On the
+  assessment issue the ID reads `WA-<id>`. Tick reads entries only from trusted authors, as it does
+  every comment.
 - Tick folds the entries into a table in the issue body and nobody else edits that body. A malformed
   entry is listed under "unparsed"; it is never dropped.
 - A question about one item lives on that item. The inbox links to it and does not copy it.
@@ -183,8 +199,8 @@ A venue is not a role and not an authorisation. The role's authority is the same
   (`Claimed: builder/<provider>; <UTC>; expires <UTC>; branch: …`), which Tick already releases and
   supersedes.
 - **External workers** (§6.5) need more, because a second trusted writer appears. One claim record per
-  assignment: `Claim: <item> epoch:<n> holder:<role>/<provider>/<venue> expires:<ISO>`. The latest
-  epoch wins; a release or takeover posts epoch n+1; `architect_apply`, `publish` and the merge refuse
+  assignment: `Claim: <item> epoch:<n> holder:<role>/<provider>/<venue> expires:<ISO>`. Only Tick writes these records, so two holders can never pick the same epoch: a worker asks and Tick
+  writes. The latest epoch wins; a release or takeover posts epoch n+1; `architect_apply`, `publish` and the merge refuse
   an op from a holder whose epoch is no longer current. A stale claim (two renew periods missed) is a
   flag. Taking it over is an explicit Lead or Architect act that keeps the branch, the PR and the
   evidence. The five-hour idle threshold for temporary GPT builders also only raises a flag (B4).
@@ -206,7 +222,9 @@ question until the owner confirms it on github.com. Agents never write answer-sh
 
 What is left open: a local CLI session that omits its signature still looks like the owner. The Pi and
 the Windows worker would add many such posts. They therefore get their own GitHub identity before they
-go live (D3-b, §6.5). GitHub Mobile is assumed to show no app; this is unverified and is one test.
+go live (D3-b, §6.5). Two things are unverified, and V3-11 tests both: that GitHub Mobile shows no app,
+and that a close event carries the same app field as a comment. Until the second is shown, a close
+counts as the owner's only when no agent comment came with it.
 
 **6.3 Who is woken, and when.** Tick gives each open `needs/*` item, inbox entry and tracked PR one class:
 
@@ -229,7 +247,9 @@ go live (D3-b, §6.5). GitHub Mobile is assumed to show no app; this is unverifi
   owner's (B1): fewer than 3 build or fix jobs active **and** at least 2 actionable Architect items,
   **or** every ready and queued task waits behind an Architect item. The gap becomes 0 and the run does
   not count toward the daily number. One starved run per set of items and heads, until that state
-  changes. A fourth starved run in one ET day posts an assessment flag and is not blocked (D6).
+  changes. A fourth starved run in one ET day posts an assessment flag and is not blocked (D6). This
+  replaces the condition of F16. Pending CI and running fixers need no separate test: such items are
+  classed waiting and do not count.
 - **Nobody needs to request it.** Tick evaluates the condition on every pass from its own snapshot, so
   a request adds no evidence (A197). A reviewer, the Monitor or anyone else who sees a blocked item
   posts an inbox entry with `role:architect`. The entry is an Architect item and counts. That is the
@@ -253,7 +273,7 @@ go live (D3-b, §6.5). GitHub Mobile is assumed to show no app; this is unverifi
 - **Model.** Sonnet. Tick picks Opus when any of these is true: the item used 2 or more attempts or
   fix rounds; the task is `effort: heavy`; a lead run left `escalate: opus` on it; it is classed stale
   or failed. No AI router (C4).
-- **Pace.** A lead run starts for one actionable item, at least 10 minutes after the last lead run.
+- **Pace.** A lead run starts for one actionable or stale item, at least 10 minutes after the last lead run.
   One run per item state, so it cannot loop. These values are first settings, not measurements; the
   pilot tunes them. There is no daily count (B4).
 - **Fallback.** The item goes to the Architect's next run when the lead job failed to launch twice
@@ -267,7 +287,8 @@ go live (D3-b, §6.5). GitHub Mobile is assumed to show no app; this is unverifi
 **6.5 External venues: the Pi and the Windows laptop** (R4, C3.4, session direction 2).
 - **One worker.** `codex_worker.py` becomes `lab_worker.py` with a provider adapter (Claude on, Codex
   off) and a venue: `--venue pi` or `--venue windows`. It runs only assignments Tick wrote. It reports
-  a typed outcome: offline, launch, auth, limit or ok (A3).
+  a typed outcome: offline, launch, auth, limit or ok (A3). The Codex worker's run caps (F3) are not
+  carried over: a provider limit is reported as `limit` and the lab enforces none (B4).
 - **The Pi.** A service starts the worker at boot. Tick may assign work to it whenever its presence
   line is fresh; no owner step. It is the default external venue for any provider and model the owner
   enables.
@@ -277,13 +298,15 @@ go live (D3-b, §6.5). GitHub Mobile is assumed to show no app; this is unverifi
 - **Triggers.** A task names its venue in the task block: `runner: pi` or `runner: windows`
   (`runner: local` stays as an old name for `windows`). A Lead or Architect run asks for a session
   with the op `request_run`: role, `venue: pi`, scope, reason. Tick checks the request against the
-  list below and writes the assignment. A person at either CLI uses the ordinary role triggers.
+  list below and writes the assignment. There is no `request_run` for Windows: an agent asks for
+  Windows work by filing or editing a task with `runner: windows`, and it waits parked. A person at either CLI uses the ordinary role triggers.
 - **What Tick may assign to the Pi without the owner:**
   1. a `runner: pi` builder or fixer task;
   2. an Architect or Lead session for a named scope that a hosted job cannot do: preparing a branch
      and PR on a protected path, fetching allowlisted evidence over the network, or recovery when
      hosted jobs cannot start.
-  The session has its role's authority and no more. It never merges. Devices stay off: the device
+  The session has its role's authority and no more. It never merges: its design-record changes go out
+  as an `architect/…` PR, which Tick merges under the same path limit as a hosted run's (F18). Devices stay off: the device
   rule does not change because the machine is a Pi.
 - **Deadlines.** External work has a start deadline. Past it, work a hosted job can do returns to the
   hosted route; work that truly needs the venue is parked. A venue that is offline is never a blocker
@@ -324,7 +347,8 @@ Workflow experiments run in the workshop first (R7), then come to the Lab as a P
 
 **6.8 Monitor** (owner-scheduled GPT; never a dependency; C5).
 - **Both modes may:** comment on issues and PRs; post inbox and assessment entries; open docs-correction
-  PRs, which merge by their path class (§3.1).
+  PRs. Tick does not merge a session's PR (F18): the owner merges it, or an Architect session does
+  after an independent review.
 - **Both modes may not:** apply or remove labels; approve; merge; rule; edit the board or a rendered
   table; create authority.
 - **Review mode** (`gpt-monitor-review`): reviews eligible heads that have no `Reviewed <sha7>` or
@@ -373,10 +397,10 @@ a stage starts when the stages in its "Needs" column are done.
 
 | Stage | Contents | Needs | Acceptance (trusted, deterministic) | Rollback |
 |---|---|---|---|---|
-| 0, security and truncation (authorised: #1038 §9; not v3) | F6: every model job (architect, lead, review, reviewer, build, fix, probe) ignores settings and hooks from the checked-out tree; `.claude/**` joins the protected class and `never_dispatch_paths`. F8: `get_all` raises at its cap unless the caller opts in. Recommended in the same PR: the egress allowlist on the Architect job's non-reviewer roles (F20) | — | per job type, a trusted canary: a hook planted in `.claude/settings.json` and `.claude/settings.local.json` on the branch does not run; the role file still reaches the model; a truncation test | revert the PR |
-| 1a, surfaces | the entry parser; Tick reads #265 and the assessment issue, renders their bodies, prints `role:owner` entries and the scan status on the board | 0 | tests: malformed entry listed; resolved without a link stays open; an API error shows "scan failed", never an empty queue; only newer comments are read | `surfaces.enabled: false` |
+| 0, security and truncation (authorised: #1038 §9; not v3) | F6: every model job (architect, lead, review, reviewer, build, fix, probe) ignores settings and hooks from the checked-out tree; `.claude/**` joins the protected class and `never_dispatch_paths`. F8: `get_all` raises at its cap unless the caller opts in. Recommended in the same PR: the egress allowlist on the Architect job's non-reviewer roles (F20) | a workshop trial of the same settings (R7) | per job type, a trusted canary: a hook planted in `.claude/settings.json` and `.claude/settings.local.json` on the branch does not run; a server in a planted `.mcp.json` is not connected; the role file still reaches the model; a truncation test | revert the PR |
+| 1a, surfaces | the entry parser; Tick reads #265 and the assessment issue, renders their bodies, prints `role:owner` entries and the scan status on the board; an entry for the Lead or the Architect counts as an item for that role's wake | 0 | tests: malformed entry listed; resolved without a link stays open; an API error shows "scan failed", never an empty queue; only newer comments are read | `surfaces.enabled: false` |
 | 2a, owner answers and ledger fields | §6.2; §6.7 fields | 0 | tests: an app-posted comment, an agent-signed comment and a "Recorded on behalf" comment are not answers; a close with an agent comment is not an answer; `null` never becomes `0` | flags |
-| **3, hosted Lead (v3 activation)** | §6.4; the role marker and merge-time check (§3.2); Tick routes green `merge: architect` PRs and lead items to the Lead; **the cutover PR merges with the flag** | 0, 1a, 2a | tests: each Lead op accepted; each Architect-only op refused; the design reviewer may add `needs/lead` (F11); a review role cannot approve; a push after approval, and a PR that really changes a protected file, are not merged; Opus is chosen on each §6.4 trigger; the design reviewer is still dispatched on `needs/design-review` | `lead.enabled: false` (R1-B) |
+| **3, hosted Lead (v3 activation)** | §6.4; the role marker and merge-time check (§3.2); Tick routes green `merge: architect` PRs and lead items to the Lead; the `lead` role has the build job's egress allowlist from its first run (F20); **the cutover PR merges with the flag** | 0, 1a, 2a | tests: each Lead op accepted; each Architect-only op refused; the design reviewer may add `needs/lead` (F11); a review role cannot approve; a push after approval, and a PR that really changes a protected file, are not merged; Opus is chosen on each §6.4 trigger; the design reviewer is still dispatched on `needs/design-review` | `lead.enabled: false` (R1-B) |
 | 4, starved wake and watchdog entry | §6.3 | 3 | tests: fires only on the condition; pending CI and a live fixer do not count; one run per state; the fourth-run flag; the three watchdog cases | `starved_v3: false` |
 | 6, external venues | §6.5 and the claim record of §6.1: the Pi first, then Windows | 3; D3-b; the owner's Pi set-up | an end-to-end assignment on the Pi; no GitHub token in the model's environment; offline returns to hosted by the deadline; Windows-only work is parked; each typed failure is shown; a stale claim is flagged and never reclaimed by itself | `worker.enabled: false` |
 | 1b, one reader | `snapshot.py` runs in shadow next to the old readers, logs differences, then replaces them | 1a | zero differences over a window that holds at least 10 dispatches, 10 merges and 3 `needs/*` changes (first values, not measured); then the old readers are removed | `snapshot.only: false` |
@@ -387,10 +411,11 @@ a stage starts when the stages in its "Needs" column are done.
 **On the path to activation:** 0, 1a, 2a, 3. **Next, because the owner wants the Pi:** 6. **Beside product
 work:** 4, 1b, 5, 7 and the later documents (§7).
 
-**Owner gates.** Three merges are the owner's by the path rule, and they are the only waits on the owner:
-the Stage 0 workflow PR, the Stage 3 workflow PR (the `lead` role), and the cutover PR. Every other
-change is lab tooling and merges by §3.1; a stage switches on by a one-line config PR when its
-acceptance tests are green. The draft's D7 said the owner's merge gates each stage. That is true only
+**What waits on the owner.** For activation: accepting this note (§9), and three merges that the path
+rule gives the owner: the Stage 0 workflow PR, the Stage 3 workflow PR (the `lead` role), and the
+cutover PR. For Stage 6: setting up the Pi and its GitHub identity (D3-b). Every other change is lab
+tooling and merges by §3.1; a stage switches on by a one-line config PR when its acceptance tests are
+green. The draft's D7 said the owner's merge gates each stage. That is true only
 for those three (Appendix C item 8).
 
 **Activation boundary.** v3 is active from the merge SHA of the cutover PR. The `v3` ledger checkpoint
@@ -420,21 +445,30 @@ All tasks are `merge: architect` (lab tooling). Tiers are first guesses.
 | V3-12 | library | new `tools/lab/model_select.py`, new test | the Lead's model rule | 3 | — |
 | V3-13 | library, heavy | `tools/lab/architect_apply.py`, its test | the `lead` op list and refusals; `lead_doc_paths` docs PR; the role marker on approvals; `needs/lead` for the design reviewer (F11); `Merge main:` for the Lead | 3 | — |
 | V3-14 | library | `tools/lab/architect_pack.py`, `tests/test_review_role.py`, new test | the `lead` pack and prompt; the recovery list; role-file paths for both reviewers | 3 | — |
-| V3-15 | library | `tools/lab/snapshot.py`, its test | item classes (§6.3); unlabelled items; entries; a scan-status record; a pure difference function against the old readers | 1a, 1b | V3-10 |
+| V3-15 | library | `tools/lab/snapshot.py`, its test | item classes (§6.3); unlabelled items; a scan-status record; a pure difference function against the old readers | 1a, 1b | — |
+| V3-18 | library | `tools/lab/collect.py`, its test | the pilot report from the ledger: lead items resolved and handed over, tokens per item by model, the Architect baseline beside it | 3 | — |
 | V3-16 | library | `tools/lab/ledger.py`, its tests | `venue`, `pool`, `duration`, `escalation`; the `v3` checkpoint | 2a | — |
-| V3-17 | library, heavy | new `tools/lab/lab_worker.py`, new test | the worker of §6.5 from `codex_worker.py`: adapters, venues, typed outcomes, a token-free model process | 6 | — |
+| V3-17 | library, heavy | new `tools/lab/lab_worker.py`, new test | the worker of §6.5 from `codex_worker.py`: adapters, venues, typed outcomes, a token-free model process, no run caps; it reads state through `snapshot.py` | 6 | — |
 | V3-19 | library | `tools/lab/block.py`, its test | `runner: pi`, `runner: windows`, `local` as an old name | 6 | — |
 | S-A | session PR | `.github/workflows/agent-*.yml`, `tools/lab/config.json`, `tools/lab/publish.py` | Stage 0 for F6, tried in the workshop first (R7) | 0 | — |
-| S-B | session PR | `.github/workflows/agent-architect.yml`, `agent-watchdog.yml` | the `lead` role; the watchdog may post one inbox entry | 3 | V3-13, V3-14 |
-| W1 | wiring | `tools/lab/tick.py`, `config.json`, tick tests, AUTOMATION.md | surfaces and owner answers switched on; shadow differences logged | 1a, 2a | V3-10, V3-11, V3-15 |
+| S-B | session PR | `.github/workflows/agent-architect.yml`, `agent-watchdog.yml` | the `lead` role with an egress allowlist; the watchdog may post one inbox entry | 3 | V3-13, V3-14 |
+| W1 | wiring | `tools/lab/tick.py`, `config.json`, tick tests, AUTOMATION.md | surfaces and owner answers switched on; entries count as items for the wake rules; shadow differences logged | 1a, 2a | V3-10, V3-11, V3-15 |
 | W2 | wiring, heavy | the same files | the Lead: wake, lock, model, fallback, routing, merge-time check | 3 | W1, V3-12, V3-13, V3-14, S-B |
 | W3 | wiring | the same files, `tools/lab/watchdog.py` | the starved rule; the watchdog entry | 4 | W2 |
-| W4 | wiring | the same files | Tick assigns to venues; presence lines; deadlines and parking; the claim record | 6 | W2, V3-17, V3-19 |
-| W5 | wiring | the same files, `architect_pack.py`, `lab_worker.py` | the old readers are removed | 1b | W3, shadow acceptance |
+| W4 | wiring (split when filed) | the same files, `architect_apply.py`, `publish.py` | Tick assigns to venues; presence lines; deadlines and parking; the claim record and its fencing | 6 | W2, V3-17, V3-19 |
+| W5 | wiring | the same files, `architect_pack.py` | the old readers are switched off behind `snapshot.only`; a later task deletes them once the switch has held | 1b | W1, shadow acceptance |
 
-**What runs when.** The first wave is the ten library tasks: nine start at once and V3-15 follows V3-10,
-so the eight slots are full from the first Tick. S-A runs beside them in a session. The longest chain to
-activation is three steps: a library task, then W1, then W2. How long that takes is unmeasured; it depends
+**What runs when.** The first wave is the eleven library tasks. No two share a file (each new test is
+`tools/lab/tests/test_<module>.py`), so all are ready at once and the eight slots are full from the
+first Tick. S-A runs beside them in a session. The longest chain to activation is three steps: a
+library task, then W1, then W2, with S-A, S-B and the cutover PR merged by the owner along the way.
+V3-16 needs no wiring task: `ledger.append` fills the new fields, and the `v3` checkpoint is one config
+line in the Stage 3 switch. Stages 5 and 7 have no tasks yet; they are planned when their stage starts.
+
+**What the library tasks touch.** V3-10, V3-11, V3-12 and V3-17 add new files only. V3-13, V3-14,
+V3-15, V3-16, V3-18 and V3-19 extend modules that run today; each keeps the existing tests green and
+adds cases, and changes nothing a current run does. V3-01 changes behaviour on purpose: a read that
+was cut silently now fails the Tick pass (Stage 0). How long that takes is unmeasured; it depends
 on review rounds and on how soon the owner merges S-A, S-B and the cutover PR. Product tasks use the
 slots the wiring phase leaves free, if the owner lifts the pause (D9).
 
@@ -450,48 +484,50 @@ slots the wiring phase leaves free, if the owner lifts the pause (D9).
 | P4 | Each role uses only its op list (§3) | `architect_apply.py:36-45,85`; an unknown role gets the reviewer list (F15) | V3-13: `lead` list; a test that a `review` or `reviewer` run cannot approve |
 | P5 | The Lead cannot approve an Architect-only item, a protected path or the design record (§6.4) | absent | V3-13 (refusal by label and by changed files) |
 | P6 | The Lead's run changes only `lead_doc_paths` (§6.4) | docs PR exists for the Architect only (`architect_apply.py:403-423`) | V3-13; the key in W2 |
-| P7 | An approval names its role; Tick accepts `architect` and `lead` only (§3.2) | any trusted comment that matches the pattern counts (F15) | V3-13 writes the marker; W2 checks it |
+| P7 | An approval names its role; Tick accepts `architect` and `lead` only (§3.2) | any trusted comment that matches the pattern counts (F15) | V3-13 writes the marker and refuses a model-written comment that contains it; W2 checks it |
 | P8 | The approved head is the merged head (§3.2) | `tick.py:634-641`; merge-of-`main` carry `:150-164` | W2 keeps its tests |
 | P9 | Tick does not merge a PR that really changes a protected file (§3.2) | paths are checked at block parse and at publish only (F19) | W2 (uses `_changed_paths`) |
-| P10 | Lab tooling needs a review, the lab suite and an approval (§3.1) | the lab suite runs in `foundation` (`ci.yml:53-55`); the review job exists (WR-14) | W2: the review gate applies to `tools/lab/**` PRs |
+| P10 | Lab tooling needs a review, the lab suite and an approval (§3.1) | the lab suite runs in `foundation` (`ci.yml:53-55`); the review job exists (WR-14) | W2: the gate for `tools/lab/**` PRs, with one test per missing condition (no review, red lab suite, no approval, approval from another role) and one on a mixed-path PR |
 | P11 | A `lead` role exists as a job (§6.4) | `agent-architect.yml:13-17` lists three roles; no config block (F1) | S-B; W2 (the `lead` block) |
 | P12 | Tick tells a lead run from an Architect run (§6.1) | `runs()` reads the title prefix; `lead…` would count as architect (`tick.py:322-328`) | W2 |
 | P13 | The Lead and the Architect run at the same time on disjoint packs (§6.1) | concurrency is per role (`agent-architect.yml:23-25`); packs select by label (`architect_pack.py:24-25`) | V3-14, W2: an item is in one live pack |
 | P14 | Green `merge: architect` PRs go to the Lead first; the design record and `needs/architect` go to the Architect (§6.3) | Tick adds `needs/architect` to all of them | W2 |
 | P15 | The Lead's model rule (§6.4) | the model comes from one config value per role | V3-12; W2 passes it to the job |
 | P16 | The Lead falls back to the Architect after two failed launches or when off (§6.4) | `lead_counts` hands lead items to the Architect after 45 minutes (`tick.py:1026-1049`) | W2 |
-| P17 | The design reviewer may add `needs/lead` (F11) | `architect_apply.py:39`; `architect_pack.py:255` | V3-13, V3-14 |
+| P17 | The design reviewer may add `needs/lead` (F11) | absent: `architect_apply.py:39` and `architect_pack.py:255` omit it | V3-13, V3-14 |
 | P18 | The Lead may post `Merge main:` (§3) | Architect only (`architect_apply.py:148`) | V3-13 |
 | P19 | Owner answers follow §6.2 | login only (`tick.py:1243-1256,1264-1273`) (F4) | V3-11; W1 |
-| P20 | Entries are parsed, folded, never dropped; `role:owner` reaches the board (§5) | nothing reads #265 (F7, F13) | V3-10, V3-15; W1. The owner opens the assessment issue |
+| P20 | Entries are parsed, folded, never dropped; `role:owner` reaches the board (§5) | nothing reads #265 (F7, F13) | V3-10; W1, which also files the assessment issue |
 | P21 | A failed scan is shown as failed (§5, B4) | API errors raise and the pass ends | V3-15; W1 |
 | P22 | Role files are found under their new names (§7) | prompts name REVIEW.md and REVIEWER.md (`architect_pack.py:305-307`); a test asserts the old path | V3-14; the stubs keep the old paths valid |
 | P23 | Ledger lines carry venue and pool; unknown is `null` (§6.7) | `event_id`, `role`, `model`, `by_model` exist (F9, F23) | V3-16 |
-| P24 | The pilot numbers can be read (§6.4) | `by_model` and the checkpoint meter exist (F23, WR-10) | W2: the Architect pack lists the Lead's approvals |
+| P24 | The pilot numbers can be read (§6.4) | `by_model` and the checkpoint meter exist (F23, WR-10) | V3-18 (the report); W2 (the Architect pack lists the Lead's approvals) |
 | P25 | Pause comes before refill (§3) | `agents/paused` stops dispatch; the Lead's queue step is new | V3-14 (the pack states the pause); W2 |
+| P26 | Held by role text only, with no code behind it: the Monitor's limits (§6.8; it is a session on the owner's login, F4); delegated approval of a routine validation run (§3); what a session may merge (§3.2). SR19 is existing Tick behaviour | — | none; the cutover docs state each one, and the Monitor's review mode reports a breach |
 
 After Stage 3, before their own stage: the starved rule (W3: `tick.py:1086-1148,1436`); the watchdog entry
 (S-B, W3); venues, `runner` names, the claim record and its fencing (V3-17, V3-19, W4); one reader (W5).
 
 ## 9. Decisions for the owner (answer per number)
 
-D1 to D7 keep the draft's numbers. D8 to D11 are new.
+D1 to D7 keep the draft's numbers. D8 to D11 are new. A plain yes to a number accepts each lettered part of it; the parts can also be answered one by one.
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
 | D1 | Replace R1-B with the hosted Claude Lead (Stage 3), with a one-week pilot that holds nothing else back? | **Yes** | keep R1-B |
-| D2 | Without Codex: (i) "independent" means the run wrote no commit on that head, enforced as §3.2 says; (ii) lab tooling merges on a hosted review, a green lab suite and a Lead approval; other docs merge on a hosted review alone? | **Yes** to both. The owner still merges protected paths | no R6 merges while Codex is off: the Architect approves all of them |
+| D2 | Without Codex: (i) "independent" means the run wrote no commit on that head, enforced as §3.2 says; (ii) lab tooling merges on a hosted review, a green lab suite and a Lead approval; other docs merge on a hosted review and green checks? | **Yes** to both. The owner still merges protected paths | no R6 merges while Codex is off: the Architect approves all of them |
 | D3 | Owner answers: (a) the §6.2 rule, which uses GitHub's app field; (b) a separate GitHub identity for the Pi and the Windows worker? | **(a) now; (b) before Stage 6.** Cloud sessions and ChatGPT are already told apart by (a) | (a) only |
 | D4 | Surfaces: repurpose #265 as the inbox, open one workflow assessment issue, use the entry grammar of §5, add no attention labels? | **Yes** | separate labels per surface |
 | D5 | Monitor scope as in §6.8 (no labels, no approvals; docs PRs)? | **Yes** | let the Monitor remove stale labels |
-| D6 | The urgent wake is the existing starved wake with the owner's condition, no gap and no daily count (a fourth run in a day only raises a flag)? | **Yes** | a separate request-driven wake; or a hard daily cap |
+| D6 | The urgent wake is the existing starved wake with the owner's condition, no gap and no daily count (a fourth run in a day only raises a flag)? | **Yes** | a separate request-driven wake |
 | D7 | Accept the package once. Stages then switch on as their tests pass. Your three merges (§8.1) are your gates | **Yes** | a separate yes before each stage |
 | D8 | The order of §8.1: activation needs only Stages 0, 1a, 2a and 3; the Pi (Stage 6) comes next; the rest runs beside product work? | **Yes** | the draft's strict order 0 to 7 |
 | D9 | When does the product pause end? | **When the Stage 0 workflow PR is merged.** v3 tasks keep the lower `order` numbers, so they take slots first | at activation (Stage 3) |
 | D10 | External venues as in §6.5: the Pi always on and pre-authorised for the two kinds of work listed; Windows only while you run its worker; `runner: pi` and `runner: windows`; `request_run` for agents? | **Yes** | the Pi also needs a per-use yes |
-| D11 | Start now: file the ten library tasks of §8.2 and start the S-A session, before D1 to D10 are all answered? None of the ten changes what runs. This lifts the HOLD for those tasks only | **Yes**, once this note is on `main` | wait for every answer |
+| D11 | Start now, before D1 to D10 are all answered: (a) file the eleven library tasks of §8.2; (b) start the S-A session? Ten of the eleven change nothing a current run does; V3-01 is Stage 0. This lifts the HOLD for those tasks only | **Yes**, once this note is on `main` | wait for every answer |
 
-Settled without asking (inside existing direction): the name "Workflow v3"; the file renames; the Lead's
+Settled without asking (inside existing direction): a Planner run is review-only unless its brief says
+otherwise (PLANNER.md); the name "Workflow v3"; the file renames; the Lead's
 model rule (C4); the ledger fields; Codex off; no usage limits; the entry grammar's details.
 
 ## 10. What would overturn this
@@ -572,8 +608,8 @@ The full list is in the first commit of PR #1156.
    allowlist (F20); that `.github/**` changes need a session and so two owner merges sit on the path
    (§8.1); that MONITOR.md cannot be "live at Stage 1" inside a PR that merges at Stage 3.
 10. **The docs are two PRs** (§7).
-11. **Restrictions removed or not added:** the daily ceiling on urgent runs stays out (B4); the Lead has
-    no wait timer beyond one Tick; the builder's handoff gains a "Noticed" line so a narrow task can
+11. **Restrictions removed or not added:** the daily ceiling on urgent runs stays out (B4); the Lead does
+    not wait for a batch (one item is enough, with a 10-minute gap between runs); the builder's handoff gains a "Noticed" line so a narrow task can
     still report a related problem (A3); a reviewer who sees an Architect matter says so in one line
     instead of being silent about labels it cannot set.
 12. **Kept from the draft as it stood:** the four pillars; the role table and model defaults; append-only
@@ -582,3 +618,44 @@ The full list is in the first commit of PR #1156.
 
 Signed: claude-architect, 2026-12-02 (draft)
 Signed: claude-planner (Fable), 2026-12-02 (this text)
+
+## Appendix D. Independent review of this text (Codex, gpt-6.2-sol, read-only, 2026-12-02)
+
+The owner made Codex available for this run as a reviewer. It was given this note and the verified
+facts, with no tools, and returned 25 findings; its verdict was "revise". This text has the changes.
+
+**Adopted:**
+- 2: the approval rule in the merge check applied to classes that need no approval; D2 left out green checks.
+- 3: the exception row now says it never serves a PR that is failing the gate.
+- 4: how an agent asks for Windows work.
+- 5: the list of what waits on the owner was incomplete.
+- 6: stale items start a lead run; the fallback and Appendix C agree.
+- 7, 8: F10 against F16; the "Has" cell of P17.
+- 9: the Codex worker's run caps must not reach the new worker.
+- 11: why the role marker can be trusted; the Lead cannot remove `needs/architect`.
+- 12 (in part): close events are unverified and say so.
+- 13 (in part): a Pi session's design-record PR goes through Tick.
+- 14 (in part): only Tick writes claim records.
+- 15 (in part): the `WA-` form; entries come from trusted authors only.
+- 16, 17, 18, 19: the build plan's dependencies, file overlaps, the critical path and W5's rollback.
+- 20: the workshop trial as a need of Stage 0; `.mcp.json` in the canary; egress for the `lead` role.
+- 21, 22, 23: tests for P10; the pilot report (V3-18); rules held by text only (P26).
+- 24 (in part): lettered parts can be answered one by one.
+- 25: the hard daily cap is not offered; it would be a new limit (B4).
+
+**Not adopted, with the reason:**
+- 1: a verified merge of `main` keeps an approval. This is today's rule and the run was told not to
+  change the exact-head rule. The verdict must still be green at the new head.
+- 10: the Architect's own docs merge without a second review. This is its ruling record (F18, 0027),
+  bounded by `architect_doc_paths`.
+- 12, 13 (the rest): removing the owner's credentials from every agent session is a larger change than
+  this package. D3-b covers the workers; §6.2 states what stays open.
+- 15 (the rest): any role may resolve an entry. A wrong resolution is visible in the table's history,
+  and a starved run fires once per state.
+
+An independent audit of the cutover docs (a separate Opus session, 2026-12-02) also found points in this
+note, now fixed: a session's approval still counts as it does today (§3.2); who merges a PR that a
+session or the Monitor opened (§3.1, §6.8); inbox entries count as items from Stage 1a, not Stage 4
+(§8.1); a Fixed item in CONSTRAINTS is the owner's even though the file is in the design record (§3.1).
+
+Signed: claude-planner (Fable), 2026-12-02
