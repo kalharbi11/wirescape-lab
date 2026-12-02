@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import json
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
+from urllib.parse import unquote
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import architect_apply as aa  # noqa: E402
@@ -502,6 +505,156 @@ class LeadTest(unittest.TestCase):
                 self.assertIn("ignored", aa.docs_pr(FakeGitHub(), cfg, role, "/w", "x", "9", "T"))
         self.assertIn("**Architect run**", aa.report_text("architect", "b", "r", {}, [], "d", "u"))
         self.assertIn("**Reviewer run**", aa.report_text("reviewer", "b", "r", {}, [], "d", "u"))
+
+
+# Lead approval holds and the re-read before applying (review of #1187, ruling A202) ---------------
+
+HOLDS = ("needs/architect", "needs/owner", "needs/design-review")
+
+
+class PRGitHub(FakeGitHub):
+    """GitHub as seen when re-reading PR 50 just before a Lead approval is applied."""
+
+    def __init__(self, labels=(), head=HEAD, files=("tools/lab/tick.py", "tools/lab/tests/test_tick.py"),
+                 state="open", changed=None, error=None):
+        super().__init__()
+        self.labels, self.head, self.files, self.state = list(labels), head, list(files), state
+        self.changed, self.error = changed, error
+
+    def get(self, path, **params):
+        if self.error:
+            raise self.error
+        if path.endswith("/pulls/50"):
+            return {"head": {"sha": self.head}, "state": self.state,
+                    "changed_files": len(self.files) if self.changed is None else self.changed}
+        if path.endswith("/issues/50"):
+            return {"state": self.state, "pull_request": {}, "labels": [{"name": x} for x in self.labels]}
+        return {"labels": [], "body": ""}
+
+    def get_all(self, path, max_items=None, **params):
+        if path.endswith("/pulls/50/files"):
+            return [{"filename": f} for f in self.files]
+        return []
+
+    def post(self, path, body=None):
+        out = super().post(path, body)
+        if path.endswith("/issues/50/labels"):
+            self.labels += [x for x in body["labels"] if x not in self.labels]
+        return out
+
+    def delete(self, path):
+        super().delete(path)
+        if "/issues/50/labels/" in path:
+            gone = unquote(path.rsplit("/", 1)[1])
+            self.labels = [x for x in self.labels if x != gone]
+
+
+def lead_main(gh, actions, ctx, role="lead"):
+    """Run main() for `role` with `actions`, the context `ctx` and the GitHub `gh`; -> gh.calls."""
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "actions.json"), "w") as f:
+            json.dump(actions, f)
+        cfg = {**aa.block.load_config(), "board_issue": 855, "ledger_issue": 856, "codex_issue": 857}
+        with mock.patch.object(aa.ghmod, "GitHub", return_value=gh), \
+                mock.patch.object(aa.block, "load_config", return_value=cfg), \
+                mock.patch.object(aa.architect_pack, "load_items", return_value=[{"number": 50, "kind": "pr"}]), \
+                mock.patch.object(aa, "pack_items_from", return_value={50: "50:k"}), \
+                mock.patch.object(aa, "build_ctx", return_value=ctx), \
+                mock.patch.object(aa, "docs_pr", return_value="no doc edits"), \
+                mock.patch.object(aa, "update_board"), mock.patch.object(aa.ledger, "append"), \
+                mock.patch.object(aa, "summary"), mock.patch.dict(os.environ, ENV):
+            aa.main(["--role", role, "--pack", d, "--lab-out", d, "--work", d,
+                     "--usage", os.path.join(d, "usage.json")])
+    return gh.calls
+
+
+def approvals(calls):
+    return [c for c in calls if c[0] == "POST" and c[1].endswith("/comments")
+            and c[2]["body"].startswith("Approved for merge")]
+
+
+def board_report(calls):
+    return next(c[2]["body"] for c in calls if c[1].endswith("/issues/855/comments"))
+
+
+class LeadHoldTest(unittest.TestCase):
+    def test_lead_approve_refused_when_batch_adds_hold_either_order(self):
+        approve = {"op": "approve", "pr": 50, "sha": HEAD, "note": "ok"}
+        for label in HOLDS:
+            hold = {"op": "set_labels", "number": 50, "add": [label]}
+            for actions in ([hold, approve], [approve, hold]):
+                valid, skipped = lead_run(actions)
+                self.assertEqual([a["op"] for a in valid], ["set_labels"], actions)
+                self.assertEqual(skipped, [(actions.index(approve), "approve: #50 held by a set_labels in this run")])
+                gh = PRGitHub()
+                calls = lead_main(gh, actions, LEAD_CTX)
+                self.assertIn(("POST", "/repos/{repo}/issues/50/labels", {"labels": [label]}), calls)
+                self.assertEqual(approvals(calls), [], actions)
+                self.assertEqual([c for c in calls if c[0] == "DELETE"], [], actions)
+                self.assertIn(label, gh.labels)
+
+    def test_refused_set_labels_still_holds(self):
+        # Removing needs/architect is refused for the Lead, yet the hold it adds still stops the approval.
+        hold = {"op": "set_labels", "number": 50, "add": ["needs/owner"], "remove": ["needs/architect"]}
+        valid, skipped = lead_run([hold, {"op": "approve", "pr": 50, "sha": HEAD}])
+        self.assertEqual(valid, [])
+        self.assertEqual(len(skipped), 2)
+        self.assertIn("held", skipped[1][1])
+
+    def test_hold_on_another_pr_or_by_architect_does_not_block(self):
+        approve = {"op": "approve", "pr": 50, "sha": HEAD}
+        valid, skipped = lead_run([{"op": "set_labels", "number": 12, "add": ["needs/owner"]}, approve])
+        self.assertEqual(skipped, [])
+        self.assertEqual(len(valid), 2)
+        valid, skipped = lead_run([{"op": "set_labels", "number": 50, "add": ["needs/owner"]}, approve],
+                                  role="architect")
+        self.assertEqual(skipped, [])
+        # Other label changes do not hold.
+        valid, skipped = lead_run([{"op": "set_labels", "number": 50, "add": ["status/review"]}, approve])
+        self.assertEqual(skipped, [])
+
+    def test_lead_recheck(self):
+        a = {"op": "approve", "pr": 50, "sha": HEAD, "note": ""}
+        info = LEAD_CTX["info"][50]
+        self.assertIsNone(aa.lead_recheck(PRGitHub(), a, info, set(), LEAD_CTX))
+        # The batch's own label changes are expected.
+        self.assertIsNone(aa.lead_recheck(PRGitHub(labels=["status/review"]), a, info, {"status/review"}, LEAD_CTX))
+        refusals = [
+            (PRGitHub(labels=["needs/lead"]), "labels"),  # an outside label change
+            (PRGitHub(head="d" * 40), "head"),
+            (PRGitHub(files=list(info["files"]) + ["tools/lab/more.py"]), "files"),
+            (PRGitHub(files=list(info["files"]) + ["CLAUDE.md"]), "files"),
+            (PRGitHub(changed=3), "files"),  # short list
+            (PRGitHub(state="closed"), "not open"),
+            (PRGitHub(error=aa.ghmod.GitHubError(502, "x")), "could not be read"),
+        ]
+        for gh, text in refusals:
+            err = aa.lead_recheck(gh, a, info, set(), LEAD_CTX)
+            self.assertIsNotNone(err, text)
+            self.assertIn(text, err)
+        # needs/architect appearing from outside is a label change; the refusal rule also runs on the new data.
+        err = aa.lead_recheck(PRGitHub(labels=["needs/architect"]), a, info, {"needs/architect"}, LEAD_CTX)
+        self.assertIn("needs/architect", err)
+
+    def test_main_rechecks_before_applying(self):
+        approve = {"op": "approve", "pr": 50, "sha": HEAD, "note": "ok"}
+        # The batch's own needs/lead removal does not refuse.
+        ctx = {**LEAD_CTX, "info": {**LEAD_CTX["info"], 50: {**LEAD_CTX["info"][50], "labels": ["needs/lead"]}}}
+        actions = [{"op": "set_labels", "number": 50, "remove": ["needs/lead"]}, approve]
+        calls = lead_main(PRGitHub(labels=["needs/lead"]), actions, ctx)
+        self.assertEqual(len(approvals(calls)), 1)
+        # A new head pushed between validation and applying refuses, and says so on the board.
+        calls = lead_main(PRGitHub(head="d" * 40), [approve], LEAD_CTX)
+        self.assertEqual(approvals(calls), [])
+        self.assertNotIn(("POST", "/repos/{repo}/issues/50/labels", {"labels": ["architect-approved"]}), calls)
+        self.assertIn("head", board_report(calls))
+        # An outside label change refuses.
+        calls = lead_main(PRGitHub(labels=["needs/owner"]), [approve], LEAD_CTX)
+        self.assertEqual(approvals(calls), [])
+        # The Architect is not re-read: its approval goes through as today.
+        with mock.patch.object(aa, "lead_recheck", side_effect=AssertionError("rechecked")):
+            calls = lead_main(PRGitHub(head="d" * 40), [approve], LEAD_CTX, role="architect")
+        self.assertEqual(len(approvals(calls)), 1)
 
 
 if __name__ == "__main__":

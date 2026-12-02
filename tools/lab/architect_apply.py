@@ -44,6 +44,8 @@ ARCHITECT_CREATE_EXTRA = {"owner-reviews", "owner-decides", "design-proposal"}
 # The Lead never adds needs/lead and never removes needs/architect (0034 §3.2, §6.4).
 LEAD_ADD = {"needs/architect", "needs/owner", "needs/design-review"}
 LEAD_REMOVE = {"needs/lead"}
+# A Lead approval is held when its own batch also routes the PR to someone else (review of #1187).
+LEAD_HOLDS = {"needs/architect", "needs/owner", "needs/design-review"}
 OWNER_MERGE_PATHS = [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md", "CLAUDE.md", "CODEX.md"]
 DESIGN_RECORD_PATHS = ["proposals/**", "docs/workflow/STANDING.md", "docs/context/CONSTRAINTS.md",
                        "docs/workflow/milestones/**"]
@@ -318,16 +320,39 @@ def validate(actions, role, pack_items, ctx):
     if not isinstance(actions, list):
         return [], [(None, "actions.json is not a JSON list")]
     valid, skipped, done = [], [], set()
+    held = lead_held(actions) if role == "lead" else set()
     for i, a in enumerate(actions):
         if i >= MAX_ACTIONS:
             skipped.append((i, f"more than {MAX_ACTIONS} actions: the rest are skipped"))
             break
+        if isinstance(a, dict) and a.get("op") == "approve" and _int(a.get("pr")) in held:
+            skipped.append((i, f"approve: #{_int(a.get('pr'))} held by a set_labels in this run"))
+            continue
         norm, reason = check_action(a, role, pack_items, ctx, done)
         if norm:
             valid.append(norm)
         else:
             skipped.append((i, reason))
     return valid, skipped
+
+
+def lead_held(actions):
+    """PR numbers a set_labels in the raw batch routes away (adds a LEAD_HOLDS label), valid or not, any order."""
+    held = set()
+    for a in actions[:MAX_ACTIONS]:
+        if isinstance(a, dict) and a.get("op") == "set_labels" and _int(a.get("number")) \
+                and isinstance(a.get("add"), list) and LEAD_HOLDS & {x for x in a["add"] if isinstance(x, str)}:
+            held.add(a["number"])
+    return held
+
+
+def labels_after(labels, a):
+    """The label set a validated set_labels leaves, as apply_action changes it."""
+    out = set(labels)
+    status = next((x for x in a["add"] if x.startswith("status/")), None)
+    if status:
+        out -= {x for x in a["labels"] if x.startswith("status/") and x != status}
+    return (out | set(a["add"])) - set(a["remove"])
 
 
 def pack_items_from(entries, current):
@@ -388,6 +413,30 @@ def pr_files(gh, n, expected):
         if isinstance(f.get("previous_filename"), str):
             out.add(f["previous_filename"])
     return sorted(out)
+
+
+def lead_recheck(gh, a, info, labels, ctx):
+    """Re-read a PR just before a Lead approval is applied (0034 §6.4, ruling A202). `labels` is the set read at
+    validation as changed by this batch's applied set_labels on the PR. -> a refusal, or None."""
+    n = a["pr"]
+    try:
+        raw = gh.get(f"/repos/{{repo}}/issues/{n}")
+        pr = gh.get(f"/repos/{{repo}}/pulls/{n}")
+        state, now_labels = raw.get("state"), {lb["name"] for lb in raw.get("labels", [])}
+        head = pr["head"]["sha"]
+        files = pr_files(gh, n, pr.get("changed_files"))
+    except Exception as exc:  # any failure to read refuses
+        return f"approve: #{n} could not be read again before applying ({type(exc).__name__})"
+    if state != "open" or pr.get("state", "open") != "open":
+        return f"approve: #{n} is not open any more"
+    if head != a["sha"] or head != info["head_sha"]:
+        return f"approve: #{n} head changed since validation"
+    before = info.get("files")
+    if files is None or not isinstance(before, list) or files != sorted(set(before)):
+        return f"approve: #{n} changed files differ from validation or could not be read in full"
+    if now_labels != set(labels):
+        return f"approve: #{n} labels changed outside this run"
+    return lead_approve_refusal({"number": n, "labels": sorted(now_labels), "files": files}, ctx)
 
 
 def item_info(gh, cfg, n, now, role=None):
@@ -556,17 +605,26 @@ def main(argv=None):
                 actions = []
                 if os.path.lexists(path):
                     skipped.append((None, "actions.json unreadable (not a regular file, too large, or not a list)"))
-            valid, bad = validate(actions, role, pack, build_ctx(gh, cfg, actions, now, role=role))
+            ctx = build_ctx(gh, cfg, actions, now, role=role)
+            valid, bad = validate(actions, role, pack, ctx)
             skipped += bad
-            created, touched = [], set()
+            created, touched, expected = [], set(), {}
             for a in valid:
                 if a["op"] == "set_flag":
                     flags[a["name"]] = a["value"]
                     counts[a["op"]] += 1
                     continue
                 try:
+                    if role == "lead" and a["op"] == "approve":
+                        info = ctx["info"][a["pr"]]
+                        err = lead_recheck(gh, a, info, expected.get(a["pr"], set(info["labels"])), ctx)
+                        if err:
+                            skipped.append((None, err))
+                            continue
                     apply_action(gh, a, role, created, cfg)
                     counts[a["op"]] += 1
+                    if a["op"] == "set_labels":
+                        expected[a["number"]] = labels_after(expected.get(a["number"], a["labels"]), a)
                     if a["op"] in ("comment", "request_changes"):
                         touched.add(a.get("number") or a.get("pr"))
                 except ghmod.GitHubError as exc:
