@@ -358,6 +358,37 @@ class LoopTest(unittest.TestCase):
         w.loop_once()
         self.assertEqual([r["item"] for r in runner.started], [7])
 
+    def test_scan_with_lab_config_keys_does_not_raise(self):
+        # #1192's snapshot reads cfg["verdict_stuck_minutes"] and cfg["claim_grace_minutes"]; make_config copies them
+        c = cfg()
+        for k in ("verdict_stuck_minutes", "claim_grace_minutes"):
+            self.assertIn(k, c)
+        w, fake, runner, store, lines = self.make([(claim(7, 1), APP), (claim(8, 1), APP)], tasks=(7,))
+        old = NOW - timedelta(hours=6)
+        fake.add_pr(20, "Other", "Closes #30", "task/30-other", author="lab-app[bot]", verdict="pending", pushed_at=iso(old))
+        fake.add_issue(8, "Task 8", TASK_BODY, ["status/in-progress"], "owner")
+        fake.timeline[8] = [{"event": "commented", "user": {"login": "lab-app[bot]"}, "created_at": iso(old),
+                             "body": f"Claimed: builder/claude; run 1; expires {iso(old + timedelta(minutes=30))}"}]
+        w.loop_once()  # does not raise
+        self.assertEqual(sorted(r["item"] for r in runner.started), [7, 8])
+        self.assertNotIn("task scan failed", "\n".join(lines))
+
+    def test_scan_key_error_holds_starts(self):
+        for err in (KeyError("verdict_stuck_minutes"), TypeError("bad")):
+            w, fake, runner, store, lines = self.make([(claim(7, 1), APP), (claim(6, 1), APP)])
+            self._expired_run_state(store)
+            with mock.patch.object(lw.snapshot, "build", side_effect=err):
+                acts = w.loop_once()  # does not raise
+            self.assertEqual(runner.started, [])
+            self.assertEqual({a["run"]: a["reason"] for a in acts if a["op"] == "stop"}, {"5-e1": "claim gone"})
+            st = store.load()
+            self.assertEqual([r["id"] for r in st["runs"]], ["6-e1"])
+            self.assertEqual({a["item"]: a["expires"] for a in st["assignments"]},
+                             {7: iso(NOW + timedelta(minutes=60)), 6: iso(NOW + timedelta(minutes=60))})
+            self.assertNotIn("outcomes", st)
+            self.assertEqual(st.get("done", []), [])
+            self.assertIn(f"task scan failed ({type(err).__name__})", "\n".join(lines))
+
     def test_truncated_claim_read_raises(self):
         c = cfg()
         fake = lw.dry_github(c)

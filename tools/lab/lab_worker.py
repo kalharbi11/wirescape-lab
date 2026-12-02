@@ -6,6 +6,7 @@ It runs only the assignments Tick wrote. An assignment is the latest claim recor
 For each one for this venue it starts the provider's CLI (Claude on, Codex off unless enabled) with no
 GitHub token in its environment, and records a typed outcome: offline, launch, auth, limit or ok.
 There are no run caps (F3, B4): a provider limit is reported as `limit`, nothing more.
+`classify` returns `ok` for exit 0 before it reads the tail for auth or limit text (ruling A203).
 
     python tools/lab/lab_worker.py --venue {pi,windows} --config <file outside the clone> [--once] [--dry-run]
 
@@ -37,6 +38,8 @@ CLAIM_READ_MAX = 1000
 # Failure text of a CLI that is not signed in. Read only from the last lines of a failed run.
 AUTH_REGEX = (r"(?i)invalid api key|not logged in|please run /login|authentication[_ ](?:error|failed)"
               r"|unauthori[sz]ed|\b401\b|oauth token (?:has )?expired|credentials? (?:not found|missing|expired)")
+SNAPSHOT_KEYS = ("verdict_stuck_minutes", "claim_grace_minutes", "max_fix_rounds", "codex_online_minutes",
+                 "design_record_paths")
 PROMPTS = {"builder": "build: #{n}", "fixer": "fix: #{n}", "lead": "lead: #{n}", "architect": "architect: #{n}"}
 BUILD_ROLES = ("builder", "fixer")  # these run in their own git worktree
 _CLAIM = re.compile(r"^Claim:\s*#(\d+)\s+epoch:(\d+)\s+holder:(\S+)(?:\s+expires:(\S+))?\s*$")
@@ -65,6 +68,8 @@ def make_config(raw: dict, base_dir: str) -> dict:
            "codex_issue": lab["codex_issue"], "never_dispatch_paths": lab["never_dispatch_paths"],
            "poll_seconds": 120, "limit_tail_lines": 20, "repo_dir": ".", "work_dir": None, "state_path": None,
            "app_slug": "", "worker": {}}
+    # The keys `snapshot.build` reads from the lab config; a key absent there stays absent here.
+    cfg.update({k: lab[k] for k in SNAPSHOT_KEYS if k in lab})
     cfg.update({k: v for k, v in raw.items() if v is not None})
     cfg["work_dir"] = cfg["work_dir"] or os.path.join(base_dir, "lab-worktrees")
     cfg["state_path"] = cfg["state_path"] or os.path.join(base_dir, "lab_worker_state.json")
@@ -457,7 +462,8 @@ class Worker:
             failed = ", ".join(scan_failures(snap))
             resolved = [resolve(gh, self.cfg, a, snap) for a in mine] if not failed else []
         except Exception as e:  # noqa: BLE001
-            if not (isinstance(e, ghmod.GitHubError) or codex_worker._network_error(e)):
+            # A missing config key or a malformed record (KeyError, TypeError) is a failed scan too.
+            if not (isinstance(e, (ghmod.GitHubError, KeyError, TypeError)) or codex_worker._network_error(e)):
                 raise
             failed = "truncated read" if isinstance(e, TruncatedRead) else (
                 f"HTTP {e.status}" if isinstance(e, ghmod.GitHubError) else type(e).__name__)
@@ -552,9 +558,16 @@ class DryGitHub(codex_worker.FakeGitHub):
     def __init__(self, repo: str = "owner/repo"):
         super().__init__(repo)
         self.prs: dict[int, dict] = {}
+        self.statuses: dict[str, list] = {}  # head sha -> commit statuses
+        self.pushed: dict[str, str] = {}  # head sha -> committer date
+        self.timeline: dict[int, list] = {}  # issue -> timeline events
 
-    def add_pr(self, n, title, body, branch, author="owner", sha=None, fork=False):
+    def add_pr(self, n, title, body, branch, author="owner", sha=None, fork=False, verdict=None, pushed_at=None):
         sha = sha or f"{n:040x}"
+        if verdict:
+            self.statuses[sha] = [{"context": "lab/verdict", "state": verdict}]
+        if pushed_at:
+            self.pushed[sha] = pushed_at
         head_repo = "someone/fork" if fork else self.repo
         self.prs[n] = {"number": n, "title": title, "body": body, "user": {"login": author}, "state": "open",
                        "draft": False, "labels": [], "head": {"ref": branch, "sha": sha, "repo": {"full_name": head_repo}}}
@@ -570,7 +583,11 @@ class DryGitHub(codex_worker.FakeGitHub):
             return json.loads(json.dumps(self.prs[int(m.group(1))]))
         if "/git/commits/" in path:
             self._check("GET", path)
-            return {"committer": {"date": iso(datetime.now(timezone.utc))}}
+            return {"committer": {"date": self.pushed.get(path.rsplit("/", 1)[1]) or iso(datetime.now(timezone.utc))}}
+        m = re.match(r"^/repos/\{repo\}/commits/([0-9a-f]+)/status$", path)
+        if m:
+            self._check("GET", path)
+            return {"statuses": json.loads(json.dumps(self.statuses.get(m.group(1), [])))}
         if "/actions/workflows/" in path or "/commits/" in path:
             self._check("GET", path)
             return {"workflow_runs": [], "statuses": []}
@@ -581,6 +598,9 @@ class DryGitHub(codex_worker.FakeGitHub):
             self._check("GET", path)
             return json.loads(json.dumps(list(self.prs.values())))
         if path.endswith("/timeline"):
+            self._check("GET", path)
+            return json.loads(json.dumps(self.timeline.get(int(path.split("/")[-2]), [])))
+        if re.match(r"^/repos/\{repo\}/pulls/\d+/files$", path):
             self._check("GET", path)
             return []
         return super().get_all(path, max_items=max_items, **params)
