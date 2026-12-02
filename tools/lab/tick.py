@@ -1317,16 +1317,28 @@ class _Decider:
                     for c in src.get("comments") or [] if isinstance(c, dict)]
         return model_select.escalation_requested(comments, since, self.is_trusted)
 
+    def pending_since(self, pr: dict) -> str | None:
+        """When a pending verdict began (the oldest unfinished run, else the head push, else first seen)."""
+        return self.pending_run_since(pr) or pr.get("head_pushed_at") \
+            or (self.state.get("pending_seen") or {}).get(pr["head_sha"])
+
     def lead_item_class(self, n: int) -> str | None:
-        """`failed` (the task's latest trusted comment is a failed dispatch) or `stale` (an in-progress claim
-        expired past the grace); otherwise None. Mirrors architect_pack.recovery_items."""
+        """`failed` (the task's latest trusted comment is a failed dispatch), `stale` (an in-progress claim
+        expired past the grace) or `stale` for a PR whose lab/verdict has been pending past
+        `verdict_stuck_minutes`; otherwise None. Mirrors architect_pack.recovery_items."""
+        pr = self.prs.get(n)
+        if pr and self.pr_verdict.get(n) == "pending":
+            since = self.pending_since(pr)
+            if since is not None and (minutes(self.now, since) or 0) > self.cfg["verdict_stuck_minutes"]:
+                return "stale"
         issue = self.issues.get(n)
-        if not issue:
+        names = self.labels.get(n, ())
+        if not issue or not ({"status/in-progress", "status/ready"} & set(names)):
             return None
         cs = sorted(self.comments(issue), key=lambda c: c["created_at"])
         if cs and cs[-1]["body"].startswith("Released: dispatch failed"):
             return "failed"
-        if "status/in-progress" in self.labels[n]:
+        if "status/in-progress" in names:
             claims = [c for c in cs if c["body"].startswith("Claimed:")]
             m = _CLAIM.match(claims[-1]["body"]) if claims else None
             expires = ts(m.group(3).strip()) if m else None
@@ -1334,19 +1346,28 @@ class _Decider:
                 return "stale"
         return None
 
-    def lead_pack_model(self, included: list[dict], asked: list[dict]) -> str:
-        """The model for a lead run (0034 §6.4): Opus when any included item calls for it, else the base."""
+    def lead_pack_numbers(self, items: list[dict]) -> list[int]:
+        """Every item the Lead pack holds: the Lead items plus the recovery list (any in-progress or ready
+        task with an expired claim or a failed dispatch, any PR pending past the stuck limit)."""
+        nums = {i["number"] for i in items}
+        nums |= {n for n in [*self.issues, *self.prs] if n != self.board and self.lead_item_class(n)}
+        return sorted(nums)
+
+    def lead_pack_model(self, items: list[dict], asked: list[dict]) -> str:
+        """The model for a lead run (0034 §6.4): Opus when any item in the pack calls for it, else the base.
+        Fresh keys only decide whether to wake the Lead; the pack holds every current item."""
+        wanted = {i["number"] for i in asked}
         model = None
-        for i in included:
-            n = i["number"]
+        for n in self.lead_pack_numbers(items):
             tn = n if n in self.issues else (self.prs.get(n) or {}).get("task_issue")
             b = self.task(tn) if tn in self.issues else None
             names = set(self.labels.get(n, ())) | (set(self.labels[tn]) if tn in self.issues else set())
             rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in names)
             got = model_select.lead_model(
                 attempts=self.claims(tn)[1] if tn in self.issues else 0, fix_rounds=rounds,
-                effort=b.effort if b else None, escalate=i in asked,
-                item_class=self.lead_item_class(n) or self.lead_item_class(tn), cfg=self.cfg)
+                effort=b.effort if b else None, escalate=n in wanted,
+                item_class=self.lead_item_class(n) or (self.lead_item_class(tn) if tn in self.issues else None),
+                cfg=self.cfg)
             if got[1]:
                 return got[0]
             model = got[0]
@@ -1380,8 +1401,7 @@ class _Decider:
         undo = {"what": "Lead run", "post": [],
                 "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
                           {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
-        included = [i for i in items if item_key(i) in fresh or i in asked]
-        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": self.lead_pack_model(included, asked)},
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": self.lead_pack_model(items, asked)},
                       undo=undo)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))

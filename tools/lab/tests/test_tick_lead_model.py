@@ -2,7 +2,7 @@
 """P15 (0034 §6.4): Tick passes the model chosen by model_select to the hosted Lead dispatch."""
 import unittest
 
-from helpers import NOW, cfg, comment, issue, pr, snapshot, t
+from helpers import NOW, cfg, comment, issue, pr, run as ci_run, snapshot, t
 from test_tick_lead_wake import NL, fail, lead_dispatches, on_cfg, run
 import tick
 
@@ -54,11 +54,32 @@ class LeadModelTest(unittest.TestCase):
         mixed = [item(50), item(51, effort="heavy"), item(52)]
         self.assertEqual(model_of(run(on_cfg(), mixed)[0]), "opus")
 
-    def test_seen_heavy_item_not_in_pack(self):
+    def test_seen_heavy_item_still_in_pack(self):
+        # Fresh keys only wake the Lead; the pack holds every current item, so a seen heavy item counts.
         _, _, st = run(on_cfg(), [item(51, effort="heavy")])
         st["lead"]["dispatched_at"] = t(200)
         actions, _, _ = run(on_cfg(), [item(51, effort="heavy"), item(52)], st)
-        self.assertEqual(model_of(actions), "sonnet")  # 51 is already seen: not included
+        self.assertEqual(model_of(actions), "opus")
+
+    def test_unlabelled_recovery_items_count(self):
+        # A fresh normal item plus a stale / failed task that carries no needs/lead label.
+        stale = item(70, labels=(), status="status/in-progress", comments=[CLAIM(120)])
+        failed = item(71, labels=(), status="status/ready",
+                      comments=[comment("Released: dispatch failed; canceled claim x", 5)])
+        live = item(72, labels=(), status="status/in-progress",
+                    comments=[comment(f"Claimed: builder/claude; {t(10)}; expires {t(-30)}", 10)])
+        for why, extra, want in (("stale", stale, "opus"), ("failed", failed, "opus"), ("live", live, "sonnet")):
+            with self.subTest(why):
+                self.assertEqual(model_of(run(on_cfg(), [item(52), extra])[0]), want)
+
+    def test_pending_verdict_older_than_threshold_counts(self):
+        task = issue(60, status="status/in-progress")
+        for ago, want in ((200, "opus"), (10, "sonnet")):
+            with self.subTest(ago):
+                p = pr(61, 60, runs=[ci_run(status="in_progress", minutes_ago=ago)], pushed_minutes_ago=ago)
+                actions, _, _ = tick.decide(snapshot(issues=[task, item(52)], prs=[p],
+                                                     state={"architect": {"last_run_at": t(60)}}), on_cfg(), NOW)
+                self.assertEqual(model_of(actions), want)
 
     def test_stale_untrusted_and_old_escalation_ignored(self):
         old = comment("escalate: opus", 500)
