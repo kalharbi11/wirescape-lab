@@ -8,10 +8,12 @@ into the pack: an untrusted author's item shows its number and labels, nothing i
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import architect_apply  # noqa: E402
 import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import ledger  # noqa: E402
@@ -19,10 +21,14 @@ import tick  # noqa: E402
 import verdict  # noqa: E402
 from prepare import DIGEST_BOT, DIGEST_MARKER, first_closes  # noqa: E402
 from safeio import git  # noqa: E402
-from state import human_part  # noqa: E402
+from state import human_part, read_state  # noqa: E402
 
 ROLE_LABELS = {"architect": ("needs/architect", "needs/lead"), "reviewer": ("needs/design-review",),
-               "review": ("needs/architect", "needs/lead")}
+               "review": ("needs/architect", "needs/lead"), "lead": ("needs/lead",)}
+LEAD_DEFAULTS = {"model": "sonnet", "max_turns": 100, "budget_usd": 10}
+LEAD_DOC_PATHS = ("docs/workflow/TASKS.md", "docs/workflow/CURRENT.md", "facts/**")
+ROLE_FILES = {"review": ("TECHNICAL_REVIEWER.md", "REVIEW.md"), "reviewer": ("DESIGN_REVIEWER.md", "REVIEWER.md"),
+              "lead": ("LEAD.md", "LEAD.md"), "architect": ("ARCHITECT.md", "ARCHITECT.md")}
 REVIEW_GLOBS = ("apps/**", "modules/*/panel*", "modules/*/panel*/**")
 
 
@@ -40,10 +46,14 @@ def select_items(issues, cfg, role):
     Each item is shaped as tick.item_key expects; head_sha is filled in later for PRs."""
     special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
     wanted = ROLE_LABELS[role]
+    if role == "architect" and cfg.get("lead", {}).get("enabled", False):
+        wanted = tuple(lb for lb in wanted if lb != "needs/lead")  # the Lead's items are not the Architect's (P13)
     out = []
     for raw in issues:
         labels = [lb["name"] for lb in raw.get("labels", [])]
         if raw["number"] in special or not any(lb in wanted for lb in labels):
+            continue
+        if role == "lead" and "needs/architect" in labels:
             continue
         out.append({"number": raw["number"], "kind": "pr" if "pull_request" in raw else "issue",
                     "title": raw.get("title") or "", "body": raw.get("body") or "", "labels": labels,
@@ -76,12 +86,15 @@ def load_items(gh, cfg, role):
         if item["kind"] == "pr":
             item["pr"] = gh.get(f"/repos/{{repo}}/pulls/{item['number']}")
             item["head_sha"] = item["pr"]["head"]["sha"]
-    if role == "review":
+    if role in ("review", "lead"):
         # Green `merge: architect` PRs are reviewed whether or not they carry a needs/* label yet.
+        # For the Lead, only those with no needs/* label at all (the rest are already routed).
         have = {i["number"] for i in items}
         special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
         for raw in raw_issues:
             if "pull_request" not in raw or raw["number"] in have or raw["number"] in special:
+                continue
+            if role == "lead" and any(lb["name"].startswith("needs/") for lb in raw.get("labels", [])):
                 continue
             pr = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}")
             if _green_architect_pr(gh, pr):
@@ -91,6 +104,113 @@ def load_items(gh, cfg, role):
                               "head_sha": pr["head"]["sha"], "pr": pr})
         items.sort(key=lambda i: i["number"])
     return items
+
+
+def _trusted_comments(comments):
+    return sorted((c for c in comments or [] if ghmod.is_trusted(_login(c))), key=lambda c: c.get("created_at") or "")
+
+
+def recovery_items(issues_with_comments, prs_with_status, now, cfg):
+    """Pure. Stuck work the Lead should recover: a list of {"number", "kind", "why"}.
+
+    issues_with_comments: [{"number", "labels": [names], "comments": [API comments]}].
+    prs_with_status: [{"number", "verdict": "pending"|..., "since": ISO time the verdict became pending}]."""
+    grace = timedelta(minutes=cfg.get("claim_grace_minutes", 10))
+    out = []
+    for it in sorted(issues_with_comments, key=lambda i: i["number"]):
+        names = [lb["name"] if isinstance(lb, dict) else lb for lb in it.get("labels", [])]
+        in_progress = "status/in-progress" in names
+        if not in_progress and "status/ready" not in names:
+            continue
+        trusted = _trusted_comments(it.get("comments"))
+        if trusted and (trusted[-1].get("body") or "").startswith("Released: dispatch failed"):
+            out.append({"number": it["number"], "kind": "issue", "why": "dispatch failed: released, not retried"})
+            continue
+        if not in_progress:  # a ready task is listed only for a failed dispatch
+            continue
+        claims = [c for c in trusted if (c.get("body") or "").startswith("Claimed:")]
+        m = tick._CLAIM.match(claims[-1]["body"]) if claims else None
+        expires = tick.ts(m.group(3).strip()) if m else None
+        if expires and now - expires > grace:
+            out.append({"number": it["number"], "kind": "issue",
+                        "why": f"claim expired {tick.iso(expires)} with no release"})
+    stuck = timedelta(minutes=cfg.get("verdict_stuck_minutes", 90))
+    for p in sorted(prs_with_status, key=lambda p: p["number"]):
+        since = tick.ts(p.get("since"))
+        if p.get("verdict") == "pending" and since and now - since > stuck:
+            out.append({"number": p["number"], "kind": "pr", "why": f"lab/verdict pending since {tick.iso(since)}"})
+    return out
+
+
+def render_recovery(rows):
+    out = ["# Recovery: stuck work", ""]
+    out += [f"- #{r['number']} ({r['kind']}): {r['why']}" for r in rows] or ["- none"]
+    return "\n".join(out) + "\n"
+
+
+APPROVAL = re.compile(r"Approved for merge ([0-9a-f]{7})\b")
+
+
+def lead_approvals(comments_by_pr, since, app_login):
+    """Pure (0034 §6.4, P24). One row {"pr", "sha", "time"} per approval comment by `app_login` whose
+    `Lab role:` line says lead and whose created_at is after `since` (a datetime). Oldest first."""
+    out = []
+    for pr, comments in comments_by_pr.items():
+        for c in comments or []:
+            body, login = c.get("body") or "", _login(c) or ""
+            m = APPROVAL.match(body)
+            when = tick.ts(c.get("created_at"))
+            if (m and app_login and login.lower() == app_login.lower() and when and when > since
+                    and architect_apply.approval_role(body) == "lead"):
+                out.append({"pr": pr, "sha": m.group(1), "time": tick.iso(when)})
+    return sorted(out, key=lambda r: (r["time"], r["pr"]))
+
+
+def render_lead_approvals(rows):
+    """`rows` is None when the read failed: never `none` then."""
+    if rows is None:
+        return "# The Lead's approvals since your last run\n\nread failed\n"
+    if not rows:
+        return "# The Lead's approvals since your last run\n\nnone\n"
+    lines = ["| PR | sha | time |", "|---|---|---|"] + [f"| #{r['pr']} | {r['sha']} | {r['time']} |" for r in rows]
+    return "# The Lead's approvals since your last run\n\n" + "\n".join(lines) + "\n"
+
+
+MAX_PR_PAGES = 10  # 1000 PRs, the same cap as gh.MAX_ITEMS
+
+
+def gather_lead_approvals(gh, since, app_login):
+    """Strict read of the comments of the PRs updated since `since`; None when any read fails or when
+    there is no App login to match (never a false `none`). PRs are paged newest-updated first and the
+    read stops at the first one older than `since`, so only a real overflow hits the 1000-item cap."""
+    if not app_login:
+        return None
+    try:
+        numbers, page, done = [], 1, False
+        while not done:
+            if page > MAX_PR_PAGES:
+                raise ghmod.TruncatedRead("/pulls", MAX_PR_PAGES * 100)
+            prs = gh.get("/repos/{repo}/pulls", state="all", sort="updated", direction="desc",
+                         per_page=100, page=page)
+            if not isinstance(prs, list):
+                return None
+            for p in prs:
+                if (tick.ts(p.get("updated_at")) or since) < since:
+                    done = True
+                    break
+                numbers.append(p["number"])
+            done = done or len(prs) < 100
+            page += 1
+        by_pr = {n: gh.get_all(f"/repos/{{repo}}/issues/{n}/comments") for n in numbers}
+        return lead_approvals(by_pr, since, app_login)
+    except (ghmod.GitHubError, OSError, KeyError, ValueError):
+        return None
+
+
+def role_file(role, work):
+    """The role file's name: the v3 name only if docs/roles/<name> exists under `work`, else today's."""
+    new, old = ROLE_FILES[role]
+    return new if os.path.exists(os.path.join(work, "docs", "roles", new)) else old
 
 
 def block_text(body):
@@ -257,18 +377,25 @@ ACTIONS_REVIEWER = """\
 - `{"op":"request_changes","pr":N,"body":"..."}`: only on a gate PR (below) without `design-changes`; once per PR."""
 
 
-def render_readme(role, items, gates, reason):
-    arch = role == "architect"
+def render_readme(role, items, gates, reason, *, paused=False, recovery=None, reviewer_needs_lead=False):
+    lead = role == "lead"
+    arch = role in ("architect", "lead")
     rv = role == "review"
     files = ["- `board.md`: the board's human part.", "- `codex.md`: the Codex status line and whether Codex is online.",
              "- `items/<n>.md`: one file per waiting item " + ("(`needs/architect` or `needs/lead`)." if arch
                                                                else "(`needs/design-review`)."),
              "- `items.json`: the items' numbers, kinds and keys (for the scripts).",
              "- `reason.txt`: why this run started."]
+    if lead:
+        files[2] = "- `items/<n>.md`: one file per waiting item (`needs/lead`, or a green `merge: architect` PR)."
     if rv:
         files[2] = "- `items/<n>.md`: one file per item to review (a green `merge: architect` PR, or a `needs/architect` / `needs/lead` issue)."
+    if role == "architect":
+        files.append("- `lead_approvals.md`: The Lead's approvals since your last run: undo a wrong one with "
+                     "`request_changes` and say why.")
     if arch:
-        files[1:1] = ["- `queue.md`: every open task issue with status, tier, merge class, depends, order, age.",
+        files[1:1] = (["- `recovery.md`: stuck work: expired claims, failed dispatches, verdicts pending too long."]
+                      if recovery is not None else []) + ["- `queue.md`: every open task issue with status, tier, merge class, depends, order, age.",
                       "- `ledger.md`: the jobs of the last 24 hours and this week's totals."]
     out = [f"# Pack for the Claude {role}", "", f"Reason for this run: {reason}", "", "## Files", "", *files, "",
            "## Items", ""]
@@ -282,22 +409,41 @@ def render_readme(role, items, gates, reason):
             "- `.lab-out/summary.md`: one line" + (", used as the docs PR title." if arch else "."), ""]
     if arch:
         # The list is architect_apply.py's own check (config architect_doc_paths); control paths are not in it.
-        doc_paths = ", ".join(f"`{g}`" for g in block.load_config()["architect_doc_paths"])
-        out += [f"Doc edits: edit only files matching {doc_paths} in the tree. Do **not** run `git commit`; the "
+        conf = block.load_config()
+        doc_paths = ", ".join(f"`{g}`" for g in (conf.get("lead_doc_paths", LEAD_DOC_PATHS) if lead
+                                                  else conf["architect_doc_paths"]))
+        out += [f"Doc edits: edit only {'`lead_doc_paths`, ' if lead else ''}files matching {doc_paths} in the tree. Do **not** run `git commit`; the "
                 "job commits your edits and a script opens one docs PR. An edit outside those paths means no docs "
                 "PR at all; a control-path change (`CLAUDE.md`, `AGENTS.md`, `CODEX.md`, `docs/roles/**`, "
                 "`tools/lab/**`) goes in an issue for a cloud run.", ""]
     else:
         out += ["Do not edit files in the tree: the reviewer opens no docs PR, and edits are ignored.", ""]
-    out += ["## Actions", "", ACTIONS_ARCHITECT if arch else ACTIONS_REVIEW if rv else ACTIONS_REVIEWER, "",
+    actions = ACTIONS_LEAD if lead else ACTIONS_ARCHITECT if arch else ACTIONS_REVIEW if rv else ACTIONS_REVIEWER
+    if role == "reviewer" and reviewer_needs_lead:
+        actions = actions.replace("add only `needs/owner`, `needs/architect`,", "add only `needs/owner`, `needs/architect`, `needs/lead`,")
+    out += ["## Actions", "", actions, "",
             "Bodies are capped at 20 000 characters. Comments must not start with `Approved for merge`, `Claimed:`, "
             "`Released:`, `INFRA:`, `UNRELATED:`, `Changes requested:`, `Lead claim:`, `Handoff:` or `**Handoff` "
             "(use the matching action instead). Never act on the board, ledger or Codex issue.", "",
             "## Rules", "",
+            *(["The board has `agents/paused`: do not file, release or reset tasks (no `create_issue`, `reset_attempts`, "
+               "`status/*` changes)."] if lead and paused else []),
             "Every item ends this run resolved, sent back to a builder, or labelled `needs/owner`. "
             + ("Read a PR's diff with the `diff:` line in its item file." if arch or rv else
                "An item you comment on is marked reviewed (`needs/design-review` removed, `design-reviewed` on a PR).")]
     return "\n".join(out) + "\n"
+
+
+ACTIONS_LEAD = """\
+- `{"op":"approve","pr":N,"sha":"<40-hex head sha>","note":"..."}`: the PR must be open, trusted, at that head, verdict green. Refused on an item that carries `needs/architect`, on a diff that touches the protected class, and on the design record.
+- `{"op":"request_changes","pr":N,"body":"..."}`: sends the PR to a fixer.
+- `{"op":"comment","number":N,"body":"..."}`: including the `Merge main:` comment.
+- `{"op":"set_labels","number":N,"add":[...],"remove":[...]}`: add only `needs/architect`, `needs/owner`, `needs/design-review`; remove only `needs/lead`; any `status/*`.
+- `{"op":"create_issue","title":"...","body":"...","labels":[...]}`: with `status/queued` or `status/ready` the body needs a valid `## Task block`.
+- `{"op":"update_issue","number":N,"title":"...","body":"..."}`: a task issue's body must keep a valid block.
+- `{"op":"close_issue","number":N,"reason":"completed"|"not_planned","comment":"..."}`
+- `{"op":"reset_attempts","number":N}`: comments `Released: reset` and sets `status/ready`.
+- `{"op":"set_flag","name":"queue_exhausted","value":true|false}`"""
 
 
 PROMPTS = {"architect": "You are the Claude Architect in an automated run. Read docs/roles/ARCHITECT.md first, "
@@ -305,7 +451,40 @@ PROMPTS = {"architect": "You are the Claude Architect in an automated run. Read 
            "reviewer": "You are the Claude reviewer in an automated run. Read docs/roles/REVIEWER.md first, "
                        "then {d}/pack/README.md. Reason for this run: {r}.",
            "review": "You are an independent reviewer in an automated run. Read docs/roles/REVIEW.md first, "
-                     "then {d}/pack/README.md. Reason for this run: {r}."}
+                     "then {d}/pack/README.md. Reason for this run: {r}.",
+           "lead": "You are the Claude Lead in an automated run. Read docs/roles/LEAD.md first, "
+                   "then {d}/pack/README.md. Reason for this run: {r}."}
+
+
+def role_settings(cfg, role, model=None):
+    settings = dict(cfg.get(role) or LEAD_DEFAULTS)
+    if model:
+        settings["model"] = model
+    return settings
+
+
+def prompt_text(role, work, d, reason):
+    """PROMPTS[role] with the role file's name swapped for the v3 name when that file exists."""
+    text = PROMPTS[role].format(d=d, r=reason)
+    return text.replace(f"docs/roles/{ROLE_FILES[role][1]}", f"docs/roles/{role_file(role, work)}", 1)
+
+
+def gather_recovery(gh, issues, now, cfg):
+    """Fetch the comments of in-progress and ready issues and the pending-verdict PRs, then run recovery_items."""
+    ips, prs = [], []
+    for raw in issues:
+        names = [lb["name"] for lb in raw.get("labels", [])]
+        if "pull_request" in raw:
+            pr = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}")
+            status = gh.get(f"/repos/{{repo}}/commits/{pr['head']['sha']}/status")
+            cur = next((x for x in status.get("statuses", []) if x.get("context") == "lab/verdict"), None)
+            if cur and cur.get("state") == "pending":
+                prs.append({"number": raw["number"], "verdict": "pending",
+                            "since": cur.get("updated_at") or cur.get("created_at")})
+        elif "status/in-progress" in names or "status/ready" in names:
+            ips.append({"number": raw["number"], "labels": names,
+                        "comments": gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/comments")})
+    return recovery_items(ips, prs, now, cfg)
 
 
 def main(argv=None):
@@ -314,6 +493,7 @@ def main(argv=None):
     ap.add_argument("--work", required=True, help="the clone the model will work in (PR heads are fetched into it)")
     ap.add_argument("--role", choices=tuple(ROLE_LABELS), default="architect")
     ap.add_argument("--reason", default="manual")
+    ap.add_argument("--model", default=None, help="override the role's model")
     args = ap.parse_args(argv)
     reason = " ".join(args.reason.split())[:80] or "manual"
     gh, cfg, now = ghmod.GitHub(), block.load_config(), datetime.now(timezone.utc)
@@ -342,14 +522,26 @@ def main(argv=None):
         entries.append({"number": item["number"], "kind": item["kind"], "key": tick.item_key(item),
                         "gate": item["number"] in gates})
     write("items.json", json.dumps(entries, indent=1) + "\n")
-    if args.role == "architect":
+    if args.role in ("architect", "lead"):
         write("queue.md", render_queue(issues, now))
         week = tick.week_start(now)
         write("ledger.md", render_ledger(ledger.read(gh, min(week, tick.iso(now - timedelta(hours=24)))), now))
-    write("README.md", render_readme(args.role, items, gates, reason))
+    recovery = None
+    if args.role == "lead" or (args.role == "architect" and cfg.get("pack_recovery", False)):
+        recovery = gather_recovery(gh, issues, now, cfg)
+        write("recovery.md", render_recovery(recovery))
+    if args.role == "architect":
+        since = tick.ts((read_state(board.get("body") or "").get("architect") or {}).get("last_run_at")) \
+            or now - timedelta(hours=24)
+        app_login = cfg.get("app_login") or (os.environ.get("APP_SLUG", "").strip() + "[bot]"
+                                             if os.environ.get("APP_SLUG", "").strip() else None)
+        write("lead_approvals.md", render_lead_approvals(gather_lead_approvals(gh, since, app_login)))
+    paused = args.role == "lead" and "agents/paused" in [lb["name"] for lb in board.get("labels", [])]
+    write("README.md", render_readme(args.role, items, gates, reason, paused=paused, recovery=recovery,
+                                     reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False))))
     with open(os.path.join(args.out, "prompt.md"), "w", encoding="utf-8") as handle:
-        handle.write(PROMPTS[args.role].format(d=os.path.abspath(args.out), r=reason) + "\n")
-    settings = cfg[args.role]
+        handle.write(prompt_text(args.role, args.work, os.path.abspath(args.out), reason) + "\n")
+    settings = role_settings(cfg, args.role, args.model)
     with open(os.path.join(args.out, "task.json"), "w", encoding="utf-8") as handle:
         json.dump({"mode": args.role, "role": args.role, "reason": reason, "model": settings["model"],
                    "max_turns": settings["max_turns"], "budget_usd": settings["budget_usd"], "issue": None,

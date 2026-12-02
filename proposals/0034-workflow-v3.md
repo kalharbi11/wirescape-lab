@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 0034: Workflow v3, Claude-first, provider-neutral roles (final proposed text)
 
-**Status: PROPOSED. Nothing here is in force.** The Architect drafted this note (2026-12-02, PR #1156). The
-Planner review run (Fable, owner-started, 2026-12-02) revised it to this text. It sits under the #929
-implementation HOLD and the product pause. The owner accepts or amends it per decision (§9). A favourable
-review is not owner approval. The Planner's positions are recommendations.
+**Status: ACCEPTED (owner, 2026-12-02, #929).** The owner accepted this note and the recommended answers
+to D1–D11 (§9). Stages switch on as their acceptance tests pass (§8.1). The #929 HOLD is lifted for the
+build plan of §8.2; the product pause ends when the Stage 0 workflow PR (S-A) merges (D9). The Architect
+drafted this note (PR #1156); the Planner review run (Fable, 2026-12-02) revised it (PR #1162).
 
 **Inputs:** the [decision log](../docs/context/planner/v3/01_DECISION_LOG.md) (cited as A1…E), the
 [verified state](../docs/context/planner/v3/02_VERIFIED_STATE.md) (facts F1…F23; F14 to F23 were added by
@@ -266,7 +266,10 @@ counts as the owner's only when no agent comment came with it.
   `needs/architect`, `needs/owner`, `needs/design-review`; remove `needs/lead`; `status/*`),
   `create_issue`, `update_issue`, `close_issue`, `reset_attempts`, `set_flag`, the `Merge main:`
   comment, and `request_run` (§6.5). `approve` is refused on an item that carries `needs/architect`
-  and on a diff that touches the protected class or the design record.
+  and on a diff that touches the protected class or the design record. It is also refused when the
+  same batch adds `needs/architect`, `needs/owner` or `needs/design-review` to that PR, and when a
+  re-read just before applying finds a changed head or file list, or labels other than those read at
+  validation as changed by this batch's own applied `set_labels` on that PR (A202).
 - **Files.** The Lead's run may change only `docs/workflow/TASKS.md`, `docs/workflow/CURRENT.md` and
   `facts/**` (`lead_doc_paths`). It edits no proposal, STANDING, CONSTRAINTS or gate (A187).
 - **Delegation.** The Lead hands build work to builders by filing task issues. It does not build. It
@@ -520,6 +523,15 @@ After Stage 3, before their own stage: the starved rule (W3: `tick.py:1086-1148,
 (S-B, W3); venues, `runner` names, the claim record and its fencing (V3-17, V3-19, W4); one reader (W5).
 
 ## 9. Decisions for the owner (answer per number)
+
+**Owner's answers (2026-12-02, recorded on #929):** yes to D1–D11 as recommended, with these
+clarifications:
+- **D10.** The Pi is always online and pre-authorised. Windows is only for non-urgent, owner-started work,
+  like hardware testing today. The Architect may ask for Windows-specific work when needed (a
+  `runner: windows` task, parked until the owner runs the worker), but Windows availability never blocks
+  ordinary development.
+- **Planner runs** are review-only unless the owner's brief says otherwise (confirmed).
+- Codex stays off; no new usage limits.
 
 D1 to D7 keep the draft's numbers. D8 to D11 are new. A plain yes to a number accepts each lettered part of it; the parts can also be answered one by one.
 

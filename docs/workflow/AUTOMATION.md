@@ -50,12 +50,73 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | An optional cap you set is reached | Board shows BUDGET HOLD and asks you; merges continue | 0 |
 
 ## What still needs you
-- **Once:** the GitHub setup below; removing `agents/paused`; adding `lab/verdict` to the required
-  checks after it has reported on real PRs; later, an hour on the laptop for the Codex worker (W-6).
+- **Once:** the GitHub setup below; removing `agents/paused`; later, an hour on the laptop for the Codex worker (W-6).
 - **When the board says so:** `needs/owner` items ("Fixed" items in CONSTRAINTS, the required-check
   list, `release: owner` tasks, prepared design decisions).
 - **Devices:** `--confirm-audio` / `--confirm-midi` runs and Pi hardware tests.
 - **Renewal:** the Claude token lasts one year (set 2026-11; renew 2027-11).
+
+## Inbox and assessment (Stage 1a)
+Proposal [0034](../../proposals/0034-workflow-v3.md) §5. Two always-open issues hold questions, handoffs
+and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the workflow assessment issue
+(#1195, `WA-<id>`). The ID is the comment's ID.
+
+- **New entry:** a comment whose first line is `New: <question|handoff|flag> role:<architect|lead|owner>`,
+  optionally with `urgent` and `refs:#a,#b`. The rest of the comment is free text.
+- **Close:** `Update IB-<id>: resolved <link>` or `Update IB-<id>: deferred <link>` (`WA-<id>` on the
+  assessment issue). The link is an `https://` URL or `#n`. Without a link the entry stays open.
+- Only trusted authors count. A malformed comment is listed under "Unparsed" and never dropped.
+- Tick reads only the comments newer than the last one it folded, keeps the state in the board state
+  (`surfaces.inbox`, `surfaces.assessment`) and rewrites only the text between
+  `<!-- entries:start -->` and `<!-- entries:end -->` in each issue body (appended once if missing), and
+  only when it changed. Nobody else edits that section.
+- **Board:** each open `role:owner` entry is a line under "Needs the owner", linked to its comment. A
+  `Surfaces:` line shows each issue's open count, or `scan failed` when a read failed (the previous state
+  is kept; never shown as an empty list).
+- **Wakes:** an open `role:architect` entry counts as one `needs/architect` item, a `role:lead` entry as
+  one `needs/lead` item (so after 45 minutes the Architect takes it). An entry counts as seen once an
+  Architect run was dispatched after it was posted. `urgent` changes nothing yet.
+- **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
+  nothing for these issues and the board is unchanged.
+
+## Lead runs (W2a)
+0034 §6.4. The `lead` block in `tools/lab/config.json` (`enabled` **off** by default) holds the Lead run's settings. Tick counts a run titled `lead …` as a Lead run, not an Architect run, and a `lead/run-*` docs PR from a trusted author in this repository merges on green like the Architect's `architect/run-*` PR.
+
+## Hosted Lead (Stage 3)
+0034 §6.3, §6.4 (Pace, Fallback), P13, P16. All of this runs only with `lead.enabled` on; off, Tick behaves as before (lead items reach the Architect after 45 minutes).
+- **Lead items** are the open `needs/lead` items without `needs/architect` (the Lead pack's set).
+- **Wake.** When one has a key (number, head or body hash, `needs/*` labels) not in the board state's `lead.seen`, Tick dispatches `agent-architect.yml` with role `lead`, reason `item`, and adds every current lead item key to `lead.seen`. One run per item state, so it cannot loop; a changed item (new head, body or labels) is a new state. Keys of closed items are dropped. No daily count. Not during a cooldown or a budget hold.
+- **Pace and lock.** No lead run while one is in flight, nor within `min_gap_minutes` (10) of `lead.dispatched_at`. That key is also the lock: it holds until a lead run is seen in flight (`lead.last_run_at`) or `lock_minutes` (90) pass. No board label.
+- **Fallback.** A dispatch that fails adds 1 to `lead.failed_launches` (and puts `dispatched_at` and `seen` back); a lead run seen in flight resets it to 0. At `max_failed_launches` (2) Tick stops starting lead runs and lead items go back to the Architect, as when the flag is off. A lead run started by hand, or clearing `lead.failed_launches` in the board state, makes the Lead live again.
+- **Disjoint packs.** While the Lead is live, the Architect's wake does not count lead items.
+- **Board.** `**Lead:** on|fallback (n failed launches); last run <ET>` under the Architect line, only with the flag on.
+
+## Merge-time check (W2d)
+0034 §3.2, §3.1, P7–P10. Flag: `merge_check.enabled` in `tools/lab/config.json`, **off** by default; off, Tick merges as before. On, Tick merges a green `merge: architect` PR only when all four hold; otherwise the board's `next:` names the missing one (`merge check: …`):
+1. **Role-marked approval (P7).** The latest valid `Approved for merge <sha7>` is by the App with the last line `Lab role: architect` or `Lab role: lead`, or by the owner's login. A `lead` approval does not count on a PR with `needs/architect` or one that touches the design record.
+2. **No protected path (P9).** No changed path matches `owner_merge_paths` (`.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`). Such a PR gets `needs/owner` with `Protected path: the owner merges.`, once per head; the owner merges it. Unknown changed paths also block.
+3. **Lab tooling reviewed (P10).** A PR touching `tools/lab/**` (alone or mixed with other paths) also needs an independent `Reviewed <sha7>: ok` at its head.
+4. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
+
+## Owner answers (Stage 2a)
+0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
+queue-exhausted flag. With `owner_answers.enabled` (`tools/lab/config.json`, **off** by default), Tick
+checks the comment with `tools/lab/owner_answer.py`, not only the login:
+- A comment posted through an app (`claude`, `chatgpt-codex-connector`), one that carries a `Signed:`
+  line or one that starts with a generated prefix is not an answer. "Recorded on behalf of the owner"
+  is direction, not an answer.
+- The comment must answer an open `Owner question:` on the same item. With no such question on the
+  item, a comment does not count: ask with `Owner question:`. An issue whose body starts
+  `Owner question:` (trusted author) counts: its body is the question.
+- A close counts only if no agent comment from the owner's login came within
+  `owner_answers.close_window_seconds` (120) of it. A close event does not show which app made it.
+- Off, the owner's login alone counts, as before.
+
+## Shadow reader (Stage 1b)
+With `snapshot_shadow.enabled` (**off** by default), every `every_n_ticks`-th Tick run (by run number)
+also builds `tools/lab/snapshot.py`'s view and prints each difference from Tick's own read to the job
+log. The board shows `Shadow: <n> differences (tick <run number>)`. A section whose read failed is
+listed as "not compared", never as a match. The shadow reader never changes an action.
 
 ## GitHub setup (once)
 1. **Agent App** (Settings → Developer settings → GitHub Apps): webhook off; repository permissions
@@ -63,33 +124,50 @@ musical look at something, add `needs/design-review` to its issue or PR.
    **Workflows and Administration = no access**; installed on `wirescape-lab` only (and
    `wirescape-test` if wanted; never `wirescape-pi`).
 2. **Claude token:** run `claude setup-token` once on any machine and copy the token.
-3. **Environment `agents`** (Settings → Environments): deployment branches = `main` only. Secrets
+3. **Environment `agents`** (Settings → Environments): deployment branches = protected branches only
+   (`main` is the only protected branch that may deploy). Secrets
    `CLAUDE_CODE_OAUTH_TOKEN`, `AGENT_APP_PRIVATE_KEY` (the whole `.pem`). Variables `AGENT_APP_ID`,
    `OWNER_LOGIN`.
-4. **Branch protection on `main`:** "Require branches to be up to date" on; required approvals 0; the
-   App is **not** on the bypass list. Do not add `lab/verdict` as required until it has reported.
+4. **Branch protection on `main`:** required approvals 0; the App is **not** on the bypass list. Keep
+   the seven Lab CI jobs as required checks (desktop, foundation, linux-arm64, linux-x64, sanitizers,
+   studio, windows-x64). "Require branches to be up to date" and `lab/verdict` follow the table below.
 5. **Repository settings:** allow auto-merge; delete head branches automatically; Actions workflow
-   permissions = read; "Allow GitHub Actions to create and approve pull requests" off.
+   permissions = read. Leave "Allow GitHub Actions to create and approve pull requests" **on** for now
+   (see the note under the table); the other settings follow the table below.
 6. **Claude plan:** leave extra paid usage off, or cap it, so a job stops at the plan limit.
 
-Run `doctor` after any change here.
+### Settings Doctor checks (`doctor_expect` in `tools/lab/config.json`)
+| Setting | Expected | Read from |
+|---|---|---|
+| `agents` environment deployment branches | protected branches only, and `main` is the only protected branch | `environments/agents`, `branches?protected=true` |
+| Actions can approve pull request reviews | `true` for now (see below) | `actions/permissions/workflow` |
+| Fork PR approval | `all_external_contributors` | `actions/permissions/fork-pr-contributor-approval` |
+| Required status checks `strict` on `main` | `false` (Tick updates branches itself) | `branches/main/protection/required_status_checks` |
+| `lab/verdict` among the required checks on `main` | `false` (Tick enforces it at merge time) | same response, `contexts` and `checks[].context` |
 
-## Making `lab/verdict` a required check (once, after the first real PR)
+The "Actions can approve" row stays `true` until `.github/workflows/facts.yml` opens its `facts-auto` PR
+with the App token instead of `github.token` (proposal 0032 §4 item (e)); that one switch covers both
+creating and approving, so turning it off earlier would break the facts PR. When that lands, set it to
+`false` here, in `doctor_expect`, and in the repository setting.
+
+Change a default in `doctor_expect` to expect the other value (the last two take `true` or `false`).
+Run `doctor` after any change here. Each setting prints one `PASS:` or `FAIL:` line with the actual and
+expected values; a FAIL makes Doctor exit nonzero. The hosted Doctor uses the App token, which has no
+Administration access, so reads of protection and environment settings it may not make print
+`UNKNOWN: needs an admin read` and do not fail. To get a real answer for those lines, run Doctor with a
+read credential that has Administration read (for example the owner's token on the laptop).
+
+## Making `lab/verdict` a required check (optional)
 `lab/verdict` is a commit status that Tick posts on **every open PR from this repository by you or the
 agent App** (any branch name), green only when Lab CI and the Golden and M1 checks passed on that
-exact head. It is what lets Tick merge safely, because the other checks live in different workflows.
-GitHub can only offer a check in the "required" list after it has reported once in the last 7 days.
-
-1. Wait until one PR shows a `lab/verdict` status (the first Trial A1 PR, a few hours after you start).
-2. Settings → Branches → the rule for `main` → **Edit** (or Settings → Rules → Rulesets → the `main`
-   ruleset → "Require status checks to pass").
-3. In "Require status checks to pass", search `lab/verdict` and select it. Keep the seven Lab CI jobs.
-   "Require branches to be up to date" stays on.
-4. Save. Nothing else changes.
+exact head. Tick enforces it when it merges, so it is **not** required on `main` by default
+(`required_lab_verdict` is `false`). If you add it under Settings → Branches (or Rules → Rulesets →
+"Require status checks to pass"), set `required_lab_verdict` to `true` in `doctor_expect` so Doctor expects
+it. GitHub offers a check in that list only after it has reported in the last 7 days. To undo, remove it
+from the list and set the value back to `false`.
 
 If a PR is ever stuck on "Expected: waiting for status", Tick has not seen it: check that it is not
 from a fork and that Tick is running (a paused board still posts verdicts, nothing else).
-To undo, remove `lab/verdict` from the same list.
 
 ## When something looks stuck
 | Sign | Meaning | Who acts |
@@ -120,7 +198,16 @@ To undo, remove `lab/verdict` from the same list.
   you want numbers.
 - Builder model jobs reach only the Anthropic API (`160.79.104.0/23`, `2607:6bc0::/48`): an
   `iptables` owner rule on the `agent` user, checked before any model tokens are spent (A155). An
-  `apps/` task installs its packages before the limit applies. The Architect job has no limit yet.
+  `apps/` task installs its packages before the limit applies. The Architect job's `architect` and `review`
+  roles get the same limit (0034 Stage 0). The `reviewer` (design) role keeps web access for WebFetch and
+  WebSearch. The `lead` role gets the limit at Stage 3.
+- Every model job runs `claude -p` with `--setting-sources user --strict-mcp-config --settings
+  '{"disableAllHooks": true}'`, so settings, hooks and MCP servers in the checked-out tree (`.claude/**`,
+  `.mcp.json`) are ignored (0034 Stage 0). `tools/lab/settings_canary.py` checks this on PRs that touch
+  agent workflows or `tools/lab/**` (`agent-canary.yml`). `.claude/**` and `.mcp.json` are control paths:
+  `publish.py` refuses a builder push that touches them in any new commit, a rename's source or a change
+  reverted before the head included; an Architect docs PR checks every commit the same way. Not covered by
+  the canary: `.claude/agents/**` and `.claude/skills/**` on a branch (protected and never pushed instead).
 - The model jobs learn the App's login from the variable `AGENT_APP_SLUG` (value: the App's slug, without
   `[bot]`). While it is unset they fall back to minting a metadata-only App token (A155).
 - Agents cannot change `.github/**`. Workflow changes are Architect cloud runs. `tools/lab/**` changes

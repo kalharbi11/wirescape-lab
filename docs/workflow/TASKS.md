@@ -151,7 +151,10 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 335 | [#1062](https://github.com/kalharbi11/wirescape-lab/issues/1062) WR-8 | `publish.py`: publish only for this job's own claim (PR #1071 approved at `1e273da`) | architect |
 | 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |
 | 345 | [#1064](https://github.com/kalharbi11/wirescape-lab/issues/1064) WR-10 | Board: the checkpoint meter reading ("not seen") | architect |
-| 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on | architect |
+| 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on. PR #1155 sent back (A200, 2026-12-02): Actions-approve default `true` until `facts.yml` uses the App token; fix approved at `8f2268a` (2026-12-02) | architect |
+| 355 | [#1157](https://github.com/kalharbi11/wirescape-lab/issues/1157) WR-15b (filed 2026-12-02, after #1065) | `count_dispatchable` caps ready `runner: local` tasks at Codex's advertised slots (A188). PR #1165 approved at `e8ab79a` (2026-12-02) | architect |
+| 356 | CHK-1 (filed 2026-12-02, after #1065) | usage checkpoint `plan-0032` at the WR-9 merge, `2026-12-02T05:08:18Z` (0032 Stage 2) | architect |
+| 357 | RUL-1 (filed 2026-12-02) | move spent, evidence-only and superseded rows to `docs/archive/RULINGS_closed.md` (0032 Stage 2; no row edited) | lead |
 | 307 | [#1084](https://github.com/kalharbi11/wirescape-lab/issues/1084) WR-14 | Tick starts an independent review job for green `merge: architect` PRs (filed 2026-12-01, cloud run). PR #1095 is off by default (`review_enabled`). A185 and A186 held it; Codex approved `ec9c90d` and the Architect agreed (2026-12-01) | architect |
 | 308 | WR-14b (filed 2026-12-01) | Turn on `review_enabled` once #1084 merges. The workflow role and `docs/roles/REVIEW.md` landed in #1083 | architect |
 | 298 | [#1090](https://github.com/kalharbi11/wirescape-lab/issues/1090) WR-15 (filed 2026-12-01, run for #1088; moved to 298 by the Codex lead) | Tick wakes the queue on dispatchable work: in-progress plus ready tasks not path-blocked and not waiting for Codex, against `slots`, beside `queue_low` | architect |
@@ -159,10 +162,28 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents (A179: three link targets in `README.md` and the planner notes, `ed38fe8`) | lead |
 | 300 | [#1072](https://github.com/kalharbi11/wirescape-lab/issues/1072) FLAKE-1 | `abi2_sidecar_audio_recovery_tests` dies silently on Windows: report how, fix if found (A180) | lead |
 | 301 | FLAKE-2 (filed 2026-12-01) | the third event (A183): name the failed check and section; `test_631` waits on its expected sentinel | lead |
+| 302 | FLAKE-4b (filed 2026-12-02) | null-sink edit soak reports a wake-only overrun instead of failing; render overruns and faults still fail (owner direction #1205, A206). Queued behind #1205, which closes when the owner confirms on github.com | architect |
 | 299 | FLAKE-3 (filed 2026-12-01) | desktop `scripting-runner.spec.cjs` polls for the stub's args and pid files instead of reading them at `running` (A186); #1095 and #1104 wait on it | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
 Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for skipped runs (try in `wirescape-test` first); a `pull_request_review` trigger after WR-4; delete the dead App-key fallback in the model jobs; thin workflow files. Stage 2 rows (one snapshot module, generated state cells here, the RULINGS split, checkpoint `plan-0032`) are filed when Stage 1 merges.
+
+## Workflow v3 wiring (0034 §8.2; owner priority #929; filed 2026-12-02)
+All `merge: architect`. The `tick.py` tasks share paths, so they run one after another behind `depends:`. Drafts of the next steps: [04_W2_TASKS](../context/planner/v3/04_W2_TASKS.md).
+
+| Order | Issue | Task | State |
+|---|---|---|---|
+| 261 | [#1196](https://github.com/kalharbi11/wirescape-lab/issues/1196) W1a | Tick folds inbox and assessment entries (flag off) | PR #1200 approved at `6a2736f` (2026-12-02) |
+| 262 | [#1197](https://github.com/kalharbi11/wirescape-lab/issues/1197) W1b | owner answers and shadow reader log (flags off) | PR #1212 approved at `13dda44` (2026-12-02, A207) |
+| 263 | [#1207](https://github.com/kalharbi11/wirescape-lab/issues/1207) W2a | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | PR #1219 approved at `622ed95` (2026-12-02, A208) |
+| 264 | [#1213](https://github.com/kalharbi11/wirescape-lab/issues/1213) W2b | Lead wake, pace, lock, fallback (`lead.enabled` off) | PR #1222 approved at `1375f53` (2026-12-02) |
+| 265 | [#1220](https://github.com/kalharbi11/wirescape-lab/issues/1220) W2c | routing: green `merge: architect` PRs go to the Lead (P14) | PR #1227 approved at `c8f3572` (2026-12-02) |
+| 266 | [#1223](https://github.com/kalharbi11/wirescape-lab/issues/1223) W2d | merge-time check (`merge_check.enabled` off) | PR #1229 approved at `9d5a7eb` (2026-12-02) |
+| 267 | [#1208](https://github.com/kalharbi11/wirescape-lab/issues/1208) W2e | the Architect pack lists the Lead's approvals (P24) | PR #1210 approved at `f6edff9` (2026-12-02) |
+| 268 | [#1214](https://github.com/kalharbi11/wirescape-lab/issues/1214) W1c | an `Owner question:` in the item's own body counts (found reviewing #1212; before `owner_answers.enabled`) | PR #1225 approved at `effd92b` (2026-12-02) |
+| 269 | [#1215](https://github.com/kalharbi11/wirescape-lab/issues/1215) W2e-b | Lead-approvals file: no `none` without a login; paging stops at `since` (Lows from #1210) | PR #1218 approved at `b37db41` (2026-12-02) |
+| — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
+| — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
@@ -176,7 +197,6 @@ Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for s
 | C1 scripts SC6 → SC7 (0028 C-2, C-3) | **Filed** (2026-12-01): C-2b #1043, SC5b #1044, SC7 #1045 behind SC5a #998 |
 | Egress limit for the Architect model job, as in the builder (A155) | After the builder limit has held for a day of real builds |
 | S1 plan-order numbers (M10 acceptance 1) | 2026-12-01 cloud run: `offline-facts.yml` gains a Linux x64 plan-order step (PR of this run); S1b [#1119](https://github.com/kalharbi11/wirescape-lab/issues/1119) merged `f1e6468` (three-platform collector). The probe itself does not compile at `main` (private `Engine::p_`): **S1c [#1122](https://github.com/kalharbi11/wirescape-lab/issues/1122) filed**. Then the Windows step (needs a VS developer prompt) in a cloud run |
-| WR-15b: cap `runner: local` dispatchable tasks at Codex's advertised slots (#857 status line), so many local rows cannot hide idle hosted slots ([A188](RULINGS.md)) | Low; behind the WR chain (`tools/lab/tick.py`, SR16). File when #1061–#1065 have merged |
 | S5, S6 (Daisy Seed and CLAP facts at pinned sources) | **Filed** (2026-12-01, cloud run): S5 #1086, S6 #1087, `runner: local` (Codex) |
 | W6 A-1 M4 acceptance | **A199 (2026-12-02):** items 1–3 met on the `8703885` capture (facts PR #1151); "Known limit A2" rewritten in M4.md. **Open: item 4, the owner's Pi listening** |
 | W6 A-2 M7 acceptance | 2026-12-01: `offline-facts` at `main` `982d9a6` (run 46740983793, all three runners green); Linux x64 pack in `facts/dsp/m7-after-982d9a6/`. **M7-A3 [#1124](https://github.com/kalharbi11/wirescape-lab/issues/1124) filed** (summary and changed-patch list, a tested generator); then the Architect accepts on numbers |

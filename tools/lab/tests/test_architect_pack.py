@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""architect_pack: the lead pack, recovery list, v3 role-file names and settings (0034 V3-14)."""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import architect_pack as ap  # noqa: E402
+from helpers import NOW, cfg, t  # noqa: E402
+
+
+def raw(n, *labels, pr=False):
+    d = {"number": n, "title": f"T{n}", "body": "", "labels": [{"name": x} for x in labels],
+         "user": {"login": "owner"}, "created_at": t(10)}
+    if pr:
+        d["pull_request"] = {}
+    return d
+
+
+def conf(**kw):
+    return dict(cfg(), **kw)
+
+
+def nums(items):
+    return [i["number"] for i in items]
+
+
+class SelectionTest(unittest.TestCase):
+    ISSUES = [raw(1, "needs/lead"), raw(2, "needs/lead", "needs/architect"), raw(3, "needs/architect"), raw(4, "x")]
+
+    def test_lead_selects_needs_lead_not_needs_architect(self):
+        self.assertEqual(nums(ap.select_items(self.ISSUES, conf(), "lead")), [1])
+
+    def test_architect_selection_unchanged_when_lead_disabled(self):
+        self.assertEqual(nums(ap.select_items(self.ISSUES, conf(), "architect")), [1, 2, 3])
+        self.assertEqual(nums(ap.select_items(self.ISSUES, conf(lead={"enabled": False}), "architect")), [1, 2, 3])
+
+    def test_packs_disjoint_when_lead_enabled(self):
+        c = conf(lead={"enabled": True})
+        a, ld = nums(ap.select_items(self.ISSUES, c, "architect")), nums(ap.select_items(self.ISSUES, c, "lead"))
+        self.assertEqual(a, [2, 3])
+        self.assertEqual(ld, [1])
+        self.assertFalse(set(a) & set(ld))
+
+
+class RecoveryTest(unittest.TestCase):
+    def test_recovery_expired_claim_failed_dispatch_stuck_verdict(self):
+        env = {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"}
+
+        def c(body, mins=30, login="lab-app[bot]"):
+            return {"body": body, "user": {"login": login}, "created_at": t(mins)}
+        ip = ["status/in-progress"]
+        issues = [
+            {"number": 1, "labels": ip, "comments": [c(f"Claimed: builder/claude; {t(60)}; expires {t(30)}")]},
+            {"number": 2, "labels": ip, "comments": [c(f"Claimed: builder/claude; {t(60)}; expires {t(-30)}")]},
+            {"number": 3, "labels": ip, "comments": [c(f"Claimed: builder/claude; {t(60)}; expires {t(-30)}", 60),
+                                                    c(f"Released: dispatch failed; canceled claim {t(60)}", 20)]},
+            {"number": 4, "labels": ip, "comments": [c(f"Claimed: builder/claude; {t(60)}; expires {t(30)}",
+                                                      login="stranger")]},
+            {"number": 5, "labels": ["status/ready"], "comments": [c(f"Claimed: builder/claude; {t(60)}; expires {t(30)}")]},
+            {"number": 6, "labels": ip, "comments": [c(f"Claimed: builder/claude; {t(60)}; expires {t(5)}")]},
+        ]
+        prs = [{"number": 10, "verdict": "pending", "since": t(100)}, {"number": 11, "verdict": "pending", "since": t(30)},
+               {"number": 12, "verdict": "success", "since": t(300)}]
+        with mock.patch.dict(os.environ, env):
+            rows = ap.recovery_items(issues, prs, NOW, cfg())
+        self.assertEqual([(r["number"], r["kind"]) for r in rows], [(1, "issue"), (3, "issue"), (10, "pr")])
+
+
+class RollbackShapeTest(unittest.TestCase):
+    ENV = {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"}
+
+    @staticmethod
+    def released(mins=5):
+        return {"body": f"Released: dispatch failed; canceled claim {t(mins)}",
+                "user": {"login": "lab-app[bot]"}, "created_at": t(mins)}
+
+    def test_recovery_lists_failed_dispatch_on_ready_task(self):
+        claim = {"body": f"Claimed: builder/claude; {t(60)}; expires {t(30)}",
+                 "user": {"login": "lab-app[bot]"}, "created_at": t(60)}
+        issues = [{"number": 7, "labels": ["status/ready"], "comments": [claim, self.released()]},
+                  {"number": 8, "labels": ["status/ready"], "comments": [claim]}]
+        with mock.patch.dict(os.environ, self.ENV):
+            rows = ap.recovery_items(issues, [], NOW, cfg())
+        self.assertEqual([(r["number"], r["kind"]) for r in rows], [(7, "issue")])
+
+    def test_gather_recovery_reads_ready_task_comments(self):
+        class FakeGh:
+            def get(self, path):
+                raise AssertionError(path)
+
+            def get_all(self, path):
+                return {"/repos/{repo}/issues/7/comments": [RollbackShapeTest.released()]}[path]
+        issues = [raw(7, "status/ready"), raw(9, "status/blocked")]
+        with mock.patch.dict(os.environ, self.ENV):
+            rows = ap.gather_recovery(FakeGh(), issues, NOW, cfg())
+        self.assertEqual([r["number"] for r in rows], [7])
+
+
+class ReadmeTest(unittest.TestCase):
+    def test_lead_readme_lists_lead_ops_and_pause_line(self):
+        text = ap.render_readme("lead", [{"number": 3, "kind": "issue"}], set(), "x", recovery=[])
+        self.assertIn("lead_doc_paths", text)
+        self.assertIn("recovery.md", text)
+        self.assertIn('"op":"approve"', text)
+        self.assertIn("needs/architect", text)
+        self.assertNotIn("agents/paused", text)
+        self.assertIn("agents/paused", ap.render_readme("lead", [], set(), "x", paused=True))
+        self.assertNotIn("agents/paused", ap.render_readme("architect", [], set(), "x", paused=True))
+
+    def test_reviewer_readme_needs_lead_only_with_flag(self):
+        base = ap.render_readme("reviewer", [], set(), "x")
+        self.assertNotIn("needs/lead", base)
+        self.assertIn("`needs/lead`", ap.render_readme("reviewer", [], set(), "x", reviewer_needs_lead=True))
+
+    def test_architect_recovery_line_only_when_given(self):
+        self.assertNotIn("recovery.md", ap.render_readme("architect", [], set(), "x"))
+
+
+APP_LOGIN = "lab-app[bot]"
+
+
+def appr(body_role, sha="abcdef1234", mins=30, login=APP_LOGIN, lead=True):
+    body = f"Approved for merge {sha[:7]}\n\nok\n\nSigned: x, 2026-12-02"
+    if body_role:
+        body += f"\nLab role: {body_role}"
+    return {"body": body, "user": {"login": login}, "created_at": t(mins)}
+
+
+class LeadApprovalsTest(unittest.TestCase):
+    SINCE = ap.tick.ts(t(60))
+
+    def test_lead_approvals_lists_only_lead_marked_since(self):
+        rows = ap.lead_approvals({5: [appr("lead", "1111111aaa", 30), appr("lead", "2222222bbb", 90)],
+                                  6: [appr("lead", "3333333ccc", 10)]}, self.SINCE, APP_LOGIN)
+        self.assertEqual([(r["pr"], r["sha"]) for r in rows], [(5, "1111111"), (6, "3333333")])
+        self.assertEqual(rows[0]["time"], t(30))
+
+    def test_lead_approvals_ignores_untrusted_and_architect_role(self):
+        rows = ap.lead_approvals({1: [appr("architect"), appr(None), appr("lead", login="mallory"),
+                                      {"body": "Approved for merge abcdef1\n\nLab role: lead", "user": None,
+                                       "created_at": t(5)},
+                                      {"body": "not approved\nLab role: lead", "user": {"login": APP_LOGIN},
+                                       "created_at": t(5)}]}, self.SINCE, APP_LOGIN)
+        self.assertEqual(rows, [])
+        self.assertIn("none", ap.render_lead_approvals(rows))
+
+    def test_read_failure_is_not_none(self):
+        class Boom:
+            def get(self, *a, **k):
+                raise ap.ghmod.TruncatedRead("/pulls", 1000)
+        rows = ap.gather_lead_approvals(Boom(), self.SINCE, APP_LOGIN)
+        self.assertIsNone(rows)
+        text = ap.render_lead_approvals(rows)
+        self.assertIn("read failed", text)
+        self.assertNotIn("none", text)
+
+    def test_gather_reads_only_prs_updated_in_window(self):
+        calls = []
+
+        class Fake:
+            def get(self, path, **k):
+                calls.append(path)
+                return [{"number": 7, "updated_at": t(10)}, {"number": 8, "updated_at": t(500)}]
+
+            def get_all(self, path, **k):
+                calls.append(path)
+                return [appr("lead", mins=20)]
+        rows = ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN)
+        self.assertEqual([r["pr"] for r in rows], [7])
+        self.assertEqual(len(calls), 2)
+
+    def test_missing_app_login_is_read_failed_not_none(self):
+        class Fake:
+            def get(self, *a, **k):
+                return []
+
+            def get_all(self, *a, **k):
+                return []
+        self.assertIsNone(ap.gather_lead_approvals(Fake(), self.SINCE, None))
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"APP_SLUG": ""}):
+            self.run_main("architect", d)
+            text = open(os.path.join(d, "pack", "lead_approvals.md"), encoding="utf-8").read()
+        self.assertIn("read failed", text)
+        self.assertNotIn("none", text)
+
+    def test_gather_stops_paging_before_since(self):
+        pages = []
+
+        class Fake:
+            def get(self, path, **k):
+                pages.append(k["page"])
+                if k["page"] == 1:
+                    return [{"number": n, "updated_at": t(10)} for n in range(100)]
+                if k["page"] == 2:
+                    return [{"number": 200, "updated_at": t(20)}, {"number": 201, "updated_at": t(500)}]
+                raise AssertionError("page 3 must not be read")
+
+            def get_all(self, path, **k):
+                return []
+        rows = ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN)
+        self.assertEqual(rows, [])
+        self.assertEqual(pages, [1, 2])
+
+    def test_gather_page_error_is_none(self):
+        class Fake:
+            def get(self, path, **k):
+                if k["page"] == 2:
+                    raise ap.ghmod.GitHubError(500, "boom")
+                return [{"number": n, "updated_at": t(10)} for n in range(100)]
+
+            def get_all(self, path, **k):
+                return []
+        self.assertIsNone(ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN))
+
+    def test_only_architect_role_pack_has_the_file(self):
+        self.assertIn("lead_approvals.md", ap.render_readme("architect", [], set(), "x"))
+        for role in ("lead", "reviewer", "review"):
+            self.assertNotIn("lead_approvals.md", ap.render_readme(role, [], set(), "x"))
+        for role in ("architect", "lead", "reviewer", "review"):
+            with tempfile.TemporaryDirectory() as d:
+                self.run_main(role, d)
+                has = os.path.exists(os.path.join(d, "pack", "lead_approvals.md"))
+                self.assertEqual(has, role == "architect", role)
+
+    def run_main(self, role, d):
+        c = conf(board_issue=1, ledger_issue=2, codex_issue=3)
+
+        class Fake:
+            def get(self, path, **k):
+                return {"body": "", "user": {"login": "owner"}, "labels": []}
+
+            def get_all(self, path, **k):
+                return []
+        with mock.patch.object(ap.ghmod, "GitHub", return_value=Fake()), \
+                mock.patch.object(ap.block, "load_config", return_value=c), \
+                mock.patch.object(ap.ledger, "read", return_value=[]):
+            self.assertEqual(ap.main(["--out", d, "--work", d, "--role", role]), 0)
+
+
+class RoleFileTest(unittest.TestCase):
+    def test_role_file_prefers_new_name_only_if_present(self):
+        with tempfile.TemporaryDirectory() as d:
+            roles = os.path.join(d, "docs", "roles")
+            os.makedirs(roles)
+            self.assertEqual([ap.role_file(r, d) for r in ("review", "reviewer", "lead")],
+                             ["REVIEW.md", "REVIEWER.md", "LEAD.md"])
+            for name in ("TECHNICAL_REVIEWER.md", "DESIGN_REVIEWER.md"):
+                open(os.path.join(roles, name), "w").close()
+            self.assertEqual([ap.role_file(r, d) for r in ("review", "reviewer", "lead")],
+                             ["TECHNICAL_REVIEWER.md", "DESIGN_REVIEWER.md", "LEAD.md"])
+            self.assertIn("docs/roles/TECHNICAL_REVIEWER.md", ap.prompt_text("review", d, "/x", "r"))
+        self.assertIn("docs/roles/REVIEW.md", ap.PROMPTS["review"])
+
+
+class SettingsTest(unittest.TestCase):
+    def test_lead_settings_fallback_and_model_override(self):
+        self.assertEqual(ap.role_settings({}, "lead"), {"model": "sonnet", "max_turns": 100, "budget_usd": 10})
+        self.assertEqual(ap.role_settings({"lead": {"model": "m", "max_turns": 1, "budget_usd": 2}}, "lead")["model"], "m")
+        self.assertEqual(ap.role_settings({}, "lead", "opus")["model"], "opus")
+        self.assertEqual(ap.role_settings(cfg(), "architect")["model"], cfg()["architect"]["model"])
+
+
+if __name__ == "__main__":
+    unittest.main()

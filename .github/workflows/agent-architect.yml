@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# One Architect run (with the lead's work), one Claude reviewer run (proposals/0027 §9, §9a) or one independent review run (A187).
+# One Architect run (with the lead's work), one hosted Lead run (0034 §6.4, Stage 3; S-B), one Claude reviewer run
+# (proposals/0027 §9, §9a) or one independent review run (A187).
 # Started by Tick only. Pack in, actions.json out.
 #
 # Two jobs, as in agent-build.yml: `model` runs `claude -p` as the unprivileged user `agent` with no
@@ -12,11 +13,15 @@ on:
     inputs:
       role:
         type: choice
-        options: [architect, reviewer, review]   # review: independent code review job (A187, WR-14)
+        options: [architect, lead, reviewer, review]   # review: independent code review job (A187, WR-14); lead: 0034 §6.4
         default: architect
       reason:
         type: string
         default: manual
+      # 0034 §6.4 (W2, #1206): Tick passes model_select.lead_model() here; empty keeps the role's config.json model.
+      model:
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -45,9 +50,11 @@ jobs:
       - name: Check inputs
         env:
           REASON: ${{ inputs.reason }}
+          MODEL_IN: ${{ inputs.model }}
         run: |
           set -euo pipefail
           [[ "$REASON" =~ ^[a-z_-]{1,20}$ ]] || { echo "bad reason"; exit 1; }
+          [[ "$MODEL_IN" =~ ^((opus|sonnet|haiku)|claude-[a-z0-9-]{1,40})?$ ]] || { echo "bad model"; exit 1; }
           sudo install -d -o "$(id -un)" -m 755 "$LAB"
           sudo useradd --create-home --shell /bin/bash agent
 
@@ -82,17 +89,21 @@ jobs:
           OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
           APP_SLUG: ${{ vars.AGENT_APP_SLUG || steps.appid.outputs.app-slug }}
           REASON: ${{ inputs.reason }}
+          MODEL_IN: ${{ inputs.model }}
         run: |
           set -euo pipefail
           git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/work"
           git -C "$RUNNER_TEMP/work" config user.name "wirescape-lab-agent"
           git -C "$RUNNER_TEMP/work" config user.email "wirescape-lab-agent@users.noreply.github.com"
           git -C "$RUNNER_TEMP/work" rev-parse HEAD > "$LAB/start_head"
-          python trusted/tools/lab/architect_pack.py --role "$ROLE" --reason "$REASON" --out "$LAB" --work "$RUNNER_TEMP/work"
+          python trusted/tools/lab/architect_pack.py --role "$ROLE" --reason "$REASON" --out "$LAB" --work "$RUNNER_TEMP/work" \
+            ${MODEL_IN:+--model "$MODEL_IN"}
+          # The pack's task.json holds the role's settings with the model override applied (role_settings), so the
+          # run and its ledger line use the same model.
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
-          cfg = json.load(open("trusted/tools/lab/config.json"))[os.environ["ROLE"]]
-          print(f"model={cfg['model']}\nmax_turns={cfg['max_turns']}\nbudget_usd={cfg['budget_usd']}")
+          task = json.load(open(os.path.join(os.environ["LAB"], "task.json")))
+          print(f"model={task['model']}\nmax_turns={task['max_turns']}\nbudget_usd={task['budget_usd']}")
           PY
 
       - name: Toolchain
@@ -120,6 +131,29 @@ jobs:
           sudo chown -R agent:agent "$WORK"
           sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
 
+      # 0034 Stage 0 (F20): the architect, lead (Stage 3, S-B) and review roles get the build job's egress limit, so the model's own
+      # process can reach only the Anthropic API (agent-build.yml has the reasons and ranges). The reviewer
+      # (design) role keeps web access: it researches with WebFetch and WebSearch.
+      - name: Egress limit for the agent user (Anthropic API only; not the reviewer role)
+        if: inputs.role != 'reviewer'
+        run: |
+          set -euo pipefail
+          for t in iptables ip6tables; do
+            sudo "$t" -A OUTPUT -m owner --uid-owner agent -o lo -j ACCEPT
+          done
+          sudo iptables  -A OUTPUT -m owner --uid-owner agent -p tcp --dport 443 -d 160.79.104.0/23 -j ACCEPT
+          sudo ip6tables -A OUTPUT -m owner --uid-owner agent -p tcp --dport 443 -d 2607:6bc0::/48 -j ACCEPT
+          for t in iptables ip6tables; do
+            sudo "$t" -A OUTPUT -m owner --uid-owner agent -j REJECT
+          done
+          # Fail now, before any model tokens are spent, if the API is unreachable or the limit is not in force.
+          sudo -u agent curl -sS -o /dev/null --max-time 20 https://api.anthropic.com/ \
+            || { echo "egress limit blocks the Anthropic API"; exit 1; }
+          if sudo -u agent curl -sS -o /dev/null --max-time 10 https://github.com/ 2>/dev/null; then
+            echo "egress limit not in force"; exit 1
+          fi
+          echo "egress limit ok"
+
       - name: Model run (as the agent user)
         timeout-minutes: 55
         env:
@@ -133,6 +167,8 @@ jobs:
           CLAUDE_CODE_SUBAGENT_MODEL: sonnet
         run: |
           # The transcript goes to a file that is never printed or uploaded (public logs).
+          # 0034 Stage 0 (F6): settings, hooks and MCP servers come from the agent user's fresh home only, never
+          # from the tree (.claude/**, .mcp.json); hooks are off. tools/lab/settings_canary.py checks this line.
           set +e
           export TOOLPATH="$PATH"
           export ALLOWED="Read,Edit,Write,Glob,Grep,Bash,Agent,TodoWrite"
@@ -141,9 +177,10 @@ jobs:
             ALLOWED="$ALLOWED,WebSearch,WebFetch"   # the reviewer researches outside the repository
           else
             DENIED="WebFetch,WebSearch,$DENIED"
+            export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1   # no telemetry or error-report hosts (egress limit)
           fi
           sudo -u agent -H \
-            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK,ALLOWED,DENIED \
+            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK,ALLOWED,DENIED \
             bash -c '
               export PATH="$HOME/.local/bin:$TOOLPATH"
               cd "$WORK" || exit 97
@@ -152,6 +189,8 @@ jobs:
                 --model "$MODEL" --max-turns "$MAX_TURNS" --max-budget-usd "$BUDGET" \
                 --output-format stream-json --verbose \
                 --permission-mode dontAsk \
+                --setting-sources user --strict-mcp-config \
+                --settings "{\"disableAllHooks\": true}" \
                 --allowedTools "$ALLOWED" \
                 --disallowedTools "$DENIED"
             ' < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
@@ -171,15 +210,16 @@ jobs:
               sudo -u agent head -c 500000 "$WORK/.lab-out/$f" > "$LAB/lab-out/$f"
             fi
           done
-          if [ "$ROLE" = "architect" ]; then
+          # The Architect and the Lead may leave doc edits; architect_apply checks them against the role's doc paths.
+          if [ "$ROLE" = "architect" ] || [ "$ROLE" = "lead" ]; then
             sudo -u agent -H bash -c '
               cd "$0" || exit 0
               git add -A -- . ":(exclude).lab-out"
-              git diff --cached --quiet || git commit -q -m "Architect run: docs"
+              git diff --cached --quiet || git commit -q -m "$2 run: docs"
               if [ "$(git rev-list --count "$1"..HEAD 2>/dev/null || echo 0)" -gt 0 ]; then
                 git bundle create "$HOME/out.bundle" "$1"..HEAD
               fi
-            ' "$WORK" "$start"
+            ' "$WORK" "$start" "$ROLE"
             if sudo -u agent test -f /home/agent/out.bundle; then
               sudo -u agent cat /home/agent/out.bundle > "$LAB/out.bundle"
             fi
@@ -234,20 +274,20 @@ jobs:
         with:
           name: agent-result
           path: ${{ runner.temp }}/lab
-      - name: Fresh tree with the Architect's doc commit (the bundle is data)
+      - name: Fresh tree with the Architect's or the Lead's doc commit (the bundle is data)
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/lab"; work="$RUNNER_TEMP/work"
           mkdir -p "$lab/lab-out" "$lab/pack"
           git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$work"
           cd "$work"
-          if [ "$ROLE" = "architect" ] && [ -f "$lab/out.bundle" ] && [ -f "$lab/start_head" ]; then
+          if { [ "$ROLE" = "architect" ] || [ "$ROLE" = "lead" ]; } && [ -f "$lab/out.bundle" ] && [ -f "$lab/start_head" ]; then
             start="$(cat "$lab/start_head")"
             [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
             git bundle verify "$lab/out.bundle"
             git fetch --no-tags "$lab/out.bundle" HEAD
             git merge-base --is-ancestor "$start" FETCH_HEAD
-            git checkout -B "architect/run-${GITHUB_RUN_ID}" FETCH_HEAD
+            git checkout -B "${ROLE}/run-${GITHUB_RUN_ID}" FETCH_HEAD
           fi
       # Both steps run even when the tree step failed (a bundle that does not verify or descend from the
       # start head): the tree is then main, so no docs PR, but the ledger line, board state and lock follow.

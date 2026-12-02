@@ -13,8 +13,13 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import block  # noqa: E402
 import gh as ghmod  # noqa: E402
+import doctor_settings  # noqa: E402
+import entries  # noqa: E402
 import ledger  # noqa: E402
+import owner_answer  # noqa: E402
+import snapshot as snapmod  # noqa: E402
 import verdict  # noqa: E402
+import architect_apply  # noqa: E402  (W2d: its pure approval_role; a module import, as architect_pack imports tick)
 from state import human_part, read_state, render_body  # noqa: E402
 
 ET = ZoneInfo("America/New_York")
@@ -181,6 +186,12 @@ def meter_scan_due(rec: dict) -> bool:
     return "meter" in rec and rec["meter"] is None and not rec.get("meter_scanned")
 
 
+def codex_slots(line: str) -> int:
+    """`slots: N` in the Codex status line (codex_worker.py); a line without it counts as 1 slot."""
+    m = re.search(r"\bslots\s*[:=]\s*(\d+)", line or "")
+    return int(m.group(1)) if m else 1
+
+
 def codex_online(line: str, now: datetime, cfg) -> bool:
     """First line of the Codex issue, e.g. `codex: state=online; last_seen=2026-11-28T15:00:00Z`."""
     seen = re.search(r"last_seen\s*[:=]\s*([0-9][0-9T:.+\-Z]*)", line or "")
@@ -239,6 +250,90 @@ def reconcile_dispatches(gh, cfg: dict, new_state: dict, results) -> list[str]:
     return lines
 
 
+# ---------- owner answers (0034 section 6.2, Stage 2a) and shadow reader (Stage 1b) ----------
+
+def owner_answers_on(cfg: dict) -> bool:
+    return bool((cfg.get("owner_answers") or {}).get("enabled"))
+
+
+def shadow_on(cfg: dict) -> bool:
+    return bool((cfg.get("snapshot_shadow") or {}).get("enabled"))
+
+
+def app_slug(obj: dict) -> str | None:
+    """The app that posted a comment or made an event (`performed_via_github_app`), or None."""
+    app = (obj or {}).get("performed_via_github_app")
+    if not app:
+        return None
+    return (app.get("slug") or app.get("name") or "unknown") if isinstance(app, dict) else str(app)
+
+
+def rest_comment(c: dict) -> dict:
+    """A snapshot comment in the REST shape `owner_answer` reads."""
+    return {"user": {"login": c.get("author") or ""}, "body": c.get("body") or "",
+            "created_at": c.get("created_at"), "performed_via_github_app": c.get("performed_via_github_app")}
+
+
+def shadow_read(gh, cfg: dict, snap: dict, now: datetime, tick_id: int) -> dict | None:
+    """Every `every_n_ticks`-th pass: snapshot.py's view against Tick's, for the log and one board line.
+    Never raises: the shadow reader must not change or stop a pass."""
+    if not shadow_on(cfg):
+        return None
+    every = max(1, int((cfg.get("snapshot_shadow") or {}).get("every_n_ticks") or 1))
+    if tick_id % every:
+        return None
+    try:
+        new = snapmod.summarize(snapmod.fetch(gh, cfg), cfg, now)
+        scan = dict(new.get("scan") or {})
+        diffs = snapmod.differences(new, snap)
+    except Exception as e:  # noqa: BLE001 - shadow only: report it, never act on it
+        return {"tick": tick_id, "n": None, "not_compared": ["all"],
+                "lines": [f"not compared: {type(e).__name__}: {e}"]}
+    lines = [f"{sec}: not compared ({why})" for sec, why in sorted(scan.items())] + diffs
+    return {"tick": tick_id, "n": len(diffs), "not_compared": sorted(scan), "lines": lines}
+
+
+# ---------- surfaces (0034 section 5, Stage 1a) ----------
+
+SURFACES = (("inbox", "inbox_issue", "IB"), ("assessment", "assessment_issue", "WA"))
+ENTRIES_START, ENTRIES_END = "<!-- entries:start -->", "<!-- entries:end -->"
+
+
+def lead_on(cfg: dict) -> bool:
+    return bool((cfg.get("lead") or {}).get("enabled"))
+
+
+def merge_check_on(cfg: dict) -> bool:
+    return bool((cfg.get("merge_check") or {}).get("enabled"))
+
+
+def surfaces_on(cfg: dict) -> bool:
+    return bool((cfg.get("surfaces") or {}).get("enabled"))
+
+
+def load_surface(saved) -> dict:
+    """A surface state as stored in the board state; JSON made the open entries' integer IDs strings."""
+    st = entries.new_state()
+    if isinstance(saved, dict):
+        st.update(saved)
+        st["open"] = {int(k): v for k, v in (saved.get("open") or {}).items()}
+    return st
+
+
+def splice_entries(body: str, rendered: str) -> str:
+    """Replace the text between the last entries markers; with no such pair, append one at the end."""
+    j = body.rfind(ENTRIES_END)
+    i = body.rfind(ENTRIES_START, 0, j) if j >= 0 else -1
+    if i < 0:
+        return f"{body}{chr(10) * 2 if body else ''}{ENTRIES_START}\n{rendered}{ENTRIES_END}\n"
+    return f"{body[:i]}{ENTRIES_START}\n{rendered}{body[j:]}"
+
+
+def _md_text(text) -> str:
+    return (" ".join(str(text or "").split())[:100].replace("@", "(at)").replace("<", "&lt;")
+            .replace(">", "&gt;").replace("[", "(").replace("]", ")"))
+
+
 # ---------- decide ----------
 
 class _Decider:
@@ -261,8 +356,11 @@ class _Decider:
         self.dispatched = 0
         self.dispatchable = 0
         self.pr_next: dict[int, str] = {}
+        self.lead_prs: list[int] = []  # green merge: architect PRs routed to the live Lead this tick (W2c)
         self.pr_verdict: dict[int, str] = {}
         self.ready_note: dict[int, str] = {}
+        self.surface: dict[str, dict] = {}  # folded state per surface (only with surfaces.enabled)
+        self.scan: dict[str, str] = {}
 
     # --- action helpers (each keeps self.labels in step with what apply will do) ---
     def act(self, op: str, **kw) -> None:
@@ -325,7 +423,8 @@ class _Decider:
             title = run.get("display_title") or ""
             if run["workflow"] == ARCH_WF:
                 k = ("reviewer" if title.startswith("reviewer") else
-                     "review" if title.startswith("review") else "architect")
+                     "review" if title.startswith("review") else
+                     "lead" if title.startswith("lead") else "architect")
             elif title.startswith("probe"):
                 k = "probe"
             else:
@@ -557,7 +656,7 @@ class _Decider:
         """(tracked, class, issue number, block) for a PR."""
         if not self.is_trusted(pr.get("author")) or not pr.get("same_repo"):
             return False, None, None, None
-        if pr["head_ref"].startswith("architect/"):
+        if pr["head_ref"].startswith(("architect/", "lead/")):
             return True, "lead", None, None
         n = pr.get("task_issue")
         if not pr["head_ref"].startswith("task/") or n not in self.issues or not self.issue_trusted(n):
@@ -572,9 +671,10 @@ class _Decider:
                 yield self.prs[n], cls, issue, b
 
     def verdict_prs(self):
-        """Every open PR by a trusted author from this repository, on any branch. lab/verdict is a required
-        check, so a PR that is not a task or Architect PR (the owner's, a cloud session's) must get one too,
-        or it could never merge. Merging and fixing stay with tracked()."""
+        """Every open PR by a trusted author from this repository, on any branch. Tick enforces
+        lab/verdict at merge time (it is not a required status check on main unless doctor_expect
+        says so), so a PR that is not a task or Architect PR (the owner's, a cloud session's) gets
+        one too, to be mergeable. Merging and fixing stay with tracked()."""
         for n in sorted(self.prs):
             pr = self.prs[n]
             if self.is_trusted(pr.get("author")) and pr.get("same_repo"):
@@ -630,6 +730,34 @@ class _Decider:
         pushed = pr.get("head_pushed_at") or ""
         cands = [c for c in self.comments(pr) if c["body"].startswith(PR_PREFIXES) and c["created_at"] >= pushed]
         return max(cands, key=lambda c: c["created_at"]) if cands else None
+
+    def approval_comment(self, pr: dict) -> dict | None:
+        """The latest trusted `Approved for merge <sha>` comment, or None."""
+        cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
+        return max(cands, key=lambda c: c["created_at"]) if cands else None
+
+    def merge_check(self, pr: dict) -> str | None:
+        """0034 §3.2 (W2d, P7, P9, P10): the missing condition for merging a `merge: architect` PR, or None.
+        P8 (the approved head is the merged head) is `approval()`, checked before this."""
+        paths = pr.get("changed_paths")
+        c = self.approval_comment(pr)  # trusted only: the owner's login or the App
+        if not c:
+            return "no role-marked approval"
+        if (c.get("author") or "").lower() != (self.owner or "").lower():  # the App: its role marker decides
+            role = architect_apply.approval_role(c["body"])
+            if role not in ("architect", "lead"):
+                return "no role-marked approval"
+            if role == "lead" and (NA in self.labels[pr["number"]] or self.design_record_pr(pr)):
+                return "a Lead approval on an Architect-only item"
+        if paths is None:
+            return "changed paths unknown"
+        owner_paths = self.cfg.get("owner_merge_paths", [])
+        if any(block.glob_match(f, g) for f in paths for g in owner_paths):
+            return "protected path, the owner merges"
+        if (any(block.glob_match(f, "tools/lab/**") for f in paths)
+                and not self.review_state(pr).startswith("reviewed ok")):
+            return "tools/lab needs an independent review"
+        return None
 
     def approval(self, pr: dict) -> tuple[bool, str | None]:
         """(valid, sha7 of the latest approval comment)."""
@@ -722,6 +850,12 @@ class _Decider:
             if review != "none" and ND not in labels and "design-reviewed" not in labels:
                 self.add(n, ND)
             if cls == "architect" and not valid:
+                if NA not in labels and self.lead_live() and not self.design_record_pr(pr):
+                    # 0034 §6.3, P14: the live Lead approves it; Tick never removes needs/architect.
+                    if not any(lb.startswith("needs/") for lb in labels):
+                        self.lead_prs.append(n)
+                    self.pr_next[n] = "Lead approval"
+                    continue
                 if NA not in labels and "changes-requested" not in labels:
                     self.add(n, NA, f"Head changed after approval of {sha7}." if sha7 else None)
                 self.pr_next[n] = "Architect approval"
@@ -731,6 +865,15 @@ class _Decider:
                 continue
             if pr.get("draft") or labels & set(HOLD_LABELS):
                 self.pr_next[n] = "held (draft or needs label)"
+                continue
+            missing = self.merge_check(pr) if cls == "architect" and merge_check_on(self.cfg) else None
+            if missing:
+                if missing.startswith("protected path"):
+                    asked = st.setdefault("owner_merge_asked", {})
+                    if asked.get(str(n)) != head:  # once per head: the owner may remove the label
+                        self.add(n, NO, "Protected path: the owner merges.")
+                        asked[str(n)] = head
+                self.pr_next[n] = f"merge check: {missing}"
                 continue
             if failures.get(str(n), 0) >= 3:
                 self.add(n, NL, "Merge failed 3 times; merges paused until needs/lead is removed.")
@@ -934,6 +1077,10 @@ class _Decider:
                 if self.status(n) == "status/in-progress" and self.task(n)]
         busy += [b.paths for _, _, _, b in self.tracked() if b]
         count = sum(1 for n in self.issues if self.status(n) == "status/in-progress")
+        # WR-15b: ready local tasks fill only the Codex slots not already busy with local tasks.
+        local_room = codex_slots(self.snap.get("codex_line", "")) - sum(
+            1 for n in self.issues if self.status(n) == "status/in-progress" and self.task(n)
+            and self.task(n).runner == "local")
         interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
         cands = [n for n in self.issues if self.status(n) == "status/ready" and self.issue_trusted(n)
                  and self.task(n) and self.issues[n].get("comments_loaded")]
@@ -944,6 +1091,10 @@ class _Decider:
                 continue
             if self.path_busy(b, busy):
                 continue
+            if b.runner == "local":
+                if local_room <= 0:
+                    continue
+                local_room -= 1
             busy.append(b.paths)
             count += 1
         return count
@@ -1011,6 +1162,41 @@ class _Decider:
             self.ready_note[n] = f"dispatched ({tier}, attempt {k})"
 
     # --- rule 8 ---
+    def fold_surfaces(self) -> None:
+        """Fold the new inbox and assessment comments into the board state; rewrite each issue's entries
+        section when it changed. A failed scan keeps the previous state."""
+        if not surfaces_on(self.cfg):
+            return
+        store = self.state.setdefault("surfaces", {})
+        read = self.snap.get("surfaces") or {}
+        for key, _, prefix in SURFACES:
+            got = read.get(key) or {"scan": "failed: not read"}
+            st = load_surface(store.get(key))
+            self.scan[key] = got.get("scan") or "failed: not read"
+            if self.scan[key] == "ok":
+                st = entries.fold(st, got.get("comments") or [], prefix, self.is_trusted)
+                store[key] = json.loads(json.dumps(st))
+            self.surface[key] = st
+            body = got.get("body")
+            if self.scan[key] == "ok" and isinstance(body, str) and got.get("number"):
+                new = splice_entries(body, entries.render(st, prefix))
+                if new != body:
+                    self.act("issue_body", number=got["number"], body=new)
+
+    def entry_items(self, role: str) -> list[dict]:
+        """Open entries for a role, as wake items. An entry counts as seen once an Architect run was
+        dispatched after it was posted (the run's pack had it), or when a run recorded its key.
+        `last_dispatch_at` is Tick's own mark; `last_run_at` is written at run end, too late."""
+        last = ts((self.state.get("architect") or {}).get("last_dispatch_at"))
+        out = []
+        for key, _, prefix in SURFACES:
+            for e in entries.role_entries(self.surface.get(key) or entries.new_state(), role):
+                made = e.get("created_at") or self.nowiso
+                out.append({"number": None, "key": f"{prefix}-{e['id']}", "labels": [], "since": made,
+                            "title": e.get("text") or "", "entry": True,
+                            "seen_run": bool(last and ts(made) and last > ts(made))})
+        return out
+
     def items(self, label: str) -> list[dict]:
         out = []
         for n, item in list(self.issues.items()) + list(self.prs.items()):
@@ -1066,13 +1252,15 @@ class _Decider:
             st["architect_hist"] = {k: {"first": self.nowiso, "last": self.nowiso, "run": None}
                                     for k in (st.get("architect") or {}).get("seen") or [] if isinstance(k, str)}
 
-    def reseen(self, A: list[dict], L: list[dict]) -> None:
+    def reseen(self, A: list[dict], L: list[dict], extra_keys=()) -> None:
         """Keep the sighting history of the items still waiting, and escalate once to the owner an item
-        the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second."""
+        the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second.
+        `extra_keys` (open surface entries) keep their history but are never escalated."""
         st, hours = self.state, self.cfg["architect_reseen_hours"]
         self.migrate_legacy_seen()
         items = sorted(A + L, key=lambda i: i["number"])
-        hist = {k: v for k, v in st["architect_hist"].items() if k in {item_key(i) for i in items}}
+        keep = {item_key(i) for i in items} | set(extra_keys)
+        hist = {k: v for k, v in st["architect_hist"].items() if k in keep}
         st["architect_hist"] = hist
         done = set()
         for i in items:
@@ -1083,11 +1271,91 @@ class _Decider:
             label = NA if NA in i["labels"] else NL
             self.add(n, NO, f"Seen twice by the Architect and still waiting: {label} on #{n}.")
 
+    # --- hosted Lead (0034 §6.4, W2b; only with lead.enabled) ---
+    def design_record_pr(self, pr: dict) -> bool:
+        """The PR touches the design record, or its changed paths are unknown (the safe side)."""
+        paths = pr.get("changed_paths")
+        if paths is None:
+            return True
+        design = self.cfg.get("design_record_paths", snapmod.DESIGN_RECORD)
+        return any(block.glob_match(f, g) for f in paths for g in design)
+
+    def lead_items(self) -> list[dict]:
+        """Open needs/lead items without needs/architect (architect_pack.select_items(..., "lead")), and
+        green merge: architect PRs with no approval and no needs/* label, keyed with their head (W2c)."""
+        out = [i for i in self.items(NL) if NA not in i["labels"]]
+        for n in self.lead_prs:
+            if not any(lb.startswith("needs/") for lb in self.labels[n]):
+                p = self.prs[n]
+                out.append({"number": n, "head_sha": p["head_sha"], "body": p.get("body"),
+                            "labels": sorted(self.labels[n]), "title": p.get("title", ""), "since": self.nowiso})
+        return out
+
+    def lead_live(self) -> bool:
+        """Enabled and under the failed-launch limit. Otherwise lead items stay the Architect's (P16)."""
+        if not lead_on(self.cfg):
+            return False
+        fails = (self.state.get("lead") or {}).get("failed_launches", 0)
+        return fails < self.cfg["lead"]["max_failed_launches"]
+
+    def lead_seen_run(self) -> None:
+        """A lead run in flight: record it once per dispatch (releases the lock) and reset failed launches."""
+        if not lead_on(self.cfg) or not self.runs("lead"):
+            return
+        lead = self.state.setdefault("lead", {})
+        last, sent = ts(lead.get("last_run_at")), ts(lead.get("dispatched_at"))
+        if not last or (sent and last < sent):
+            lead["last_run_at"] = self.nowiso
+        if lead.get("failed_launches"):
+            lead["failed_launches"] = 0
+
+    def lead_wake(self, blocked: bool) -> None:
+        cfg = self.cfg.get("lead") or {}
+        if not cfg.get("enabled"):
+            return
+        lead = self.state.setdefault("lead", {})
+        items = self.lead_items()
+        open_n = set(self.issues) | set(self.prs)
+        seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and k.split(":", 1)[0].isdigit()
+                and int(k.split(":", 1)[0]) in open_n]
+        if seen != lead.get("seen"):
+            lead["seen"] = seen
+        keys = sorted({item_key(i) for i in items})
+        fresh = [k for k in keys if k not in seen]
+        if not fresh or not self.lead_live() or self.runs("lead") or blocked or self.in_cooldown():
+            return
+        sent, last = ts(lead.get("dispatched_at")), ts(lead.get("last_run_at"))
+        if sent:
+            since = (self.now - sent).total_seconds() / 60
+            if since < cfg["min_gap_minutes"]:
+                return
+            if not (last and last >= sent) and since < cfg["lock_minutes"]:
+                return  # the lock: dispatched, no lead run seen yet
+        undo = {"what": "Lead run", "post": [],
+                "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
+                          {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item"}, undo=undo)
+        lead["dispatched_at"] = self.nowiso
+        lead["seen"] = sorted(set(seen) | set(keys))
+
+    def lead_line(self) -> list[str]:
+        if not lead_on(self.cfg):
+            return []
+        lead = self.state.get("lead") or {}
+        fails = lead.get("failed_launches", 0)
+        mode = "on" if self.lead_live() else "fallback"
+        last = et_label(lead["last_run_at"]) if lead.get("last_run_at") else "never"
+        return [f"**Lead:** {mode} ({fails} failed launches); last run {last}"]
+
     def architect_wake(self, blocked: bool, starved_ok: bool) -> None:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
-        self.reseen(A, L)
+        if self.lead_live():  # the Lead's items are not the Architect's while the Lead is live (P13)
+            L = [i for i in L if NA in i["labels"]]
+        EA, EL = self.entry_items("architect"), self.entry_items("lead")
+        self.reseen(A, L, [i["key"] for i in EA + EL])
+        A, L = A + EA, L + EL
         online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
         # A162: while Codex is online it gets the first look at each needs/architect item (LEAD.md
         # "Architect triage"): a younger item offers `lead-ready` instead and counts toward batch/waited
@@ -1120,8 +1388,10 @@ class _Decider:
         # Eligible keys: not yet seen, or seen once and the reseen time has passed. An item that waits for
         # the owner is out of automatic wake.
         hist, hours = st.get("architect_hist") or {}, cfg["architect_reseen_hours"]
-        keys = {item_key(i) for i in A + L if NO not in i["labels"]}
-        seen = {k for k in keys if self.sighted(hist.get(k), hours)}
+        wkey = lambda i: i.get("key") or item_key(i)  # noqa: E731
+        keys = {wkey(i) for i in A + L if NO not in i["labels"]}
+        seen = {k for k in keys if self.sighted(hist.get(k), hours)} | {
+            i["key"] for i in A + L if i.get("seen_run")}
         for reason, fires in reasons:
             if not fires:
                 continue
@@ -1135,12 +1405,16 @@ class _Decider:
             elif not blocked:
                 undo = {"what": "Architect run", "post": [],
                         "state": [self.was("architect", "dispatched_at"), self.was("day", "architect_runs")]}
+                if surfaces_on(cfg):  # entry_items reads it; off, the board state stays as before
+                    undo["state"].append(self.was("architect", "last_dispatch_at"))
                 i = len(self.actions)
                 if self.add(self.board, "architect-ready"):
                     undo["post"].append({"when": i, "action": {"op": "remove_label", "number": self.board,
                                                                "label": "architect-ready"}})
                 self.dispatch(ARCH_WF, {"role": "architect", "reason": reason}, needs_prev=True, undo=undo)
                 arch["dispatched_at"] = self.nowiso
+                if surfaces_on(cfg):
+                    arch["last_dispatch_at"] = self.nowiso
                 st["day"]["architect_runs"] = st["day"].get("architect_runs", 0) + 1
             return
 
@@ -1227,6 +1501,61 @@ class _Decider:
                 st["day"]["review_runs"] = st["day"].get("review_runs", 0) + 1
                 return
 
+    # --- owner answers (0034 section 6.2; login only while owner_answers.enabled is off) ---
+    def owner_answered(self, item: dict, after: str | None) -> bool:
+        """The item's last comment is the owner's answer and newer than `after`."""
+        last, owner = item.get("last_comment") or {}, self.owner.lower()
+        if not (owner and after and (last.get("author") or "").lower() == owner
+                and (last.get("created_at") or "") > after):
+            return False
+        if not owner_answers_on(self.cfg):
+            return True
+        if last.get("performed_via_github_app"):
+            return False
+        found = sorted(self.comments(item), key=lambda c: c.get("created_at") or "")
+        at = next((i for i in range(len(found) - 1, -1, -1)
+                   if (found[i].get("author") or "").lower() == owner
+                   and found[i].get("created_at") == last.get("created_at")), None)
+        if at is None:  # the body is unknown: not an answer
+            return False
+        earlier = [rest_comment(c) for c in found[:at]]
+        if (item.get("body") or "").startswith(owner_answer.QUESTION_PREFIX):  # the body is the question
+            earlier.insert(0, rest_comment({"author": item.get("author"), "body": item["body"],
+                                            "created_at": item.get("created_at") or ""}))
+        return owner_answer.answers_owner_question(
+            rest_comment(found[at]), earlier, self.owner,
+            lambda c: self.is_trusted((c.get("user") or {}).get("login")))
+
+    def owner_close(self, rec: dict, after: str) -> bool:
+        """An `owner_closed` record is the owner's own close, after `after`."""
+        owner = self.owner.lower()
+        if not (owner and (rec.get("closed_by") or "").lower() == owner and (rec.get("closed_at") or "") > after):
+            return False
+        if not owner_answers_on(self.cfg):
+            return True
+        if not rec.get("close_at"):  # no close event read: not an answer
+            return False
+        event = {"event": "closed", "actor": {"login": rec.get("close_actor") or ""}, "created_at": rec["close_at"],
+                 "performed_via_github_app": rec.get("performed_via_github_app")}
+        window = (self.cfg.get("owner_answers") or {}).get("close_window_seconds", 120)
+        return owner_answer.is_owner_close(event, [rest_comment(c) for c in rec.get("comments") or []],
+                                           self.owner, window)
+
+    def fold_shadow(self) -> None:
+        got = self.snap.get("shadow")
+        if shadow_on(self.cfg) and got is not None:
+            self.state["shadow"] = {k: got[k] for k in ("tick", "n", "not_compared")}
+
+    def shadow_line(self) -> list[str]:
+        rec = self.state.get("shadow") if shadow_on(self.cfg) else None
+        if not rec:
+            return []
+        if rec.get("n") is None:
+            return [f"Shadow: not compared (tick {rec.get('tick')})"]
+        nc = rec.get("not_compared") or []
+        return [f"Shadow: {rec['n']} differences (tick {rec.get('tick')})"
+                + (f"; not compared: {', '.join(nc)}" if nc else "")]
+
     # --- rule 9b: queue_exhausted (W-10) ---
     def queue_flag(self) -> None:
         """The flag clears when the owner answers an `owner-decides` / `needs/owner` item; once it has stood for
@@ -1240,15 +1569,10 @@ class _Decider:
                 st.pop("flags")
             return
         since = st.setdefault("queue_exhausted_since", self.nowiso)
-        owner = self.owner.lower()
         watched = (NO, "owner-decides")
-        answered = bool(owner) and any(
-            (c.get("closed_by") or "").lower() == owner and (c.get("closed_at") or "") > since
-            for c in self.snap.get("owner_closed", []))
+        answered = any(self.owner_close(c, since) for c in self.snap.get("owner_closed", []))
         for item in list(self.issues.values()) + list(self.prs.values()):
-            last = item.get("last_comment") or {}
-            if (owner and any(lb in self.labels[item["number"]] for lb in watched)
-                    and (last.get("author") or "").lower() == owner and (last.get("created_at") or "") > since):
+            if any(lb in self.labels[item["number"]] for lb in watched) and self.owner_answered(item, since):
                 answered = True
         if answered:
             flags["queue_exhausted"] = False
@@ -1270,9 +1594,7 @@ class _Decider:
         for n, item in sorted(list(self.issues.items()) + list(self.prs.items())):
             if NO not in self.labels[n]:
                 continue
-            last, since = item.get("last_comment") or {}, (item.get("label_since") or {}).get(NO)
-            if (self.owner and since and (last.get("author") or "").lower() == self.owner.lower()
-                    and (last.get("created_at") or "") > since):
+            if self.owner_answered(item, (item.get("label_since") or {}).get(NO)):
                 self.add(n, NA, "Owner answered; Architect to act.")
                 self.remove(n, NO)
         pending = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
@@ -1334,12 +1656,37 @@ class _Decider:
                 (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_t
                 and (minutes(self.now, sent_at) or 0) <= grace):
             return "correction underway"
-        if nxt in ("Architect approval", "design review (gate)"):
+        if nxt in ("Architect approval", "Lead approval", "design review (gate)"):
             return "in review"
         if (nxt == "held (draft or needs label)" and self.pr_verdict.get(n) == "success" and not pr.get("draft")
                 and labels & set(HOLD_LABELS) == {NO}):
             return "ready for the owner"
         return ""
+
+    def owner_entry_lines(self) -> list[str]:
+        found = [(prefix, e) for key, _, prefix in SURFACES if key in self.surface
+                 for e in entries.owner_entries(self.surface[key])]
+        lines = [f"- [{p}-{e['id']}]({e.get('url') or ''}) {e['kind']}{' (urgent)' if e.get('urgent') else ''}: "
+                 f"{_md_text(e.get('text')) or '(no text)'}" for p, e in found[:5]]
+        if len(found) > 5:
+            lines.append(f"- {len(found) - 5} more owner entries on the inbox and assessment issues")
+        return lines
+
+    def surfaces_line(self) -> list[str]:
+        if not surfaces_on(self.cfg):
+            return []
+        parts = []
+        for key, cfg_key, _ in SURFACES:
+            n = (self.cfg.get("surfaces") or {}).get(cfg_key)
+            if self.scan.get(key) != "ok":
+                why = str(self.scan.get(key) or "")
+                why = why[len("failed: "):] if why.startswith("failed: ") else why
+                parts.append(f"{key} #{n}: scan failed ({_md_text(why)})")
+                continue
+            st = self.surface[key]
+            unparsed = st.get("unparsed_total", 0)
+            parts.append(f"{key} #{n}: {len(st['open'])} open" + (f", {unparsed} unparsed" if unparsed else ""))
+        return ["**Surfaces:** " + "; ".join(parts)]
 
     def board_md(self, paused: bool, hold: bool) -> str:
         st, cd = self.state, self.state.get("cooldown") or {}
@@ -1354,8 +1701,9 @@ class _Decider:
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}", "### Needs the owner"]
         owner = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
-        out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]] + (
-            ["- budget hold: raise the cap or wait"] if hold else [])
+        out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]]
+        out += self.owner_entry_lines()
+        out += ["- budget hold: raise the cap or wait"] if hold else []
         out += ["### Jobs in flight"] + [f"- {safe_title(r.get('display_title') or '?')} ({r.get('status')})"
                                          for r in self.flight[:4]]
         out.append("### Pull requests")
@@ -1397,12 +1745,15 @@ class _Decider:
         out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
                                                for i in self.items(ND)[:5]]
         week, arch = st.get("week") or {}, st.get("architect") or {}
+        out += self.surfaces_line()
+        out += self.shadow_line()
         out += [f"**Codex:** {'online' if online else 'offline'}",
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
                 f"{week.get('output', 0):,} output)",
                 *self.since_lines(st),
-                f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
+                f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}",
+                *self.lead_line()]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"] or self.dispatchable < self.cfg["slots"]:
             out.append(f"**Queue low:** {self.dispatchable} of {self.cfg['slots']} slots can start; "
@@ -1419,6 +1770,8 @@ class _Decider:
 
     def run(self):
         self.fold_ledger()
+        self.fold_surfaces()
+        self.fold_shadow()
         self.verdicts()
         paused = "agents/paused" in self.labels[self.board]
         hold = self.budget_hold()
@@ -1429,12 +1782,14 @@ class _Decider:
             can = not cool and not hold
             self.unblock()
             self.stuck()
+            self.lead_seen_run()  # before prs_rule: routing reads lead_live() (W2c)
             self.prs_rule(can)
             if not cool:
                 self.in_progress()
             self.builds(hold, not cool)
             starved = (self.free_slots() > 0 and not self.runs("build") and not self.runs("fix")
                        and self.dispatched == 0 and "pending" not in self.pr_verdict.values())
+            self.lead_wake(hold)
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
@@ -1493,8 +1848,10 @@ def _timeline(gh, n: int, events: list[dict] | None = None) -> tuple[dict, list[
                 ready_actor = (ev.get("actor") or {}).get("login")
         elif ev.get("event") == "commented":
             who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
-            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at")})
-    last = {"author": comments[-1]["author"], "created_at": comments[-1]["created_at"]} if comments else None
+            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at"),
+                             "performed_via_github_app": app_slug(ev)})
+    last = {"author": comments[-1]["author"], "created_at": comments[-1]["created_at"],
+            "performed_via_github_app": comments[-1]["performed_via_github_app"]} if comments else None
     trusted = [c for c in comments if ghmod.is_trusted(c["author"])]
     return since, trusted, last, ready_actor
 
@@ -1505,15 +1862,29 @@ def _closer(gh, number: int) -> str:
     return ((info.get("closed_by") or {}).get("login")) or ""
 
 
-def _owner_closed(gh, since: str) -> list[dict]:
+def _owner_closed(gh, since: str, owner: str | None = None) -> list[dict]:
+    """Closed `owner-decides` / `needs/owner` issues since `since`. With `owner` (owner_answers.enabled),
+    each record also carries its last `closed` event (actor, time, app) and the owner-login comments."""
     out, seen = [], set()
     for lb in ("owner-decides", "needs/owner"):
         for raw in gh.get_all("/repos/{repo}/issues", state="closed", labels=lb, since=since):
             if "pull_request" in raw or not raw.get("closed_at") or raw["number"] in seen:
                 continue
             seen.add(raw["number"])
-            out.append({"number": raw["number"], "closed_at": raw["closed_at"],
-                        "closed_by": _closer(gh, raw["number"])})
+            rec = {"number": raw["number"], "closed_at": raw["closed_at"], "closed_by": _closer(gh, raw["number"])}
+            if owner:
+                rec.update(close_actor=None, close_at=None, performed_via_github_app=None, comments=[])
+                for ev in gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline"):
+                    if ev.get("event") == "closed":
+                        rec.update(close_actor=(ev.get("actor") or {}).get("login"), close_at=ev.get("created_at"),
+                                   performed_via_github_app=app_slug(ev))
+                    elif ev.get("event") == "commented":
+                        who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
+                        if who.lower() == owner.lower():
+                            rec["comments"].append({"author": who, "body": ev.get("body") or "",
+                                                    "created_at": ev.get("created_at"),
+                                                    "performed_via_github_app": app_slug(ev)})
+            out.append(rec)
     return out
 
 
@@ -1572,8 +1943,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
             continue
         labels = names(raw)
         issue = {"number": raw["number"], "title": raw["title"], "body": raw.get("body") or "", "labels": labels,
-                 "author": raw["user"]["login"], "updated_at": raw["updated_at"], "comments": [],
-                 "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
+                 "author": raw["user"]["login"], "updated_at": raw["updated_at"],
+                 "created_at": raw.get("created_at"), "comments": [], "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
         if ("status/ready" in labels or "status/in-progress" in labels or "owner-decides" in labels
                 or any(lb.startswith("needs/") for lb in labels)):
             issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, raw["number"])
@@ -1589,7 +1960,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "updated_at": raw["updated_at"], "task_issue": int(m.group(1)) if m else None,
               "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
               "verdict": None, "mergeable_state": None, "approval_carry": None, "changed_paths": None}
-        tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
+        tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/", "lead/"))
         verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
         events = list(gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline")) if (tracked or verdict_only) else None
         if tracked or any(lb.startswith("needs/") for lb in labels):
@@ -1640,17 +2011,41 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                     deps[str(d)] = {"state": "missing", "state_reason": None}
     owner_closed = []
     if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
-        owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)))
+        owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)),
+                                     os.environ["OWNER_LOGIN"] if owner_answers_on(cfg) else None)
     last_tick = ts(st.get("last_tick"))
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
     backfill = any((saved.get(name) or {}).get("start") != when
                    or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg))
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
-    return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
+    extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
+    return {**extra, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
             "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+
+
+def _read_surfaces(gh, cfg: dict, st: dict) -> dict:
+    """The comments of each surface issue newer than its cursor, and its body. A failed read is recorded
+    as `failed: HTTP <status>` and reads nothing; decide then keeps the previous state."""
+    scfg, saved, out = cfg.get("surfaces") or {}, st.get("surfaces") or {}, {}
+    for key, cfg_key, prefix in SURFACES:
+        n = scfg.get(cfg_key)
+        rec = {"number": n, "prefix": prefix, "comments": [], "body": None, "scan": "ok"}
+        since = entries.since_param(load_surface(saved.get(key)))
+        try:
+            rec["comments"] = [{"id": c["id"], "user": {"login": (c.get("user") or {}).get("login")},
+                                "body": c.get("body") or "", "created_at": c.get("created_at"),
+                                "html_url": c.get("html_url")}
+                               for c in gh.get_all(f"/repos/{{repo}}/issues/{n}/comments",
+                                                   **({"since": since} if since else {}))]
+            rec["body"] = gh.get(f"/repos/{{repo}}/issues/{n}").get("body") or ""
+        except ghmod.GitHubError as e:
+            rec.update(comments=[], body=None,
+                       scan="failed: read truncated" if isinstance(e, ghmod.TruncatedRead) else f"failed: HTTP {e.status}")
+        out[key] = rec
+    return out
 
 
 # ---------- network: apply ----------
@@ -1699,6 +2094,8 @@ def apply_one(gh, a: dict, cfg: dict) -> None:
         gh.post(f"{repo}/actions/workflows/{a['workflow']}/dispatches", {"ref": "main", "inputs": a["inputs"]})
     elif op == "board":
         gh.patch(f"{repo}/issues/{cfg['board_issue']}", {"body": a["body"]})
+    elif op == "issue_body":
+        gh.patch(f"{repo}/issues/{a['number']}", {"body": a["body"]})
     elif op != "note":
         raise ValueError(f"unknown op {op}")
 
@@ -1829,12 +2226,10 @@ def doctor(gh, cfg: dict, write: bool, has_claude_token: bool) -> int:
         checks.append((False, f"board labels: HTTP {e.status}"))
     for wf in (BUILD_WF, ARCH_WF):
         check(f"{wf} on main", lambda wf=wf: bool(gh.get(f"/repos/{{repo}}/contents/.github/workflows/{wf}", ref="main")))
-    try:
-        prot = gh.get("/repos/{repo}/branches/main/protection/required_status_checks")
-        required = "lab/verdict" in (prot.get("contexts") or []) + [c.get("context") for c in prot.get("checks") or []]
-        checks.append((None, f"lab/verdict required on main: {'yes' if required else 'no'}"))
-    except ghmod.GitHubError:
-        checks.append((None, "lab/verdict required on main: unknown (needs admin)"))
+    settings_lines: list[str] = []
+    doctor_settings.run_checks(gh, cfg["doctor_expect"], out=settings_lines.append)
+    for line in settings_lines:
+        checks.append((None if "UNKNOWN: needs an admin read" in line else not line.startswith("FAIL"), line))
     if write:
         def write_check():
             c = gh.post(f"/repos/{{repo}}/issues/{cfg['ledger_issue']}/comments", {"body": "doctor write check (deleted)"})
@@ -1860,6 +2255,11 @@ def main(argv: list[str] | None = None) -> int:
         return doctor(gh, cfg, not args.no_write, args.has_claude_token == "true")
     now = datetime.now(timezone.utc)
     snap = load_snapshot(gh, cfg, now)
+    shadow = shadow_read(gh, cfg, snap, now, int(os.environ.get("GITHUB_RUN_NUMBER") or 0))
+    if shadow is not None:
+        snap["shadow"] = shadow
+        for line in shadow["lines"]:
+            print(f"Shadow: {line}")
     actions, md, new_state = decide(snap, cfg, now)
     if args.mode == "dry-run":
         out = json.dumps(actions, indent=1) + "\n\n" + md

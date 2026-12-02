@@ -22,6 +22,16 @@ class GitHubError(Exception):
         self.body = body
 
 
+class TruncatedRead(GitHubError):
+    """A list read stopped at its cap while more items exist."""
+
+    def __init__(self, path: str, max_items: int):
+        Exception.__init__(self, f"GET {path.split('?')[0]} truncated at {max_items} items "
+                                 "(pass truncate=True to accept a cut list)")
+        self.status = 0
+        self.body = ""
+
+
 class GitHub:
     def __init__(self, token: str | None = None, repo: str | None = None):
         self._token = token if token is not None else os.environ.get("GH_TOKEN", "")
@@ -69,7 +79,7 @@ class GitHub:
     def get(self, path: str, **params) -> Any:
         return self._request("GET", self._url(path, params))[0]
 
-    def get_all(self, path: str, max_items: int = MAX_ITEMS, **params) -> list:
+    def get_all(self, path: str, max_items: int = MAX_ITEMS, *, truncate: bool = False, **params) -> list:
         params.setdefault("per_page", 100)
         url, items = self._url(path, params), []
         while url and len(items) < max_items:
@@ -79,6 +89,8 @@ class GitHub:
             items.extend(page or [])
             m = _NEXT.search(headers.get("Link", "") or headers.get("link", ""))
             url = m.group(1) if m else None
+        if (len(items) > max_items or url) and not truncate:
+            raise TruncatedRead(path, max_items)
         return items[:max_items]
 
     def post(self, path: str, body: Any = None) -> Any:

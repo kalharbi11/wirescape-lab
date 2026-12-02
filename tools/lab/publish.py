@@ -17,8 +17,8 @@ import gh as ghmod  # noqa: E402
 import ledger  # noqa: E402
 import prepare  # noqa: E402
 from paths_check import check as paths_outside, normalise  # noqa: E402
-from safeio import (SHA_RE, add_labels, changed_files, comment, git_out, now_iso, push_head,  # noqa: E402
-                    read_capped, read_json_capped, summary, swap_status)
+from safeio import (SHA_RE, add_labels, changed_files, comment, git_out, history_files, now_iso,  # noqa: E402
+                    push_head, read_capped, read_json_capped, summary, swap_status)
 
 ROLES = {"build": "builder", "fix": "fixer", "probe": "probe"}
 CAPS = {"task": 100_000, "usage": 200_000, "handoff": 20_000}
@@ -32,15 +32,34 @@ def first_line(text):
     return next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
 
 
+# Never pushed by the App, whatever the task's globs say: workflows, and the tree's Claude settings, hooks
+# and MCP servers (0034 Stage 0, F6).
+NEVER_PUSHED_DIRS = (".github/", ".claude/")
+NEVER_PUSHED_FILES = (".mcp.json",)
+
+
+def never_pushed(path):
+    p = normalise(path)
+    if p is None:  # an empty or unnormalisable name: refused, never pushed
+        return True
+    return p.startswith(NEVER_PUSHED_DIRS) or p in NEVER_PUSHED_FILES or p + "/" in NEVER_PUSHED_DIRS
+
+
 def bad_files(files, globs):
-    """Files outside the task's globs, plus anything under .github/ (never pushed by the App)."""
+    """Files outside the task's globs, plus anything the App never pushes (NEVER_PUSHED_*)."""
     outside = paths_outside(files, globs)
-    return outside + [f for f in files if f not in outside and normalise(f).startswith(".github/")]
+    return outside + [f for f in files if f not in outside and never_pushed(f)]
 
 
-def decide_outcome(task, usage, new_commits, files, handoff=""):
-    """-> {"outcome", "push", "bad_files"}. `new_commits` is the count since the start head."""
+def decide_outcome(task, usage, new_commits, files, handoff="", touched=()):
+    """-> {"outcome", "push", "bad_files"}. `new_commits` is the count since the start head.
+
+    `files` is the branch's diff against main; `touched` is every path the new commits touch, one by one.
+    A never-pushed path in `touched` is refused even when a later commit reverted it: those commits are pushed.
+    """
     bad = bad_files(files, task["paths"]) if new_commits else []
+    if new_commits:
+        bad += [f for f in touched if never_pushed(f) and f not in bad]
     if bad:
         # Checked before the limit too: out-of-path work is never pushed, limit or not.
         return {"outcome": "out_of_path", "push": False, "bad_files": bad}
@@ -329,7 +348,8 @@ def main(argv=None):
         head = git_out(args.work, "rev-parse", "HEAD").strip()
         new = int(git_out(args.work, "rev-list", "--count", f"{args.start_head}..HEAD").strip())
         files = changed_files(args.work)
-        decision = decide_outcome(task, usage, new, files, handoff)
+        touched = history_files(args.work, args.start_head)
+        decision = decide_outcome(task, usage, new, files, handoff, touched)
         outcome, pr = execute(gh, task, usage, decision, handoff, args.work, os.environ.get("GH_TOKEN", ""), head)
         ledger.append(gh, ledger_line(task, usage, outcome, pr, head, handoff))
     except Exception as exc:  # every unexpected error: one ledger line with outcome error, exit 1

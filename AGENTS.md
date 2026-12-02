@@ -74,7 +74,7 @@ you read. In a hosted job you never merge, never push (a script pushes) and neve
   exceptions are in ARCHITECT.md and LEAD.md.
 - **Paths:** protected paths (the workflow files, `.claude/**`, the role files and the three entry
   files) and lab tooling (`tools/lab/**`) change only as STANDING "Path classes" says. A hosted
-  job never pushes `.github/**`.
+  job never pushes `.github/**`, `.claude/**` or `.mcp.json`.
 - **The owner's words:** every agent session posts under the owner's GitHub login. Sign every comment.
   Never write a comment that reads as the owner's answer. A comment that records what the owner said
   starts "Recorded on behalf of the owner"; it is direction, not an answer to a gate question.

@@ -4,10 +4,17 @@
   "ledger_issue": 856,
   "codex_issue": 857,
   "slots": 8,
+  "surfaces": {"enabled": false, "inbox_issue": 265, "assessment_issue": 1195},
+  "lead": {"enabled": false, "model": "sonnet", "escalation_model": "opus", "opus_after": 2, "min_gap_minutes": 10, "lock_minutes": 90, "max_turns": 100, "budget_usd": 10, "max_failed_launches": 2},
+  "owner_answers": {"enabled": false, "close_window_seconds": 120},
+  "snapshot_shadow": {"enabled": false, "every_n_ticks": 6},
+  "merge_check": {"enabled": false},
+  "owner_merge_paths": [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md", "CLAUDE.md", "CODEX.md"],
   "usage_baseline": "2026-11-29T09:06:44Z",
   "usage_checkpoints": [
     {"name": "post-879", "t": "2026-11-29T09:06:44Z"},
-    {"name": "plan-0028", "t": "2026-11-30T01:43:00Z"}
+    {"name": "plan-0028", "t": "2026-11-30T01:43:00Z"},
+    {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"}
   ],
   "tiers": {
     "light": {
@@ -45,9 +52,11 @@
   "verdict_optional_workflows": [
     "Golden patch renders (same-runner base/head gate)",
     "M1 paired stage evidence (nonrequired)",
-    "Studio stock cards (same-job base/head byte gate)"
+    "Studio stock cards (same-job base/head byte gate)",
+    "Agent settings canary"
   ],
   "verdict_optional_paths": {
+    "Agent settings canary": [".github/workflows/agent-*.yml", "tools/lab/**"],
     "Golden patch renders (same-runner base/head gate)": [
       "native/**", "engine/**", "host/**", "modules/**", "sdk/**", "targets/**", "tests/native/**",
       "tools/render/**", "tools/capture/**", "bench/golden/**", "bench/patches/coverage/**",
@@ -70,10 +79,14 @@
     "docs/roles/**",
     "CLAUDE.md",
     "AGENTS.md",
-    "CODEX.md"
+    "CODEX.md",
+    ".claude/**",
+    ".mcp.json"
   ],
   "never_dispatch_paths": [
-    ".github/**"
+    ".github/**",
+    ".claude/**",
+    ".mcp.json"
   ],
   "architect_doc_paths": [
     "docs/workflow/**",
@@ -93,7 +106,7 @@
   "architect_batch": 2,
   "architect_min_gap_minutes": 30,
   "architect_starved_gap_minutes": 30,
-  "architect_max_runs_per_day": 20,
+  "architect_max_runs_per_day": 30,
   "architect_lock_minutes": 120,
   "architect_daily_hours": 24,
   "architect_reseen_hours": 6,
@@ -115,11 +128,18 @@
   "review_wait_minutes": 10,
   "review_min_gap_minutes": 20,
   "review_batch": 3,
-  "review_max_runs_per_day": 12,
+  "review_max_runs_per_day": 24,
   "reviewer_wait_minutes": 30,
   "reviewer_batch": 2,
   "reviewer_min_gap_minutes": 60,
   "reviewer_gate_gap_minutes": 20,
   "reviewer_max_runs_per_day": 6,
-  "weekly_token_cap": 0
+  "weekly_token_cap": 0,
+  "doctor_expect": {
+    "agents_branches": ["main"],
+    "can_approve_pull_request_reviews": true,
+    "fork_pr_approval": "all_external_contributors",
+    "required_checks_strict": false,
+    "required_lab_verdict": false
+  }
 }

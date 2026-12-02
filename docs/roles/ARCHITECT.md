@@ -65,6 +65,14 @@ the record of your rulings.
   `architect-approved`.
 - **Pi session** (once the board shows the Pi): the same, but you never merge. The worker publishes
   your design-record changes as an `architect/…` PR, and Tick merges it.
+- **Cloud wake (temporary, owner 2026-12-02, until the CLI setup; not part of v3).** When an item needs
+  work only a cloud session can do (`.github/**`, an owner-merged session PR, live API checks), add
+  `needs/cloud-architect` to that item with `set_labels` and a `comment` that states the exact ask. It
+  starts a cloud Architect session, which costs far more than a run: use it only when the work cannot wait
+  for the owner and cannot be done in a run. The cloud run removes the label when the ask is met.
+- **Branches.** Every session that leaves work on a branch names it in its PR body or its handoff
+  comment, so a later run can pick it up. A cloud session's branch is not `architect/*` (Tick merges
+  those on green); it uses `cloud/*` or its session branch.
 - **wirescape-pi** (owner, 2026-11-23): merge a PR there only after reading the diff and seeing
   `Bridge tests` green. The owner keeps full rights.
 - Efficiency is your call on every read: the pack first, then only the lines that could overturn a

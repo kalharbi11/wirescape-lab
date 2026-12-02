@@ -39,6 +39,40 @@ class PausedTest(Base):
         self.assertIn("PAUSED", md)
 
 
+class DispatchableCountTest(Base):
+    """WR-15b: ready `runner: local` tasks count only up to Codex's advertised slots."""
+
+    def count(self, issues, line=CODEX_ON):
+        d = tick._Decider(snapshot(issues=issues, codex_line=line), self.cfg, NOW)
+        d.fold_ledger()
+        return d.count_dispatchable()
+
+    def local3(self):
+        return [issue(n, paths=f"p{n}/**", runner="local") for n in (1, 2, 3)]
+
+    def test_local_capped_at_advertised_slots(self):
+        self.assertEqual(self.count(self.local3(), CODEX_ON + "   slots: 1"), 1)
+        self.assertEqual(self.count(self.local3(), CODEX_ON + "   slots: 2"), 2)
+
+    def test_local_in_progress_uses_slots(self):
+        busy = issue(9, "status/in-progress", paths="z/**", runner="local", comments=[claim(9, minutes_ago=1)])
+        # in-progress task counts 1; the ready local tasks add 0
+        self.assertEqual(self.count(self.local3() + [busy], CODEX_ON + "   slots: 1"), 1)
+
+    def test_missing_slots_field_is_one_slot(self):
+        self.assertEqual(tick.codex_slots(CODEX_ON), 1)
+        self.assertEqual(self.count(self.local3(), CODEX_ON), 1)
+
+    def test_codex_offline_adds_no_local(self):
+        off = f"codex: state=offline; last_seen={t(1)}   slots: 3"
+        self.assertEqual(self.count(self.local3(), off), 0)
+
+    def test_runner_any_unchanged(self):
+        any_ = [issue(n, paths=f"q{n}/**") for n in (4, 5)]
+        self.assertEqual(self.count(self.local3() + any_, CODEX_ON + "   slots: 1"), 3)
+        self.assertEqual(self.count(any_, ""), 2)
+
+
 class UnblockTest(Base):
     def test_auto_release(self):
         snap = snapshot(issues=[issue(5, "status/queued", depends="#4")], deps={"4": {"state": "closed",
@@ -905,7 +939,7 @@ class WakeTest(Base):
         """Owner, 2026-11-30 (A162): two items waiting and more than 30 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
                 "lead_wait_minutes", "max_fix_rounds", "slots")
-        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 20, 18, 45, 2, 8])
+        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 30, 18, 45, 2, 8])
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(31)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
@@ -936,9 +970,9 @@ class WakeTest(Base):
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(29)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 30
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 19}}
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 29}}
         self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
-        st["day"]["architect_runs"] = 20  # architect_max_runs_per_day is 20
+        st["day"]["architect_runs"] = 30  # architect_max_runs_per_day is 30 (owner, 2026-12-02, until v3 Stage 3)
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_codex_online_gets_the_first_look(self):
@@ -1031,9 +1065,12 @@ class WakeTest(Base):
 
     def test_runner_local_counts_only_with_codex(self):
         local = [issue(n, paths=f"p{n}/**", runner="local") for n in range(1, 19)]
-        for line, expected in (("", [{"role": "architect", "reason": "queue"}]), (CODEX_ON, [])):
+        for line, expected in (("", [{"role": "architect", "reason": "queue"}]), (CODEX_ON + "   slots: 8", [])):
             actions, _, _ = self.decide(snapshot(issues=local, flight=self.busy, codex_line=line))
             self.assertEqual(self.wake(actions), expected)
+        # WR-15b: with one advertised slot (or none stated) the local rows no longer hide idle hosted slots.
+        actions, _, _ = self.decide(snapshot(issues=local, flight=self.busy, codex_line=CODEX_ON))
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "queue"}])
 
     def test_cooldown_sets_missed(self):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
@@ -1106,7 +1143,7 @@ class WakeTest(Base):
         st = self.hist_state(items, 361, dispatched_at=t(30))
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st,
                                                         board_labels=["architect-ready"]))[0]), [])
-        st["day"] = {"date": tick.et_date(NOW), "architect_runs": 20}
+        st["day"] = {"date": tick.et_date(NOW), "architect_runs": self.cfg["architect_max_runs_per_day"]}
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_expired_item_stays_eligible_until_a_run_sees_it(self):
@@ -1776,6 +1813,154 @@ class UpdateConflictExitTest(Base):
         self.assertFalse(tick.expected_conflict(ub, None))
 
 
+class DoctorSettingsWiringTest(Base):
+    """Doctor prints the five workflow-settings lines; run mode never reads them."""
+
+    P = {"env": "/repos/{repo}/environments/agents", "br": "/repos/{repo}/branches",
+         "wf": "/repos/{repo}/actions/permissions/workflow",
+         "fork": "/repos/{repo}/actions/permissions/fork-pr-contributor-approval",
+         "req": "/repos/{repo}/branches/main/protection/required_status_checks"}
+
+    def good(self):
+        P = self.P
+        return {P["env"]: {"deployment_branch_policy": {"protected_branches": True, "custom_branch_policies": False}},
+                P["br"]: [{"name": "main"}],
+                P["wf"]: {"can_approve_pull_request_reviews": True},
+                P["fork"]: {"approval_policy": "all_external_contributors"},
+                P["req"]: {"strict": False, "contexts": ["linux-x64"], "checks": [{"context": "linux-x64"}]}}
+
+    def fake(self, data):
+        calls = []
+
+        class GH:
+            repo = "o/r"
+
+            def _v(self, path):
+                calls.append(path)
+                if path in data:
+                    v = data[path]
+                    if isinstance(v, Exception):
+                        raise v
+                    return v
+                if path.endswith("/issues/855") or path.endswith("/issues/856") or path.endswith("/issues/857"):
+                    return {"state": "open", "user": {"login": OWNER}, "labels": []}
+                if path == "/repos/{repo}":
+                    return {"full_name": "o/r"}
+                return [{}]
+
+            def get(self, path, **kw):
+                return self._v(path)
+
+            def get_all(self, path, max_items=0, **kw):
+                return self._v(path)
+
+        return GH(), calls
+
+    def doctor(self, data, expect=None):
+        import contextlib
+        import io
+        gh, calls = self.fake(data)
+        c = dict(self.cfg)
+        if expect:
+            c["doctor_expect"] = dict(c["doctor_expect"], **expect)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), mock.patch.dict("os.environ", {"OWNER_LOGIN": OWNER, "APP_SLUG": "lab-app"}):
+            code = tick.doctor(gh, c, False, True)
+        return code, buf.getvalue(), calls
+
+    def settings_lines(self, out):
+        keys = ("deployment branches", "Actions can approve", "fork PR", "strict", "required lab/verdict")
+        return [ln for ln in out.splitlines() if any(k in ln for k in keys)]
+
+    def test_config_defaults(self):
+        self.assertEqual(self.cfg["doctor_expect"], {
+            "agents_branches": ["main"], "can_approve_pull_request_reviews": True,
+            "fork_pr_approval": "all_external_contributors", "required_checks_strict": False,
+            "required_lab_verdict": False})
+
+    def test_five_pass_lines(self):
+        code, out, _ = self.doctor(self.good())
+        lines = self.settings_lines(out)
+        self.assertEqual(len(lines), 5, out)
+        self.assertTrue(all("PASS: " in ln for ln in lines), lines)
+        self.assertEqual(code, 0, out)
+
+    def test_each_mismatch_is_one_fail(self):
+        P = self.P
+        cases = {
+            "branch": (P["br"], [{"name": "main"}, {"name": "dev"}], "deployment branches"),
+            "approve": (P["wf"], {"can_approve_pull_request_reviews": False}, "Actions can approve"),
+            "fork": (P["fork"], {"approval_policy": "first_time_contributors"}, "fork PR"),
+            "strict": (P["req"], {"strict": True, "contexts": [], "checks": []}, "strict"),
+            "verdict_ctx": (P["req"], {"strict": False, "contexts": ["lab/verdict"], "checks": []}, "required lab/verdict"),
+            "verdict_chk": (P["req"], {"strict": False, "contexts": [], "checks": [{"context": "lab/verdict"}]},
+                            "required lab/verdict"),
+        }
+        for name, (path, val, word) in cases.items():
+            d = self.good()
+            d[path] = val
+            code, out, _ = self.doctor(d)
+            fails = [ln for ln in self.settings_lines(out) if "FAIL: " in ln]
+            self.assertEqual(len(fails), 1, (name, out))
+            self.assertIn(word, fails[0])
+            self.assertEqual(code, 1, name)
+
+    def test_strict_and_verdict_expected_true(self):
+        d = self.good()
+        d[self.P["req"]] = {"strict": True, "contexts": [], "checks": [{"context": "lab/verdict"}]}
+        code, out, _ = self.doctor(d, {"required_checks_strict": True, "required_lab_verdict": True})
+        self.assertEqual(code, 0, out)
+
+    def test_denied_read_is_unknown_and_stays_green(self):
+        denied = tick.ghmod.GitHubError(403, "Resource not accessible", "GET", "x")
+        code, out, _ = self.doctor({p: denied for p in self.P.values()})
+        lines = self.settings_lines(out)
+        self.assertEqual(len(lines), 5, out)
+        self.assertTrue(all("UNKNOWN: needs an admin read" in ln for ln in lines), lines)
+        self.assertEqual(code, 0, out)
+
+    def test_missing_field_and_other_error_fail(self):
+        for path, val in ((self.P["wf"], {}), (self.P["fork"], tick.ghmod.GitHubError(404, "nf", "GET", "x"))):
+            d = self.good()
+            d[path] = val
+            code, out, _ = self.doctor(d)
+            self.assertEqual(code, 1, out)
+            self.assertEqual(sum("FAIL: " in ln for ln in self.settings_lines(out)), 1, out)
+
+    def test_run_mode_never_reads_settings(self):
+        snap = snapshot()
+        paths = []
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                paths.append(path)
+                return {"body": snap["board"]["body"]}
+
+            def get_all(self, path, **kw):
+                paths.append(path)
+                return []
+
+            def put(self, path, payload=None):
+                paths.append(path)
+
+            def post(self, path, payload=None):
+                paths.append(path)
+
+            def patch(self, path, payload):
+                paths.append(path)
+
+        with mock.patch.object(tick.ghmod, "GitHub", return_value=GH()), \
+                mock.patch.object(tick, "load_snapshot", return_value=snap), \
+                mock.patch.object(tick.block, "load_config", return_value=self.cfg), \
+                mock.patch.object(tick, "doctor", side_effect=AssertionError("doctor in run mode")), \
+                mock.patch.object(tick.ledger, "append"):
+            tick.main(["--mode", "run"])
+        banned = ("environments/", "actions/permissions", "protection", "/branches")
+        self.assertFalse([p for p in paths if any(b in p for b in banned)], paths)
+
+
 class SnapshotRaceTest(Base):
     def test_run_read_before_prs_so_a_new_pr_protects_the_claim(self):
         """The build run is in flight when runs are read; its PR opens before the PR list is read."""
@@ -1865,6 +2050,21 @@ class PendingAgeTest(Base):
         old = {"pending_seen": {HEAD: t(200)}}
         self.assertTrue(self.stuck(no_head_time=True, state=old)[0])
         self.assertFalse(self.stuck(no_head_time=True, state={"pending_seen": {HEAD: t(20)}})[0])
+
+
+class UsageCheckpointConfigTest(unittest.TestCase):
+    """The shipped config lists the named usage checkpoints in time order (0032 Stage 2)."""
+
+    def test_checkpoints_in_time_order_with_plan_0032_last(self):
+        import json
+        import os
+        path = os.path.join(os.path.dirname(__file__), "..", "config.json")
+        with open(path, encoding="utf-8") as f:
+            cks = json.load(f)["usage_checkpoints"]
+        self.assertEqual([c["name"] for c in cks], ["post-879", "plan-0028", "plan-0032"])
+        self.assertEqual(cks[-1], {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"})
+        times = [c["t"] for c in cks]
+        self.assertEqual(times, sorted(times))
 
 
 if __name__ == "__main__":

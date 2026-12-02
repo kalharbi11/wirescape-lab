@@ -117,8 +117,10 @@ class VerdictTest(unittest.TestCase):
 GOLDEN = cfg()["verdict_optional_workflows"][0]
 M1 = cfg()["verdict_optional_workflows"][1]
 STOCK = cfg()["verdict_optional_workflows"][2]
+CANARY = "Agent settings canary"
 OPT = {GOLDEN: ["engine/**", "host/**", "facts/dsp/**"], M1: ["engine/**", "bench/m1/**"],
-       STOCK: ["apps/studio/**", ".github/workflows/studio-stock-cards.yml"]}
+       STOCK: ["apps/studio/**", ".github/workflows/studio-stock-cards.yml"],
+       CANARY: [".github/workflows/agent-*.yml", "tools/lab/**"]}
 
 
 class StockCardsTest(unittest.TestCase):
@@ -144,7 +146,7 @@ class StockCardsTest(unittest.TestCase):
 
 class OptionalPathsConfigTest(unittest.TestCase):
     """The config globs must equal each optional workflow's pull_request.paths (offline, reads the files)."""
-    FILES = {"golden-renders.yml": 0, "m1-stage-evidence.yml": 1, "studio-stock-cards.yml": 2}
+    FILES = {"golden-renders.yml": 0, "m1-stage-evidence.yml": 1, "studio-stock-cards.yml": 2, "agent-canary.yml": 3}
 
     @staticmethod
     def parse(text):
