@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Agent settings canary
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/agent-*.yml'
+      - 'tools/lab/claude-isolated.sh'
+      - 'tools/lab/settings_canary.py'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  canary:
+    name: Stage 0 settings canary (${{ matrix.job_type }})
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && 'agents' || 'stage0-canary' }}
+      deployment: false
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        job_type: [build, architect]
+    steps:
+      # Test the candidate launcher from the same-repo PR. The fixtures are generated separately.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Claude Code and sandbox prerequisites
+        run: |
+          set -euo pipefail
+          sudo useradd --create-home --shell /bin/bash agent
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo -u agent bwrap --unshare-user --unshare-pid --unshare-net --ro-bind / / --dev /dev --proc /proc true
+          sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
+      - name: Check isolation and role-file reads
+        env:
+          # Same secret name, with separate environment scopes for PRs and manual runs.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          DISABLE_AUTOUPDATER: "1"
+          JOB_TYPE: ${{ matrix.job_type }}
+        run: python3 tools/lab/settings_canary.py "$JOB_TYPE"

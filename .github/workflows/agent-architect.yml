@@ -57,6 +57,10 @@ jobs:
           ref: main
           path: trusted
           persist-credentials: false
+
+      - name: Stage the trusted Claude launcher
+        run: install -m 644 trusted/tools/lab/claude-isolated.sh "$LAB/claude-isolated.sh"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -120,6 +124,26 @@ jobs:
           sudo chown -R agent:agent "$WORK"
           sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
 
+      - name: Egress limit for the agent user (Anthropic API only)
+        if: env.ROLE != 'reviewer'
+        run: |
+          set -euo pipefail
+          for t in iptables ip6tables; do
+            sudo "$t" -A OUTPUT -m owner --uid-owner agent -o lo -j ACCEPT
+          done
+          sudo iptables  -A OUTPUT -m owner --uid-owner agent -p tcp --dport 443 -d 160.79.104.0/23 -j ACCEPT
+          sudo ip6tables -A OUTPUT -m owner --uid-owner agent -p tcp --dport 443 -d 2607:6bc0::/48 -j ACCEPT
+          for t in iptables ip6tables; do
+            sudo "$t" -A OUTPUT -m owner --uid-owner agent -j REJECT
+          done
+          # Fail now, before any model tokens are spent, if the API is unreachable or the limit is not in force.
+          sudo -u agent curl -sS -o /dev/null --max-time 20 https://api.anthropic.com/ \
+            || { echo "egress limit blocks the Anthropic API"; exit 1; }
+          if sudo -u agent curl -sS -o /dev/null --max-time 10 https://github.com/ 2>/dev/null; then
+            echo "egress limit not in force"; exit 1
+          fi
+          echo "egress limit ok"
+
       - name: Model run (as the agent user)
         timeout-minutes: 55
         env:
@@ -141,20 +165,21 @@ jobs:
             ALLOWED="$ALLOWED,WebSearch,WebFetch"   # the reviewer researches outside the repository
           else
             DENIED="WebFetch,WebSearch,$DENIED"
+            export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
           fi
           sudo -u agent -H \
-            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK,ALLOWED,DENIED \
+            --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,MODEL,MAX_TURNS,BUDGET,DISABLE_AUTOUPDATER,CLAUDE_CODE_SUBPROCESS_ENV_SCRUB,CLAUDE_CODE_AUTO_COMPACT_WINDOW,CLAUDE_CODE_SUBAGENT_MODEL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,CMAKE_BUILD_PARALLEL_LEVEL,TOOLPATH,WORK,ALLOWED,DENIED \
             bash -c '
               export PATH="$HOME/.local/bin:$TOOLPATH"
               cd "$WORK" || exit 97
               mkdir -p .lab-out
-              exec claude -p "Do the run described in the piped message." \
+              exec bash "$1" -p "Do the run described in the piped message." \
                 --model "$MODEL" --max-turns "$MAX_TURNS" --max-budget-usd "$BUDGET" \
                 --output-format stream-json --verbose \
                 --permission-mode dontAsk \
                 --allowedTools "$ALLOWED" \
                 --disallowedTools "$DENIED"
-            ' < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
+            ' _ "$LAB/claude-isolated.sh" < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
           echo "model exit $?; output lines: $(wc -l < "$LAB/stream.jsonl")"
 
       - name: Seal doc edits and outputs (as the agent user)

@@ -33,9 +33,17 @@ def first_line(text):
 
 
 def bad_files(files, globs):
-    """Files outside the task's globs, plus anything under .github/ (never pushed by the App)."""
+    """Files outside the task's globs or forbidden to dispatch."""
     outside = paths_outside(files, globs)
-    return outside + [f for f in files if f not in outside and normalise(f).startswith(".github/")]
+    forbidden = block.load_config()["never_dispatch_paths"]
+    for f in files:
+        if f in outside:
+            continue
+        path = normalise(f)
+        # Also cover a file or symlink replacing a protected directory.
+        if any(block.glob_match(path, g) or block.glob_match(path + "/", g) for g in forbidden):
+            outside.append(f)
+    return outside
 
 
 def decide_outcome(task, usage, new_commits, files, handoff=""):
@@ -328,7 +336,7 @@ def main(argv=None):
                               git_out(args.work, "rev-parse", "--abbrev-ref", "HEAD").strip())
         head = git_out(args.work, "rev-parse", "HEAD").strip()
         new = int(git_out(args.work, "rev-list", "--count", f"{args.start_head}..HEAD").strip())
-        files = changed_files(args.work)
+        files = changed_files(args.work, no_renames=True)
         decision = decide_outcome(task, usage, new, files, handoff)
         outcome, pr = execute(gh, task, usage, decision, handoff, args.work, os.environ.get("GH_TOKEN", ""), head)
         ledger.append(gh, ledger_line(task, usage, outcome, pr, head, handoff))

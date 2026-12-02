@@ -66,6 +66,8 @@
   "verdict_stuck_minutes": 90,
   "control_paths": [
     ".github/**",
+    ".claude/**",
+    ".mcp.json",
     "tools/lab/**",
     "docs/roles/**",
     "CLAUDE.md",
@@ -73,7 +75,9 @@
     "CODEX.md"
   ],
   "never_dispatch_paths": [
-    ".github/**"
+    ".github/**",
+    ".claude/**",
+    ".mcp.json"
   ],
   "architect_doc_paths": [
     "docs/workflow/**",

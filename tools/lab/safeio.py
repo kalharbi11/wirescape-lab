@@ -99,9 +99,10 @@ def git_out(work, *args):
     return git(work, *args).stdout.decode("utf-8", "replace")
 
 
-def changed_files(work, base="origin/main"):
-    """`git diff --name-only <base>...HEAD`, NUL-separated so no name is quoted or split."""
-    raw = git(work, "diff", "--name-only", "-z", f"{base}...HEAD").stdout.decode("utf-8", "replace")
+def changed_files(work, base="origin/main", *, no_renames=False):
+    """List changed paths, optionally reporting both sides of a rename for path checks."""
+    options = ("--no-renames",) if no_renames else ()
+    raw = git(work, "diff", "--name-only", "-z", *options, f"{base}...HEAD").stdout.decode("utf-8", "replace")
     return [f for f in raw.split("\0") if f]
 
 

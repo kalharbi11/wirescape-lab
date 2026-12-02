@@ -113,6 +113,9 @@ from a fork and that Tick is running (a paused board still posts verdicts, nothi
 | Nothing happens at all | Check the board's last tick time; run `doctor`; look at Actions → Agent tick | you |
 
 ## Known limits
+- Stage 0 pins Claude settings, hooks and MCP with `tools/lab/claude-isolated.sh` from main.
+  The settings canary checks both model jobs on same-repo PRs and manual runs.
+  The architect and review jobs use the builder egress limit. The reviewer keeps web access.
 - Scheduled runs can start late on GitHub's side. Events (a merge, a finished CI run) drive the loop;
   the 10-minute cron is the safety net.
 - Usage is reported in tokens: total, new (input + output + cache writes), cache reads and output. Cache

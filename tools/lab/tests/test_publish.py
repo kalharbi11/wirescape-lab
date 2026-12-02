@@ -59,6 +59,14 @@ class DecideOutcomeTest(unittest.TestCase):
         # Old commits on the branch were checked when they were pushed.
         self.assertEqual(self.d(BUILD, OK, 0, ["host/b.cpp"])["outcome"], "no_commit")
 
+    def test_builder_and_fixer_cannot_publish_claude_config(self):
+        protected = [".claude", ".claude/settings.json", ".claude/settings.local.json",
+                     ".claude/nested/file", ".mcp.json"]
+        for task in (BUILD, FIX):
+            with self.subTest(mode=task["mode"]):
+                decision = self.d({**task, "paths": ["**"]}, LIMIT, 1, [*protected, "engine/a.cpp"])
+                self.assertEqual(decision, {"outcome": "out_of_path", "push": False, "bad_files": protected})
+
     def test_limit(self):
         self.assertEqual(self.d(BUILD, LIMIT, 0, []), {"outcome": "limited", "push": False, "bad_files": []})
         self.assertEqual(self.d(BUILD, LIMIT, 3, ["engine/a"])["push"], True)
@@ -224,10 +232,9 @@ class BuildClaimMainTest(unittest.TestCase):
                     mock.patch.object(publish.ledger, "append", lambda gh, line: lines.append(line)), \
                     mock.patch.object(publish.ghmod, "GitHub", GH), \
                     mock.patch.object(publish.ghmod, "is_trusted", lambda login: login == "bot"), \
-                    mock.patch.object(publish.block, "load_config", lambda: {}), \
                     mock.patch.object(publish.prepare, "load", lambda *a: (task, {}, comments, None)), \
                     mock.patch.object(publish, "git_out", git), \
-                    mock.patch.object(publish, "changed_files", lambda w: ["engine/a"]), \
+                    mock.patch.object(publish, "changed_files", lambda w, *, no_renames: ["engine/a"]), \
                     mock.patch.object(publish, "execute", lambda *a: executed.append(a) or ("pr_opened", 41)):
                 if run_id == "":
                     os.environ.pop("GITHUB_RUN_ID", None)
@@ -296,6 +303,19 @@ def sh(cwd, *args):
 
 
 class PushTest(unittest.TestCase):
+    def test_protected_rename_source_is_in_builder_diff(self):
+        with tempfile.TemporaryDirectory() as work:
+            sh(work, "init", "-q")
+            with open(os.path.join(work, ".mcp.json"), "w", encoding="utf-8") as handle:
+                handle.write('{"mcpServers": {}}\n')
+            sh(work, "add", ".mcp.json")
+            sh(work, "commit", "-qm", "base")
+            sh(work, "branch", "origin/main")
+            sh(work, "mv", ".mcp.json", "other.json")
+            sh(work, "commit", "-qm", "rename")
+            files = safeio.changed_files(work, no_renames=True)
+            self.assertEqual(publish.bad_files(files, ["**"]), [".mcp.json"])
+
     def test_push_and_rejection_against_a_local_remote(self):
         with tempfile.TemporaryDirectory() as d:
             remote = os.path.join(d, "o", "r.git")

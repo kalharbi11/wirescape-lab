@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from block import glob_match, parse_block, paths_overlap, touches  # noqa: E402
+from block import glob_match, load_config, parse_block, paths_overlap, touches  # noqa: E402
 
 
 def body(*lines: str) -> str:
@@ -85,6 +85,12 @@ class ParseTest(unittest.TestCase):
         self.assertError(body("paths: CLAUDE.md", "effort: light", "merge: lead"), "control paths")
         b, errors = parse_block(body("paths: tools/lab/**", "effort: light", "merge: architect"))
         self.assertEqual(errors, [])
+
+    def test_claude_config_paths_are_control_and_never_dispatched(self):
+        for path in (".claude/settings.json", ".claude/settings.local.json", ".mcp.json"):
+            with self.subTest(path=path):
+                self.assertError(body(f"paths: {path}", "effort: light", "merge: lead"), "control paths")
+                self.assertTrue(touches([path], load_config()["never_dispatch_paths"]))
 
     def test_heading_case_and_first_block(self):
         text = "## TASK BLOCK\n\n~~~text\npaths: a/**\neffort: light\nmerge: lead\n~~~\n```\npaths: b\n```"

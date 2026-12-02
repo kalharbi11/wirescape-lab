@@ -90,6 +90,9 @@ jobs:
           path: trusted
           persist-credentials: false
 
+      - name: Stage the trusted Claude launcher
+        run: install -m 644 trusted/tools/lab/claude-isolated.sh "$LAB/claude-isolated.sh"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -297,13 +300,13 @@ jobs:
             bash -c '
               export PATH="$HOME/.local/bin:$TOOLPATH"
               cd "$WORK" || exit 97
-              exec claude -p "Do the task in the piped message." \
+              exec bash "$1" -p "Do the task in the piped message." \
                 --model "$MODEL" --max-turns "$MAX_TURNS" --max-budget-usd "$BUDGET" \
                 --output-format stream-json --verbose \
                 --permission-mode dontAsk \
                 --allowedTools "Read,Edit,Write,Glob,Grep,Bash,Agent,TodoWrite" \
                 --disallowedTools "WebFetch,WebSearch,Bash(git push *),Bash(gh *),Bash(curl *),Bash(wget *)"
-            ' < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
+            ' _ "$LAB/claude-isolated.sh" < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"
           echo "model exit $?; output lines: $(wc -l < "$LAB/stream.jsonl")"
 
       - name: Seal the commits into a bundle (as the agent user)
