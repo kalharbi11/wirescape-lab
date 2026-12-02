@@ -229,10 +229,21 @@ class ApplyTest(unittest.TestCase):
         none_deps = body.replace("depends: #12, #13", "depends: none")
         self.assertIn("depends: none", architect_pack.block_text(none_deps))
 
+    def test_docs_pr_refuses_a_protected_path_touched_by_any_commit(self):
+        # Review of #1182: a commit that changes `.claude/**` and a later revert leave the diff clean.
+        gh, cfg = FakeGitHub(), aa.block.load_config()
+        with mock.patch.object(aa, "changed_files", return_value=["docs/workflow/a.md"]), \
+                mock.patch.object(aa, "history_files", return_value=[".claude/settings.json", "docs/workflow/a.md"]), \
+                mock.patch.object(aa, "push_head", side_effect=AssertionError("pushed")):
+            out = aa.docs_pr(gh, cfg, "architect", "/w", "docs", "123", "T")
+        self.assertTrue(out.startswith("no docs PR: outside architect_doc_paths"), out)
+        self.assertIn(".claude/settings.json", out)
+
     def test_docs_pr_body_names_files_without_mentions_or_closing_keywords(self):
         gh, cfg = FakeGitHub(), aa.block.load_config()
         files = ["docs/workflow/@owner.md", "docs/workflow/closes #12.md"]
         with mock.patch.object(aa, "changed_files", return_value=files), \
+                mock.patch.object(aa, "history_files", return_value=files), \
                 mock.patch.object(aa, "push_head", return_value="ok"):
             self.assertEqual(aa.docs_pr(gh, cfg, "architect", "/w", "docs", "123", "T"), "docs PR #77 (2 files)")
         body = gh.calls[0][2]["body"]

@@ -100,9 +100,25 @@ def git_out(work, *args):
 
 
 def changed_files(work, base="origin/main"):
-    """`git diff --name-only <base>...HEAD`, NUL-separated so no name is quoted or split."""
-    raw = git(work, "diff", "--name-only", "-z", f"{base}...HEAD").stdout.decode("utf-8", "replace")
+    """`git diff --no-renames --name-only <base>...HEAD`, NUL-separated so no name is quoted or split.
+
+    `--no-renames`: a rename lists its source as well as its destination, so moving a protected file
+    out of its folder is seen as a change to that file (0034 Stage 0 review of #1182).
+    """
+    raw = git(work, "diff", "--no-renames", "--name-only", "-z", f"{base}...HEAD").stdout.decode("utf-8", "replace")
     return [f for f in raw.split("\0") if f]
+
+
+def history_files(work, base, upstream="origin/main"):
+    """Every path any commit in <base>..HEAD and not on <upstream> touches, sorted; renames give both sides.
+
+    The aggregate diff misses a change that a later commit reverts, yet that commit is still pushed.
+    Commits already on <upstream> (brought in by merging main) are not counted, and a merge commit counts
+    only what the merge itself changes (`--cc`), not what it brings in from a parent.
+    """
+    raw = git(work, "log", "--no-renames", "--cc", "--name-only", "-z", "--format=", f"{base}..HEAD",
+              f"^{upstream}").stdout
+    return sorted({f.strip("\n") for f in raw.decode("utf-8", "replace").split("\0") if f.strip("\n")})
 
 
 def push_head(work, branch, token, repo, server="https://github.com"):

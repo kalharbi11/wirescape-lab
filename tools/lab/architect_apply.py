@@ -22,8 +22,8 @@ import verdict  # noqa: E402
 from paths_check import check as paths_outside  # noqa: E402
 from prepare import first_closes  # noqa: E402
 from publish import neutralise, pr_body_text, sanitise_usage  # noqa: E402
-from safeio import (add_labels, changed_files, comment, et_date, now_iso, push_head, read_capped,  # noqa: E402
-                    read_json_capped, remove_label, summary, swap_status)
+from safeio import (add_labels, changed_files, comment, et_date, history_files, now_iso, push_head,  # noqa: E402
+                    read_capped, read_json_capped, remove_label, summary, swap_status)
 from state import human_part, read_state, render_body  # noqa: E402
 
 CAPS = {"actions": 500_000, "report": 20_000, "summary": 1_000, "handoff": 20_000, "usage": 200_000,
@@ -407,7 +407,8 @@ def docs_pr(gh, cfg, role, work, summary_line, run_id, token):
         return "no doc edits"
     if role != "architect":
         return f"{len(files)} changed file(s) ignored (the reviewer opens no docs PR)"
-    bad = paths_outside(files, cfg["architect_doc_paths"])
+    # Every commit on the docs branch is pushed: check each path any of them touches, renames split.
+    bad = paths_outside(sorted(set(files) | set(history_files(work, "origin/main"))), cfg["architect_doc_paths"])
     if bad:
         return "no docs PR: outside architect_doc_paths: " + ", ".join(f"`{f.replace('`', '')[:100]}`" for f in bad[:10])
     if not (run_id or "").isdigit():

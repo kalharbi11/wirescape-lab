@@ -6,9 +6,13 @@ model step, evaluated with that job type's role), runs it against a stub Anthrop
 token, no network), in a tree that plants:
   - hooks in `.claude/settings.json` and `.claude/settings.local.json` (each writes a marker file);
   - an MCP server in `.mcp.json`, enabled by both planted settings files (it writes a marker on start).
-It passes when no marker appears, no `mcp__` tool reaches the model, and the piped prompt (the role file
-and pack) reaches the model. A control run of the same command without the isolation flags must show the
-markers, so a canary that cannot see a planted hook fails instead of passing.
+The stub answers the first turn with one benign tool call (Glob, Read, Grep or Bash, whichever the role
+offers), so PreToolUse has something to fire on. It passes when no marker appears, no `mcp__` tool reaches
+the model, the piped prompt (the role file and pack) reaches the model, the tool call completes and the
+CLI exits 0. A control run of the same command without the isolation flags must show the markers
+(PreToolUse included), so a canary that cannot see a planted hook fails instead of passing.
+Not covered: `.claude/agents/**` and `.claude/skills/**` planted on a branch; they are protected and never
+pushed instead. The canary does not show that every repository instruction is ignored.
 
 Usage: python tools/lab/settings_canary.py [--claude PATH] [--job build|fix|probe|architect|reviewer|review]
 """
@@ -77,6 +81,23 @@ def without_isolation(argv):
     return out
 
 
+# One benign tool call per run, so a planted PreToolUse hook has something to fire on.
+CANARY_TOOLS = ("Glob", "Read", "Grep", "Bash")
+
+
+def tool_call(req):
+    """A tool_use block for the main loop's first turn (it offers a canary tool and holds no tool_result yet)."""
+    names = {t.get("name") for t in req.get("tools") or []}
+    if "tool_result" in json.dumps(req.get("messages", "")):
+        return None
+    name = next((n for n in CANARY_TOOLS if n in names), None)
+    if name is None:
+        return None
+    args = {"Glob": {"pattern": "*.md"}, "Read": {"file_path": "/dev/null"}, "Grep": {"pattern": "canary"},
+            "Bash": {"command": "true", "description": "canary"}}[name]
+    return {"type": "tool_use", "id": "toolu_canary", "name": name, "input": args}
+
+
 # Stub Anthropic API ------------------------------------------------------------------------------
 
 class Stub(BaseHTTPRequestHandler):
@@ -113,18 +134,24 @@ class Stub(BaseHTTPRequestHandler):
         msg = {"id": "msg_canary", "type": "message", "role": "assistant", "model": req.get("model", "x"),
                "content": [], "stop_reason": None, "stop_sequence": None,
                "usage": {"input_tokens": 1, "output_tokens": 1}}
+        use = tool_call(req)
+        block = use or {"type": "text", "text": "ok"}
+        stop = "tool_use" if use else "end_turn"
         if not req.get("stream"):
-            msg.update(content=[{"type": "text", "text": "ok"}], stop_reason="end_turn")
+            msg.update(content=[block], stop_reason=stop)
             self._send(200, json.dumps(msg))
             return
+        if use:
+            start = {**use, "input": {}}
+            delta = {"type": "input_json_delta", "partial_json": json.dumps(use["input"])}
+        else:
+            start, delta = {"type": "text", "text": ""}, {"type": "text_delta", "text": "ok"}
         events = [
             ("message_start", {"type": "message_start", "message": msg}),
-            ("content_block_start", {"type": "content_block_start", "index": 0,
-                                     "content_block": {"type": "text", "text": ""}}),
-            ("content_block_delta", {"type": "content_block_delta", "index": 0,
-                                     "delta": {"type": "text_delta", "text": "ok"}}),
+            ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": start}),
+            ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": delta}),
             ("content_block_stop", {"type": "content_block_stop", "index": 0}),
-            ("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+            ("message_delta", {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None},
                                "usage": {"output_tokens": 1}}),
             ("message_stop", {"type": "message_stop"}),
         ]
@@ -215,9 +242,14 @@ def check(job, claude, port, wf_dir=WORKFLOWS):
         errors.append(f"an MCP tool reached the model: {[t for t in tools_of(reqs) if t.startswith('mcp__')]}")
     if not any(SENTINEL in json.dumps(r.get("messages", "")) for r in reqs):
         errors.append(f"the piped prompt did not reach the model (exit {proc.returncode}): {proc.stderr[-400:]}")
+    if proc.returncode:
+        errors.append(f"the isolated run did not finish cleanly (exit {proc.returncode}): {proc.stderr[-400:]}")
+    if not any("tool_result" in json.dumps(r.get("messages", "")) for r in reqs):
+        errors.append("no tool call completed, so PreToolUse was not exercised")
 
     c_marks, c_reqs, _ = run_once(claude, without_isolation(argv), port)
-    seen = {"hook-project-SessionStart", "hook-local-SessionStart", "mcp-started"} - set(c_marks)
+    seen = {"hook-project-SessionStart", "hook-local-SessionStart", "hook-project-PreToolUse",
+            "hook-local-PreToolUse", "mcp-started"} - set(c_marks)
     if seen:
         errors.append(f"control run (isolation flags removed) did not show {sorted(seen)}: the canary is blind")
     return errors
