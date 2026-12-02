@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-9 sent back, Random unblocked)
+- **#1148 WR-9 (#1063): changes requested** at `b583d99`. Medium: `week["event_ids"]` grows without a limit inside the board-body state (65536-character cap; about 450 to 700 IDs a week). Fix: keep only the newest 256 IDs, and add a test for the cap. Low: one long line in `codex_worker.py`. The rest of the logic is accepted (two independent reviews: ok).
+- **#1114 PROMO Random:** STOCK-ISO is on main (`8703885`). `reset_attempts` on #844, then a `Merge main:` branch update (no model job). Approval follows once stock cards and Lab CI are green at the new head. A192 still applies.
+- **#1036 M4 capture:** run 46801403254 at `8703885` includes CN-6. The artifact host is blocked for builders, so this goes back to `needs/owner` (allow the host, or start a cloud run).
+- **Queue:** 2 ready. Nothing can be filed from an automated run (#1088).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, STOCK-ISO and WR-7 approved)
 - **#1146 STOCK-ISO (#1130): approved** at `09930d5`. One browser context per card; spec only; hosted stock cards green at the head; negative proof in the handoff. Lows: redundant first timeout, unindented `try` (cosmetic).
 - **#1145 WR-7 (#1061): approved** at `ad8ca81`. A196 applied (stock-card gate optional, globs equal to the workflow's paths); unknown paths fall back to Lab CI time. Low: two extra GETs per PR per snapshot.
