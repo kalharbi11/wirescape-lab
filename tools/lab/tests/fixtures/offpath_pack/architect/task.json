@@ -1,0 +1,12 @@
+{
+ "mode": "architect",
+ "role": "architect",
+ "reason": "fixture",
+ "model": "opus",
+ "max_turns": 50,
+ "budget_usd": 5,
+ "issue": null,
+ "pr": null,
+ "tier": null,
+ "attempt": 1
+}

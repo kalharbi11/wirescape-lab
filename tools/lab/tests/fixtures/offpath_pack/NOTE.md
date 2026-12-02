@@ -1,0 +1,11 @@
+# offpath_pack fixture
+
+Output of the **pre-change** `tools/lab/architect_pack.py` (`git show 833a291:tools/lab/architect_pack.py`,
+the base of #1235; `git diff 833a291 origin/main -- tools/lab/architect_pack.py` was empty), run through
+`tools/lab/tests/offpath_harness.py` `run()` for the roles `architect` and `lead`: fake GitHub data (a
+labelled issue, a labelled PR with its task issue, the board with state, the codex and ledger issues),
+fixed clock 2026-12-02T12:00Z, `--work /fixture/work`, `lead.enabled` and `surfaces.enabled` off. The
+temp output directory in `prompt.md` is written as `<OUT>`. `FILES.json` is the file list.
+
+Never regenerate from the changed code. To regenerate: load the old file with `importlib` from a path
+outside the repo and call `offpath_harness.dump(offpath_harness.run(module, role), dest)`.
