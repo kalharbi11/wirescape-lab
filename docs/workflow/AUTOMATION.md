@@ -142,3 +142,15 @@ labels or state; Tick does that once it runs.
 > and nothing else. Do not change labels, comments or the state. Then post one line on #856:
 > `monitor <YYYY-MM-DD HH:MM> ET: last_tick <age> min, tick started yes/no, <tokens> tokens`. Stop
 > for good if #855 carries `agents/paused`, or after 2026-12-02 23:59 ET.
+
+## Usage line (a session a person starts)
+The last step of every hand-started session is one comment on the ledger
+[#856](https://github.com/kalharbi11/wirescape-lab/issues/856) with one fenced `json` block. The parser
+reads only the first block in a comment, so post one line per comment. A value you cannot read is
+`null`, never `0`.
+
+````
+```json
+{"t":"<UTC ISO>","kind":"manual","role":"<role>","engine":"<claude|codex|chatgpt>","model":"<model>","venue":"<cloud|pi|windows|chatgpt>","issue":null,"pr":null,"minutes":12,"tokens":{"input":null,"output":null,"cached":null},"outcome":"<one line>"}
+```
+````

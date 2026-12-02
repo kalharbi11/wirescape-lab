@@ -1,20 +1,25 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# Codex instructions for Wirescape Lab
+# Codex and GPT in this lab
 
-Read [AGENTS.md](AGENTS.md) and [docs/roles/LEAD.md](docs/roles/LEAD.md).
+> **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
-- Codex is the main lead coordinator while it is online (A187, owner, 2026-12-01). It checks every
-  `needs/lead` and `needs/architect` item, settles all that are not Architect-only, reviews and
-  approves PRs (`Approved for merge <sha7>` and `architect-approved`, on a green exact head with
-  nothing High), and fills the queue. Details: LEAD.md "What you settle".
-- It never rules on Architect-only items (A187 (a)-(e): deviations and gate questions, changes beyond
-  a task, new design or rules, milestone acceptance, approving work Codex wrote). It hands those
-  over with `Codex triage: for the Architect` and a short prep.
-- It works only on the owner's laptop.
-- While a Codex session works, it keeps the first line of issue #857 fresh every 5 minutes.
-  When that line goes stale, Codex stops being used.
-- It claims work with the comment formats in LEAD.md.
-- At the end of every run it posts one usage line to the ledger issue #856 (format in LEAD.md).
+**Codex is switched off (owner, 2026-12-01).** It is prepared, not used: no worker, no dispatch, no
+standing lead duty. Codex being available is not authorisation to use it. The owner switches it on by
+asking. Until then ignore `lead-ready` and [#857](https://github.com/kalharbi11/wirescape-lab/issues/857).
+
+When the owner starts a Codex or GPT session:
+- Read [AGENTS.md](AGENTS.md), then the file of the role the owner names. Roles are the same for every
+  provider. This file adds no authority.
+- Sign `codex-<role>` in the Codex CLI and `gpt-<role>` in a ChatGPT session: `codex-lead`,
+  `gpt-builder`, `gpt-monitor-review`. `gpt-lead` on older comments means `codex-lead`.
+- The Codex CLI works only on the owner's laptop. Its read-only sandbox may refuse shell commands
+  there; then the material goes into the prompt.
+- A ChatGPT session has no worker and no trigger of its own. Take only independent, nonurgent work that
+  your runtime can really execute. If you cannot run a `must pass` command, say so under "Not
+  verified" and report `partial`, not `done`.
+- **Presence (only when the owner has enabled the Codex worker):** rewrite the first line of #857
+  every 5 minutes: `last_seen: <ISO time with offset>   state: idle | building #N | lead | cooldown until <ISO time>   slots: 1`.
+  Write `state: offline` when you stop. A line older than 15 minutes means offline.
 
 ## GitHub uploads
 
