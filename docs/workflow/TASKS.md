@@ -174,8 +174,8 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 | 262 | [#1197](https://github.com/kalharbi11/wirescape-lab/issues/1197) W1b | owner answers and shadow reader log (flags off) | PR #1212 approved at `13dda44` (2026-12-02, A207) |
 | 263 | [#1207](https://github.com/kalharbi11/wirescape-lab/issues/1207) W2a | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | PR #1219 approved at `622ed95` (2026-12-02, A208) |
 | 264 | [#1213](https://github.com/kalharbi11/wirescape-lab/issues/1213) W2b | Lead wake, pace, lock, fallback (`lead.enabled` off) | PR #1222 approved at `1375f53` (2026-12-02) |
-| 265 | [#1220](https://github.com/kalharbi11/wirescape-lab/issues/1220) W2c | routing: green `merge: architect` PRs go to the Lead (P14) | ready; starts when #1225 merges (shared `tick.py`) |
-| 266 | W2d (filed 2026-12-02) | merge-time check (`merge_check.enabled` off) | queued behind W2c #1220 |
+| 265 | [#1220](https://github.com/kalharbi11/wirescape-lab/issues/1220) W2c | routing: green `merge: architect` PRs go to the Lead (P14) | PR #1227 approved at `c8f3572` (2026-12-02) |
+| 266 | W2d (filed 2026-12-02) | merge-time check (`merge_check.enabled` off) | [#1223](https://github.com/kalharbi11/wirescape-lab/issues/1223); releases when #1227 merges |
 | 267 | [#1208](https://github.com/kalharbi11/wirescape-lab/issues/1208) W2e | the Architect pack lists the Lead's approvals (P24) | PR #1210 approved at `f6edff9` (2026-12-02) |
 | 268 | [#1214](https://github.com/kalharbi11/wirescape-lab/issues/1214) W1c | an `Owner question:` in the item's own body counts (found reviewing #1212; before `owner_answers.enabled`) | PR #1225 approved at `effd92b` (2026-12-02) |
 | 269 | [#1215](https://github.com/kalharbi11/wirescape-lab/issues/1215) W2e-b | Lead-approvals file: no `none` without a login; paging stops at `since` (Lows from #1210) | PR #1218 approved at `b37db41` (2026-12-02) |

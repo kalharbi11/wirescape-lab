@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `starved`, W2c approved)
+- **Approved:** #1227 W2c at `c8f3572` (review job ok; High/Medium none). Routing is gated on `lead_live()`; design-record or unknown-path PRs still get `needs/architect`; `lead.enabled` stays off. Lows not filed: `lead_items` repeats the `needs/*` guard; routed PRs use `since` = now (unread by `lead_wake`); routing does not yet check for an independent review (0034 §6.3), which the Lead reads itself and W2d's merge check backs.
+- **Queue:** W2d #1223 releases when #1227 merges. Nothing new filed: product work stays paused (#1088 with the owner).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `starved`, W1c approved)
 - **Approved:** #1225 W1c at `effd92b` (review job ok; High/Medium none). A trusted issue body starting `Owner question:` is the open question; flag off returns before the new code. Lows not filed: a long dict line, and `created_at` absent sorts first (safe).
 - **Queue:** W2c #1220 starts when #1225 merges, then W2d #1223. Nothing new filed: product work stays paused (#1088 with the owner), and the W2 chain is all filed.
