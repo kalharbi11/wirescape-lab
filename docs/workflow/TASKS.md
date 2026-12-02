@@ -159,7 +159,7 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 360 | [#1066](https://github.com/kalharbi11/wirescape-lab/issues/1066) WR-12 | Archive 14 retired workflow and context documents (A179: three link targets in `README.md` and the planner notes, `ed38fe8`) | lead |
 | 300 | [#1072](https://github.com/kalharbi11/wirescape-lab/issues/1072) FLAKE-1 | `abi2_sidecar_audio_recovery_tests` dies silently on Windows: report how, fix if found (A180) | lead |
 | 301 | FLAKE-2 (filed 2026-12-01) | the third event (A183): name the failed check and section; `test_631` waits on its expected sentinel | lead |
-| 302 | FLAKE-4b (filed 2026-12-02) | null-sink edit soak reports a wake-only overrun instead of failing; render overruns and faults still fail (owner direction #1205, A206). Queued behind #1205, which closes when the owner confirms on github.com | architect |
+| 302 | [#1216](https://github.com/kalharbi11/wirescape-lab/issues/1216) FLAKE-4b (filed 2026-12-02) | null-sink edit soak reports a wake-only overrun instead of failing; render overruns and faults still fail. Owner confirmed on #1205 (A211, 2026-12-02); #1205 closed, so it releases | architect |
 | 299 | FLAKE-3 (filed 2026-12-01) | desktop `scripting-runner.spec.cjs` polls for the stub's args and pid files instead of reading them at `running` (A186); #1095 and #1104 wait on it | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
@@ -179,6 +179,14 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 | 267 | [#1208](https://github.com/kalharbi11/wirescape-lab/issues/1208) W2e | the Architect pack lists the Lead's approvals (P24) | PR #1210 approved at `f6edff9` (2026-12-02) |
 | 268 | [#1214](https://github.com/kalharbi11/wirescape-lab/issues/1214) W1c | an `Owner question:` in the item's own body counts (found reviewing #1212; before `owner_answers.enabled`) | PR #1225 approved at `effd92b` (2026-12-02) |
 | 269 | [#1215](https://github.com/kalharbi11/wirescape-lab/issues/1215) W2e-b | Lead-approvals file: no `none` without a login; paging stops at `since` (Lows from #1210) | PR #1218 approved at `b37db41` (2026-12-02) |
+| 268 | [#1232](https://github.com/kalharbi11/wirescape-lab/issues/1232) W2g | merge-time path fence on every tracked PR | PR #1241 approved at `85dd5c7` (2026-12-02) |
+| 269 | [#1233](https://github.com/kalharbi11/wirescape-lab/issues/1233) W2h | ledger fold keeps Lead completions out of Architect state | queued |
+| 270 | [#1234](https://github.com/kalharbi11/wirescape-lab/issues/1234) W2i | Tick routes `role:lead` inbox entries to the Lead wake | queued |
+| 271 | [#1235](https://github.com/kalharbi11/wirescape-lab/issues/1235) W2j; [#1239](https://github.com/kalharbi11/wirescape-lab/issues/1239) W2f2 | packs deliver role entries; Lead stale items | queued |
+| 271 | W2l (filed 2026-12-02, A212) | the `v3` usage checkpoint: fold by run start, crossing runs, pool and unknown totals (0034 §6.7, §8.2) | queued behind #1239 |
+| 271 | W2m (draft in [04_W2_TASKS](../context/planner/v3/04_W2_TASKS.md)) | one idempotent archive record on ledger #856, linked from board #855 | filed when W2l has a number |
+| 272 | [#1236](https://github.com/kalharbi11/wirescape-lab/issues/1236) W2k | v3 acceptance suite (0034 §8.1) | queued; gains `depends:` W2l and W2m and their acceptance rows (A212; `needs/architect` until the body is amended) |
+| — | cutover [#1163](https://github.com/kalharbi11/wirescape-lab/pull/1163) | v3 docs cutover | draft until W2k and W2l/W2m pass; then the Architect merges at a re-reviewed head (A212) |
 | — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
 | — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
 
