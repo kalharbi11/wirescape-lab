@@ -396,6 +396,28 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.random",
+   "inputs": {
+    "clock": "signal",
+    "reset": "signal"
+   },
+   "name": "Random",
+   "outputs": {
+    "smooth": "signal",
+    "step": "signal",
+    "stepped": "signal"
+   },
+   "parameters": {
+    "clock_ppq": 4,
+    "depth": 1,
+    "division": 0,
+    "seed": 3,
+    "slew": 2
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.resonator",
    "inputs": {
     "audio": "signal",

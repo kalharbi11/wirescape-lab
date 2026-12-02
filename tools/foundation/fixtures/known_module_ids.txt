@@ -18,6 +18,7 @@ essentials.poly_merge
 essentials.poly_split
 essentials.quad_vca
 essentials.quantizer
+essentials.random
 essentials.resonator
 essentials.scale_offset
 essentials.slew
