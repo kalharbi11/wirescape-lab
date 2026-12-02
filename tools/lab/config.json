@@ -44,8 +44,24 @@
   "verdict_required_workflow": "Lab CI",
   "verdict_optional_workflows": [
     "Golden patch renders (same-runner base/head gate)",
-    "M1 paired stage evidence (nonrequired)"
+    "M1 paired stage evidence (nonrequired)",
+    "Studio stock cards (same-job base/head byte gate)"
   ],
+  "verdict_optional_paths": {
+    "Golden patch renders (same-runner base/head gate)": [
+      "native/**", "engine/**", "host/**", "modules/**", "sdk/**", "targets/**", "tests/native/**",
+      "tools/render/**", "tools/capture/**", "bench/golden/**", "bench/patches/coverage/**",
+      "bench/patches/owner/**", "facts/dsp/**", ".github/workflows/golden-renders.yml"
+    ],
+    "M1 paired stage evidence (nonrequired)": [
+      "native/**", "engine/**", "host/**", "modules/**", "sdk/**", "targets/**", "tests/native/**",
+      "tools/render/**", "tools/capture/**", "bench/m1/**", "tools/mb1/**",
+      ".github/workflows/m1-stage-evidence.yml"
+    ],
+    "Studio stock cards (same-job base/head byte gate)": [
+      "apps/studio/**", ".github/workflows/studio-stock-cards.yml"
+    ]
+  },
   "verdict_settle_seconds": 180,
   "verdict_stuck_minutes": 90,
   "control_paths": [

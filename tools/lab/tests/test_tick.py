@@ -1823,3 +1823,77 @@ class PendingAgeTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChangedPathsVerdictTest(Base):
+    """WR-7: the changed paths reach verdict.compute; unknown paths take the Lab CI settle fallback."""
+
+    def state(self, changed, runs, pushed=600):
+        p = pr(10, 1, runs=runs, pushed_minutes_ago=pushed)
+        p["changed_paths"] = changed
+        actions, _, _ = self.decide(snapshot(issues=[issue(1, "status/review")], prs=[p]))
+        return [a["state"] for a in ops(actions, "set_status")][-1]
+
+    def test_known_paths_wait_for_a_matching_workflow(self):
+        self.assertEqual(self.state(["engine/a.cpp"], [run(minutes_ago=500)]), "pending")
+        golden = run(self.cfg["verdict_optional_workflows"][0], run_id=2)
+        m1 = run(self.cfg["verdict_optional_workflows"][1], run_id=3)
+        self.assertEqual(self.state(["engine/a.cpp"], [run(minutes_ago=500), golden, m1]), "success")
+
+    def test_docs_only_head_is_green_at_once(self):
+        self.assertEqual(self.state(["docs/a.md"], [run(minutes_ago=0)], pushed=0), "success")
+        self.assertEqual(self.state([], [run(minutes_ago=0)], pushed=0), "success")
+
+    def test_unknown_paths_settle_from_lab_ci_time(self):
+        self.assertEqual(self.state(None, [run(minutes_ago=1)]), "pending")
+        self.assertEqual(self.state(None, [run(minutes_ago=5)], pushed=0), "success")
+
+
+class ChangedPathsSnapshotTest(unittest.TestCase):
+    def load(self, pulls, files, second=None, fail_files=False):
+        """pulls: single-PR payload; second: payload on the re-read (default the same)."""
+        calls = []
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                if path.endswith("/pulls/10"):
+                    calls.append("pull")
+                    return pulls if calls.count("pull") == 1 or second is None else second
+                return {"body": "", "labels": [], "committer": {"date": t(60)}, "statuses": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/pulls"):
+                    return [{"number": 10, "title": "P", "body": "", "labels": [], "user": {"login": APP},
+                             "head": {"ref": "task/1-x", "sha": HEAD, "repo": {"full_name": "o/r"}},
+                             "updated_at": t(1)}]
+                if path.endswith("/pulls/10/files"):
+                    if fail_files:
+                        raise tick.ghmod.GitHubError(500, "boom", "GET", path)
+                    return files
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", side_effect=lambda u: u in (OWNER, APP)):
+            snap = tick.load_snapshot(GH(), cfg(), NOW)
+        return snap["prs"][0]["changed_paths"], snap["prs"][0]["head_pushed_at"]
+
+    def info(self, n, sha=HEAD):
+        return {"mergeable_state": "clean", "changed_files": n, "head": {"sha": sha}}
+
+    def test_complete_list_is_known_and_commit_date_kept(self):
+        paths, pushed = self.load(self.info(2), [{"filename": "a"}, {"filename": "b", "previous_filename": "c"}])
+        self.assertEqual(paths, ["a", "b", "c"])
+        self.assertEqual(pushed, t(60))
+
+    def test_confirmed_empty_list_is_known(self):
+        self.assertEqual(self.load(self.info(0), [])[0], [])
+
+    def test_partial_unavailable_malformed_or_racing_is_unknown(self):
+        self.assertIsNone(self.load(self.info(3), [{"filename": "a"}])[0])          # truncated
+        self.assertIsNone(self.load(self.info(1), [{"filename": "a"}], fail_files=True)[0])
+        self.assertIsNone(self.load(self.info(1), [{"name": "a"}])[0])              # malformed
+        self.assertIsNone(self.load({"mergeable_state": "clean"}, [])[0])           # no changed_files
+        self.assertIsNone(self.load(self.info(1, sha="b" * 40), [{"filename": "a"}])[0])  # head differs
+        self.assertIsNone(self.load(self.info(1), [{"filename": "a"}], second=self.info(1, "c" * 40))[0])

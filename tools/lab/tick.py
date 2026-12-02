@@ -536,7 +536,8 @@ class _Decider:
     def verdicts(self) -> None:
         pending_seen = {}
         for pr in self.verdict_prs():
-            state, desc = verdict.compute(pr.get("runs", []), pr.get("head_pushed_at"), self.now, self.cfg)
+            state, desc = verdict.compute(pr.get("runs", []), pr.get("head_pushed_at"), self.now, self.cfg,
+                                         pr.get("changed_paths"), self.cfg.get("verdict_optional_paths"))
             self.pr_verdict[pr["number"]] = state
             latest = verdict.latest_runs(pr.get("runs", []))
             reds = [r for r in latest.values() if r.get("conclusion") in verdict.RED]
@@ -1469,6 +1470,37 @@ def _owner_closed(gh, since: str) -> list[dict]:
     return out
 
 
+MAX_CHANGED_FILES = 3000  # GitHub's own cap for the pull request files list
+
+
+def _changed_paths(gh, number: int, sha: str, info) -> list[str] | None:
+    """File names changed by the PR at `sha`, or None when they cannot be trusted: unreadable, malformed,
+    truncated (fewer files than `changed_files`, or over the bound), or the head moved while reading.
+    A confirmed empty list is a known result."""
+    def head_state(d):
+        if not isinstance(d, dict) or not isinstance((d.get("head") or {}).get("sha"), str):
+            return None
+        n = d.get("changed_files")
+        return (d["head"]["sha"], n) if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None
+    before = head_state(info)
+    if before is None or before[0] != sha or before[1] > MAX_CHANGED_FILES:
+        return None
+    try:
+        files = gh.get_all(f"/repos/{{repo}}/pulls/{number}/files", max_items=MAX_CHANGED_FILES)
+        if head_state(gh.get(f"/repos/{{repo}}/pulls/{number}")) != before:
+            return None
+    except ghmod.GitHubError:
+        return None
+    if (not isinstance(files, list) or len(files) != before[1]
+            or not all(isinstance(f, dict) and isinstance(f.get("filename"), str) for f in files)):
+        return None
+    paths = [f["filename"] for f in files]
+    for f in files:  # a rename also touches the old path
+        if isinstance(f.get("previous_filename"), str):
+            paths.append(f["previous_filename"])
+    return paths
+
+
 def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     board_n, codex_n = cfg["board_issue"], cfg["codex_issue"]
     special = {board_n, cfg["ledger_issue"], codex_n}
@@ -1509,7 +1541,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "same_repo": ((raw["head"].get("repo") or {}).get("full_name") or "").lower() == gh.repo.lower(),
               "updated_at": raw["updated_at"], "task_issue": int(m.group(1)) if m else None,
               "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
-              "verdict": None, "mergeable_state": None, "approval_carry": None}
+              "verdict": None, "mergeable_state": None, "approval_carry": None, "changed_paths": None}
         tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
         verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
         events = list(gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline")) if (tracked or verdict_only) else None
@@ -1517,11 +1549,13 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
             pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"], events)
         if tracked or verdict_only:
             sha = pr["head_sha"]
-            pr["mergeable_state"] = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}").get("mergeable_state")
+            info = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}")
+            pr["mergeable_state"] = info.get("mergeable_state")
             pr["runs"] = [{k: r.get(k) for k in ("id", "name", "status", "conclusion", "run_attempt", "created_at",
                                                  "html_url", "event")}
                           for r in gh.get_all("/repos/{repo}/actions/runs", head_sha=sha)]
             pr["head_pushed_at"] = gh.get(f"/repos/{{repo}}/git/commits/{sha}")["committer"]["date"]
+            pr["changed_paths"] = _changed_paths(gh, raw["number"], sha, info)
             pr["review_evidence"] = _review_evidence(gh, raw["number"], events, sha, pr["head_pushed_at"])
             status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
             cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
