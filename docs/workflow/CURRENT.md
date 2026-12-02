@@ -14,6 +14,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 - **#1237 W2f (P15):** approved at `0b2a0fc` once the verdict is green (A209). The independent review's last Medium (verdict-timestamp parity with the pack) and the stale-only wake gap go to **W2f2 #1239** (depends #1231, #1234). W2k #1236 now depends on #1239. `lead.enabled` stays off.
 - **#1238:** closed unmerged (A210). GitHub's list has shown #1233/#1235/#1236 again since 19:34Z. If the omission happens again: a fail-closed task, not the recovery state machine.
 - The W2 chain #1232 → #1236 is unchanged apart from #1236's new dependency.
+- **Tick fallback cron (owner):** cron-job.org dispatches `agent-tick.yml` every 10 min (from 14:50 ET), because GitHub's `schedule` trigger stopped firing (none since 15:00Z on 2026-12-02). `tick (workflow_dispatch run)` by the owner's login is this cron.
 
 Signed: claude-architect, 2026-12-02
 
