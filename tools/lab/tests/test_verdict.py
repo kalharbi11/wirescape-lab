@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import re
 import unittest
+from pathlib import Path
 
 from helpers import NOW, cfg, run, t
 import verdict
@@ -114,7 +116,51 @@ class VerdictTest(unittest.TestCase):
 
 GOLDEN = cfg()["verdict_optional_workflows"][0]
 M1 = cfg()["verdict_optional_workflows"][1]
-OPT = {GOLDEN: ["engine/**", "host/**", "facts/dsp/**"], M1: ["engine/**", "bench/m1/**"]}
+STOCK = cfg()["verdict_optional_workflows"][2]
+OPT = {GOLDEN: ["engine/**", "host/**", "facts/dsp/**"], M1: ["engine/**", "bench/m1/**"],
+       STOCK: ["apps/studio/**", ".github/workflows/studio-stock-cards.yml"]}
+
+
+class StockCardsTest(unittest.TestCase):
+    def paths(self, runs, changed):
+        return verdict.compute(runs, t(600), NOW, cfg(), changed, OPT)
+
+    def test_pending_without_run_red_on_failure(self):
+        base = run(minutes_ago=500)
+        self.assertEqual(self.paths([base], ["apps/studio/src/a.ts"])[0], "pending")
+        self.assertEqual(self.paths([base, run(STOCK, conclusion="failure", run_id=2)], ["apps/studio/a"])[0], "failure")
+        self.assertEqual(self.paths([base, run(STOCK, run_id=2)], ["apps/studio/a"])[0], "success")
+
+    def test_cancelled_earlier_run_is_not_success(self):
+        base = run(minutes_ago=500)
+        runs = [base, run(STOCK, conclusion="success", minutes_ago=30, run_id=2),
+                run(STOCK, conclusion="cancelled", minutes_ago=10, run_id=3)]
+        self.assertEqual(self.paths(runs, ["apps/studio/a"])[0], "failure")
+
+    def test_unrelated_head_ignores_workflow(self):
+        base = run(minutes_ago=500)
+        self.assertEqual(self.paths([base, run(STOCK, conclusion="failure", run_id=2)], ["docs/a.md"])[0], "success")
+
+
+class OptionalPathsConfigTest(unittest.TestCase):
+    """The config globs must equal each optional workflow's pull_request.paths (offline, reads the files)."""
+    FILES = {"golden-renders.yml": 0, "m1-stage-evidence.yml": 1, "studio-stock-cards.yml": 2}
+
+    @staticmethod
+    def parse(text):
+        name = re.search(r"^name:\s*(.+?)\s*$", text, re.M).group(1).strip("\"'")
+        block = re.search(r"^  pull_request:\n(.*?)(?=^  \S)", text, re.M | re.S).group(1)
+        paths = re.search(r"^    paths:\n((?:      - .*\n)+)", block, re.M).group(1)
+        return name, [m.strip().strip("\"'") for m in re.findall(r"^      - (.*)$", paths, re.M)]
+
+    def test_globs_match_workflow_files(self):
+        c = cfg()
+        root = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+        self.assertEqual(sorted(c["verdict_optional_paths"]), sorted(c["verdict_optional_workflows"]))
+        for fname, idx in self.FILES.items():
+            name, globs = self.parse((root / fname).read_text())
+            self.assertEqual(name, c["verdict_optional_workflows"][idx], fname)
+            self.assertEqual(c["verdict_optional_paths"][name], globs, fname)
 
 
 if __name__ == "__main__":
