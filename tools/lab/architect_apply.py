@@ -366,6 +366,22 @@ def pack_items_from(entries, current):
     return out
 
 
+def pack_decision(rows):
+    """The row the pack wrote for apply (W2n): {"lead_live": bool|None, "entries": [keys], "failed_scans": [..]}.
+    Untrusted like the rest of items.json: anything malformed counts as absent."""
+    row = next((e for e in rows if isinstance(e, dict) and e.get("pack") is True), None) \
+        if isinstance(rows, list) else None
+    if not row:
+        return {"lead_live": None, "entries": [], "failed_scans": []}
+    keys = [k for k in row.get("entries") or [] if isinstance(k, str) and len(k) <= 200] \
+        if isinstance(row.get("entries"), list) else []
+    failed = [k for k in row.get("failed_scans") or [] if isinstance(k, str)] \
+        if isinstance(row.get("failed_scans"), list) else []
+    live = row.get("lead_live")
+    return {"lead_live": live if isinstance(live, bool) else None, "entries": sorted(set(keys))[:200],
+            "failed_scans": failed[:10]}
+
+
 def signed(body, role):
     lines = body.rstrip().splitlines()
     if lines and lines[-1].startswith("Signed:"):
@@ -556,7 +572,7 @@ def docs_pr(gh, cfg, role, work, summary_line, run_id, token):
     return f"docs PR #{pr['number']} ({len(files)} files)"
 
 
-def update_board(gh, cfg, role, seen, flags, limited):
+def update_board(gh, cfg, role, seen, flags, limited, undelivered=False):
     board_n = cfg["board_issue"]
     body = gh.get(f"/repos/{{repo}}/issues/{board_n}").get("body") or ""
     st = read_state(body)
@@ -564,6 +580,10 @@ def update_board(gh, cfg, role, seen, flags, limited):
     sect.update({"last_run_at": now_iso(), "seen": seen, "dispatched_at": None})
     if role == "architect":
         sect["missed"] = limited
+        if undelivered and not limited:
+            # Tick marked every entry older than the dispatch as seen; a scan that failed delivered none, so
+            # the delivered keys (sightings, below) replace that mark and the undelivered entries wake again.
+            sect.pop("last_dispatch_at", None)
         if not limited:
             import tick  # sightings count once per run, whichever of this write and Tick's ledger fold comes first
             tick.record_sightings(st, seen, now_iso(), os.environ.get("GITHUB_RUN_ID") or None)
@@ -588,6 +608,7 @@ def main(argv=None):
     usage = sanitise_usage(read_json_capped(args.usage, CAPS["usage"], dict))
     limited = usage["limit"]["hit"]
     counts, skipped, seen, flags, docs, outcome = Counter(), [], [], {}, "not checked", "ok"
+    undelivered = False
     report = read_capped(os.path.join(args.lab_out, "report.md"), CAPS["report"]) or \
         read_capped(os.path.join(os.path.dirname(os.path.abspath(args.usage)), "handoff.md"), CAPS["handoff"])
     try:
@@ -595,10 +616,13 @@ def main(argv=None):
             outcome, docs = "limited", "not checked (limit hit)"
             skipped.append((None, "limit hit: no actions applied"))
         else:
-            current = architect_pack.load_items(gh, cfg, role)
-            pack = pack_items_from(read_json_capped(os.path.join(args.pack, "pack", "items.json"), CAPS["items"],
-                                                    list), current)
-            seen = sorted(pack.values())
+            rows = read_json_capped(os.path.join(args.pack, "pack", "items.json"), CAPS["items"], list)
+            decision = pack_decision(rows)
+            # The pack's live/fallback decision, not the board as it is now (W2n).
+            current = architect_pack.load_items(gh, cfg, role, live=decision["lead_live"])
+            pack = pack_items_from(rows, current)
+            undelivered = bool(decision["failed_scans"])
+            seen = sorted(set(pack.values()) | set(decision["entries"]))
             path = os.path.join(args.lab_out, "actions.json")
             actions = read_json_capped(path, CAPS["actions"], list)
             if actions is None:
@@ -651,7 +675,7 @@ def main(argv=None):
                 "t": now_iso(), "kind": "architect", "role": role, "engine": "claude", "reason": reason,
                 "outcome": outcome, "run": run_id or None, "seen": seen, "actions": dict(counts),
                 "skipped": [r[:200] for _, r in skipped[:20]], "docs": docs[:200], **usage})),
-            ("board state", lambda: update_board(gh, cfg, role, seen, flags, limited)),
+            ("board state", lambda: update_board(gh, cfg, role, seen, flags, limited, undelivered)),
         ]
         if role == "architect":
             steps.append(("lock", lambda: remove_label(gh, cfg["board_issue"], "architect-ready")))
