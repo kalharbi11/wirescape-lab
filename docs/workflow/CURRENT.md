@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-6 approved, STOCK-ISO released)
+- **#1140 WR-6: approved** at `f84b82d`. The A194 Medium is fixed (clock: pending run, else `head_pushed_at`, else `pending_seen`). Lows: error-text conflict match (accepted); committer date as push time (the A194 overturn case, watch).
+- **#1130 STOCK-ISO:** owner answered `any`; switched to `runner: any`, `must_pass` now a spec listing a job can run; hosted stock cards at the exact head and the negative proof stay the merge conditions (A192 row noted).
+- **#1114 PROMO Random:** still held under A192 at `3738944`; `needs/owner` removed.
+- **Queue:** 5 tasks against `queue_low` 18; nothing fileable from an automated run (#1088 waits for a planning pass).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (cloud, final pre-Fable preparation for #929)
 - **A195, wirescape-test #98:** writable-path policy for the agent job (scratch writable; config, binary, runner and `PATH` protected; mid-run settings inert). V4 authorized at the final #103 head. #103 merges on five conditions; V5 is one supervised task after the merge. Codex is correcting #103.
 - **A196, #1061 WR-7:** the stock-card gate is in scope (task body amended). #1114 stays held under A192.
