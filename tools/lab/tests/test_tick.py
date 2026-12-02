@@ -2332,3 +2332,52 @@ class UnlistedIssueTest(Base):
                     raise tick.ghmod.GitHubError(502, "bad", "GET", path)
                 return super().get_all(path, **kw)
         self.assertEqual(self.load(Failing({}, [raw_issue(1)], {}))["unlisted"], [])
+
+    def test_recovery_rotates_and_keeps_unsampled_open_ids_without_dispatch(self):
+        ids = list(range(1300, 1345))
+        gh = UnlistedIssueGh({'unlisted': ids[:40]}, [],
+                             {n: raw_issue(n) for n in ids},
+                             [{'created_at': t(1), 'issue': raw_issue(n)} for n in ids])
+        first = self.load(gh)
+        self.assertEqual(len(gh.read), 40)
+        self.assertNotIn(1344, [i['number'] for i in first['issues']])
+        _, _, state = self.decide(first)
+        gh2 = UnlistedIssueGh(state, [], gh.direct)
+        second = self.load(gh2)
+        self.assertIn(1344, [i['number'] for i in second['issues']])
+        self.assertEqual(len(gh2.read), 40)
+        _, _, state2 = self.decide(second)
+        self.assertEqual(state2['unlisted'], ids)
+
+    def test_closed_dependency_backlog_does_not_starve_event_candidate(self):
+        ids = list(range(1300, 1345))
+        body = block_body(depends=', '.join(f'#{n}' for n in ids))
+        direct = {n: raw_issue(n, state='closed') for n in ids}
+        direct[1400] = raw_issue(1400)
+        gh = UnlistedIssueGh({}, [raw_issue(1500, body=body)], direct,
+                             [{'created_at': t(1), 'issue': raw_issue(1400)}])
+        snap = self.load(gh)
+        _, _, state = self.decide(snap)
+        gh2 = UnlistedIssueGh(state, gh.listed, direct)
+        self.assertIn(1400, self.load(gh2)['unlisted'])
+        self.assertEqual(len(gh.read), len(set(gh.read)))
+        self.assertEqual(len(gh2.read), len(set(gh2.read)))
+
+    def test_dependency_results_are_reused_with_state_reason(self):
+        direct = {1300: {**raw_issue(1300, state='closed'), 'state_reason': 'completed'},
+                  1301: {**raw_issue(1301, state='closed'), 'state_reason': 'not_planned'}}
+        gh = UnlistedIssueGh({}, [raw_issue(1500, body=block_body(depends='#1300, #1301, #1302'))], direct)
+        snap = self.load(gh)
+        self.assertEqual(sorted(gh.read), [1300, 1301, 1302])
+        self.assertEqual(snap['deps'], {'1300': {'state': 'closed', 'state_reason': 'completed'},
+                                     '1301': {'state': 'closed', 'state_reason': 'not_planned'},
+                                     '1302': {'state': 'missing', 'state_reason': None}})
+
+    def test_missing_read_retains_discovery_hint_without_authorizing_work(self):
+        gh = UnlistedIssueGh({'unlisted': [1300]}, [], {})
+        snap = self.load(gh)
+        self.assertEqual(snap['issues'], [])
+        _, _, state = self.decide(snap)
+        self.assertEqual(state['unlisted'], [1300])
+        gh2 = UnlistedIssueGh(state, [], {1300: raw_issue(1300)})
+        self.assertEqual(self.load(gh2)['unlisted'], [1300])

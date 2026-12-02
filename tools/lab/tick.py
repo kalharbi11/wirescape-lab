@@ -1799,11 +1799,12 @@ class _Decider:
                 self.review_wake()
             self.queue_flag()
             self.owner_rule(hold)
-        unlisted = sorted(self.snap.get("unlisted") or [])
-        if unlisted:
-            self.state["unlisted"] = unlisted
-        else:
-            self.state.pop("unlisted", None)
+        recovery = self.snap.get("unlisted_recovery", {"unlisted": self.snap.get("unlisted")})
+        for key in ("unlisted", "unlisted_pending", "unlisted_cursor"):
+            if recovery.get(key):
+                self.state[key] = recovery[key]
+            else:
+                self.state.pop(key, None)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
         for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
@@ -1931,13 +1932,14 @@ UNLISTED_EVENTS = 300  # recent issue events read to find open issues the list o
 UNLISTED_MAX = 40  # direct issue reads per tick for that recovery
 
 
-def _unlisted_open(gh, st: dict, listed: list[dict], special: set, now: datetime) -> list[dict]:
+def _unlisted_open(gh, st: dict, listed: list[dict], special: set, now: datetime) -> tuple[list[dict], dict, dict]:
     """Open issues that GitHub's open-issue list omits (2026-12-02: #1233, #1235 and #1236 were open by
     direct read but absent from the list and from search, so Tick never released them). Candidates are
     the issues in recent issue events, the `depends:` of listed issues and those recovered before
     (state `unlisted`); each is read directly and kept only when it is an open issue, not a PR."""
     have = {r["number"] for r in listed} | set(special)
-    cand: list[int] = [n for n in (st.get("unlisted") or []) if isinstance(n, int)]
+    cand: list[int] = [n for n in (st.get("unlisted") or []) + (st.get("unlisted_pending") or [])
+                       if isinstance(n, int)]
     cutoff = ts(st.get("last_tick"))
     cutoff = (cutoff or now) - timedelta(hours=6)
     try:
@@ -1953,21 +1955,32 @@ def _unlisted_open(gh, st: dict, listed: list[dict], special: set, now: datetime
     for raw in listed:
         b, _ = block.parse_block(raw.get("body") or "")
         cand += list(b.depends if b else [])
-    out, seen = [], set()
-    for n in cand:
-        if n in have or n in seen or len(seen) >= UNLISTED_MAX:
-            continue
-        seen.add(n)
+    # Rotate over a durable candidate set. Deferred IDs are discovery hints only: never
+    # schedule an issue from saved data without a fresh successful direct read.
+    candidates = sorted(set(cand) - have)
+    cursor = st.get("unlisted_cursor", 0)
+    ordered = [n for n in candidates if n > cursor] + [n for n in candidates if n <= cursor]
+    known = set(st.get("unlisted") or []) - have
+    pending, cache, out = set(candidates), {}, []
+    for n in ordered[:UNLISTED_MAX]:
+        cursor = n
         try:
             info = gh.get(f"/repos/{{repo}}/issues/{n}")
         except ghmod.GitHubError as e:
             if e.status not in (404, 410):
                 raise
-            continue
+            info = {"state": "missing", "state_reason": None}
+        cache[n] = info
         if (isinstance(info, dict) and info.get("number") == n and info.get("state") == "open"
                 and "pull_request" not in info):
+            known.add(n)
             out.append(info)
-    return out
+        elif info.get("state") != "missing":
+            known.discard(n)
+            pending.discard(n)
+    recovery = {"unlisted": sorted(known), "unlisted_pending": sorted(pending),
+                "unlisted_cursor": cursor} if pending or known else {}
+    return out, recovery, cache
 
 
 def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
@@ -1990,7 +2003,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     names = lambda obj: [lb["name"] for lb in obj.get("labels", [])]  # noqa: E731
     issues = []
     listed = gh.get_all("/repos/{repo}/issues", state="open")
-    unlisted = _unlisted_open(gh, st, listed, special, now)
+    unlisted, recovery, direct_reads = _unlisted_open(gh, st, listed, special, now)
     for raw in listed + unlisted:
         if "pull_request" in raw or raw["number"] in special:
             continue
@@ -2056,7 +2069,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
         for d in (b.depends if b else []):
             if d not in open_numbers and str(d) not in deps:
                 try:
-                    info = gh.get(f"/repos/{{repo}}/issues/{d}")
+                    info = direct_reads[d] if d in direct_reads else gh.get(f"/repos/{{repo}}/issues/{d}")
                     deps[str(d)] = {"state": info["state"], "state_reason": info.get("state_reason")}
                 except ghmod.GitHubError as e:
                     if e.status not in (404, 410):
@@ -2073,7 +2086,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                    or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg))
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
-    return {**extra, "unlisted": sorted(r["number"] for r in unlisted),
+    return {**extra, "unlisted": sorted(r["number"] for r in unlisted), "unlisted_recovery": recovery,
             "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
