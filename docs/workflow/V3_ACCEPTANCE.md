@@ -1,0 +1,55 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# v3 acceptance suite (0034 §8.1)
+
+Suite: `tools/lab/tests/test_v3_acceptance.py`. Every row runs with the stage's flags **on**, in the fixture
+config `v3_cfg()` built inside that module (`surfaces`, `owner_answers`, `lead`, `merge_check`,
+`approval_role_marker`, `reviewer_needs_lead`). A green suite with the flags off is not activation evidence.
+Where an existing test already proves a row with the flag on, the acceptance test runs it by name (`existing()`)
+instead of copying it, so a rename or failure there fails the row here.
+
+Run: `python -m unittest discover -s tools/lab/tests -b` (head `0431954` plus this change: 715 tests, OK).
+All rows below: **pass** at this head. Test names are `test_v3_acceptance.<Class>.<test>`.
+
+## W2k-a #1262: merged rows
+
+| Row | Acceptance test | Existing test it runs or cites | Result |
+|---|---|---|---|
+| fixture | `Fixture.test_fixture_flags_are_on_and_shipped_config_untouched` | none | pass |
+| 1a malformed entry listed | `Row1a.test_1a_malformed_entry_listed` | `test_tick_surfaces.FoldTest.test_malformed_entry_listed_as_unparsed` | pass |
+| 1a resolved without a link stays open | `Row1a.test_1a_resolved_without_link_stays_open` | `FoldTest.test_resolved_without_link_stays_open` | pass |
+| 1a API error shows "scan failed", never an empty queue | `Row1a.test_1a_api_error_shows_scan_failed_not_empty` | `FoldTest.test_api_error_shows_scan_failed_not_empty`, `test_truncated_read_is_a_failed_scan` | pass |
+| 1a only newer comments read | `Row1a.test_1a_only_newer_comments_read` | `FoldTest.test_only_newer_comments_read` | pass |
+| 2a app-posted, agent-signed and "Recorded on behalf" comments are not answers | `Row2a.test_2a_app_agent_and_on_behalf_comments_are_not_answers` | `test_tick_owner.OwnerAnswers.test_app_posted_comment_is_not_answer`, `test_signed_agent_comment_is_not_answer`, `test_recorded_on_behalf_is_not_answer` | pass |
+| 2a close with an agent comment is not an answer | `Row2a.test_2a_close_with_agent_comment_is_not_an_answer` | `OwnerAnswers.test_close_with_agent_comment_in_window_is_not_answer` | pass |
+| 2a `null` never becomes `0` | `Row2a.test_2a_null_never_becomes_zero` | `test_ledger.*.test_unknown_values_are_null_not_zero`, `test_ledger_identity.*.test_null_and_zero_preserved`, `test_missing_key_and_invalid_values_become_null` | pass |
+| 3 each Lead op accepted | `Row3Apply.test_3_each_lead_op_accepted` | `test_architect_apply.LeadTest.test_lead_accepts_each_lead_op`, `test_lead_ops_and_signer` | pass |
+| 3 each Architect-only op refused | `Row3Apply.test_3_each_architect_only_op_refused` | `LeadTest.test_lead_cannot_remove_needs_architect_or_add_needs_lead`, `test_lead_approve_refused_on_needs_architect`, `test_lead_approve_refused_on_protected_file` | pass |
+| 3 design reviewer may add `needs/lead` (F11), `reviewer_needs_lead` on | `Row3Apply.test_3_design_reviewer_may_add_needs_lead_with_flag_on` | `LeadTest.test_reviewer_needs_lead_only_with_flag` (flag off refused) | pass |
+| 3 a review role cannot approve | `Row3Apply.test_3_review_role_cannot_approve` | `LeadTest.test_review_and_reviewer_cannot_approve` | pass |
+| 3 a push after approval is not merged | `Row3Merge.test_3_push_after_approval_is_not_merged` | related: `test_tick_merge_check.MergeCheckOn.test_approved_head_is_merged_head` (not run; this row uses the full fixture) | pass |
+| 3 a PR that changes a protected file is not merged, any class (P9) | `Row3Merge.test_3_protected_file_pr_is_not_merged_in_any_class` (architect, lead, run-docs; four protected paths) | related: `MergeCheckEveryClass` | pass |
+| 3 Opus chosen on each §6.4 trigger (#1231, #1239) | `Row3Model.test_3_opus_chosen_on_each_trigger` | `test_tick_lead_model.LeadModelTest.test_each_trigger_picks_opus`, `test_default_is_sonnet`, `test_below_threshold_stays_sonnet`, `test_pending_verdict_dated_from_status_like_the_pack` | pass |
+| 3 design reviewer still dispatched on `needs/design-review` | `Row3Merge.test_3_design_reviewer_still_dispatched_on_needs_design_review` | related: `test_tick.DesignReviewTest.test_reviewer_wakes` (flags off) | pass |
+| 3 a `role: lead` ledger line leaves Architect lock, seen and sightings unchanged, any order, on replay (W2h #1233) | `Row3LedgerFold.test_3_lead_ledger_line_leaves_architect_state_unchanged` | `test_tick_lead_wake.LeadLedgerFoldTest` (five tests) | pass |
+| 3 stale wake: PR with `lab/verdict` pending past `verdict_stuck_minutes`, no other item, wakes the live Lead once; second tick starts no run (W2f2 #1239) | `Row3StaleWake.test_3_stale_pr_verdict_wakes_live_lead_once` (young PR: no wake; stale: one Lead run, no Architect run; locked and post-run ticks: none) | none for the PR case; claim case is `test_tick_lead_wake.LeadStaleWakeTest` | pass |
+| P7 an `architect_apply` approval is accepted by Tick end to end (apply, comment body, `merge_check`) | `RowP7.test_p7_architect_apply_approval_is_merged_by_tick` (architect and lead roles) | none | pass |
+| P7 an unmarked App approval is refused | `RowP7.test_p7_unmarked_app_approval_is_refused` | related: `MergeCheckOn.test_no_role_marker_blocks` | pass |
+
+## Checkpoint rows: W2k-b #1236
+
+Not written here. W2k-b adds the `v3` ledger checkpoint rows.
+
+## W2n rows: W2k-b #1236
+
+Not written here. W2k-b adds the rows for W2n #1255 once it merges.
+
+## Activation evidence
+
+Filled by the activation run. Empty until then.
+
+| Item | Value |
+|---|---|
+| #1163 merge sha | |
+| #1163 merge time | |
+| Archive comment link | |
+| First `v3` meter reading | |
