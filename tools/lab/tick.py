@@ -470,7 +470,8 @@ class _Decider:
             rec = saved.get(name) or {}
             if rec.get("start") != when:
                 rec = {"start": when, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0,
-                       **({"meter": None} if name else {})}
+                       **({"meter": None} if name else {}),
+                       **({"by_pool": {}, "unattributed": 0} if name == "v3" else {})}
                 fresh.add(name)
             recs[name] = rec
             if name:
@@ -479,6 +480,8 @@ class _Decider:
                 if meter_scan_due(rec):
                     full.add(name)  # read whole by load_snapshot: search it once for the first reading
         best: dict = {}
+        # W2l (0034 §6.7): with a `v3` checkpoint, periods take a line by its run start, earlier ones frozen at it.
+        v3_at = ts(recs["v3"]["start"]) if "v3" in recs else None
         cursor = st.get("ledger_cursor") or 0
         # v2 events fold once: IDs of this ET week live in the week record; `pass_seen` covers this read.
         week_ids = list(week.get("event_ids") or [])
@@ -501,15 +504,23 @@ class _Decider:
             v2_tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
             unreported = 1 if eid and not any(ledger.reported_number(v) is not None for v in v2_tokens.values()) else 0
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
+            started = ts(ledger.run_start(line)) if v3_at else None
             for name, rec in recs.items():
-                if iso(t) < rec["start"]:
-                    continue
-                if name in want:  # earliest reading by event time, then comment id
+                if iso(t) >= rec["start"] and name in want:  # earliest reading by event time, then comment id
                     reading = _seven_day(line)
                     key = (t, line["_comment_id"])
                     if reading is not None and (name not in best or key < best[name][0]):
                         best[name] = (key, reading)
                 if old and name not in fresh:
+                    continue
+                if v3_at:
+                    if started is None:  # no readable start: in no period; the v3 record keeps the count
+                        if name == "v3":
+                            rec["unattributed"] = rec.get("unattributed", 0) + 1
+                        continue
+                    if started < ts(rec["start"]) or (name != "v3" and started >= v3_at):
+                        continue
+                elif iso(t) < rec["start"]:
                     continue
                 tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
                 rec["tokens"] += int(sum(_number(v) for v in tk.values()))
@@ -518,6 +529,16 @@ class _Decider:
                 rec["jobs"] += 1
                 if unreported:
                     rec["tokens_unreported"] = rec.get("tokens_unreported", 0) + 1
+                if name == "v3":
+                    pool = line.get("pool") if isinstance(line.get("pool"), str) and line.get("pool") else "unknown"
+                    bp = rec.setdefault("by_pool", {}).setdefault(
+                        pool, {"jobs": 0, "tokens": 0, "output": 0, "cache_read": 0})
+                    bp["tokens"] += int(sum(_number(v) for v in tk.values()))
+                    bp["output"] += int(_number(tk.get("output")))
+                    bp["cache_read"] += int(_number(tk.get("cache_read")))
+                    bp["jobs"] += 1
+                    if unreported:
+                        bp["tokens_unreported"] = bp.get("tokens_unreported", 0) + 1
             if old:
                 continue
             if iso(t) >= ws:
