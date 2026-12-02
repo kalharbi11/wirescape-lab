@@ -70,7 +70,7 @@ class LeadWakeTest(unittest.TestCase):
         got = lead_dispatches(actions)
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0]["workflow"], tick.ARCH_WF)
-        self.assertEqual(got[0]["inputs"], {"role": "lead", "reason": "item"})
+        self.assertEqual(got[0]["inputs"], {"role": "lead", "reason": "item", "model": "sonnet"})
         self.assertRegex(got[0]["inputs"]["reason"], r"^[a-z_-]{1,20}$")
         self.assertEqual(st["lead"]["dispatched_at"], tick.iso(NOW))
         self.assertEqual(st["lead"]["seen"], [tick.item_key(lead_item())])
