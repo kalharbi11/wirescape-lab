@@ -119,6 +119,82 @@ class ReadmeTest(unittest.TestCase):
         self.assertNotIn("recovery.md", ap.render_readme("architect", [], set(), "x"))
 
 
+APP_LOGIN = "lab-app[bot]"
+
+
+def appr(body_role, sha="abcdef1234", mins=30, login=APP_LOGIN, lead=True):
+    body = f"Approved for merge {sha[:7]}\n\nok\n\nSigned: x, 2026-12-02"
+    if body_role:
+        body += f"\nLab role: {body_role}"
+    return {"body": body, "user": {"login": login}, "created_at": t(mins)}
+
+
+class LeadApprovalsTest(unittest.TestCase):
+    SINCE = ap.tick.ts(t(60))
+
+    def test_lead_approvals_lists_only_lead_marked_since(self):
+        rows = ap.lead_approvals({5: [appr("lead", "1111111aaa", 30), appr("lead", "2222222bbb", 90)],
+                                  6: [appr("lead", "3333333ccc", 10)]}, self.SINCE, APP_LOGIN)
+        self.assertEqual([(r["pr"], r["sha"]) for r in rows], [(5, "1111111"), (6, "3333333")])
+        self.assertEqual(rows[0]["time"], t(30))
+
+    def test_lead_approvals_ignores_untrusted_and_architect_role(self):
+        rows = ap.lead_approvals({1: [appr("architect"), appr(None), appr("lead", login="mallory"),
+                                      {"body": "Approved for merge abcdef1\n\nLab role: lead", "user": None,
+                                       "created_at": t(5)},
+                                      {"body": "not approved\nLab role: lead", "user": {"login": APP_LOGIN},
+                                       "created_at": t(5)}]}, self.SINCE, APP_LOGIN)
+        self.assertEqual(rows, [])
+        self.assertIn("none", ap.render_lead_approvals(rows))
+
+    def test_read_failure_is_not_none(self):
+        class Boom:
+            def get_all(self, *a, **k):
+                raise ap.ghmod.TruncatedRead("/pulls", 1000)
+        rows = ap.gather_lead_approvals(Boom(), self.SINCE, APP_LOGIN)
+        self.assertIsNone(rows)
+        text = ap.render_lead_approvals(rows)
+        self.assertIn("read failed", text)
+        self.assertNotIn("none", text)
+
+    def test_gather_reads_only_prs_updated_in_window(self):
+        calls = []
+
+        class Fake:
+            def get_all(self, path, **k):
+                calls.append(path)
+                if path.endswith("/pulls"):
+                    return [{"number": 7, "updated_at": t(10)}, {"number": 8, "updated_at": t(500)}]
+                return [appr("lead", mins=20)]
+        rows = ap.gather_lead_approvals(Fake(), self.SINCE, APP_LOGIN)
+        self.assertEqual([r["pr"] for r in rows], [7])
+        self.assertEqual(len(calls), 2)
+
+    def test_only_architect_role_pack_has_the_file(self):
+        self.assertIn("lead_approvals.md", ap.render_readme("architect", [], set(), "x"))
+        for role in ("lead", "reviewer", "review"):
+            self.assertNotIn("lead_approvals.md", ap.render_readme(role, [], set(), "x"))
+        for role in ("architect", "lead", "reviewer", "review"):
+            with tempfile.TemporaryDirectory() as d:
+                self.run_main(role, d)
+                has = os.path.exists(os.path.join(d, "pack", "lead_approvals.md"))
+                self.assertEqual(has, role == "architect", role)
+
+    def run_main(self, role, d):
+        c = conf(board_issue=1, ledger_issue=2, codex_issue=3)
+
+        class Fake:
+            def get(self, path, **k):
+                return {"body": "", "user": {"login": "owner"}, "labels": []}
+
+            def get_all(self, path, **k):
+                return []
+        with mock.patch.object(ap.ghmod, "GitHub", return_value=Fake()), \
+                mock.patch.object(ap.block, "load_config", return_value=c), \
+                mock.patch.object(ap.ledger, "read", return_value=[]):
+            self.assertEqual(ap.main(["--out", d, "--work", d, "--role", role]), 0)
+
+
 class RoleFileTest(unittest.TestCase):
     def test_role_file_prefers_new_name_only_if_present(self):
         with tempfile.TemporaryDirectory() as d:
