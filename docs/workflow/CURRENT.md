@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (cloud, owner: path to activation)
+- **#1241 W2g (#1232):** approved at `85dd5c7` (verdict green). The independent review is a Sonnet subagent of this session (A207 precedent, because the task is `review: none`). High/Medium none. Low 1: test helpers are defined after `__main__` in `test_tick_merge_check.py`; it goes to the next task that edits that file. `merge_check.enabled` stays off.
+- **Path to activation (0034 §8.1):** S-A #1182 and S-B #1198 are merged. Left: W2h #1233 → W2i #1234 → (W2j #1235 ∥ W2f2 #1239) → W2k #1236 (V3_ACCEPTANCE). All of them except W2j and W2k edit `tick.py`, so they run one at a time. Then a config PR turns on `surfaces`, `owner_answers`, `merge_check` and `lead`, and the owner merges the cutover #1163 at a re-reviewed exact head.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (cloud, owner: unblock #1237 and #1238)
 - **#1237 W2f (P15):** approved at `0b2a0fc` once the verdict is green (A209). The independent review's last Medium (verdict-timestamp parity with the pack) and the stale-only wake gap go to **W2f2 #1239** (depends #1231, #1234). W2k #1236 now depends on #1239. `lead.enabled` stays off.
 - **#1238:** closed unmerged (A210). GitHub's list has shown #1233/#1235/#1236 again since 19:34Z. If the omission happens again: a fail-closed task, not the recovery state machine.
