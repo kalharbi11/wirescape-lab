@@ -10,6 +10,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (cloud, final pre-Fable preparation for #929)
+- **A195, wirescape-test #98:** writable-path policy for the agent job (scratch writable; config, binary, runner and `PATH` protected; mid-run settings inert). V4 authorized at the final #103 head. #103 merges on five conditions; V5 is one supervised task after the merge. Codex is correcting #103.
+- **A196, #1061 WR-7:** the stock-card gate is in scope (task body amended). #1114 stays held under A192.
+- **#1125 split:** its two evidence-capture workflows move to this PR (comment now points to S1c #1122). The role-doc changes are not adopted. They are input on [#1142](https://github.com/kalharbi11/wirescape-lab/issues/1142). #1125 is closed as superseded.
+- **#1133 cleared:** its A192 row and 2026-12-01 entry are carried here byte for byte. #1133 is closed as superseded.
+- **#1142:** draft holder for the final workflow v3 and agent-docs package. #929 stays the working thread until the entry criteria are met.
+- **Held:** the #929 proposal (HOLD), the product pause, #95 `agent/paused`, #1036 behind this PR's merge.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, WR-6 and Random)
 - **#1140 WR-6: changes requested** at `e74aab8`. The branch-conflict and snapshot-order parts are right. The new `stuck` rule escalates only a run that is still going and drops the case it was written for: a pending verdict with no run in progress (a required workflow that never started). A194: fall back to `head_pushed_at`, then `pending_seen`.
 - **#1114 PROMO Random:** still held under A192 at `3738944`, with `needs/owner` (the answer on #1130). Nothing changed.
@@ -40,6 +50,14 @@ Signed: claude-architect, 2026-12-01
 - **#1128 WR-4 approved** at `59a8b15`. The Codex-authored correction has `Reviewed 59a8b15: ok`, which came after the cloud approval, so the approval is restated at the same head. Tick tests pass.
 - **#1114 PROMO Random: held under A192** until #1130 STOCK-ISO merges (runner local, Codex offline). After that: merge `main`, stock cards green at the new head, and a fresh approval.
 - **Still held:** `--render` is missing from the PROMO blocks' `matrix.py` must_pass line (#975 and later).
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (cloud, pre-Fable preparation for #929)
+- **#1128 WR-4 approved** at `59a8b15` (Codex-authored correction; 306 tests rerun; lab/verdict green). Low: live timeline shapes still to be watched on the first Tick board.
+- **A192, #1114 Random stock cards:** the GUTTR z-index 57→58 is a page-global counter in the sequential capture, not a panel change. The fix goes in the spec only, as task #1130 (codex-lead, runner: local); #1114 waits for it. No field is ignored.
+- **Workshop:** #101 (LFO LR-8 tail) reviewed and merged `6ad42dd`, #97 closed. #102 (LOOP re-block) merged `d443a88` after T0/T1 green at `dd10bfb`; #100 closed. Seven WR tasks and #1130 are ready, and no lab builder is live or stale (22:25 ET). The #98 security bar and the hosted validation steps V1–V5 are on wirescape-test#98; #95 stays `agent/paused`.
+- **Held:** the #929 proposal (owner HOLD); product queue and promotions (owner pause); #1125 (owner merge); #1036 capture behind #1125.
 
 Signed: claude-architect, 2026-12-01
 
