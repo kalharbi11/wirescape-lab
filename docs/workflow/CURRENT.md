@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `starved`, WR-11 sent back, A200, three Stage 2 rows)
+- **#1155 WR-11 (#1065): changes requested** at `6f68fba`. Medium: `doctor_expect.can_approve_pull_request_reviews` defaulted to `false`, but 0032 §7 item 2 keeps that switch on while `facts.yml` opens its PR with `github.token`; the new AUTOMATION text would have told the owner to turn it off. **A200:** `true` until 0032 §4(e) lands. Lows: unused `settings_fails`, a long docstring line. The rest (UNKNOWN on 401/403, FAIL on mismatch or malformed) is accepted; the independent review was ok.
+- **Filed (queue starved; product work paused by the owner):** WR-15b (A188 follow-up) and CHK-1 (`plan-0032` checkpoint), both after #1065 (shared `tools/lab` paths); RUL-1 (RULINGS split, docs only, ready now).
+- **Held:** promotions (#975 on) behind the owner's product pause; #929 HOLD; #1088 with the owner.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, #1151 and WR-10 approved, M4 items 1–3, A199)
 - **#1151 facts (M4 capture at `8703885`): approved** at `56d2017`. Pure addition; the internal counts add up (285 = 19 A50 edits × 15). Lows: the summary on #1036 was not in the pack, so the match was checked only against A198's quoted values (span 9.98 ms, `freshModules` `[]`); a tail dip of −109 dB in the bracket is reported, and A83 sets no cap on dip.
 - **M4 / A199:** items 1–3 met; "Known limit A2" rewritten in [M4](milestones/M4.md) (the KNOWN_ISSUES file is archived). Item 4 (the owner's Pi listening) is open.
