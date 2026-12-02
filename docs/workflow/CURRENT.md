@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `starved`, WR-11 approved)
+- **#1155 WR-11 (#1065): approved at `8f2268a`.** The fix round applies A200 (`can_approve_pull_request_reviews` `true`; AUTOMATION step 5 leaves the switch on) and both Lows; the independent review was ok. Low, not blocking: Doctor maps `run_checks` lines to pass/fail by their text; a wording change in `doctor_settings` would change the exit code. Doctor against the live API is unverified: the owner runs it once with an admin read token.
+- **Queue:** not filled further. WR-15b and CHK-1 release when #1065 merges; product work stays paused by the owner; the Workflow v3 PRs (#1162, #1163) may replace the remaining Stage 2 row (generated state cells), so it waits for them.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `starved`, WR-11 sent back, A200, three Stage 2 rows)
 - **#1155 WR-11 (#1065): changes requested** at `6f68fba`. Medium: `doctor_expect.can_approve_pull_request_reviews` defaulted to `false`, but 0032 §7 item 2 keeps that switch on while `facts.yml` opens its PR with `github.token`; the new AUTOMATION text would have told the owner to turn it off. **A200:** `true` until 0032 §4(e) lands. Lows: unused `settings_fails`, a long docstring line. The rest (UNKNOWN on 401/403, FAIL on mismatch or malformed) is accepted; the independent review was ok.
 - **Filed (queue starved; product work paused by the owner):** WR-15b (A188 follow-up) and CHK-1 (`plan-0032` checkpoint), both after #1065 (shared `tools/lab` paths); RUL-1 (RULINGS split, docs only, ready now).
