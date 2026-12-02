@@ -96,7 +96,7 @@ class WakeRulesTest(unittest.TestCase):
     def test_gap_cap_and_one_at_a_time(self):
         self.assertEqual(reviews(decide(snap(state={"review": {"last_run_at": t(15)}}))[0]), [])
         self.assertEqual(len(reviews(decide(snap(state={"review": {"last_run_at": t(25)}}))[0])), 1)
-        capped = {"day": {"date": tick.et_date(NOW), "review_runs": 12}}
+        capped = {"day": {"date": tick.et_date(NOW), "review_runs": cfg()["review_max_runs_per_day"]}}
         self.assertEqual(reviews(decide(snap(state=capped))[0]), [])
         busy = snap(flight_=[flight("review waited", tick.ARCH_WF)])
         self.assertEqual(reviews(decide(busy)[0]), [])
