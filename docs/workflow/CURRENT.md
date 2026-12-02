@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, V3-17, W1a, S-B and FLAKE-4 approved)
+- **Approved:** #1194 V3-17 at `1a92783` (snapshot keys carried; a failed scan holds starts); #1200 W1a at `6a2736f` (seen by dispatch time); #1203 FLAKE-4 fact row at `5b33f61`.
+- **#1198 S-B approved at `1b71002` (A205)**, under the owner's 10:32Z authorization. It is a draft on a session branch, so the owner or a cloud session merges it.
+- **A204:** the Windows soak failure is a late null-sink wake, not engine work. The definition is unchanged; the owner question is filed.
+- **Queue:** filed W2a (behind W1b) and W2e (ready). W2b–W2d drafts are in `docs/context/planner/v3/04_W2_TASKS.md`, to be filed next run with real `depends:`. Asked for a cloud run for the workflow `model` input (P15).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, V3-13 and V3-16 approved)
 - **Approved:** #1187 V3-13 at `31c6a60` (same-batch hold and the A202 re-read, `main` call site tested; the extra scope is what this lab ruled); #1188 V3-16 at `dfff251` (UTC start with fractional seconds; archive lists only checkpoints before the boundary).
 - **#1194 V3-17: sent back.** `make_config` does not carry `verdict_stuck_minutes` or `claim_grace_minutes`, which `snapshot.py` on main (#1192) indexes. `_read` re-raises the `KeyError`, so the worker loop dies. **A203:** keep exit 0 → `ok` before auth and limit.

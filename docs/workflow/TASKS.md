@@ -164,6 +164,21 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 
 Not filed, `.github/**` (an owner-started Architect run): Tick concurrency for skipped runs (try in `wirescape-test` first); a `pull_request_review` trigger after WR-4; delete the dead App-key fallback in the model jobs; thin workflow files. Stage 2 rows (one snapshot module, generated state cells here, the RULINGS split, checkpoint `plan-0032`) are filed when Stage 1 merges.
 
+## Workflow v3 wiring (0034 §8.2; owner priority #929; filed 2026-12-02)
+All `merge: architect`. The `tick.py` tasks share paths, so they run one after another behind `depends:`. Drafts of the next steps: [04_W2_TASKS](../context/planner/v3/04_W2_TASKS.md).
+
+| Order | Issue | Task | State |
+|---|---|---|---|
+| 261 | [#1196](https://github.com/kalharbi11/wirescape-lab/issues/1196) W1a | Tick folds inbox and assessment entries (flag off) | PR #1200 approved at `6a2736f` (2026-12-02) |
+| 262 | [#1197](https://github.com/kalharbi11/wirescape-lab/issues/1197) W1b | owner answers and shadow reader log (flags off) | queued behind #1196 |
+| 263 | W2a (filed 2026-12-02) | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | queued behind #1197 |
+| 264 | W2b (draft) | Lead wake, pace, lock, fallback (`lead.enabled` off) | filed once W2a has a number |
+| 265 | W2c (draft) | routing: green `merge: architect` PRs go to the Lead (P14) | after W2b |
+| 266 | W2d (draft) | merge-time check (`merge_check.enabled` off) | after W2c |
+| 267 | W2e (filed 2026-12-02) | the Architect pack lists the Lead's approvals (P24) | ready, disjoint paths |
+| — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
+| — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
+
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
 |---|---|
