@@ -201,7 +201,8 @@ class FoldTest(unittest.TestCase):
 
     def test_architect_entry_counts_for_wake(self):
         def wakes(comments, st=None):
-            snap = with_surfaces(snapshot(state=st or {"architect": {"last_run_at": t(60)}}), surf(comments))
+            snap = with_surfaces(snapshot(state=st or {"architect": {"last_run_at": t(60), "last_dispatch_at": t(90)}}),
+                                 surf(comments))
             actions, _, new = self.decide(snap, architect_batch=1)
             return [a["inputs"]["reason"] for a in ops(actions, "dispatch") if a["workflow"] == tick.ARCH_WF], new
         self.assertEqual(wakes([])[0], [])
@@ -212,6 +213,21 @@ class FoldTest(unittest.TestCase):
         # an entry the Architect already had a run to see does not wake it again
         reasons, _ = wakes([raw(10, "New: question role:architect\nwhy?", 120)])
         self.assertEqual(reasons, [])
+
+    def test_entry_seen_by_dispatch_not_by_run_end(self):
+        def wakes(minutes_ago, arch):
+            snap = with_surfaces(snapshot(state={"architect": arch}),
+                                 surf([raw(10, "New: question role:architect\nwhy?", minutes_ago)]))
+            actions, _, new = tick.decide(snap, on_cfg(architect_batch=1), NOW)
+            return [a["inputs"]["reason"] for a in ops(actions, "dispatch") if a["workflow"] == tick.ARCH_WF], new
+        # posted after the last dispatch but before that run ended: the run's pack never had it, so it wakes
+        reasons, new = wakes(60, {"last_dispatch_at": t(90), "last_run_at": t(30)})
+        self.assertEqual(reasons, ["batch"])
+        self.assertEqual(new["architect"]["last_dispatch_at"], NOW.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        # posted before the last dispatch: seen, no wake
+        self.assertEqual(wakes(120, {"last_dispatch_at": t(90), "last_run_at": t(30)})[0], [])
+        # no dispatch recorded: not seen, whatever last_run_at says
+        self.assertEqual(wakes(120, {"last_run_at": t(30)})[0], ["batch"])
 
     def test_lead_entry_counts_for_lead(self):
         def run(comments, minutes_ago):

@@ -70,7 +70,7 @@ and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the wo
   is kept; never shown as an empty list).
 - **Wakes:** an open `role:architect` entry counts as one `needs/architect` item, a `role:lead` entry as
   one `needs/lead` item (so after 45 minutes the Architect takes it). An entry counts as seen once an
-  Architect run started after it was posted. `urgent` changes nothing yet.
+  Architect run was dispatched after it was posted. `urgent` changes nothing yet.
 - **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
   nothing for these issues and the board is unchanged.
 

@@ -1085,9 +1085,10 @@ class _Decider:
                     self.act("issue_body", number=got["number"], body=new)
 
     def entry_items(self, role: str) -> list[dict]:
-        """Open entries for a role, as wake items. An entry counts as seen once an Architect run started
-        after it was posted (the run's pack had it), or when a run recorded its key."""
-        last = ts((self.state.get("architect") or {}).get("last_run_at"))
+        """Open entries for a role, as wake items. An entry counts as seen once an Architect run was
+        dispatched after it was posted (the run's pack had it), or when a run recorded its key.
+        `last_dispatch_at` is Tick's own mark; `last_run_at` is written at run end, too late."""
+        last = ts((self.state.get("architect") or {}).get("last_dispatch_at"))
         out = []
         for key, _, prefix in SURFACES:
             for e in entries.role_entries(self.surface.get(key) or entries.new_state(), role):
@@ -1227,12 +1228,16 @@ class _Decider:
             elif not blocked:
                 undo = {"what": "Architect run", "post": [],
                         "state": [self.was("architect", "dispatched_at"), self.was("day", "architect_runs")]}
+                if surfaces_on(cfg):  # entry_items reads it; off, the board state stays as before
+                    undo["state"].append(self.was("architect", "last_dispatch_at"))
                 i = len(self.actions)
                 if self.add(self.board, "architect-ready"):
                     undo["post"].append({"when": i, "action": {"op": "remove_label", "number": self.board,
                                                                "label": "architect-ready"}})
                 self.dispatch(ARCH_WF, {"role": "architect", "reason": reason}, needs_prev=True, undo=undo)
                 arch["dispatched_at"] = self.nowiso
+                if surfaces_on(cfg):
+                    arch["last_dispatch_at"] = self.nowiso
                 st["day"]["architect_runs"] = st["day"].get("architect_runs", 0) + 1
             return
 
@@ -1449,7 +1454,9 @@ class _Decider:
         for key, cfg_key, _ in SURFACES:
             n = (self.cfg.get("surfaces") or {}).get(cfg_key)
             if self.scan.get(key) != "ok":
-                parts.append(f"{key} #{n}: scan failed ({_md_text(self.scan.get(key))})")
+                why = str(self.scan.get(key) or "")
+                why = why[len("failed: "):] if why.startswith("failed: ") else why
+                parts.append(f"{key} #{n}: scan failed ({_md_text(why)})")
                 continue
             st = self.surface[key]
             unparsed = st.get("unparsed_total", 0)
