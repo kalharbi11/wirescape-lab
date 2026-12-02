@@ -46,9 +46,11 @@
   "verdict_optional_workflows": [
     "Golden patch renders (same-runner base/head gate)",
     "M1 paired stage evidence (nonrequired)",
-    "Studio stock cards (same-job base/head byte gate)"
+    "Studio stock cards (same-job base/head byte gate)",
+    "Agent settings canary"
   ],
   "verdict_optional_paths": {
+    "Agent settings canary": [".github/workflows/agent-*.yml", "tools/lab/**"],
     "Golden patch renders (same-runner base/head gate)": [
       "native/**", "engine/**", "host/**", "modules/**", "sdk/**", "targets/**", "tests/native/**",
       "tools/render/**", "tools/capture/**", "bench/golden/**", "bench/patches/coverage/**",
@@ -71,10 +73,14 @@
     "docs/roles/**",
     "CLAUDE.md",
     "AGENTS.md",
-    "CODEX.md"
+    "CODEX.md",
+    ".claude/**",
+    ".mcp.json"
   ],
   "never_dispatch_paths": [
-    ".github/**"
+    ".github/**",
+    ".claude/**",
+    ".mcp.json"
   ],
   "architect_doc_paths": [
     "docs/workflow/**",

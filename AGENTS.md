@@ -56,8 +56,9 @@ A builder never merges, never pushes (a script pushes) and never applies labels.
 - **Merges:** Tick merges a `merge: lead` PR on a green `lab/verdict` at the exact head; a
   `merge: architect` PR also needs `Approved for merge <sha7>` from the Architect or the Codex lead (never
   the author's engine). Agents never merge by hand, except the Codex lead when Tick's merge failed (LEAD).
-- **Control paths** (`.github/**`, `tools/lab/**`, `docs/roles/**`, `CLAUDE.md`, `AGENTS.md`, `CODEX.md`)
-  change only in a `merge: architect` task; agents never push `.github/**`.
+- **Control paths** (`.github/**`, `tools/lab/**`, `docs/roles/**`, `CLAUDE.md`, `AGENTS.md`, `CODEX.md`,
+  `.claude/**`, `.mcp.json`) change only in a `merge: architect` task; agents never push `.github/**`,
+  `.claude/**` or `.mcp.json`.
 - **Never loosen to pass:** no skipped test, raised tolerance, widened path list or changed load
   to turn red into green. A golden difference in a structural PR is a defect until proven otherwise.
 - **Devices off** in tests, CI and agent runs: no audio/MIDI devices, no LAN sockets (localhost is fine).

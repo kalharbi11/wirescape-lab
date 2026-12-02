@@ -39,8 +39,8 @@ class FakeGitHub:
 
 
 class DecideOutcomeTest(unittest.TestCase):
-    def d(self, task, usage, n, files, handoff=""):
-        return publish.decide_outcome(task, usage, n, files, handoff)
+    def d(self, task, usage, n, files, handoff="", touched=()):
+        return publish.decide_outcome(task, usage, n, files, handoff, touched)
 
     def test_outcomes(self):
         self.assertEqual(self.d(BUILD, OK, 2, ["engine/a.cpp"])["outcome"], "pr_opened")
@@ -56,6 +56,13 @@ class DecideOutcomeTest(unittest.TestCase):
         self.assertEqual(d, {"outcome": "out_of_path", "push": False, "bad_files": ["host/b.cpp", "engine/../host/c"]})
         d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".github/workflows/a.yml", "x"])
         self.assertEqual(d["bad_files"], [".github/workflows/a.yml"])
+        # 0034 Stage 0 (F6): the tree's Claude settings, hooks and MCP servers are never pushed either.
+        d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".claude/settings.json", "./.claude/x.md", ".mcp.json",
+                                                     "a/.mcp.json", "docs/.claude.md"])
+        self.assertEqual(d["bad_files"], [".claude/settings.json", "./.claude/x.md", ".mcp.json"])
+        # A file or symlink named exactly `.claude` or `.github`, and a name that does not normalise (review of f938076).
+        d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".claude", ".github", "docs/a"], "", [".claude", " ", "docs/a"])
+        self.assertEqual((d["outcome"], d["bad_files"]), ("out_of_path", [".claude", ".github", " "]))
         # Old commits on the branch were checked when they were pushed.
         self.assertEqual(self.d(BUILD, OK, 0, ["host/b.cpp"])["outcome"], "no_commit")
 
@@ -228,6 +235,7 @@ class BuildClaimMainTest(unittest.TestCase):
                     mock.patch.object(publish.prepare, "load", lambda *a: (task, {}, comments, None)), \
                     mock.patch.object(publish, "git_out", git), \
                     mock.patch.object(publish, "changed_files", lambda w: ["engine/a"]), \
+                    mock.patch.object(publish, "history_files", lambda w, base: ["engine/a"]), \
                     mock.patch.object(publish, "execute", lambda *a: executed.append(a) or ("pr_opened", 41)):
                 if run_id == "":
                     os.environ.pop("GITHUB_RUN_ID", None)
@@ -314,6 +322,77 @@ class PushTest(unittest.TestCase):
             with self.assertRaises(safeio.GitError) as ctx:
                 safeio.push_head(work, "task/1-x", "SECRET", "o/missing", server)
             self.assertNotIn("SECRET", str(ctx.exception))
+
+
+class ProtectedHistoryTest(unittest.TestCase):
+    """Review of #1182, finding 1: renames and reverted commits cannot carry a protected change past the check."""
+    PROTECTED = (".claude/settings.json", ".mcp.json", ".github/workflows/x.yml")
+
+    def repo(self, d):
+        work = os.path.join(d, "w")
+        os.makedirs(work)
+        sh(work, "init", "-q", "-b", "main")
+        for f in self.PROTECTED + ("docs/a.md",):
+            os.makedirs(os.path.join(work, os.path.dirname(f) or "."), exist_ok=True)
+            with open(os.path.join(work, f), "w") as fh:
+                fh.write(f"content of {f}\n" * 5)
+        sh(work, "add", "-A")
+        sh(work, "commit", "-q", "-m", "base")
+        sh(work, "checkout", "-q", "-b", "task/1-x")
+        return work, sh(work, "rev-parse", "HEAD").strip()
+
+    def test_rename_out_of_a_protected_path_reports_the_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            work, start = self.repo(d)
+            for i, f in enumerate(self.PROTECTED):
+                sh(work, "mv", f, f"docs/moved{i}")
+            sh(work, "commit", "-q", "-m", "move")
+            files = safeio.changed_files(work, base="main")
+            for f in self.PROTECTED:
+                self.assertIn(f, files)
+                self.assertIn(f, safeio.history_files(work, start, upstream="main"))
+            d_ = publish.decide_outcome({**BUILD, "paths": ["docs/**"]}, OK, 1, files)
+            self.assertEqual((d_["outcome"], d_["push"]), ("out_of_path", False))
+            self.assertEqual(sorted(d_["bad_files"]), sorted(self.PROTECTED))
+            # A task allowed everything still never pushes them.
+            d_ = publish.decide_outcome({**BUILD, "paths": ["**"]}, OK, 1, files)
+            self.assertEqual(sorted(d_["bad_files"]), sorted(self.PROTECTED))
+
+    def test_a_protected_change_reverted_before_head_is_still_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            work, start = self.repo(d)
+            with open(os.path.join(work, ".claude", "settings.json"), "a") as fh:
+                fh.write("planted\n")
+            sh(work, "commit", "-q", "-am", "plant")
+            sh(work, "revert", "--no-edit", "HEAD")
+            with open(os.path.join(work, "docs", "a.md"), "a") as fh:
+                fh.write("edit\n")
+            sh(work, "commit", "-q", "-am", "docs")
+            files = safeio.changed_files(work, base="main")
+            self.assertEqual(files, ["docs/a.md"])
+            touched = safeio.history_files(work, start, upstream="main")
+            self.assertEqual(touched, [".claude/settings.json", "docs/a.md"])
+            d_ = publish.decide_outcome({**BUILD, "paths": ["docs/**"]}, OK, 3, files, "", touched)
+            self.assertEqual((d_["outcome"], d_["push"], d_["bad_files"]), ("out_of_path", False, [".claude/settings.json"]))
+            # Without the protected commit the same task publishes.
+            d_ = publish.decide_outcome({**BUILD, "paths": ["docs/**"]}, OK, 1, files, "", ["docs/a.md"])
+            self.assertEqual(d_["outcome"], "pr_opened")
+
+    def test_merging_main_does_not_count_mains_own_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            work, start = self.repo(d)
+            with open(os.path.join(work, "docs", "b.md"), "w") as fh:
+                fh.write("b\n")
+            sh(work, "add", "-A")
+            sh(work, "commit", "-q", "-m", "docs")
+            sh(work, "checkout", "-q", "main")
+            with open(os.path.join(work, ".github", "workflows", "x.yml"), "a") as fh:
+                fh.write("main edit\n")
+            sh(work, "commit", "-q", "-am", "main changes a workflow")
+            sh(work, "checkout", "-q", "task/1-x")
+            sh(work, "merge", "-q", "--no-edit", "main")
+            self.assertEqual(safeio.history_files(work, start, upstream="main"), ["docs/b.md"])
+            self.assertEqual(safeio.changed_files(work, base="main"), ["docs/b.md"])
 
 
 if __name__ == "__main__":
