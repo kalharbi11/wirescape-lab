@@ -10,6 +10,25 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `manual`; W2n and W2k-a approved)
+- **#1264 W2n:** approved at `9c36991` (independent review ok, 703 lab tests). Lows go to W2k-b #1236, including a full Tick pass after a failed-scan completion. A222.
+- **#1265 W2k-a:** approved at `7eedb26` (independent review ok, 715 lab tests). W2k-b rewrites `V3_ACCEPTANCE.md`: row 2a is not flags-on evidence, and the head line is stale. A222.
+- **#1263** (cloud-run docs) approved at `1cd2645`. The review covered `5f108f2`, and the one later commit only sharpens A221. This docs PR repeats #1263's text so the two merge cleanly in either order.
+- **#1124 M7-A3:** `depends: #1129` is removed. #1129 is a merged PR, and Tick's check needs `state_reason: completed`, which a PR never has, so the task kept getting `needs/lead`. It stays `status/blocked` under the owner's hold until v3 activation (A221 step 5).
+- **Queue:** nothing filed. Product work is held (A221), and every v3 task is already filed.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (cloud, #1259; v3 acceleration and queue recovery)
+- **#1261 W2f2:** approved at `5f344c5`. Independent review (cloud subagent) ok, 695 lab tests; Lows accepted, and Low 4 goes into W2k-a.
+- **v3 split (A220):** W2k-a #1262 (merged rows, own file) runs beside the `tick.py` chain. #1236 is now W2k-b. W2n #1255's test paths are narrowed.
+- **Product held until v3 activation (owner, same session):** released, then re-blocked. #1122 and #975 had already started; their PRs wait. Originally released: #1122, #1124, PROMO #975→#1042 (all deps closed), and S5 #1086 and S6 #1087 (Codex).
+- **PRs:** #1151 merged (delegated, exact head `56d2017`). #1156 and #1162 closed as superseded (on main since `f04fa25`). #1163 stays a draft.
+- **Critical path:** #1261 merge → {#1255 ∥ #1262} → #1244 → #1250 → #1236 → #1163 re-review and merge. #1258 is not a gate.
+- **Activation and usage reset (A221):** after the owner approves, the Architect merges #1163 and then adds the `v3` checkpoint by hand. #1122 and #975 must finish first. No product work until then.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, W2j approved, #1036 and #1088 closed)
 - **#1254 W2j:** approved at `8213c70` (two independent reviews ok; Lows accepted). A219.
 - **#1236 W2k:** `depends:` gains W2n #1255 and the W2n rows (fallback apply, entry-only delivery, failed-scan retry; cite W2n's tampered-manifest test). `needs/architect` removed.
