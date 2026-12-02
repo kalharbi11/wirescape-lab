@@ -11,7 +11,9 @@ Labels: `status/queued`. Titles:
 - W2c: Routing: with the Lead live, green merge:architect PRs go to the Lead (P14)
 - W2d: Merge-time check: role-marked approval, no protected file, lab-tooling gate (merge_check off)
 
-Not in the chain yet: passing `model_select.lead_model` as the dispatch `model` input (P15) waits for the workflow input (the cloud-run issue filed 2026-12-02); V3-16's checkpoint helpers in Tick's ledger fold (0034 §8.2, after the table); turning `lead.enabled` and `merge_check.enabled` on (one config PR each, after the chain merges).
+**2026-12-02 (A212):** the checkpoint wiring is now in the chain: W2l filed behind #1239; W2m below is filed by the next run with `depends:` W2l's number, and #1236 then gains both in `depends:` plus the rows "v3 boundary replay" and "archive posted once".
+
+Not in the chain yet (older note; the checkpoint item is now W2l/W2m): passing `model_select.lead_model` as the dispatch `model` input (P15) waits for the workflow input (the cloud-run issue filed 2026-12-02); V3-16's checkpoint helpers in Tick's ledger fold (0034 §8.2, after the table); turning `lead.enabled` and `merge_check.enabled` on (one config PR each, after the chain merges).
 
 ## W2B
 
@@ -157,3 +159,31 @@ review: none
 ```
 
 Signed: claude-architect, 2026-12-02
+
+## W2M (draft, A212; file with `depends:` W2l's issue number)
+
+Title: **W2m: Tick posts one archive record of the pre-v3 checkpoints on ledger #856 and links it from the board (0034 §6.7)**
+
+## What
+1. When `usage_checkpoints` holds the `v3` entry and its start has passed, Tick posts once to ledger #856 a fenced JSON line `{"kind":"archive", ...ledger.archive_record(periods, totals, boundary)}` with `boundary` = the `v3` start and `sha` = the entry's `sha`. `totals` are the frozen totals of every earlier checkpoint as W2l's fold holds them.
+2. Idempotent: the state key `checkpoint_archive` records `{boundary, comment_id}`; a second Tick, a rerun, a lost state (found by scanning the ledger for an `archive` line with the same boundary) or a later late completion never posts again. A late completion that belongs to a frozen period after the archive is posted changes the fold's totals only, and the board says `archived totals exclude N late lines`.
+3. Board #855: under the usage lines, `**Archive (before v3):** <link to the comment>`; the frozen checkpoints leave the live usage lines. Raw ledger lines are never edited or deleted.
+4. `docs/workflow/AUTOMATION.md`: a short "v3 meter and archive" section.
+
+## Tests first
+New `tools/lab/tests/test_tick_checkpoint_archive.py`: no `v3` entry changes nothing (byte-identical actions, board, state); one post at the boundary; no second post on rerun, lost state or late completion; the board link; the frozen totals equal `archive_record` on a fixture.
+
+## Task block
+```
+paths: tools/lab/tick.py, tools/lab/tests/test_tick_checkpoint_archive.py, docs/workflow/AUTOMATION.md
+read_first: proposals/0034-workflow-v3.md, tools/lab/ledger.py, tools/lab/tick.py
+must_pass: python -m unittest discover -s tools/lab/tests -b
+done_when: With a v3 checkpoint, Tick posts the pre-v3 archive once and the board links it; without one nothing changes.
+effort: standard
+merge: architect
+depends: #W2L
+release: auto
+runner: any
+order: 271
+review: none
+```

@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`)
+- **#1241 W2g:** approved again at `85dd5c7` by the bot, and `needs/architect` removed. The cloud approval was valid, but the label kept the PR in Tick's `HOLD_LABELS`.
+- **#1205 FLAKE-4:** the owner answered with their own login ("no report it", "yes"). A211: in the null-sink soak, a wake-only overrun is now a diagnostic. #1205 is closed and FLAKE-4b #1216 releases.
+- **#1243 delegated merges:** A212 is recorded in STANDING "Merges". W2l is filed behind #1239 (the `v3` fold by run start). W2m (archive record) is drafted in 04_W2_TASKS. #1236 is held with `needs/architect` until the next run adds both to its `depends:`. #1163 stays draft until those pass. The relayed-approval conflict with 0034 §6.2 is a separate owner question.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (cloud, owner: path to activation)
 - **#1241 W2g (#1232):** approved at `85dd5c7` (verdict green). The independent review is a Sonnet subagent of this session (A207 precedent, because the task is `review: none`). High/Medium none. Low 1: test helpers are defined after `__main__` in `test_tick_merge_check.py`; it goes to the next task that edits that file. `merge_check.enabled` stays off.
 - **Path to activation (0034 §8.1):** S-A #1182 and S-B #1198 are merged. Left: W2h #1233 → W2i #1234 → (W2j #1235 ∥ W2f2 #1239) → W2k #1236 (V3_ACCEPTANCE). All of them except W2j and W2k edit `tick.py`, so they run one at a time. Then a config PR turns on `surfaces`, `owner_answers`, `merge_check` and `lead`, and the owner merges the cutover #1163 at a re-reviewed exact head.
