@@ -16,7 +16,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 - **Product held until v3 activation (owner, same session):** released, then re-blocked. #1122 and #975 had already started; their PRs wait. Originally released: #1122, #1124, PROMO #975→#1042 (all deps closed), and S5 #1086 and S6 #1087 (Codex).
 - **PRs:** #1151 merged (delegated, exact head `56d2017`). #1156 and #1162 closed as superseded (on main since `f04fa25`). #1163 stays a draft.
 - **Critical path:** #1261 merge → {#1255 ∥ #1262} → #1244 → #1250 → #1236 → #1163 re-review and merge. #1258 is not a gate.
-- **Next product filing:** M6-2, after P3 #976 merges.
+- **Activation and usage reset (A221):** after the owner approves, the Architect merges #1163 and then adds the `v3` checkpoint by hand. #1122 and #975 must finish first. No product work until then.
 
 Signed: claude-architect, 2026-12-02
 

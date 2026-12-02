@@ -190,7 +190,7 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 | 270 | [#1262](https://github.com/kalharbi11/wirescape-lab/issues/1262) W2k-a (filed 2026-12-02, A220) | v3 acceptance suite, merged rows (1a, 2a, 3 with the stale-PR wake, P7), own test file | queued; depends #1239; runs beside the `tick.py` chain |
 | 272 | [#1236](https://github.com/kalharbi11/wirescape-lab/issues/1236) W2k-b | v3 acceptance suite, checkpoint and W2n rows (0034 §8.1) | queued; split by A220; depends #1262, #1244, #1250, #1255 |
 | 273 | W2o (filed 2026-12-02, A219) | one trusted exact-head review-marker parser for the wake, `review_state` and the review pack; no repeat review of a reviewed head | queued behind #1250, #1255 |
-| — | cutover [#1163](https://github.com/kalharbi11/wirescape-lab/pull/1163) | v3 docs cutover | draft until W2k-a/W2k-b and W2l/W2m pass; then the Architect merges at a re-reviewed head (A212) |
+| — | cutover [#1163](https://github.com/kalharbi11/wirescape-lab/pull/1163) | v3 docs cutover and activation | draft until W2k-a/W2k-b and W2l/W2m pass. **Activation (A221):** owner approves; #1122 and #975 closed and no job in flight; Architect merges #1163, then adds the `v3` usage checkpoint (merge sha and time) to `config.json`; Tick posts the archive and starts the `v3` meter at zero |
 | — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
 | — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
 
