@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, #1151 and WR-10 approved, M4 items 1–3, A199)
+- **#1151 facts (M4 capture at `8703885`): approved** at `56d2017`. Pure addition; the internal counts add up (285 = 19 A50 edits × 15). Lows: the summary on #1036 was not in the pack, so the match was checked only against A198's quoted values (span 9.98 ms, `freshModules` `[]`); a tail dip of −109 dB in the bracket is reported, and A83 sets no cap on dip.
+- **M4 / A199:** items 1–3 met; "Known limit A2" rewritten in [M4](milestones/M4.md) (the KNOWN_ISSUES file is archived). Item 4 (the owner's Pi listening) is open.
+- **#1153 WR-10 (#1064): approved** at `c469827`. The fix is right for the state the task describes. Medium (carried): the cause of the #855 incident is not confirmed; check that both checkpoint meters show on the board after the first tick on main. If they don't, file a new task with a ledger extract.
+- **Held:** promotions (#975 on) behind the owner's product pause; #929 HOLD; #1088 with the owner (queue filing).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, WR-9 and PROMO Random approved, A198)
 - **#1148 WR-9 (#1063): approved** at `72f7b8f`. The fix round does exactly the three requested items (`EVENT_ID_CAP = 256`, the 1,000-event test, the wrapped line). Lows carried: two lines with the same `<run>:<role>` fold once (by the task's ID scheme).
 - **#1114 PROMO Random (#844): approved** at `6ceafc1`. The head is a clean merge of `main` `8703885`; hosted stock cards and Lab CI green, so A192 held (no GUTTR difference after isolation). The S0 fixture change is a pure insertion of `essentials.random`. Both source pins `7074652e` and `d443a88b` verified byte-identical in the handoffs.
