@@ -1666,5 +1666,144 @@ class LedgerWindowTest(unittest.TestCase):
         self.assertIsNone(since)
 
 
+class UpdateConflictExitTest(Base):
+    """main() recovers from an expected update_branch conflict and still fails for everything else."""
+
+    MM = "Merge main: no conflicts expected.\n\nSigned: claude-architect, 2026-11-30"
+
+    def run_main(self, update_error=None, other_fails=False, board_fails=False):
+        snap = snapshot(issues=[issue(1, "status/review", effort="light")],
+                        prs=[pr(10, 1, comments=[comment(self.MM, 2)], runs=[run(conclusion="failure", run_id=77)])])
+        if other_fails:
+            snap["issues"].append(issue(2, "status/ready"))
+        seen = {"states": []}
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                return {"body": snap["board"]["body"]}
+
+            def put(self, path, payload=None):
+                if "/update-branch" in path and update_error:
+                    raise tick.ghmod.GitHubError(422, update_error, "PUT", path)
+
+            def post(self, path, payload=None):
+                if other_fails and (path.endswith("/comments") or path.endswith("/labels")):
+                    raise tick.ghmod.GitHubError(500, "boom", "POST", path)
+                if board_fails:
+                    return None
+
+            def patch(self, path, payload):
+                if board_fails:
+                    raise tick.ghmod.GitHubError(500, "boom", "PATCH", path)
+                seen["states"].append(tick.read_state(payload["body"]))
+
+        with mock.patch.object(tick.ghmod, "GitHub", return_value=GH()), \
+                mock.patch.object(tick, "load_snapshot", return_value=snap), \
+                mock.patch.object(tick.block, "load_config", return_value=self.cfg), \
+                mock.patch.object(tick.ledger, "append"):
+            code = tick.main(["--mode", "run"])
+        return code, seen["states"]
+
+    def test_conflict_alone_recovers_and_exits_zero(self):
+        code, states = self.run_main("Merge conflict between base and head")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(states), 1)
+        self.assertNotIn("10", states[0].get("merge_main", {}))
+        self.assertNotIn("10", states[0].get("fix_dispatched", {}))
+
+    def test_other_422_fails(self):
+        self.assertEqual(self.run_main("expected_head_sha does not match")[0], 1)
+
+    def test_conflict_with_another_failed_action_fails(self):
+        self.assertEqual(self.run_main("Merge conflict between base and head", other_fails=True)[0], 1)
+
+    def test_conflict_with_failed_board_write_fails(self):
+        self.assertEqual(self.run_main("Merge conflict between base and head", board_fails=True)[0], 1)
+
+    def test_expected_conflict_needs_422_and_update_branch(self):
+        ub = {"op": "update_branch", "pr": 10}
+        self.assertTrue(tick.expected_conflict(ub, "PUT /x -> HTTP 422: Merge conflict"))
+        self.assertFalse(tick.expected_conflict(ub, "PUT /x -> HTTP 500: merge conflict"))
+        self.assertFalse(tick.expected_conflict({"op": "merge"}, "PUT /x -> HTTP 422: merge conflict"))
+        self.assertFalse(tick.expected_conflict(ub, None))
+
+
+class SnapshotRaceTest(Base):
+    def test_run_read_before_prs_so_a_new_pr_protects_the_claim(self):
+        """The build run is in flight when runs are read; its PR opens before the PR list is read."""
+        order = []
+
+        class GH:
+            repo = "o/r"
+            opened = False
+
+            def get(self, path, **kw):
+                if "/actions/workflows/" in path:
+                    order.append("runs")
+                    if path.endswith(tick.BUILD_WF + "/runs"):
+                        return {"workflow_runs": [{"status": "in_progress", "display_title": "build #1 Task 1",
+                                                   "created_at": t(5)}]}
+                    return {"workflow_runs": []}
+                return {"body": "", "labels": [], "mergeable_state": "clean", "committer": {"date": t(60)},
+                        "statuses": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/issues"):
+                    return [{"number": 1, "title": "T", "body": issue(1)["body"], "user": {"login": OWNER},
+                             "labels": [{"name": "status/in-progress"}], "updated_at": t(60)}]
+                if path.endswith("/pulls"):
+                    order.append("prs")
+                    return [{"number": 10, "title": "P", "body": "Closes #1", "labels": [], "user": {"login": APP},
+                             "head": {"ref": "task/1-task-1", "sha": HEAD, "repo": {"full_name": "o/r"}},
+                             "updated_at": t(1)}]
+                if path.endswith("/issues/1/timeline"):
+                    return [{"event": "commented", "id": 1, "user": {"login": APP}, "created_at": t(30),
+                             "body": claim(1)["body"]}]
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", side_effect=lambda u: u in (OWNER, APP)):
+            snap = tick.load_snapshot(GH(), self.cfg, NOW)
+        self.assertLess(order.index("runs"), order.index("prs"))
+        self.assertEqual([r["display_title"] for r in snap["runs_in_flight"]], ["build #1 Task 1"])
+        actions, _, _ = self.decide(snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, minutes_ago=30)])],
+                                             prs=[pr(10, 1)], flight=[]))
+        self.assertFalse([a for a in actions if a.get("number") == 1 and (
+            a.get("to") in ("status/ready", "status/blocked") or "produced no PR" in a.get("body", ""))])
+
+
+class PendingAgeTest(Base):
+    def stuck(self, *runs_, **kw):
+        snap = snapshot(issues=[issue(1, "status/review")], prs=[pr(10, 1, runs=list(runs_), **kw)])
+        actions, _, new = self.decide(snap)
+        return "needs/lead" in labels_added(actions, 10), actions
+
+    def test_first_sighting_with_an_old_run_escalates(self):
+        flagged, actions = self.stuck(run(status="queued", minutes_ago=200))
+        self.assertTrue(flagged)
+        self.assertTrue([a for a in actions if a["op"] == "comment" and "Verdict stuck pending" in a["body"]])
+
+    def test_recent_run_does_not(self):
+        self.assertFalse(self.stuck(run(status="in_progress", minutes_ago=20))[0])
+
+    def test_unrelated_old_run_is_ignored(self):
+        self.assertFalse(self.stuck(run(status="in_progress", minutes_ago=20),
+                                    run(name="Docs", status="queued", minutes_ago=500, run_id=2))[0])
+
+    def test_superseded_old_run_is_ignored(self):
+        self.assertFalse(self.stuck(run(status="queued", minutes_ago=500, run_id=1),
+                                    run(status="in_progress", minutes_ago=10, run_id=2))[0])
+
+    def test_no_pending_run_timestamp_means_no_age(self):
+        self.assertFalse(self.stuck(run(status="in_progress", minutes_ago=0))[0])
+        bad = run(status="queued")
+        bad["created_at"] = "not a time"
+        self.assertFalse(self.stuck(bad)[0])
+        self.assertFalse(self.stuck()[0])
+        self.assertFalse(self.stuck(run(status="completed", conclusion="success", minutes_ago=500))[0])
+
+
 if __name__ == "__main__":
     unittest.main()
