@@ -2,7 +2,8 @@
 """Before an Architect or reviewer run: write the pack the model reads (proposal 0027 §9, §9a).
 
 Writes DIR/pack/ (README.md, board.md, items/<n>.md, items.json, reason.txt, codex.md; for the
-Architect also queue.md and ledger.md), DIR/prompt.md and DIR/task.json. Only trusted text goes
+Architect and the Lead also queue.md and ledger.md, and entries.md when surfaces.enabled: the role's open
+inbox and assessment entries, or a note that a scan failed), DIR/prompt.md and DIR/task.json. Only trusted text goes
 into the pack: an untrusted author's item shows its number and labels, nothing it wrote.
 """
 import argparse
@@ -148,7 +149,7 @@ def _full_text(gh, e):
     try:
         c = gh.get(f"/repos/{{repo}}/issues/comments/{e['id']}")
         if isinstance(c, dict) and isinstance(c.get("body"), str):
-            return c["body"].partition("\n")[2].strip(), True
+            return c["body"].strip().partition("\n")[2].strip(), True  # as entries.parse reads it
     except (ghmod.GitHubError, OSError):
         pass
     return e.get("text") or "", False
