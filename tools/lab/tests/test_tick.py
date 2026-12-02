@@ -1048,6 +1048,18 @@ class WakeTest(Base):
         again = self.decide(snapshot(issues=items, flight=self.busy, state=new))[2]
         self.assertEqual(again["architect_hist"], new["architect_hist"])
 
+    def test_legacy_seen_migrates_when_ledger_folds_first(self):
+        items = self.two()
+        k, other = self.key(items[0]), self.key(items[1])
+        st = {"architect": {"last_run_at": t(120), "seen": [k]}}
+        line = {"_comment_id": 3, "t": t(5), "kind": "architect", "role": "architect", "seen": [other],
+                "run": "77"}
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st, ledger=[line]))
+        self.assertEqual(self.wake(actions), [])
+        self.assertEqual((new["architect_hist"][k]["first"], new["architect_hist"][k].get("second")),
+                         (tick.iso(NOW), None))
+        self.assertIn(other, new["architect_hist"])
+
     def test_no_wake_before_expiry_then_wake_under_normal_gates(self):
         items = self.two()
         snap = lambda ago, **kw: snapshot(issues=items, flight=self.busy,  # noqa: E731

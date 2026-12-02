@@ -341,6 +341,7 @@ class _Decider:
     # --- rule 0 ---
     def fold_ledger(self) -> None:
         st, ws, today = self.state, week_start(self.now), et_date(self.now)
+        self.migrate_legacy_seen()
         week = st.get("week") or {}
         if week.get("start") != ws:
             week = {"start": ws, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0, "cost_usd": 0.0}
@@ -992,13 +993,19 @@ class _Decider:
             return False
         return bool(e.get("second")) or age(self.now, e.get("first"), 1e9) < hours * 60
 
+    def migrate_legacy_seen(self) -> None:
+        """A legacy `architect.seen` list of keys becomes `architect_hist`, seen now, once. Runs before
+        `fold_ledger` can overwrite the list or create the history, so the order of the two does not matter."""
+        st = self.state
+        if "architect_hist" not in st:
+            st["architect_hist"] = {k: {"first": self.nowiso, "last": self.nowiso, "run": None}
+                                    for k in (st.get("architect") or {}).get("seen") or [] if isinstance(k, str)}
+
     def reseen(self, A: list[dict], L: list[dict]) -> None:
         """Keep the sighting history of the items still waiting, and escalate once to the owner an item
         the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second."""
         st, hours = self.state, self.cfg["architect_reseen_hours"]
-        if "architect_hist" not in st:  # a legacy list of keys: seen now, migrated once
-            st["architect_hist"] = {k: {"first": self.nowiso, "last": self.nowiso, "run": None}
-                                    for k in (st.get("architect") or {}).get("seen") or [] if isinstance(k, str)}
+        self.migrate_legacy_seen()
         items = sorted(A + L, key=lambda i: i["number"])
         hist = {k: v for k, v in st["architect_hist"].items() if k in {item_key(i) for i in items}}
         st["architect_hist"] = hist
