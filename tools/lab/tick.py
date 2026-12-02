@@ -298,6 +298,10 @@ SURFACES = (("inbox", "inbox_issue", "IB"), ("assessment", "assessment_issue", "
 ENTRIES_START, ENTRIES_END = "<!-- entries:start -->", "<!-- entries:end -->"
 
 
+def lead_on(cfg: dict) -> bool:
+    return bool((cfg.get("lead") or {}).get("enabled"))
+
+
 def surfaces_on(cfg: dict) -> bool:
     return bool((cfg.get("surfaces") or {}).get("enabled"))
 
@@ -1218,10 +1222,73 @@ class _Decider:
             label = NA if NA in i["labels"] else NL
             self.add(n, NO, f"Seen twice by the Architect and still waiting: {label} on #{n}.")
 
+    # --- hosted Lead (0034 §6.4, W2b; only with lead.enabled) ---
+    def lead_items(self) -> list[dict]:
+        """Open needs/lead items without needs/architect (architect_pack.select_items(..., "lead"))."""
+        return [i for i in self.items(NL) if NA not in i["labels"]]
+
+    def lead_live(self) -> bool:
+        """Enabled and under the failed-launch limit. Otherwise lead items stay the Architect's (P16)."""
+        if not lead_on(self.cfg):
+            return False
+        fails = (self.state.get("lead") or {}).get("failed_launches", 0)
+        return fails < self.cfg["lead"]["max_failed_launches"]
+
+    def lead_seen_run(self) -> None:
+        """A lead run in flight: record it once per dispatch (releases the lock) and reset failed launches."""
+        if not lead_on(self.cfg) or not self.runs("lead"):
+            return
+        lead = self.state.setdefault("lead", {})
+        last, sent = ts(lead.get("last_run_at")), ts(lead.get("dispatched_at"))
+        if not last or (sent and last < sent):
+            lead["last_run_at"] = self.nowiso
+        if lead.get("failed_launches"):
+            lead["failed_launches"] = 0
+
+    def lead_wake(self, blocked: bool) -> None:
+        cfg = self.cfg.get("lead") or {}
+        if not cfg.get("enabled"):
+            return
+        lead = self.state.setdefault("lead", {})
+        items = self.lead_items()
+        open_n = set(self.issues) | set(self.prs)
+        seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and k.split(":", 1)[0].isdigit()
+                and int(k.split(":", 1)[0]) in open_n]
+        if seen != lead.get("seen"):
+            lead["seen"] = seen
+        keys = sorted({item_key(i) for i in items})
+        fresh = [k for k in keys if k not in seen]
+        if not fresh or not self.lead_live() or self.runs("lead") or blocked or self.in_cooldown():
+            return
+        sent, last = ts(lead.get("dispatched_at")), ts(lead.get("last_run_at"))
+        if sent:
+            since = (self.now - sent).total_seconds() / 60
+            if since < cfg["min_gap_minutes"]:
+                return
+            if not (last and last >= sent) and since < cfg["lock_minutes"]:
+                return  # the lock: dispatched, no lead run seen yet
+        undo = {"what": "Lead run", "post": [],
+                "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
+                          {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item"}, undo=undo)
+        lead["dispatched_at"] = self.nowiso
+        lead["seen"] = sorted(set(seen) | set(keys))
+
+    def lead_line(self) -> list[str]:
+        if not lead_on(self.cfg):
+            return []
+        lead = self.state.get("lead") or {}
+        fails = lead.get("failed_launches", 0)
+        mode = "on" if self.lead_live() else "fallback"
+        last = et_label(lead["last_run_at"]) if lead.get("last_run_at") else "never"
+        return [f"**Lead:** {mode} ({fails} failed launches); last run {last}"]
+
     def architect_wake(self, blocked: bool, starved_ok: bool) -> None:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
+        if self.lead_live():  # the Lead's items are not the Architect's while the Lead is live (P13)
+            L = [i for i in L if NA in i["labels"]]
         EA, EL = self.entry_items("architect"), self.entry_items("lead")
         self.reseen(A, L, [i["key"] for i in EA + EL])
         A, L = A + EA, L + EL
@@ -1617,7 +1684,8 @@ class _Decider:
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
                 f"{week.get('output', 0):,} output)",
                 *self.since_lines(st),
-                f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
+                f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}",
+                *self.lead_line()]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"] or self.dispatchable < self.cfg["slots"]:
             out.append(f"**Queue low:** {self.dispatchable} of {self.cfg['slots']} slots can start; "
@@ -1652,6 +1720,8 @@ class _Decider:
             self.builds(hold, not cool)
             starved = (self.free_slots() > 0 and not self.runs("build") and not self.runs("fix")
                        and self.dispatched == 0 and "pending" not in self.pr_verdict.values())
+            self.lead_seen_run()
+            self.lead_wake(hold)
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
