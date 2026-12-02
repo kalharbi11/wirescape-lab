@@ -1932,6 +1932,17 @@ class V2FoldTest(Base):
         _, _, new = self.decide(snapshot(issues=[issue(1)], state=first, ledger=[arch, dict(arch, _comment_id=8)]))
         self.assertEqual((new["week"]["jobs"], new["ledger_cursor"]), (2, 8))
 
+    def test_event_ids_are_bounded_and_resend_of_a_newest_id_folds_once(self):
+        lines = [self.v2(i, f"9:{i}") for i in range(1, 1001)]
+        snap = snapshot(issues=[issue(1)], ledger=lines)
+        _, _, first = self.decide(snap)
+        self.assertLessEqual(len(first["week"]["event_ids"]), tick.EVENT_ID_CAP)
+        self.assertEqual((first["week"]["jobs"], first["week"]["tokens"]), (1000, 15000))
+        again = dict(snap, board=snapshot(state=first)["board"], ledger=[self.v2(1001, "9:1000")])
+        _, _, second = self.decide(again)
+        self.assertEqual((second["week"]["jobs"], second["week"]["tokens"]), (1000, 15000))
+        self.assertEqual(second["ledger_cursor"], 1001)
+
     def test_week_rollover_expires_ids(self):
         snap = snapshot(issues=[issue(1)], ledger=[self.v2(5, "9:1")])
         _, _, first = self.decide(snap)

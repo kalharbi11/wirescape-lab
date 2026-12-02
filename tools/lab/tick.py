@@ -62,6 +62,9 @@ def age(now: datetime, value, default: float) -> float:
     return default if m is None else m
 
 
+EVENT_ID_CAP = 256  # newest v2 event IDs kept in the board state (the body is capped at 65536 characters)
+
+
 def _number(value) -> float:
     """A ledger figure as a float; 0 for anything that is not a plain number."""
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
@@ -438,7 +441,7 @@ class _Decider:
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         if week_ids:
-            week["event_ids"] = week_ids
+            week["event_ids"] = week_ids[-EVENT_ID_CAP:]
         st.update(week=week, day=day, ledger_cursor=cursor)
         if None in recs:
             st["since"] = recs.pop(None)
