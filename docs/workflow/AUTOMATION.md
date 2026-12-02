@@ -74,6 +74,25 @@ and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the wo
 - **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
   nothing for these issues and the board is unchanged.
 
+## Owner answers (Stage 2a)
+0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
+queue-exhausted flag. With `owner_answers.enabled` (`tools/lab/config.json`, **off** by default), Tick
+checks the comment with `tools/lab/owner_answer.py`, not only the login:
+- A comment posted through an app (`claude`, `chatgpt-codex-connector`), one that carries a `Signed:`
+  line or one that starts with a generated prefix is not an answer. "Recorded on behalf of the owner"
+  is direction, not an answer.
+- The comment must answer an open `Owner question:` on the same item. With no such question on the
+  item, a comment does not count: ask with `Owner question:`.
+- A close counts only if no agent comment from the owner's login came within
+  `owner_answers.close_window_seconds` (120) of it. A close event does not show which app made it.
+- Off, the owner's login alone counts, as before.
+
+## Shadow reader (Stage 1b)
+With `snapshot_shadow.enabled` (**off** by default), every `every_n_ticks`-th Tick run (by run number)
+also builds `tools/lab/snapshot.py`'s view and prints each difference from Tick's own read to the job
+log. The board shows `Shadow: <n> differences (tick <run number>)`. A section whose read failed is
+listed as "not compared", never as a match. The shadow reader never changes an action.
+
 ## GitHub setup (once)
 1. **Agent App** (Settings → Developer settings → GitHub Apps): webhook off; repository permissions
    Contents, Pull requests, Issues, Commit statuses, Actions = read and write; Checks, Metadata = read;
