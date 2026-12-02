@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `starved`, CHK-1 approved)
+- **#1167 CHK-1 (#1158): approved at `5894fbc`.** Adds only `plan-0032` at `2026-12-02T05:08:18Z`, the committer time of WR-9 `e6adca7` (#1148); a new test pins the names, the last entry and time order. The independent review was ok. High, Medium, Low: none. The earlier sign-off on the PR came from the owner's account; this run records the approval through the job so Tick can merge.
+- **Queue:** not filled. The eleven V3 tasks (#1169–#1179) release when #1168 merges; product work stays paused by the owner.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `starved`, WR-15b approved)
 - **#1165 WR-15b (#1157): approved at `e8ab79a`.** `codex_slots` reads `slots: N` from the #857 line (the format `codex_worker.py` writes) and counts a missing field as 1. `count_dispatchable` lets ready `runner: local` tasks fill only the free slots. The offline skip, the SR16 path test and `runner: any` are unchanged. The edit to `test_runner_local_counts_only_with_codex` follows from the intended change and adds an assertion, so it is not a loosening. The independent review was ok. High, Medium: none. Low: none beyond the review's notes.
 - **Queue:** not filled further, for the same reasons as the run below (owner's product pause; Workflow v3 PRs #1162 and #1163 pending). CHK-1 (#1158) starts once WR-15b merges and its paths are free.
