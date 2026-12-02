@@ -752,6 +752,39 @@ class CooldownTest(Base):
         self.assertIn("meter at start: 0.50 (±0.01)", md)
         self.assertNotIn("since", new)
 
+    def test_null_meter_recovered_without_recounting(self):
+        # saved state: both checkpoints folded, cursor past every line, meter null (the board #855 incident)
+        lines = self.ck_lines()
+        lines.append(dict(lines[3], _comment_id=5, t=t(10), tokens={"input": 999},
+                          rate_limit_events=[{"rateLimitType": "seven_day", "utilization": 0.9}]))
+        cks = self.CKS()
+        saved = {"ledger_cursor": 5, "checkpoints": {
+            "a": {"start": t(100), "jobs": 3, "tokens": 99, "output": 3, "cache_read": 6, "meter": None},
+            "b": {"start": t(50), "jobs": 1, "tokens": 43, "output": 1, "cache_read": 2, "meter": None}}}
+        snap = snapshot(issues=[issue(1)], state=saved, ledger=lines)
+        _, md, new = self.decide(snap, usage_baseline=None, usage_checkpoints=cks)
+        a, b = new["checkpoints"]["a"], new["checkpoints"]["b"]
+        self.assertEqual((a["meter"], b["meter"]), (0.3, 0.5))  # first at/after each start, independently
+        self.assertEqual((a["jobs"], a["tokens"], b["jobs"], b["tokens"]), (3, 99, 1, 43))
+        self.assertEqual(new["week"]["jobs"], 0)
+        self.assertIn("meter at start: 0.30 (±0.01)", md)
+        self.assertIn("meter at start: 0.50 (±0.01)", md)
+        # a second pass with no reading anywhere does not ask for the whole ledger again
+        none = {"ledger_cursor": 5, "last_tick": t(5), "checkpoints": {
+            "a": {"start": t(100), "jobs": 0, "meter": None, "meter_scanned": True}}}
+        self.assertFalse(tick.meter_scan_due(none["checkpoints"]["a"]))
+        self.assertTrue(tick.meter_scan_due({"start": t(100), "meter": None}))
+
+    def test_flat_event_shape_and_tie_break(self):
+        flat = {"_comment_id": 9, "t": t(60), "kind": "job", "tokens": {"input": 1},
+                "rate_limit_events": [{"rateLimitType": "seven_day", "utilization": 0.77}]}
+        same = dict(flat, _comment_id=8, rate_limit_events=[{"rateLimitType": "seven_day", "utilization": 0.66}])
+        saved = {"ledger_cursor": 9, "checkpoints": {"a": {"start": t(100), "jobs": 2, "meter": None}}}
+        _, _, new = self.decide(snapshot(issues=[issue(1)], state=saved, ledger=[flat, same]),
+                                usage_baseline=None, usage_checkpoints=[{"name": "a", "t": t(100)}])
+        self.assertEqual(new["checkpoints"]["a"]["meter"], 0.66)
+        self.assertEqual(new["checkpoints"]["a"]["jobs"], 2)
+
     def test_checkpoint_meter_not_seen(self):
         snap = snapshot(issues=[issue(1)], ledger=[self.ck_lines()[0]])
         _, md, _ = self.decide(snap, usage_baseline=None, usage_checkpoints=[{"name": "a", "t": t(100)}])
@@ -1664,6 +1697,19 @@ class LedgerWindowTest(unittest.TestCase):
         since = self.ledger_since(state, usage_baseline=self.PRE,
                                   usage_checkpoints=[{"name": "post-879", "t": self.POST}])
         self.assertIsNone(since)
+
+
+class MeterWindowTest(unittest.TestCase):
+    PRE, POST = LedgerWindowTest.PRE, LedgerWindowTest.POST
+    ledger_since = LedgerWindowTest.ledger_since
+
+    def test_null_unscanned_meter_reads_whole_ledger_scanned_does_not(self):
+        cks = [{"name": "post-879", "t": self.POST}]
+        for scanned, expect_whole in ((False, True), (True, False)):
+            rec = {"start": self.POST, "jobs": 0, "meter": None, **({"meter_scanned": True} if scanned else {})}
+            since = self.ledger_since({"last_tick": t(5), "checkpoints": {"post-879": rec}},
+                                      usage_baseline=None, usage_checkpoints=cks)
+            self.assertEqual(since is None, expect_whole)
 
 
 class UpdateConflictExitTest(Base):
