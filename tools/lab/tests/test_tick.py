@@ -2382,15 +2382,47 @@ class UnlistedIssueTest(Base):
         self.assertEqual(snap['unlisted_unresolved'], [1300])
         self.assertEqual(snap['unlisted_recovery']['unlisted'], [1300, 1301])  # still remembered
 
-    def test_404_on_once_open_issue_holds_dispatch_then_expires(self):
+    def test_404_on_once_open_issue_never_expires_the_hold(self):
         state = {'unlisted': [1300]}
-        for tickno in range(tick.UNLISTED_MISSES):
-            gh = UnlistedIssueGh(state, [], {})
-            snap = self.load(gh)
-            self.assertEqual(snap['unlisted_unresolved'], [1300] if tickno < tick.UNLISTED_MISSES - 1 else [])
+        for _ in range(tick.UNLISTED_MISSES + 2):
+            snap = self.load(UnlistedIssueGh(state, [], {}))
+            self.assertEqual(snap['unlisted_unresolved'], [1300])
             _, _, state = self.decide(snap)
-        self.assertNotIn('unlisted', state)
-        self.assertNotIn('unlisted_misses', state)
+        self.assertEqual(state['unlisted'], [1300])  # only a successful read that says closed clears it
+        snap = self.load(UnlistedIssueGh(state, [], {1300: raw_issue(1300, state='closed')}))
+        self.assertEqual(snap['unlisted_unresolved'], [])
+
+    def test_open_event_beyond_budget_or_404_holds_dispatch_after_the_event_ages_out(self):
+        ids = list(range(1300, 1345))  # 45 open-event candidates, 40 reads
+        ev = [{'created_at': t(1), 'issue': raw_issue(n)} for n in ids]
+        gh = UnlistedIssueGh({}, [], {n: raw_issue(n) for n in ids if n != 1344}, ev)
+        first = self.load(gh)
+        self.assertEqual(len(gh.read), 40)
+        self.assertEqual(first['unlisted_unresolved'], [1340, 1341, 1342, 1343, 1344])
+        _, _, state = self.decide(first)
+        for _ in range(3):  # the events are gone; 1344 keeps 404ing
+            snap = self.load(UnlistedIssueGh(state, [], {n: raw_issue(n) for n in ids if n != 1344}))
+            self.assertIn(1344, snap['unlisted_unresolved'])
+            _, _, state = self.decide(snap)
+        self.assertIn(1344, state['unlisted'])
+
+    def test_known_overflow_leaves_a_sticky_hold(self):
+        ids = list(range(5000, 5000 + tick.UNLISTED_KNOWN_MAX + 3))
+        snap = self.load(UnlistedIssueGh({'unlisted': ids}, [], {n: raw_issue(n) for n in ids}))
+        self.assertIn(0, snap['unlisted_unresolved'])
+        self.assertTrue(snap['unlisted_recovery']['unlisted_overflow'])
+        _, _, state = self.decide(snap)
+        keep = state['unlisted']
+        snap2 = self.load(UnlistedIssueGh(state, [], {n: raw_issue(n) for n in ids}))
+        self.assertIn(0, snap2['unlisted_unresolved'])  # still held although nothing is cut now
+        self.assertEqual(snap2['unlisted_recovery']['unlisted'], keep)
+
+    def test_ready_tasks_are_not_advertised_as_dispatchable_while_recovery_holds_them(self):
+        snap = snapshot(issues=[issue(1, 'status/ready', paths='apps/**'),
+                                issue(2, 'status/in-progress', paths='host/**', comments=[claim(2, minutes_ago=1)])])
+        self.assertIn('2 of 3 slots can start', self.decide(snap, slots=3)[1])
+        snap['unlisted_unresolved'] = [9]
+        self.assertIn('1 of 3 slots can start', self.decide(snap, slots=3)[1])  # only the running task counts
 
     def test_never_confirmed_hint_does_not_hold_dispatch_and_expires(self):
         state = {'unlisted_pending': [1300]}

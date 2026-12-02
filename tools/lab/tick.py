@@ -1084,6 +1084,8 @@ class _Decider:
         interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
         cands = [n for n in self.issues if self.status(n) == "status/ready" and self.issue_trusted(n)
                  and self.task(n) and self.issues[n].get("comments_loaded")]
+        if self.snap.get("unlisted_unresolved"):
+            cands = []  # `builds` holds every ready task while recovery is incomplete: do not advertise them
         cands.sort(key=lambda n: (n not in interrupted, self.task(n).order, n))
         for n in cands:
             b = self.task(n)
@@ -1767,7 +1769,8 @@ class _Decider:
                        + ", ".join(f"#{n}" for n in sorted(self.snap["unlisted"])))
         if self.snap.get("unlisted_unresolved"):
             out.append("**Issue recovery incomplete (new builds held, SR16):** not read this tick: "
-                       + ", ".join(f"#{n}" for n in sorted(self.snap["unlisted_unresolved"])[:20]))
+                       + ", ".join(f"#{n}" for n in sorted(self.snap["unlisted_unresolved"]) if n)[:200]
+                       + (" (too many open issues missing from the list)" if 0 in self.snap["unlisted_unresolved"] else ""))
         out.append("Last tick: see `last_tick` in the state below.")
         others = [f"- #{pr['number']} {t(pr['number'])}: {self.pr_verdict.get(pr['number'])}; {self.review_state(pr)}"
                   for pr in self.verdict_prs() if not self.pr_task(pr)[0]]
@@ -1807,7 +1810,7 @@ class _Decider:
             self.queue_flag()
             self.owner_rule(hold)
         recovery = self.snap.get("unlisted_recovery", {"unlisted": self.snap.get("unlisted")})
-        for key in ("unlisted", "unlisted_pending", "unlisted_misses", "unlisted_cursor", "unlisted_pcursor"):
+        for key in ("unlisted", "unlisted_pending", "unlisted_misses", "unlisted_cursor", "unlisted_pcursor", "unlisted_overflow"):
             if recovery.get(key):
                 self.state[key] = recovery[key]
             else:
@@ -1939,7 +1942,8 @@ UNLISTED_EVENTS = 300  # recent issue events read to find open issues the list o
 UNLISTED_MAX = 40  # direct issue reads per tick for that recovery
 UNLISTED_RESERVE = 10  # of those reads, kept for new and pooled candidates when confirmed IDs fill the rest
 UNLISTED_KEEP = 100  # recovery IDs kept on the board per set; the board body is capped (65536 characters)
-UNLISTED_MISSES = 3  # consecutive 404/410 reads before a hint (or a once-open ID) is dropped
+UNLISTED_MISSES = 3  # consecutive 404/410 reads before a never-confirmed dependency hint is dropped
+UNLISTED_KNOWN_MAX = 500  # open IDs kept; past it `unlisted_overflow` holds dispatch until reconciled
 
 
 def _unlisted_open(gh, st: dict, listed: list[dict], special: set, now: datetime) -> tuple[list[dict], dict, dict]:
@@ -1980,42 +1984,35 @@ def _unlisted_open(gh, st: dict, listed: list[dict], special: set, now: datetime
         deps += list(b.depends if b else [])
     new = [n for n in dict.fromkeys(events) if n not in have | known | hints]
     pool = sorted((hints | set(deps)) - have - known - set(new))  # hints and dependencies rotate
-    candidates = sorted(known | set(new) | set(pool))
     cur = lambda k: st.get(k, 0) if isinstance(st.get(k), int) else 0  # noqa: E731
     kc, pc = cur("unlisted_cursor"), cur("unlisted_pcursor")
     rot = lambda xs, c: [n for n in sorted(xs) if n > c] + [n for n in sorted(xs) if n <= c]  # noqa: E731
     # Confirmed-open IDs first (they may own paths) but never all the budget: UNLISTED_RESERVE reads go
     # to new event IDs and the rotating pool, so a backlog of still-open IDs cannot starve a new one
     # and closed dependencies that reappear every tick cannot crowd out either. Each set has a cursor.
-    others = new + rot(pool, pc)
-    take_known = min(len(known), UNLISTED_MAX - min(len(others), UNLISTED_RESERVE))
-    kn = rot(known, kc)[:take_known]
-    ordered = kn + others[:UNLISTED_MAX - len(kn)]
+    take_known = min(len(known) + len(new), UNLISTED_MAX - min(len(pool), UNLISTED_RESERVE))
+    kn = (new + rot(known, kc))[:take_known]
+    ordered = kn + rot(pool, pc)[:UNLISTED_MAX - len(kn)]
+    known |= set(new)  # an open event is evidence of a possible reservation: hold until a read settles it
     cache, out, read, unresolved = {}, [], set(), set()
-    kcur, pcur = (kn[-1] if kn else kc), pc
+    kcur, pcur = ([n for n in kn if n not in new] or [kc])[-1], pc
     for n in ordered:
         if n in pool:
             pcur = n
         try:
             info = gh.get(f"/repos/{{repo}}/issues/{n}")
         except ghmod.GitHubError as e:
-            if e.status in (404, 410):
+            cache[n] = {"state": "missing", "state_reason": None}
+            if e.status in (404, 410) and n not in known:  # a never-confirmed dependency hint
                 misses[n] = misses.get(n, 0) + 1
-                cache[n] = {"state": "missing", "state_reason": None}
-                if n in known:  # once open: a 404 may be transient, so it still holds dispatch
-                    unresolved.add(n)
-                    if misses[n] >= UNLISTED_MISSES:
-                        known.discard(n)
-                        misses.pop(n)
-                        unresolved.discard(n)
-                else:
-                    hints.add(n)
-                    if misses[n] >= UNLISTED_MISSES:
-                        hints.discard(n)
-                        misses.pop(n)
-            else:  # transient: keep the candidate, hold dispatch, do not stop the tick
-                unresolved.add(n)
-                (known if n in known else hints).add(n)
+                hints.add(n)
+                if misses[n] >= UNLISTED_MISSES:
+                    hints.discard(n)
+                    misses.pop(n)
+            else:  # open once (or per an event) and now 404, or a transient error: a missing record
+                unresolved.add(n)  # is no evidence the reservation ended; hold until a read says so
+                if e.status not in (404, 410):
+                    cache.pop(n)
             continue
         cache[n] = info
         read.add(n)
@@ -2028,19 +2025,24 @@ def _unlisted_open(gh, st: dict, listed: list[dict], special: set, now: datetime
         else:
             known.discard(n)
             hints.discard(n)
-    for n in candidates:
-        if n not in read and n not in cache and (n in known or n in hints):
+    for n in known | hints | set(pool):
+        if n not in read and n not in cache:
             unresolved.add(n)  # deferred by the read budget
-    for n in new + pool:
-        if n not in read and n not in cache and n not in known:
+    for n in pool:
+        if n not in read and n not in cache:
             hints.add(n)
     # Bound the saved sets: keep the IDs next in rotation order, report what was cut as unresolved.
-    cut_known, cut_hints = rot(known, kcur)[UNLISTED_KEEP:], rot(hints, pcur)[UNLISTED_KEEP:]
-    known, hints = set(rot(known, kcur)[:UNLISTED_KEEP]), set(rot(hints, pcur)[:UNLISTED_KEEP])
+    cut_known, cut_hints = rot(known, kcur)[UNLISTED_KNOWN_MAX:], rot(hints, pcur)[UNLISTED_KEEP:]
+    known, hints = set(rot(known, kcur)[:UNLISTED_KNOWN_MAX]), set(rot(hints, pcur)[:UNLISTED_KEEP])
     unresolved |= set(cut_known) | set(cut_hints)
+    # Sticky: IDs cut from `unlisted` may own reservations, so the hold outlives this tick until the set shrinks.
+    overflow = bool(cut_known) or (bool(st.get("unlisted_overflow")) and len(known) > UNLISTED_KEEP)
     recovery = {"unlisted": sorted(known), "unlisted_pending": sorted(hints),
-                "unlisted_misses": {str(k): v for k, v in sorted(misses.items()) if k in known | hints},
-                "unlisted_cursor": kcur, "unlisted_pcursor": pcur} if known or hints else {}
+                "unlisted_misses": {str(k): v for k, v in sorted(misses.items()) if k in hints},
+                "unlisted_cursor": kcur, "unlisted_pcursor": pcur,
+                **({"unlisted_overflow": True} if overflow else {})} if known or hints or overflow else {}
+    if overflow:
+        unresolved.add(0)  # marker: no issue number, holds dispatch
     return out, recovery, cache, sorted(unresolved - have)
 
 
