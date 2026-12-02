@@ -173,7 +173,10 @@ protected class and lab tooling together: they are always `merge: architect`.
 | Other docs | any other docs-only diff | Tick | an independent `Reviewed <sha7>: ok` and green checks (SR13) |
 | Product | everything else | Tick | the task's merge class (`merge: lead` or `merge: architect`) |
 
-"Tick merges" means the PRs Tick tracks: task PRs and a run's own docs PR. A PR that a session or the
+"Tick merges" means the PRs Tick tracks: task PRs and a run's own docs PR. A run's own docs PR
+(`architect/run-*`, `lead/run-*`) is its record: it merges on green without a separate review when every
+file is inside that role's doc paths (`architect_doc_paths`, `lead_doc_paths`); otherwise its strictest
+class applies. The "Other docs" row is for task and session docs PRs. A PR that a session or the
 Monitor opened is merged by the owner, or by an Architect session after an independent review.
 
 ### Independence and the merge

@@ -41,8 +41,8 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
 | CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) | about a builder's cost per round |
 | CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none |
-| A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and 20 a day at most (owner, 2026-11-30, A162). While Codex is online, an item counts only once it is 30 minutes old and Codex is offered it first (LEAD.md "What you settle") | about 2M |
-| A lead decision waits (`needs/lead`) | Offered to Codex if it is online; after 45 minutes the Architect takes it | 0 until then |
+| A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and at most `architect_max_runs_per_day` a day (30 until Stage 3, owner on #929; 20 before, A162; the activation config PR sets the Stage 3 value). Codex is off (CODEX.md), so nobody gets a first look. While the Lead is live, lead items and `role:lead` entries do not count here ("Hosted Lead" below) | about 2M |
+| A lead decision waits (`needs/lead`, or a `role:lead` entry) | While the Lead is live: one hosted Lead run ("Hosted Lead" below). With `lead.enabled` off or in fallback: the Architect takes it after 45 minutes, as before Stage 3 | Lead run: unmeasured |
 | Tick itself | GitHub schedule (`agent-tick.yml`, every 10 minutes off the :00 marks), merge and label events, and the owner's external cron-job.org call every 15 minutes (owner, 2026-11-30: the schedule alone was missing runs). The watchdog below is the last fallback | 0 |
 | A design review waits (`needs/design-review`) | One Claude reviewer job (two waiting, or one for 30 minutes) | about 2–4M |
 | Claude hits a limit | Board shows COOLDOWN; merges continue; work resumes by itself at the reset | 0 |
@@ -76,8 +76,10 @@ A question about one item stays on that item; the inbox links to it.
   `Surfaces:` line shows each issue's open count, or `scan failed` when a read failed (the previous state
   is kept; never shown as an empty list).
 - **Wakes:** an open `role:architect` entry counts as one `needs/architect` item, a `role:lead` entry as
-  one `needs/lead` item (so after 45 minutes the Architect takes it). An entry counts as seen once an
-  Architect run was dispatched after it was posted. `urgent` changes nothing yet.
+  one lead item: while the Lead is live it wakes the Lead and is delivered in the Lead's pack; off or in
+  fallback the Architect takes it after 45 minutes. An entry counts as seen once a run of the role it
+  woke was dispatched after it was posted. Until W2i (#1234) and W2j (#1235) merge, Tick routes `role:lead`
+  entries only to the Architect and the packs do not carry entry text; Stage 3 waits for both. `urgent` changes nothing yet.
 - **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
   nothing for these issues and the board is unchanged.
 
@@ -99,6 +101,12 @@ A question about one item stays on that item; the inbox links to it.
 2. **No protected path (P9).** No changed path matches `owner_merge_paths` (`.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`). Such a PR gets `needs/owner` with `Protected path: the owner merges.`, once per head; the owner merges it. Unknown changed paths also block.
 3. **Lab tooling reviewed (P10).** A PR touching `tools/lab/**` (alone or mixed with other paths) also needs an independent `Reviewed <sha7>: ok` at its head.
 4. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
+4. **Every tracked PR (W2g, #1232).** The path part of 2 and 3 applies to every PR Tick tracks, whatever its class or branch says: the class is the strictest one of its actual paths (STANDING "Path classes"). A run's own docs PR passes only when every file is inside its role's doc paths. Until #1232 merges, the check runs only for `merge: architect` PRs.
+
+### Stage 3 switches (activation checklist)
+Each is a one-line config PR, after the acceptance record below. All are off or absent today:
+`surfaces.enabled`, `owner_answers.enabled`, `merge_check.enabled`, `approval_role_marker` (P7: without it `architect_apply` writes no role marker and Tick refuses App approvals), `reviewer_needs_lead` (P17, F11), `lead.enabled`, and the Stage 3 value of `architect_max_runs_per_day`.
+Evidence before the first switch: the Stage 0 canary run; the W2f–W2k chain (#1231–#1236) merged; `docs/workflow/V3_ACCEPTANCE.md` green at that head; an independent lost-rule check of the cutover PR at its final head. A green suite with the flags off is not activation evidence.
 
 ## Owner answers (Stage 2a)
 0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
@@ -175,7 +183,7 @@ from a fork and that Tick is running (a paused board still posts verdicts, nothi
 | Sign | Meaning | Who acts |
 |---|---|---|
 | A task sits in `status/in-progress` with no job | The job died; Tick releases it after the claim's grace time and tries once more | nobody |
-| `status/blocked` + `needs/lead` | Two attempts failed, a file was out of path, or two fixer rounds did not get green | Codex lead if online, else the Architect within 45 minutes |
+| `status/blocked` + `needs/lead` | Two attempts failed, a file was out of path, or two fixer rounds did not get green | the hosted Lead while it is live; off or in fallback, the Architect within 45 minutes |
 | A PR is green but not merged | It waits for a branch update (one at a time), an Architect approval, or a design gate. The board says which | nobody |
 | A `runner: local` task is not under "Ready" on the board | While Codex is offline (#857 status line) Tick lists it under "Waiting for Codex"; it still counts toward `queue_low`. When Codex is online it is under "Ready" again | nobody |
 | Board says COOLDOWN with no time | The reset time could not be read; Tick probes hourly | nobody |

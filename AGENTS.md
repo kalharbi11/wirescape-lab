@@ -59,7 +59,9 @@ contract. A model name is not a trigger. If nothing matches, ask the owner; neve
 8. The merge closes the issue, which starts Tick again.
 
 Details: [docs/workflow/AUTOMATION.md](docs/workflow/AUTOMATION.md). Your role file is the first thing
-you read. In a hosted job you never merge, never push (a script pushes) and never apply a label yourself.
+you read. In a hosted job you never merge, never push (a script pushes) and never apply a label yourself: you
+request the ops your role file lists (labels included) in `.lab-out/actions.json`, and a trusted script
+applies the ones your role may use.
 
 ## Rules
 - **Labels to reach someone:** `needs/lead` (stuck task, path grant, split, routine approval),

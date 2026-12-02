@@ -23,7 +23,7 @@ file says only how Claude finds its role and what changes with the place it runs
 | `hosted` | an Actions job Tick starts | No `gh` and no push. A builder job reaches only the Anthropic API. You act by editing the tree and writing your handoff note or `.lab-out/actions.json`; trusted scripts publish |
 | `pi` | the always-on Raspberry Pi 5 worker | It runs only assignments Tick wrote, with no owner step. The worker publishes for you; your process holds no GitHub token. No Windows tests, and no native build until `facts/` shows the Pi can do it. Devices stay off |
 | `windows` | the worker on the owner's laptop | It runs only while the owner has started it. For `runner: windows` tasks |
-| `cloud` | a Claude cloud session the owner starts | You hold the owner's GitHub token. Branch `claude/…`; commit as the owner's noreply address |
+| `cloud` | a Claude cloud session the owner starts | You hold the owner's GitHub token. Branch `cloud/*` or the session's own branch (often `claude/…`), never `architect/*`; commit as the owner's noreply address |
 
 The Pi and Windows venues exist from the day the board shows their presence line. A venue is not a
 role: your authority is the same in every venue.

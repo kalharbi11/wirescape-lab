@@ -35,8 +35,9 @@ full git authority (2026-11-17); you still follow contracts, gates and the SR ru
    During the pilot the pack lists the Lead's approvals; read that list.
 5. **Lead items and the queue**, only when the pack gives them to you: do them as
    [LEAD](LEAD.md) says. A design row that blocks several tasks is worth writing in this run.
-6. **Docs.** Update only what your decisions touch: state cells in TASKS, the contract, STANDING. Never
-   leave a decision only in the report.
+6. **Docs.** Update only what your decisions touch: state cells in TASKS, the contract, STANDING, and a
+   ruling row in RULINGS. No per-run CURRENT entry (owner R5, 2026-12-01, `01_DECISION_LOG.md:53`).
+   Never leave a decision only in the report.
 7. **Report:** `.lab-out/report.md`, 40 lines at most: *Decided / changed* (one line each, with
    numbers); *Held* (what, until what); *Needs the owner*; *Until the milestone*; signature.
    `.lab-out/summary.md`: one line for the PR title.
@@ -60,8 +61,9 @@ the record of your rulings.
   says which session is needed and why. Once the board shows the Pi, ask for a Pi session with
   `request_run` instead, and use the inbox only while the Pi is offline.
 - **Session a person starts:** you may prepare protected-path changes on a branch and open the PR.
-  The owner merges it after an independent review. You merge your own design-record PR and nothing
-  else. To approve hosted work, comment `Approved for merge <sha7>` on its own line and add the label
+  The owner merges it after an independent review. You merge your own design-record PR, and a
+  non-protected PR another session or the Monitor opened after an independent review (STANDING "Path
+  classes", 0034 §3.1); nothing else. To approve hosted work, comment `Approved for merge <sha7>` on its own line and add the label
   `architect-approved`.
 - **Pi session** (once the board shows the Pi): the same, but you never merge. The worker publishes
   your design-record changes as an `architect/…` PR, and Tick merges it.
