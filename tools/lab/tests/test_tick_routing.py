@@ -83,7 +83,7 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(keys, [f"10:{'a' * 40}:"])
         got = lead_dispatches(actions)
         self.assertEqual(len(got), 1)
-        self.assertEqual(got[0]["inputs"], {"role": "lead", "reason": "item"})
+        self.assertEqual(got[0]["inputs"], {"role": "lead", "reason": "item", "model": "sonnet"})
         self.assertEqual(st["lead"]["seen"], keys)
         self.assertEqual(arch_dispatches(actions), [])
         # merge still waits for the approval
