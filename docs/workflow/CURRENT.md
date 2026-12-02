@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, W1b and W2e approved; #1205 held for the owner)
+- **Approved:** #1210 W2e at `f6edff9` (review job ok; two Lows filed as W2e-b); #1212 W1b at `13dda44`, flags off. Its SR11 review was a subagent of this run, because no review-job review existed at pack time (A207).
+- **#1205 (A206):** the 11:21Z answer is an agent post "on behalf of the owner", signed `gpt-reviewer`. Under 0034 §6.2 that is direction, not a gate answer. A204 stands. `needs/owner` is back on, and the owner confirms in one line on github.com. FLAKE-4b is queued behind #1205.
+- **Filed:** W2b (behind #1207), W1c (an `Owner question:` in the issue body counts; found reviewing #1212; behind #1207), W2e-b (behind #1208), FLAKE-4b (behind #1205). W2c and W2d are filed next run, once W2b has a number.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, V3-17, W1a, S-B and FLAKE-4 approved)
 - **Approved:** #1194 V3-17 at `1a92783` (snapshot keys carried; a failed scan holds starts); #1200 W1a at `6a2736f` (seen by dispatch time); #1203 FLAKE-4 fact row at `5b33f61`.
 - **#1198 S-B approved at `1b71002` (A205)**, under the owner's 10:32Z authorization. It is a draft on a session branch, so the owner or a cloud session merges it.
