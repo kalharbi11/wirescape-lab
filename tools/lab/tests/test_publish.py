@@ -56,6 +56,10 @@ class DecideOutcomeTest(unittest.TestCase):
         self.assertEqual(d, {"outcome": "out_of_path", "push": False, "bad_files": ["host/b.cpp", "engine/../host/c"]})
         d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".github/workflows/a.yml", "x"])
         self.assertEqual(d["bad_files"], [".github/workflows/a.yml"])
+        # 0034 Stage 0 (F6): the tree's Claude settings, hooks and MCP servers are never pushed either.
+        d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".claude/settings.json", "./.claude/x.md", ".mcp.json",
+                                                     "a/.mcp.json", "docs/.claude.md"])
+        self.assertEqual(d["bad_files"], [".claude/settings.json", "./.claude/x.md", ".mcp.json"])
         # Old commits on the branch were checked when they were pushed.
         self.assertEqual(self.d(BUILD, OK, 0, ["host/b.cpp"])["outcome"], "no_commit")
 

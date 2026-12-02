@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# 0034 Stage 0 (F6): per model-job type, the real `claude` command line from agent-build.yml and
+# agent-architect.yml ignores hooks planted in .claude/settings.json and .claude/settings.local.json and an
+# MCP server planted in .mcp.json, and the piped prompt (the role file) still reaches the model.
+# No token and no model: tools/lab/settings_canary.py serves a stub Anthropic API on localhost.
+name: Agent settings canary
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/agent-*.yml"
+      - "tools/lab/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/agent-*.yml"
+      - "tools/lab/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  canary:
+    name: canary ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [build, fix, probe, architect, reviewer, review]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The same installer and channel as the model jobs.
+      - name: Install Claude Code
+        run: |
+          set -euo pipefail
+          curl -fsSL https://claude.ai/install.sh | bash -s stable > /dev/null
+          "$HOME/.local/bin/claude" --version
+      - name: Canary
+        env:
+          JOB: ${{ matrix.job }}
+        run: python tools/lab/settings_canary.py --claude "$HOME/.local/bin/claude" --job "$JOB"

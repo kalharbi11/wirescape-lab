@@ -290,6 +290,8 @@ jobs:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"   # no telemetry or error-report hosts (egress limit)
         run: |
           # The transcript goes to a file that is never printed or uploaded (public logs).
+          # 0034 Stage 0 (F6): settings, hooks and MCP servers come from the agent user's fresh home only, never
+          # from the tree (.claude/**, .mcp.json); hooks are off. tools/lab/settings_canary.py checks this line.
           set +e
           export TOOLPATH="$PATH"
           sudo -u agent -H \
@@ -301,6 +303,8 @@ jobs:
                 --model "$MODEL" --max-turns "$MAX_TURNS" --max-budget-usd "$BUDGET" \
                 --output-format stream-json --verbose \
                 --permission-mode dontAsk \
+                --setting-sources user --strict-mcp-config \
+                --settings "{\"disableAllHooks\": true}" \
                 --allowedTools "Read,Edit,Write,Glob,Grep,Bash,Agent,TodoWrite" \
                 --disallowedTools "WebFetch,WebSearch,Bash(git push *),Bash(gh *),Bash(curl *),Bash(wget *)"
             ' < "$LAB/prompt.md" > "$LAB/stream.jsonl" 2> "$LAB/stderr.txt"

@@ -32,10 +32,21 @@ def first_line(text):
     return next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
 
 
+# Never pushed by the App, whatever the task's globs say: workflows, and the tree's Claude settings, hooks
+# and MCP servers (0034 Stage 0, F6).
+NEVER_PUSHED_DIRS = (".github/", ".claude/")
+NEVER_PUSHED_FILES = (".mcp.json",)
+
+
+def never_pushed(path):
+    p = normalise(path)
+    return p.startswith(NEVER_PUSHED_DIRS) or p in NEVER_PUSHED_FILES
+
+
 def bad_files(files, globs):
-    """Files outside the task's globs, plus anything under .github/ (never pushed by the App)."""
+    """Files outside the task's globs, plus anything the App never pushes (NEVER_PUSHED_*)."""
     outside = paths_outside(files, globs)
-    return outside + [f for f in files if f not in outside and normalise(f).startswith(".github/")]
+    return outside + [f for f in files if f not in outside and never_pushed(f)]
 
 
 def decide_outcome(task, usage, new_commits, files, handoff=""):

@@ -131,7 +131,14 @@ from a fork and that Tick is running (a paused board still posts verdicts, nothi
   you want numbers.
 - Builder model jobs reach only the Anthropic API (`160.79.104.0/23`, `2607:6bc0::/48`): an
   `iptables` owner rule on the `agent` user, checked before any model tokens are spent (A155). An
-  `apps/` task installs its packages before the limit applies. The Architect job has no limit yet.
+  `apps/` task installs its packages before the limit applies. The Architect job's `architect` and `review`
+  roles get the same limit (0034 Stage 0). The `reviewer` (design) role keeps web access for WebFetch and
+  WebSearch. The `lead` role gets the limit at Stage 3.
+- Every model job runs `claude -p` with `--setting-sources user --strict-mcp-config --settings
+  '{"disableAllHooks": true}'`, so settings, hooks and MCP servers in the checked-out tree (`.claude/**`,
+  `.mcp.json`) are ignored (0034 Stage 0). `tools/lab/settings_canary.py` checks this on PRs that touch
+  agent workflows or `tools/lab/**` (`agent-canary.yml`). `.claude/**` and `.mcp.json` are control paths:
+  `publish.py` refuses a builder push to them.
 - The model jobs learn the App's login from the variable `AGENT_APP_SLUG` (value: the App's slug, without
   `[bot]`). While it is unset they fall back to minting a metadata-only App token (A155).
 - Agents cannot change `.github/**`. Workflow changes are Architect cloud runs. `tools/lab/**` changes
