@@ -10,14 +10,18 @@ import time
 import unittest
 import urllib.error
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import codex_worker as cw  # noqa: E402
+import gh as ghmod  # noqa: E402
 import lab_worker as lw  # noqa: E402
 
 NOW = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)
 APP = "lab-app[bot]"
 BOARD = 855
+TRUST = {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"}
+TASK_BODY = "```\npaths: x\neffort: light\nmerge: auto\ndepends: none\n```\n"
 
 
 def iso(dt):
@@ -200,9 +204,16 @@ class AdapterOutcomeTest(unittest.TestCase):
 
 
 class LoopTest(unittest.TestCase):
-    def make(self, comments, fail=None):
+    def setUp(self):
+        p = mock.patch.dict(os.environ, TRUST)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def make(self, comments, fail=None, tasks=(7,)):
         c = cfg(slots=2)
         fake = lw.dry_github(c)
+        for n in tasks:
+            fake.add_issue(n, f"Task {n}", TASK_BODY, ["status/in-progress"], "owner")
         for body, author in comments:
             fake.add_comment(BOARD, body, author, iso(NOW))
         fake.fail = fail
@@ -232,6 +243,121 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(runner.started, [])
         self.assertEqual(store.load()["outcomes"][-1]["outcome"], "offline")
 
+    def test_builder_branch_from_task(self):
+        w, fake, runner, store, lines = self.make([(claim(7, 1), APP)])
+        w.loop_once()
+        self.assertEqual([(r["item"], r["branch"]) for r in runner.started], [(7, "task/7-task-7")])
+
+    def test_fixer_uses_the_pr_branch(self):
+        w, fake, runner, store, lines = self.make([(claim(7, 1, "fixer/claude/pi"), APP)])
+        fake.add_pr(20, "Task 7", "Closes #7", "task/7-the-real-branch", author="lab-app[bot]")
+        w.loop_once()
+        self.assertEqual(len(runner.started), 1)
+        r = runner.started[0]
+        self.assertEqual((r["role"], r["kind"], r["pr"], r["branch"]), ("fixer", "build", 20, "task/7-the-real-branch"))
+        self.assertEqual(r["prompt"], "fix: #7")
+        # the claim may also name the PR itself
+        w, fake, runner, store, lines = self.make([(claim(20, 1, "fixer/claude/pi"), APP)])
+        fake.add_pr(20, "Task 7", "Closes #7", "task/7-the-real-branch", author="lab-app[bot]")
+        w.loop_once()
+        self.assertEqual([(r["pr"], r["branch"]) for r in runner.started], [(20, "task/7-the-real-branch")])
+
+    def test_fixer_without_pr_is_refused(self):
+        # a real-shaped fixer claim on a task with no open PR: never a guessed branch, never a launch
+        w, fake, runner, store, lines = self.make([(claim(7, 1, "fixer/claude/pi"), APP)])
+        w.loop_once()
+        self.assertEqual(runner.started, [])
+        out = store.load()["outcomes"]
+        self.assertEqual([(o["item"], o["outcome"]) for o in out], [(7, "launch")])
+        self.assertIn("no open PR", out[0]["detail"])
+        # a PR from a fork or an untrusted author does not count
+        w, fake, runner, store, lines = self.make([(claim(7, 1, "fixer/claude/pi"), APP)])
+        fake.add_pr(21, "x", "Closes #7", "task/7-x", author="stranger")
+        fake.add_pr(22, "y", "Closes #7", "task/7-y", author="owner", fork=True)
+        w.loop_once()
+        self.assertEqual(runner.started, [])
+        self.assertEqual(store.load()["outcomes"][-1]["outcome"], "launch")
+        # an unknown item is refused too
+        w, fake, runner, store, lines = self.make([(claim(9, 1, "fixer/claude/pi"), APP)], tasks=())
+        w.loop_once()
+        self.assertEqual(runner.started, [])
+
+    def test_runner_refuses_fixer_without_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = cfg()
+            c.update(work_dir=d, repo_dir=d)
+            run = {"id": "7-e1", "kind": "build", "item": 7, "role": "fixer", "provider": "claude",
+                   "branch": None, "started_at": iso(NOW)}
+            with self.assertRaises(lw.LaunchError):
+                lw.Runner(c, environ={}).start(run)
+            self.assertNotIn("pid", run)
+        self.assertIsNone(lw.run_record({**assignment(7, holder="fixer/claude/pi"), "title": "Task 7"}, NOW, cfg())["branch"])
+
+    def _expired_run_state(self, store):
+        old = NOW - timedelta(minutes=5)
+        store.state = {"runs": [{"id": "5-e1", "item": 5, "epoch": 1, "pid": 99, "role": "builder", "provider": "claude",
+                                 "kind": "build", "started_at": iso(NOW)},
+                                {"id": "6-e1", "item": 6, "epoch": 1, "pid": 98, "role": "builder", "provider": "claude",
+                                 "kind": "build", "started_at": iso(NOW)}],
+                       "assignments": [{**assignment(5, now=old - timedelta(minutes=55)), "expires": iso(old)},
+                                       {**assignment(6), "expires": iso(NOW + timedelta(minutes=30))}]}
+
+    def test_truncated_claim_read_holds_starts(self):
+        w, fake, runner, store, lines = self.make([(claim(7, 1), APP)])
+        self._expired_run_state(store)
+        real_get_all = fake.get_all
+
+        def get_all(path, max_items=1000, **params):
+            if path.endswith(f"/issues/{BOARD}/comments"):
+                raise ghmod.TruncatedRead(path, max_items)
+            return real_get_all(path, max_items=max_items, **params)
+        fake.get_all = get_all
+        acts = w.loop_once()  # does not raise
+        self.assertEqual(runner.started, [])
+        self.assertEqual({a["run"]: a["reason"] for a in acts if a["op"] == "stop"}, {"5-e1": "claim gone"})
+        st = store.load()
+        self.assertEqual([r["id"] for r in st["runs"]], ["6-e1"])
+        self.assertNotIn("outcomes", st)  # GitHub answered: not offline
+        self.assertIn("truncated", "\n".join(lines))
+        w.loop_once()
+        self.assertEqual(runner.started, [])
+
+    def test_real_cap_raises_gh_truncated_read(self):
+        def request(self, method, url):
+            k = int(url.rsplit("page=", 1)[1]) if "page=" in url else 1
+            body = [{"user": {"login": APP}, "body": claim(i, 1)} for i in range((k - 1) * 100, k * 100)]
+            return body, {"Link": f'<https://api.github.com/x?page={k + 1}>; rel="next"'}
+        with mock.patch.object(ghmod.GitHub, "_request", request):
+            with self.assertRaises(ghmod.TruncatedRead):
+                lw.read_claims(ghmod.GitHub(token="t", repo="o/r"), cfg(), max_items=250)
+        self.assertIs(lw.TruncatedRead, ghmod.TruncatedRead)
+
+    def test_failed_task_scan_starts_nothing(self):
+        for scan in ({"issues": "failed: HTTP 502"}, {"prs": "failed: HTTP 500"}):
+            w, fake, runner, store, lines = self.make([(claim(7, 1), APP), (claim(8, 1, "fixer/claude/pi"), APP),
+                                                       (claim(6, 1), APP)])
+            self._expired_run_state(store)
+            snap = {"tasks": [{"number": 7, "title": "Task 7", "status": "status/in-progress"}],
+                    "prs": [{"number": 20, "task_issue": 8}], "scan": scan}
+            with mock.patch.object(lw.snapshot, "build", return_value=snap):
+                acts = w.loop_once()
+            self.assertEqual(runner.started, [])
+            self.assertEqual({a["run"]: a["reason"] for a in acts if a["op"] == "stop"}, {"5-e1": "claim gone"})
+            st = store.load()
+            self.assertEqual([r["id"] for r in st["runs"]], ["6-e1"])
+            self.assertNotIn("outcomes", st)  # held, not refused: the next good scan may start them
+            self.assertEqual(st.get("done", []), [])
+            self.assertIn("task scan failed", "\n".join(lines))
+        # a scan that raises is held the same way
+        w, fake, runner, store, lines = self.make([(claim(7, 1), APP)])
+        with mock.patch.object(lw.snapshot, "build", side_effect=ghmod.GitHubError(502, "bad", "GET", "/x")):
+            w.loop_once()
+        self.assertEqual(runner.started, [])
+        # without a scan record (before #1192) a good snapshot still starts work
+        w, fake, runner, store, lines = self.make([(claim(7, 1), APP)])
+        w.loop_once()
+        self.assertEqual([r["item"] for r in runner.started], [7])
+
     def test_truncated_claim_read_raises(self):
         c = cfg()
         fake = lw.dry_github(c)
@@ -246,7 +372,7 @@ class LoopTest(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as f:
                 json.dump({"owner_login": "owner", "app_slug": "lab-app"}, f)
             out = io.StringIO()
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {}):
                 code = lw.main(["--venue", "pi", "--config", path, "--once", "--dry-run"])
             self.assertEqual(code, 0)
             text = out.getvalue()

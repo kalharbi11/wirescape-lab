@@ -50,8 +50,11 @@ class LaunchError(RuntimeError):
     """The model process was not started (provider off, no branch, no worktree)."""
 
 
-class TruncatedRead(RuntimeError):
-    """A strict read reached its cap: the claim list would be incomplete."""
+# A strict read reached its cap. The canonical one from gh.py (status 0), so that a cut claim list from
+# `gh.get_all` and from this module's own check are handled the same way.
+TruncatedRead = ghmod.TruncatedRead
+# Sections of a snapshot scan (#1192) that a task or PR identity comes from.
+IDENTITY_SECTIONS = ("issues", "prs")
 
 
 # ---------- config ----------
@@ -136,11 +139,68 @@ def my_assignments(claims: dict[int, dict], venue: str, now: datetime) -> list[d
 
 
 def read_claims(gh, cfg: dict, max_items: int = CLAIM_READ_MAX) -> tuple[dict[int, dict], list[int]]:
-    """One strict read of the board comments: a read that reaches the cap raises instead of truncating."""
-    items = gh.get_all(f"/repos/{{repo}}/issues/{cfg['board_issue']}/comments", max_items=max_items + 1)
+    """One strict read of the board comments: a read that reaches the cap raises `gh.TruncatedRead`
+    instead of truncating (`gh.get_all` raises it itself; the length check covers other clients)."""
+    path = f"/repos/{{repo}}/issues/{cfg['board_issue']}/comments"
+    items = gh.get_all(path, max_items=max_items + 1)
     if len(items) > max_items:
-        raise TruncatedRead(f"board comments exceed {max_items}")
+        raise TruncatedRead(path, max_items)
     return current_claims(items, cfg.get("app_login"))
+
+
+# ---------- task identity ----------
+
+def scan_failures(snap: dict) -> list[str]:
+    """Identity sections that `snapshot.build` reports as failed (`scan`, #1192). Empty when it has none."""
+    scan = snap.get("scan") or {}
+    return sorted(k for k in scan if k in IDENTITY_SECTIONS)
+
+
+def find_pr(item: int, snap: dict) -> int | None:
+    """The one open trusted PR for an item: the item itself if it is a PR, else the PR that closes it."""
+    prs = snap.get("prs", [])
+    if any(p["number"] == item for p in prs):
+        return item
+    hits = [p["number"] for p in prs if p.get("task_issue") == item]
+    return hits[0] if len(hits) == 1 else None
+
+
+def pr_branch(gh, cfg: dict, pr: int) -> str | None:
+    """The head branch of an open PR in this repository, or None (closed, from a fork, no ref)."""
+    p = gh.get(f"/repos/{{repo}}/pulls/{pr}")
+    head = p.get("head") or {}
+    if p.get("state") != "open" or (head.get("repo") or {}).get("full_name", "").lower() != cfg["repo"].lower():
+        return None
+    return head.get("ref") or None
+
+
+def resolve(gh, cfg: dict, a: dict, snap: dict) -> dict:
+    """The assignment with what a start needs: `title` and `branch` for a builder, `pr` and the PR's own
+    `branch` for a fixer. One it cannot identify gets `unresolved` (a reason); no branch is ever guessed."""
+    n, role = a["item"], a["role"]
+    tasks = {t["number"]: t for t in snap.get("tasks", [])}
+    out = {**a, "title": tasks[n]["title"]} if n in tasks else dict(a)
+    if role == "builder":
+        if n not in tasks:
+            out["unresolved"] = f"no open task #{n}"
+        else:
+            out["branch"] = f"task/{n}-{slug(tasks[n]['title'])}"
+    elif role == "fixer":
+        pr = find_pr(n, snap)
+        if pr is None:
+            out["unresolved"] = f"no open PR for #{n}"
+            return out
+        try:
+            branch = pr_branch(gh, cfg, pr)
+        except ghmod.GitHubError as e:
+            if e.status not in (404, 410, 422):
+                raise
+            branch = None
+        if not branch:
+            out["unresolved"] = f"PR #{pr} has no branch in {cfg['repo']}"
+        else:
+            out.update(pr=pr, branch=branch)
+    return out
 
 
 # ---------- adapters ----------
@@ -252,6 +312,8 @@ class Runner(codex_worker.ProcessRunner):
             codex_worker._git(cfg, "fetch", "origin", "main")
             self._free_branch(branch)
             has_remote = codex_worker._git(cfg, "fetch", "origin", f"{branch}:refs/remotes/origin/{branch}").returncode == 0
+            if run.get("role") == "fixer" and not has_remote:
+                raise LaunchError(f"branch {branch} of #{run['item']} is not on origin")
             r = codex_worker._git(cfg, "worktree", "add", "-B", branch, cwd,
                                   f"origin/{branch}" if has_remote else "origin/main")
             if r.returncode != 0:
@@ -280,10 +342,10 @@ def run_record(a: dict, now: datetime, cfg: dict) -> dict:
     role, provider, n = a["role"], a["provider"], a["item"]
     w = _wcfg(cfg)
     model = (w.get("models") or {}).get(role) or (cfg.get(provider) or {}).get("model")
-    branch = a.get("branch")
+    branch = a.get("branch")  # set by `resolve`: a fixer's comes from its PR, never from a title
     if branch is None and role == "builder" and a.get("title"):
         branch = f"task/{n}-{slug(a['title'])}"
-    return {"id": f"{n}-e{a['epoch']}", "item": n, "epoch": a["epoch"], "role": role, "provider": provider,
+    return {"pr": a.get("pr"), "id": f"{n}-e{a['epoch']}", "item": n, "epoch": a["epoch"], "role": role, "provider": provider,
             "venue": a["venue"], "kind": "build" if role in BUILD_ROLES else role, "model": model,
             "prompt": (w.get("prompts") or PROMPTS).get(role, "{n}").format(n=n), "branch": branch,
             "started_at": iso(now), "claim_expires": iso(a["expires"])}
@@ -292,7 +354,9 @@ def run_record(a: dict, now: datetime, cfg: dict) -> dict:
 def plan(state: dict, assignments: list[dict], now: datetime, cfg: dict) -> list[dict]:
     """The actions for one pass. Pure: `state` is not changed. Ended runs finish with a typed outcome;
     a run whose claim is gone (released, expired, another venue) or superseded (a newer epoch) stops;
-    then assignments start while slots are free. There is no 5-hour or weekly cap (F3, B4)."""
+    then assignments start while slots are free. There is no 5-hour or weekly cap (F3, B4).
+    An assignment with `unresolved` never starts: with `hold` (a failed scan) it waits for the next pass,
+    otherwise it ends as a `launch` outcome."""
     by_item = {a["item"]: a for a in assignments if a.get("expires") and a["expires"] > now}
     acts, live, done = [], set(), set(state.get("done", []))
     for r in state.get("runs", []):
@@ -313,6 +377,12 @@ def plan(state: dict, assignments: list[dict], now: datetime, cfg: dict) -> list
     for n, a in sorted(by_item.items()):
         key = _key(n, a["epoch"])
         if n in live or key in done:
+            continue
+        if a.get("unresolved"):
+            if a.get("hold"):
+                acts.append({"op": "hold", "item": n, "reason": a["unresolved"]})
+            else:
+                acts.append({"op": "skip", "item": n, "key": key, "outcome": Outcome.LAUNCH, "reason": a["unresolved"]})
             continue
         if not provider_enabled(a["provider"], cfg):
             acts.append({"op": "skip", "item": n, "key": key, "outcome": Outcome.LAUNCH,
@@ -339,7 +409,7 @@ def _describe(a: dict) -> str:
     op = a["op"]
     if op == "finish":
         return f"finish #{a['item']}: {Outcome(a['outcome']).value}"
-    if op in ("stop", "skip"):
+    if op in ("stop", "skip", "hold"):
         return f"{op} #{a['item']} ({a['reason']})"
     if op == "start":
         return f"start #{a['item']} ({a['run']['role']}/{a['run']['provider']})"
@@ -377,9 +447,24 @@ class Worker:
         claims, conflicts = read_claims(gh, self.cfg)
         for n in conflicts:
             self.log(f"conflict #{n}: two claim records share the latest epoch; skipped")
-        tasks = {t["number"]: t for t in snapshot.build(gh, self.cfg, now).get("tasks", [])}
         mine = my_assignments(claims, self.venue, now)
-        return [{**a, "title": tasks[a["item"]]["title"]} if a["item"] in tasks else a for a in mine], conflicts
+        if not mine:
+            return [], conflicts
+        # The task scan is authoritative only when it read every identity section. Otherwise nothing new
+        # starts (each assignment is held), and runs still stop by the fresh claims above.
+        try:
+            snap = snapshot.build(gh, self.cfg, now)
+            failed = ", ".join(scan_failures(snap))
+            resolved = [resolve(gh, self.cfg, a, snap) for a in mine] if not failed else []
+        except Exception as e:  # noqa: BLE001
+            if not (isinstance(e, ghmod.GitHubError) or codex_worker._network_error(e)):
+                raise
+            failed = "truncated read" if isinstance(e, TruncatedRead) else (
+                f"HTTP {e.status}" if isinstance(e, ghmod.GitHubError) else type(e).__name__)
+        if failed:
+            self.log(f"task scan failed ({failed}); no new runs")
+            return [{**a, "unresolved": f"task scan failed: {failed}", "hold": True} for a in mine], conflicts
+        return resolved, conflicts
 
     def execute(self, st: dict, a: dict, now: datetime) -> None:
         runs = {r["id"]: r for r in st["runs"]}
@@ -407,6 +492,8 @@ class Worker:
         elif op == "skip":
             self._record(st, a["item"], int(a["key"].split(":")[1]), a["outcome"], now, detail=a["reason"])
             done.append(a["key"])
+        elif op == "hold":
+            pass
         elif op == "start":
             run = dict(a["run"])
             try:
@@ -429,14 +516,16 @@ class Worker:
         cfg = self.cfg
         try:
             assigns, conflicts = self._read(now)
-            st["assignments"] = [_claim_json(a) for a in assigns]
+            st["assignments"] = [_claim_json({k: v for k, v in a.items() if k not in ("unresolved", "hold")})
+                                 for a in assigns]
             st["conflicts"] = conflicts
             st.pop("offline_since", None)
         except Exception as e:  # noqa: BLE001
-            truncated = isinstance(e, TruncatedRead)
+            truncated = isinstance(e, TruncatedRead)  # gh.TruncatedRead: GitHub answered, the list is cut
             if not (truncated or codex_worker._network_error(e)):
                 raise
-            kind = f"HTTP {e.status}" if isinstance(e, ghmod.GitHubError) else type(e).__name__
+            kind = "truncated read" if truncated else (
+                f"HTTP {e.status}" if isinstance(e, ghmod.GitHubError) else type(e).__name__)
             self.log(f"could not read claims ({kind}); no new runs")
             if not truncated and not st.get("offline_since"):
                 st["offline_since"] = iso(now)
@@ -458,20 +547,40 @@ class Worker:
 # ---------- dry run ----------
 
 class DryGitHub(codex_worker.FakeGitHub):
-    """`FakeGitHub` plus the empty endpoints `snapshot.fetch` reads."""
+    """`FakeGitHub` plus the endpoints `snapshot.fetch` reads, and open PRs."""
+
+    def __init__(self, repo: str = "owner/repo"):
+        super().__init__(repo)
+        self.prs: dict[int, dict] = {}
+
+    def add_pr(self, n, title, body, branch, author="owner", sha=None, fork=False):
+        sha = sha or f"{n:040x}"
+        head_repo = "someone/fork" if fork else self.repo
+        self.prs[n] = {"number": n, "title": title, "body": body, "user": {"login": author}, "state": "open",
+                       "draft": False, "labels": [], "head": {"ref": branch, "sha": sha, "repo": {"full_name": head_repo}}}
 
     def add_issue(self, n, title="", body="", labels=(), author="owner", comments=()):
         super().add_issue(n, title, body, labels, author, comments)
         self.issues[n]["updated_at"] = iso(datetime.now(timezone.utc))
 
     def get(self, path, **params):
+        m = re.match(r"^/repos/\{repo\}/pulls/(\d+)$", path)
+        if m and int(m.group(1)) in self.prs:
+            self._check("GET", path)
+            return json.loads(json.dumps(self.prs[int(m.group(1))]))
+        if "/git/commits/" in path:
+            self._check("GET", path)
+            return {"committer": {"date": iso(datetime.now(timezone.utc))}}
         if "/actions/workflows/" in path or "/commits/" in path:
             self._check("GET", path)
             return {"workflow_runs": [], "statuses": []}
         return super().get(path, **params)
 
     def get_all(self, path, max_items=1000, **params):
-        if path == "/repos/{repo}/pulls" or path.endswith("/timeline"):
+        if path == "/repos/{repo}/pulls":
+            self._check("GET", path)
+            return json.loads(json.dumps(list(self.prs.values())))
+        if path.endswith("/timeline"):
             self._check("GET", path)
             return []
         return super().get_all(path, max_items=max_items, **params)
@@ -498,10 +607,16 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as e:
         print(f"config: {e}", file=sys.stderr)
         return 2
+    # snapshot.py trusts the owner and the App through these names (not GH_*/GITHUB_*, so the model keeps them).
+    owner = cfg.get("owner_login") or cfg["repo"].split("/")[0]
+    os.environ.setdefault("OWNER_LOGIN", owner)
+    if cfg.get("app_slug"):
+        os.environ.setdefault("APP_SLUG", cfg["app_slug"])
     if args.dry_run:
         now = datetime.now(timezone.utc)
         cfg["app_login"] = cfg.get("app_login") or "dry-run[bot]"
         fake = dry_github(cfg)
+        fake.add_issue(1, "Dry-run task", "", ["status/in-progress"], os.environ["OWNER_LOGIN"])
         fake.add_comment(cfg["board_issue"], f"Claim: #1 epoch:1 holder:builder/claude/{args.venue} "
                                              f"expires:{iso(now + timedelta(minutes=60))}", cfg["app_login"])
         worker = Worker(cfg, args.venue, lambda: fake, codex_worker.FakeRunner(), codex_worker.MemoryStore())
