@@ -71,10 +71,13 @@ def _number(value) -> float:
 
 
 def _seven_day(line: dict):
-    """The first seven_day utilization among a ledger line's rate_limit_events, or None."""
+    """The first seven_day utilization among a ledger line's rate_limit_events, or None.
+    Reads the nested shape (`rate_limit_info`) and, defensively, an event that carries the fields itself."""
     events = line.get("rate_limit_events") if isinstance(line.get("rate_limit_events"), list) else []
     for ev in events:
         info = ev.get("rate_limit_info") if isinstance(ev, dict) else None
+        if info is None and isinstance(ev, dict) and "rateLimitType" in ev:
+            info = ev
         if isinstance(info, dict) and info.get("rateLimitType") == "seven_day":
             u = info.get("utilization")
             if isinstance(u, (int, float)) and not isinstance(u, bool):
@@ -171,6 +174,11 @@ def usage_periods(cfg: dict) -> list[tuple[str | None, str]]:
     if base and base not in {when for _, when in cps}:
         cps.append((None, base))
     return cps
+
+
+def meter_scan_due(rec: dict) -> bool:
+    """A saved named checkpoint that still has no meter and has not yet had the whole ledger searched for one."""
+    return "meter" in rec and rec["meter"] is None and not rec.get("meter_scanned")
 
 
 def codex_online(line: str, now: datetime, cfg) -> bool:
@@ -355,7 +363,7 @@ class _Decider:
         # each backfilled once and independent of the ET week reset.
         cps = usage_periods(self.cfg)
         saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
-        recs, fresh = {}, set()
+        recs, fresh, full, want = {}, set(), set(), set()
         for name, when in cps:
             rec = saved.get(name) or {}
             if rec.get("start") != when:
@@ -363,6 +371,12 @@ class _Decider:
                        **({"meter": None} if name else {})}
                 fresh.add(name)
             recs[name] = rec
+            if name:
+                if rec.get("meter") is None:
+                    want.add(name)
+                if meter_scan_due(rec):
+                    full.add(name)  # read whole by load_snapshot: search it once for the first reading
+        best: dict = {}
         cursor = st.get("ledger_cursor") or 0
         # v2 events fold once: IDs of this ET week live in the week record; `pass_seen` covers this read.
         week_ids = list(week.get("event_ids") or [])
@@ -370,7 +384,7 @@ class _Decider:
         for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
             old = line["_comment_id"] <= cursor
             eid = line["event_id"] if line.get("v") == 2 and isinstance(line.get("event_id"), str) else None
-            if old and not fresh:
+            if old and not fresh and not full:
                 if eid:
                     pass_seen.add(eid)
                 continue
@@ -386,7 +400,14 @@ class _Decider:
             unreported = 1 if eid and not any(ledger.reported_number(v) is not None for v in v2_tokens.values()) else 0
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
             for name, rec in recs.items():
-                if (old and name not in fresh) or iso(t) < rec["start"]:
+                if iso(t) < rec["start"]:
+                    continue
+                if name in want:  # earliest reading by event time, then comment id
+                    reading = _seven_day(line)
+                    key = (t, line["_comment_id"])
+                    if reading is not None and (name not in best or key < best[name][0]):
+                        best[name] = (key, reading)
+                if old and name not in fresh:
                     continue
                 tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
                 rec["tokens"] += int(sum(_number(v) for v in tk.values()))
@@ -395,8 +416,6 @@ class _Decider:
                 rec["jobs"] += 1
                 if unreported:
                     rec["tokens_unreported"] = rec.get("tokens_unreported", 0) + 1
-                if name and rec.get("meter") is None:
-                    rec["meter"] = _seven_day(line)
             if old:
                 continue
             if iso(t) >= ws:
@@ -440,6 +459,10 @@ class _Decider:
                     record_sightings(st, rec["seen"], iso(t), line.get("run") if isinstance(line.get("run"), str) else None)
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
+        for name, (_, reading) in best.items():
+            recs[name]["meter"] = reading
+        for name in full - fresh:  # a fresh record is read whole anyway; its flag is set on the next pass
+            recs[name]["meter_scanned"] = True
         if week_ids:
             week["event_ids"] = week_ids[-EVENT_ID_CAP:]
         st.update(week=week, day=day, ledger_cursor=cursor)
@@ -1621,7 +1644,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     last_tick = ts(st.get("last_tick"))
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
-    backfill = any((saved.get(name) or {}).get("start") != when for name, when in usage_periods(cfg))
+    backfill = any((saved.get(name) or {}).get("start") != when
+                   or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg))
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
