@@ -178,6 +178,84 @@ def summarise(lines, tasks):
     return "\n".join(out)
 
 
+def _run_items(line):
+    seen = line.get("seen")
+    keys = seen.keys() if isinstance(seen, dict) else seen if isinstance(seen, list) else []
+    return sorted({str(k).split(":")[0] for k in keys if isinstance(k, str) and k})
+
+
+def _item_sort(n):
+    return (0, int(n), n) if n.isdigit() else (1, 0, n)
+
+
+def _runs(lines, role, lo, hi):
+    """Architect-kind lines of `role` with lo <= t < hi (None = unbounded), as (time, line, items)."""
+    out = []
+    for ln in lines:
+        if ln.get("kind") != "architect" or ln.get("role") != role:
+            continue
+        t = _t(ln.get("t"))
+        if t and (lo is None or t >= lo) and (hi is None or t < hi):
+            out.append((t, ln, _run_items(ln)))
+    return sorted(out, key=lambda r: r[0])
+
+
+def _per_item_by_model(runs):
+    """Rows [model, items, tokens, tokens per item]: each run's model tokens split evenly over its items."""
+    shares, items = defaultdict(list), defaultdict(set)
+    for _, ln, its in runs:
+        bm = ln.get("by_model") if isinstance(ln.get("by_model"), dict) else {}
+        for model, row in bm.items():
+            if not isinstance(row, dict) or not its:
+                continue
+            total = ledger.sum_reported(row.get(k) for k in TOKEN_TYPES)
+            shares[model].append(total)  # n items x (total / n) each = the run's whole total
+            items[model].update(its)
+    rows = []
+    for model in sorted(shares):
+        total = ledger.sum_reported(shares[model])
+        n = len(items[model])
+        rows.append([model, n, "not reported" if total is None else f"{total:,.0f}",
+                     "not reported" if total is None else f"{total / n:,.0f}"])
+    return rows
+
+
+def pilot_report(lines, start, end, baseline_days=7):
+    """Pure: ledger lines -> pilot.md text. `start`/`end` are ISO times or datetimes; the window is
+    start <= t < end (end None = open). Lead runs are architect-kind lines with role lead."""
+    from datetime import timedelta
+    s = _t(start) if isinstance(start, str) else start
+    e = _t(end) if isinstance(end, str) else end
+    base_lo = s - timedelta(days=baseline_days)
+    lead = _runs(lines, "lead", s, e)
+    arch = _runs(lines, "architect", s, e)
+    base = _runs(lines, "architect", base_lo, s)
+    after = _runs(lines, "architect", s, None)
+    last_lead = {}
+    for t, _, its in lead:
+        for i in its:
+            last_lead[i] = max(t, last_lead.get(i, t))
+    handed = sorted((i for i, lt in last_lead.items() if any(at > lt and i in its for at, _, its in after)),
+                    key=_item_sort)
+    resolved = sorted((i for i in last_lead if i not in handed), key=_item_sort)
+    fmt = lambda xs: ", ".join(f"#{i}" for i in xs) or "none"  # noqa: E731
+    out = ["# Lead pilot report", "", f"Window: {start} to {end or 'now'}. Architect baseline: "
+           f"{baseline_days} days before the start.", "",
+           f"## Resolved by the Lead ({len(resolved)})", "", fmt(resolved), "",
+           f"## Handed over to the Architect ({len(handed)})", "", fmt(handed), "",
+           "## Tokens per item by model", "",
+           "Each run's tokens are split evenly over the items it saw.", ""]
+    head = ["model", "items", "tokens", "tokens per item"]
+    for title, runs in (("Lead, in the window", lead), ("Architect, in the window", arch),
+                        (f"Architect, {baseline_days} days before the start", base)):
+        out += [f"### {title}", ""] + _table(head, _per_item_by_model(runs))
+    out += ["## Lead runs", ""] + _table(
+        ["time", "model", "escalation", "items"],
+        [[ln.get("t"), ln.get("model") or ", ".join(sorted((ln.get("by_model") or {}))) or None,
+          ln.get("escalation"), ", ".join(f"#{i}" for i in its) or None] for _, ln, its in lead])
+    return "\n".join(out)
+
+
 def commit_id():
     if os.environ.get("GITHUB_SHA"):
         return os.environ["GITHUB_SHA"]
@@ -192,6 +270,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--since", help="ISO time; default: the whole ledger")
+    ap.add_argument("--pilot", metavar="START[,END]", help="also write OUT/pilot.md for this ISO window")
     args = ap.parse_args(argv)
     if not ghmod.trusted_logins():
         print("warning: OWNER_LOGIN and APP_SLUG are unset, so no ledger line or comment counts as trusted",
@@ -206,6 +285,10 @@ def main(argv=None):
         json.dump(tasks, handle, indent=1)
     with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as handle:
         handle.write(summarise(lines, tasks) + "\n")
+    if args.pilot:
+        start, _, end = args.pilot.partition(",")
+        with open(os.path.join(args.out, "pilot.md"), "w", encoding="utf-8") as handle:
+            handle.write(pilot_report(lines, start, end or None) + "\n")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(os.path.join(args.out, "README.md"), "w", encoding="utf-8") as handle:
         handle.write(f"<!-- SPDX-License-Identifier: GPL-3.0-only -->\n# Workflow run data\n\n"
