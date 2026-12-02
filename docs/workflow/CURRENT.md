@@ -10,6 +10,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (cloud, #1259; v3 acceleration and queue recovery)
+- **#1261 W2f2:** approved at `5f344c5`. Independent review (cloud subagent) ok, 695 lab tests; Lows accepted, and Low 4 goes into W2k-a.
+- **v3 split (A220):** W2k-a #1262 (merged rows, own file) runs beside the `tick.py` chain. #1236 is now W2k-b. W2n #1255's test paths are narrowed.
+- **Released from the 2026-12-01 pause (A218):** #1122, #1124, PROMO #975→#1042 (all deps closed), and S5 #1086 and S6 #1087 (Codex).
+- **PRs:** #1151 merged (delegated, exact head `56d2017`). #1156 and #1162 closed as superseded (on main since `f04fa25`). #1163 stays a draft.
+- **Critical path:** #1261 merge → {#1255 ∥ #1262} → #1244 → #1250 → #1236 → #1163 re-review and merge. #1258 is not a gate.
+- **Next product filing:** M6-2, after P3 #976 merges.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, W2j approved, #1036 and #1088 closed)
 - **#1254 W2j:** approved at `8213c70` (two independent reviews ok; Lows accepted). A219.
 - **#1236 W2k:** `depends:` gains W2n #1255 and the W2n rows (fallback apply, entry-only delivery, failed-scan retry; cite W2n's tampered-manifest test). `needs/architect` removed.
