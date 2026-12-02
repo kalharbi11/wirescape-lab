@@ -95,6 +95,34 @@ class OwnerAnswers(unittest.TestCase):
         item["comments"].insert(1, owner_comment("first answer", 30))  # the question was answered already
         self.assertFalse(answered(item, c))
 
+    def body_item(self, answer, author=APP, body=QUESTION):
+        item = gate_item(answer, question=False)
+        item.update(body=body, author=author, created_at=t(50))
+        return item
+
+    def test_owner_reply_answers_question_in_issue_body(self):
+        item = self.body_item(owner_comment("Raise it."))
+        actions = tick.decide(snapshot(issues=[item]), answers_cfg(), NOW)[0]
+        self.assertIn("needs/architect", labels_added(actions, 1))
+        # answered once already: the next typed comment has no open question
+        item["comments"].insert(0, owner_comment("first answer", 30))
+        self.assertFalse(answered(item, answers_cfg()))
+
+    def test_body_question_by_untrusted_author_does_not_count(self):
+        item = self.body_item(owner_comment("Raise it."), author="stranger")
+        self.assertFalse(answered(item, answers_cfg()))
+
+    def test_signed_reply_to_body_question_is_not_an_answer(self):
+        self.assertFalse(answered(self.body_item(owner_comment(SIGNED)), answers_cfg()))
+        self.assertFalse(answered(self.body_item(owner_comment("Raise it.", app="claude")), answers_cfg()))
+
+    def test_flag_off_unchanged_for_body_question(self):
+        off = answers_cfg(False)
+        for c in (owner_comment("Raise it."), owner_comment(SIGNED)):
+            self.assertTrue(answered(self.body_item(c), off))  # the login alone, as before
+            self.assertEqual(tick.decide(snapshot(issues=[self.body_item(c)]), off, NOW),
+                             tick.decide(snapshot(issues=[self.body_item(c, body="plain")]), off, NOW))
+
     def test_typed_comment_clears_queue_flag(self):
         snap = snapshot(issues=[gate_item(owner_comment("Raise it."))], state=flag_state())
         self.assertFalse(tick.decide(snap, answers_cfg(), NOW)[2]["flags"]["queue_exhausted"])

@@ -94,7 +94,8 @@ checks the comment with `tools/lab/owner_answer.py`, not only the login:
   line or one that starts with a generated prefix is not an answer. "Recorded on behalf of the owner"
   is direction, not an answer.
 - The comment must answer an open `Owner question:` on the same item. With no such question on the
-  item, a comment does not count: ask with `Owner question:`.
+  item, a comment does not count: ask with `Owner question:`. An issue whose body starts
+  `Owner question:` (trusted author) counts: its body is the question.
 - A close counts only if no agent comment from the owner's login came within
   `owner_answers.close_window_seconds` (120) of it. A close event does not show which app made it.
 - Off, the owner's login alone counts, as before.

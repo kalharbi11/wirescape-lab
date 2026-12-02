@@ -1454,8 +1454,12 @@ class _Decider:
                    and found[i].get("created_at") == last.get("created_at")), None)
         if at is None:  # the body is unknown: not an answer
             return False
+        earlier = [rest_comment(c) for c in found[:at]]
+        if (item.get("body") or "").startswith(owner_answer.QUESTION_PREFIX):  # the body is the question
+            earlier.insert(0, rest_comment({"author": item.get("author"), "body": item["body"],
+                                            "created_at": item.get("created_at") or ""}))
         return owner_answer.answers_owner_question(
-            rest_comment(found[at]), [rest_comment(c) for c in found[:at]], self.owner,
+            rest_comment(found[at]), earlier, self.owner,
             lambda c: self.is_trusted((c.get("user") or {}).get("login")))
 
     def owner_close(self, rec: dict, after: str) -> bool:
@@ -1875,8 +1879,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
             continue
         labels = names(raw)
         issue = {"number": raw["number"], "title": raw["title"], "body": raw.get("body") or "", "labels": labels,
-                 "author": raw["user"]["login"], "updated_at": raw["updated_at"], "comments": [],
-                 "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
+                 "author": raw["user"]["login"], "updated_at": raw["updated_at"],
+                 "created_at": raw.get("created_at"), "comments": [], "label_since": {}, "last_comment": None, "ready_actor": None, "comments_loaded": False}
         if ("status/ready" in labels or "status/in-progress" in labels or "owner-decides" in labels
                 or any(lb.startswith("needs/") for lb in labels)):
             issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, raw["number"])
