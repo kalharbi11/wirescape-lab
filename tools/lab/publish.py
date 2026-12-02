@@ -40,7 +40,9 @@ NEVER_PUSHED_FILES = (".mcp.json",)
 
 def never_pushed(path):
     p = normalise(path)
-    return p.startswith(NEVER_PUSHED_DIRS) or p in NEVER_PUSHED_FILES
+    if p is None:  # an empty or unnormalisable name: refused, never pushed
+        return True
+    return p.startswith(NEVER_PUSHED_DIRS) or p in NEVER_PUSHED_FILES or p + "/" in NEVER_PUSHED_DIRS
 
 
 def bad_files(files, globs):

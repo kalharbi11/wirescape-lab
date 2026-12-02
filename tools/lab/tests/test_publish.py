@@ -39,8 +39,8 @@ class FakeGitHub:
 
 
 class DecideOutcomeTest(unittest.TestCase):
-    def d(self, task, usage, n, files, handoff=""):
-        return publish.decide_outcome(task, usage, n, files, handoff)
+    def d(self, task, usage, n, files, handoff="", touched=()):
+        return publish.decide_outcome(task, usage, n, files, handoff, touched)
 
     def test_outcomes(self):
         self.assertEqual(self.d(BUILD, OK, 2, ["engine/a.cpp"])["outcome"], "pr_opened")
@@ -60,6 +60,9 @@ class DecideOutcomeTest(unittest.TestCase):
         d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".claude/settings.json", "./.claude/x.md", ".mcp.json",
                                                      "a/.mcp.json", "docs/.claude.md"])
         self.assertEqual(d["bad_files"], [".claude/settings.json", "./.claude/x.md", ".mcp.json"])
+        # A file or symlink named exactly `.claude` or `.github`, and a name that does not normalise (review of f938076).
+        d = self.d({**BUILD, "paths": ["**"]}, OK, 1, [".claude", ".github", "docs/a"], "", [".claude", " ", "docs/a"])
+        self.assertEqual((d["outcome"], d["bad_files"]), ("out_of_path", [".claude", ".github", " "]))
         # Old commits on the branch were checked when they were pushed.
         self.assertEqual(self.d(BUILD, OK, 0, ["host/b.cpp"])["outcome"], "no_commit")
 
