@@ -5,7 +5,7 @@ import unittest
 import urllib.parse
 from unittest import mock
 
-from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
+from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, block_body, cfg, comment, flight, green_status, issue,
                      labels_added, ops, pr, run, snapshot, t)
 import tick
 
@@ -2240,3 +2240,95 @@ class V2FoldTest(Base):
         self.assertEqual(new["checkpoints"]["a"], {"start": t(100), "jobs": 3, "tokens": 70, "output": 10,
                                                    "cache_read": 40, "meter": None})
         self.assertEqual(new["ledger_cursor"], 6)
+
+
+class UnlistedIssueGh:
+    """GitHub whose open-issue list omits open issues that a direct read returns (2026-12-02, #1233)."""
+
+    def __init__(self, board_state, listed, direct, events=()):
+        self.board = {"number": BOARD, "body": tick.render_body("board", board_state), "labels": []}
+        self.listed, self.direct, self.events, self.read = listed, direct, list(events), []
+        self.repo = "o/r"
+
+    def get(self, path, **kw):
+        if path.endswith(f"/issues/{BOARD}"):
+            return self.board
+        n = path.rsplit("/", 1)[-1]
+        if "/issues/" in path and n.isdigit() and int(n) not in (856, 857):
+            self.read.append(int(n))
+            if int(n) in self.direct:
+                return self.direct[int(n)]
+            raise tick.ghmod.GitHubError(404, "nf", "GET", path)
+        return {"body": "", "labels": [], "workflow_runs": []}
+
+    def get_all(self, path, **kw):
+        if path.endswith("/issues"):
+            return self.listed
+        if path.endswith("/issues/events"):
+            return self.events
+        return []
+
+
+def raw_issue(n, state="open", status="status/queued", body=None, pr_=False):
+    out = {"number": n, "title": f"Task {n}", "state": state, "body": body if body is not None else "",
+           "labels": [{"name": status}], "user": {"login": OWNER}, "updated_at": t(30), "created_at": t(40)}
+    if pr_:
+        out["pull_request"] = {}
+    return out
+
+
+class UnlistedIssueTest(Base):
+    def load(self, gh):
+        with mock.patch.object(tick.ledger, "read", return_value=[]):
+            return tick.load_snapshot(gh, self.cfg, NOW)
+
+    def test_issue_in_recent_events_but_not_in_list_is_read_directly(self):
+        ev = [{"event": "labeled", "created_at": t(20), "issue": {"number": 1233, "state": "open"}},
+              {"event": "labeled", "created_at": t(21), "issue": {"number": 1240, "state": "open", "pull_request": {}}},
+              {"event": "closed", "created_at": t(22), "issue": {"number": 1229, "state": "closed"}}]
+        gh = UnlistedIssueGh({"last_tick": t(5)}, [raw_issue(1232)], {1233: raw_issue(1233)}, ev)
+        snap = self.load(gh)
+        self.assertEqual([i["number"] for i in snap["issues"]], [1232, 1233])
+        self.assertEqual(snap["unlisted"], [1233])
+        self.assertEqual(gh.read, [1233])  # no read for the PR or the closed issue
+
+    def test_events_older_than_the_window_are_ignored(self):
+        ev = [{"event": "labeled", "created_at": t(5 + 6 * 60 + 1), "issue": {"number": 1233, "state": "open"}}]
+        gh = UnlistedIssueGh({"last_tick": t(5)}, [], {1233: raw_issue(1233)}, ev)
+        self.assertEqual(self.load(gh)["unlisted"], [])
+
+    def test_open_dependency_missing_from_list_is_recovered(self):
+        body = block_body(depends="#1233")
+        gh = UnlistedIssueGh({}, [raw_issue(1234, body=body)], {1233: raw_issue(1233)})
+        snap = self.load(gh)
+        self.assertEqual(snap["unlisted"], [1233])
+        self.assertNotIn("1233", snap["deps"])  # open: an issue, not a closed dependency
+
+    def test_remembered_issue_stays_until_closed_or_listed(self):
+        gh = UnlistedIssueGh({"unlisted": [1235, 1236]}, [raw_issue(1236)],
+                             {1235: raw_issue(1235), 1236: raw_issue(1236)})
+        self.assertEqual(self.load(gh)["unlisted"], [1235])
+        gh = UnlistedIssueGh({"unlisted": [1235]}, [], {1235: raw_issue(1235, state="closed")})
+        snap = self.load(gh)
+        self.assertEqual((snap["unlisted"], snap["issues"]), ([], []))
+
+    def test_recovered_issue_is_released_and_remembered(self):
+        snap = snapshot(issues=[issue(1233, "status/queued")])
+        snap["unlisted"] = [1233]
+        actions, md, new = self.decide(snap)
+        self.assertEqual(new["unlisted"], [1233])
+        self.assertIn("Missing from GitHub's issue list (read directly):** #1233", md)
+        self.assertIn(1233, [a["number"] for a in ops(actions, "swap_status")]
+                      + [a["number"] for a in ops(actions, "add_labels")])
+        snap = snapshot(issues=[issue(1233, "status/queued")], state={"unlisted": [1233]})
+        _, md, new = self.decide(snap)
+        self.assertNotIn("unlisted", new)
+        self.assertNotIn("Missing from GitHub", md)
+
+    def test_events_read_failure_does_not_stop_the_tick(self):
+        class Failing(UnlistedIssueGh):
+            def get_all(self, path, **kw):
+                if path.endswith("/issues/events"):
+                    raise tick.ghmod.GitHubError(502, "bad", "GET", path)
+                return super().get_all(path, **kw)
+        self.assertEqual(self.load(Failing({}, [raw_issue(1)], {}))["unlisted"], [])

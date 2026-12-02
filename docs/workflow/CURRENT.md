@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (cloud, Tick issue-list visibility)
+- **Cause:** GitHub's open-issue list (and search, and `state=all`) omits open issues #1233, #1235 and #1236; a direct read returns them open. The label-filtered list is also stale (#1231 listed under `status/queued` while `status/review`). Tick's `load_snapshot` reads only the list, so it never saw them. Codex's close/reopen surfaced #1231 only; #1231 was dispatched by hand under an owner exception.
+- **Fix (cloud PR, `tools/lab/tick.py`):** Tick also reads issues named in recent issue events (6 h before the last tick, at most 300 events), the `depends:` of listed issues, and those it recovered before (state `unlisted`). Each is read directly, kept only when open and not a PR (at most 40 reads a tick). The board shows "Missing from GitHub's issue list". Live read-only dry run at 14:00 ET: recovers #1233, #1235, #1236; no other actions change. Six tests.
+- **Overturn if:** the list recovers on GitHub's side for a week; then the recovery is dead weight but harmless.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `starved`, W2d approved)
 - **Approved:** #1229 W2d at `9d5a7eb` (review job ok; High/Medium none). `merge_check` gates P7 role-marked approval, P9 protected/unknown paths, P10 `tools/lab/**` review; off path byte-identical (tested); `merge_check.enabled` stays off. Lows not filed: owner recognised by login only (relies on `is_trusted`); `owner_merge_asked` written only with the flag on.
 - **Queue:** the W2 chain is done. Nothing new filed: product work stays paused (#1088 with the owner); #1216 waits for #1205. `queue_exhausted` not set: the plan still holds paused product rows.
