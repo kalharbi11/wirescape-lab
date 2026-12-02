@@ -2337,17 +2337,77 @@ class UnlistedIssueTest(Base):
         ids = list(range(1300, 1345))
         gh = UnlistedIssueGh({'unlisted': ids[:40]}, [],
                              {n: raw_issue(n) for n in ids},
-                             [{'created_at': t(1), 'issue': raw_issue(n)} for n in ids])
+                             [{'created_at': t(1), 'issue': raw_issue(n)} for n in ids[40:]])
         first = self.load(gh)
         self.assertEqual(len(gh.read), 40)
-        self.assertNotIn(1344, [i['number'] for i in first['issues']])
+        self.assertIn(1344, [i['number'] for i in first['issues']])  # new IDs are reserved reads
+        self.assertTrue(first['unlisted_unresolved'])  # known IDs not read this tick hold dispatch
         _, _, state = self.decide(first)
         gh2 = UnlistedIssueGh(state, [], gh.direct)
         second = self.load(gh2)
-        self.assertIn(1344, [i['number'] for i in second['issues']])
         self.assertEqual(len(gh2.read), 40)
+        # 45 open IDs exceed the 40-read budget: five stay unread each tick, so dispatch stays held
+        self.assertEqual(second['unlisted_unresolved'], [1330, 1331, 1332, 1333, 1334])
         _, _, state2 = self.decide(second)
         self.assertEqual(state2['unlisted'], ids)
+
+    def test_unresolved_candidate_holds_overlapping_dispatch_until_read(self):
+        """SR16: an omitted in-progress task outside the read budget must still keep its paths busy."""
+        omitted = list(range(2000, 2041))  # 41 omitted open issues, one of them running engine/** work
+        direct = {n: raw_issue(n, status='status/in-progress', body=block_body(paths='engine/**'))
+                  for n in omitted}
+        ready = raw_issue(1, status='status/ready', body=block_body(paths='engine/a/x.cpp'))
+        gh = UnlistedIssueGh({'unlisted': omitted}, [ready], direct)
+        first = self.load(gh)
+        self.assertEqual(len(gh.read), 40)
+        self.assertEqual(first['unlisted_unresolved'], [2040])
+        snap = snapshot(issues=[issue(1, 'status/ready', paths='engine/a/x.cpp')])
+        snap['unlisted_unresolved'] = [2040]
+        actions, md, _ = self.decide(snap)
+        self.assertEqual(self.dispatches(actions), [])
+        self.assertIn('issue recovery incomplete', md)
+        self.assertIn('Issue recovery incomplete', md)
+        snap['unlisted_unresolved'] = []
+        self.assertEqual(len(self.dispatches(self.decide(snap)[0])), 1)
+
+    def test_transient_read_error_keeps_candidate_holds_dispatch_and_does_not_stop_the_tick(self):
+        class Flaky(UnlistedIssueGh):
+            def get(self, path, **kw):
+                if path.endswith('/issues/1300'):
+                    raise tick.ghmod.GitHubError(502, 'bad', 'GET', path)
+                return super().get(path, **kw)
+        gh = Flaky({'unlisted': [1300, 1301]}, [], {1300: raw_issue(1300), 1301: raw_issue(1301)})
+        snap = self.load(gh)
+        self.assertEqual(snap['unlisted'], [1301])
+        self.assertEqual(snap['unlisted_unresolved'], [1300])
+        self.assertEqual(snap['unlisted_recovery']['unlisted'], [1300, 1301])  # still remembered
+
+    def test_404_on_once_open_issue_holds_dispatch_then_expires(self):
+        state = {'unlisted': [1300]}
+        for tickno in range(tick.UNLISTED_MISSES):
+            gh = UnlistedIssueGh(state, [], {})
+            snap = self.load(gh)
+            self.assertEqual(snap['unlisted_unresolved'], [1300] if tickno < tick.UNLISTED_MISSES - 1 else [])
+            _, _, state = self.decide(snap)
+        self.assertNotIn('unlisted', state)
+        self.assertNotIn('unlisted_misses', state)
+
+    def test_never_confirmed_hint_does_not_hold_dispatch_and_expires(self):
+        state = {'unlisted_pending': [1300]}
+        for _ in range(tick.UNLISTED_MISSES):
+            snap = self.load(UnlistedIssueGh(state, [], {}))
+            self.assertEqual(snap['unlisted_unresolved'], [])
+            _, _, state = self.decide(snap)
+        self.assertNotIn('unlisted_pending', state)
+
+    def test_saved_recovery_sets_are_bounded_and_not_duplicated(self):
+        ids = list(range(3000, 3000 + 3 * tick.UNLISTED_KEEP))
+        gh = UnlistedIssueGh({'unlisted_pending': ids}, [], {})
+        snap = self.load(gh)
+        rec = snap['unlisted_recovery']
+        self.assertLessEqual(len(rec['unlisted_pending']), tick.UNLISTED_KEEP)
+        self.assertFalse(set(rec.get('unlisted', [])) & set(rec['unlisted_pending']))
+        self.assertTrue(snap['unlisted_unresolved'])  # what was cut is reported, not silently dropped
 
     def test_closed_dependency_backlog_does_not_starve_event_candidate(self):
         ids = list(range(1300, 1345))
