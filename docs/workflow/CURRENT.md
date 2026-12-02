@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, W2i and FLAKE-4b approved)
+- **#1247 FLAKE-4b:** approved at `5dff4d0`. The A213 items are met (the soak smoke accepts only a wake-only overrun that carries its one diagnostic; no retry; red-first evidence quoted). The review job said ok.
+- **#1252 W2i:** approved at `aaf38cf`. Lows accepted as designed: entry keys are pruned from `lead.seen` while the Lead is not live (one extra wake when it recovers), and the live path has no age gate.
+- **#1236 W2k:** `depends:` now includes W2m #1250, and `needs/architect` is removed. It releases when #1233, #1235, #1239, #1244 and #1250 have merged.
+- **Queue:** the v3 chain (#1235, #1239 → #1244 → #1250 → #1236) is filed in full. Product tasks wait on the owner (#1088), so no new filing.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, W2h approved)
 - **#1248 W2h:** approved at `217e68c` (review job ok; High/Medium none). Low: `LeadLedgerFoldTest` sits after `__main__` in `test_tick_lead_wake.py`; it moves when that file is next touched.
 - **#1247 FLAKE-4b → A213:** sent back. `host/sidecar/protocol_tests.py:1919` still asserts `overruns == 0`, so a wake-only overrun still fails CI. SR7 grants that file (#1216 block amended). The Studio failure is `groove-stop-presses` A146 (second event): fact row, FLAKE-5 filed; no rerun.
