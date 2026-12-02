@@ -51,6 +51,29 @@ musical look at something, add `needs/design-review` to its issue or PR.
 - **Devices:** `--confirm-audio` / `--confirm-midi` runs and Pi hardware tests.
 - **Renewal:** the Claude token lasts one year (set 2026-11; renew 2027-11).
 
+## Inbox and assessment (Stage 1a)
+Proposal [0034](../../proposals/0034-workflow-v3.md) §5. Two always-open issues hold questions, handoffs
+and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the workflow assessment issue
+(#1195, `WA-<id>`). The ID is the comment's ID.
+
+- **New entry:** a comment whose first line is `New: <question|handoff|flag> role:<architect|lead|owner>`,
+  optionally with `urgent` and `refs:#a,#b`. The rest of the comment is free text.
+- **Close:** `Update IB-<id>: resolved <link>` or `Update IB-<id>: deferred <link>` (`WA-<id>` on the
+  assessment issue). The link is an `https://` URL or `#n`. Without a link the entry stays open.
+- Only trusted authors count. A malformed comment is listed under "Unparsed" and never dropped.
+- Tick reads only the comments newer than the last one it folded, keeps the state in the board state
+  (`surfaces.inbox`, `surfaces.assessment`) and rewrites only the text between
+  `<!-- entries:start -->` and `<!-- entries:end -->` in each issue body (appended once if missing), and
+  only when it changed. Nobody else edits that section.
+- **Board:** each open `role:owner` entry is a line under "Needs the owner", linked to its comment. A
+  `Surfaces:` line shows each issue's open count, or `scan failed` when a read failed (the previous state
+  is kept; never shown as an empty list).
+- **Wakes:** an open `role:architect` entry counts as one `needs/architect` item, a `role:lead` entry as
+  one `needs/lead` item (so after 45 minutes the Architect takes it). An entry counts as seen once an
+  Architect run started after it was posted. `urgent` changes nothing yet.
+- **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
+  nothing for these issues and the board is unchanged.
+
 ## GitHub setup (once)
 1. **Agent App** (Settings → Developer settings → GitHub Apps): webhook off; repository permissions
    Contents, Pull requests, Issues, Commit statuses, Actions = read and write; Checks, Metadata = read;

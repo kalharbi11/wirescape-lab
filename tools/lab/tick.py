@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import doctor_settings  # noqa: E402
+import entries  # noqa: E402
 import ledger  # noqa: E402
 import verdict  # noqa: E402
 from state import human_part, read_state, render_body  # noqa: E402
@@ -246,6 +247,39 @@ def reconcile_dispatches(gh, cfg: dict, new_state: dict, results) -> list[str]:
     return lines
 
 
+# ---------- surfaces (0034 section 5, Stage 1a) ----------
+
+SURFACES = (("inbox", "inbox_issue", "IB"), ("assessment", "assessment_issue", "WA"))
+ENTRIES_START, ENTRIES_END = "<!-- entries:start -->", "<!-- entries:end -->"
+
+
+def surfaces_on(cfg: dict) -> bool:
+    return bool((cfg.get("surfaces") or {}).get("enabled"))
+
+
+def load_surface(saved) -> dict:
+    """A surface state as stored in the board state; JSON made the open entries' integer IDs strings."""
+    st = entries.new_state()
+    if isinstance(saved, dict):
+        st.update(saved)
+        st["open"] = {int(k): v for k, v in (saved.get("open") or {}).items()}
+    return st
+
+
+def splice_entries(body: str, rendered: str) -> str:
+    """Replace the text between the last entries markers; with no such pair, append one at the end."""
+    j = body.rfind(ENTRIES_END)
+    i = body.rfind(ENTRIES_START, 0, j) if j >= 0 else -1
+    if i < 0:
+        return f"{body}{chr(10) * 2 if body else ''}{ENTRIES_START}\n{rendered}{ENTRIES_END}\n"
+    return f"{body[:i]}{ENTRIES_START}\n{rendered}{body[j:]}"
+
+
+def _md_text(text) -> str:
+    return (" ".join(str(text or "").split())[:100].replace("@", "(at)").replace("<", "&lt;")
+            .replace(">", "&gt;").replace("[", "(").replace("]", ")"))
+
+
 # ---------- decide ----------
 
 class _Decider:
@@ -270,6 +304,8 @@ class _Decider:
         self.pr_next: dict[int, str] = {}
         self.pr_verdict: dict[int, str] = {}
         self.ready_note: dict[int, str] = {}
+        self.surface: dict[str, dict] = {}  # folded state per surface (only with surfaces.enabled)
+        self.scan: dict[str, str] = {}
 
     # --- action helpers (each keeps self.labels in step with what apply will do) ---
     def act(self, op: str, **kw) -> None:
@@ -1027,6 +1063,40 @@ class _Decider:
             self.ready_note[n] = f"dispatched ({tier}, attempt {k})"
 
     # --- rule 8 ---
+    def fold_surfaces(self) -> None:
+        """Fold the new inbox and assessment comments into the board state; rewrite each issue's entries
+        section when it changed. A failed scan keeps the previous state."""
+        if not surfaces_on(self.cfg):
+            return
+        store = self.state.setdefault("surfaces", {})
+        read = self.snap.get("surfaces") or {}
+        for key, _, prefix in SURFACES:
+            got = read.get(key) or {"scan": "failed: not read"}
+            st = load_surface(store.get(key))
+            self.scan[key] = got.get("scan") or "failed: not read"
+            if self.scan[key] == "ok":
+                st = entries.fold(st, got.get("comments") or [], prefix, self.is_trusted)
+                store[key] = json.loads(json.dumps(st))
+            self.surface[key] = st
+            body = got.get("body")
+            if self.scan[key] == "ok" and isinstance(body, str) and got.get("number"):
+                new = splice_entries(body, entries.render(st, prefix))
+                if new != body:
+                    self.act("issue_body", number=got["number"], body=new)
+
+    def entry_items(self, role: str) -> list[dict]:
+        """Open entries for a role, as wake items. An entry counts as seen once an Architect run started
+        after it was posted (the run's pack had it), or when a run recorded its key."""
+        last = ts((self.state.get("architect") or {}).get("last_run_at"))
+        out = []
+        for key, _, prefix in SURFACES:
+            for e in entries.role_entries(self.surface.get(key) or entries.new_state(), role):
+                made = e.get("created_at") or self.nowiso
+                out.append({"number": None, "key": f"{prefix}-{e['id']}", "labels": [], "since": made,
+                            "title": e.get("text") or "", "entry": True,
+                            "seen_run": bool(last and ts(made) and last > ts(made))})
+        return out
+
     def items(self, label: str) -> list[dict]:
         out = []
         for n, item in list(self.issues.items()) + list(self.prs.items()):
@@ -1082,13 +1152,15 @@ class _Decider:
             st["architect_hist"] = {k: {"first": self.nowiso, "last": self.nowiso, "run": None}
                                     for k in (st.get("architect") or {}).get("seen") or [] if isinstance(k, str)}
 
-    def reseen(self, A: list[dict], L: list[dict]) -> None:
+    def reseen(self, A: list[dict], L: list[dict], extra_keys=()) -> None:
         """Keep the sighting history of the items still waiting, and escalate once to the owner an item
-        the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second."""
+        the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second.
+        `extra_keys` (open surface entries) keep their history but are never escalated."""
         st, hours = self.state, self.cfg["architect_reseen_hours"]
         self.migrate_legacy_seen()
         items = sorted(A + L, key=lambda i: i["number"])
-        hist = {k: v for k, v in st["architect_hist"].items() if k in {item_key(i) for i in items}}
+        keep = {item_key(i) for i in items} | set(extra_keys)
+        hist = {k: v for k, v in st["architect_hist"].items() if k in keep}
         st["architect_hist"] = hist
         done = set()
         for i in items:
@@ -1103,7 +1175,9 @@ class _Decider:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
-        self.reseen(A, L)
+        EA, EL = self.entry_items("architect"), self.entry_items("lead")
+        self.reseen(A, L, [i["key"] for i in EA + EL])
+        A, L = A + EA, L + EL
         online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
         # A162: while Codex is online it gets the first look at each needs/architect item (LEAD.md
         # "Architect triage"): a younger item offers `lead-ready` instead and counts toward batch/waited
@@ -1136,8 +1210,10 @@ class _Decider:
         # Eligible keys: not yet seen, or seen once and the reseen time has passed. An item that waits for
         # the owner is out of automatic wake.
         hist, hours = st.get("architect_hist") or {}, cfg["architect_reseen_hours"]
-        keys = {item_key(i) for i in A + L if NO not in i["labels"]}
-        seen = {k for k in keys if self.sighted(hist.get(k), hours)}
+        wkey = lambda i: i.get("key") or item_key(i)  # noqa: E731
+        keys = {wkey(i) for i in A + L if NO not in i["labels"]}
+        seen = {k for k in keys if self.sighted(hist.get(k), hours)} | {
+            i["key"] for i in A + L if i.get("seen_run")}
         for reason, fires in reasons:
             if not fires:
                 continue
@@ -1357,6 +1433,29 @@ class _Decider:
             return "ready for the owner"
         return ""
 
+    def owner_entry_lines(self) -> list[str]:
+        found = [(prefix, e) for key, _, prefix in SURFACES if key in self.surface
+                 for e in entries.owner_entries(self.surface[key])]
+        lines = [f"- [{p}-{e['id']}]({e.get('url') or ''}) {e['kind']}{' (urgent)' if e.get('urgent') else ''}: "
+                 f"{_md_text(e.get('text')) or '(no text)'}" for p, e in found[:5]]
+        if len(found) > 5:
+            lines.append(f"- {len(found) - 5} more owner entries on the inbox and assessment issues")
+        return lines
+
+    def surfaces_line(self) -> list[str]:
+        if not surfaces_on(self.cfg):
+            return []
+        parts = []
+        for key, cfg_key, _ in SURFACES:
+            n = (self.cfg.get("surfaces") or {}).get(cfg_key)
+            if self.scan.get(key) != "ok":
+                parts.append(f"{key} #{n}: scan failed ({_md_text(self.scan.get(key))})")
+                continue
+            st = self.surface[key]
+            unparsed = st.get("unparsed_total", 0)
+            parts.append(f"{key} #{n}: {len(st['open'])} open" + (f", {unparsed} unparsed" if unparsed else ""))
+        return ["**Surfaces:** " + "; ".join(parts)]
+
     def board_md(self, paused: bool, hold: bool) -> str:
         st, cd = self.state, self.state.get("cooldown") or {}
         if paused:
@@ -1370,8 +1469,9 @@ class _Decider:
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}", "### Needs the owner"]
         owner = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
-        out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]] + (
-            ["- budget hold: raise the cap or wait"] if hold else [])
+        out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]]
+        out += self.owner_entry_lines()
+        out += ["- budget hold: raise the cap or wait"] if hold else []
         out += ["### Jobs in flight"] + [f"- {safe_title(r.get('display_title') or '?')} ({r.get('status')})"
                                          for r in self.flight[:4]]
         out.append("### Pull requests")
@@ -1413,6 +1513,7 @@ class _Decider:
         out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
                                                for i in self.items(ND)[:5]]
         week, arch = st.get("week") or {}, st.get("architect") or {}
+        out += self.surfaces_line()
         out += [f"**Codex:** {'online' if online else 'offline'}",
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
@@ -1435,6 +1536,7 @@ class _Decider:
 
     def run(self):
         self.fold_ledger()
+        self.fold_surfaces()
         self.verdicts()
         paused = "agents/paused" in self.labels[self.board]
         hold = self.budget_hold()
@@ -1663,10 +1765,33 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     backfill = any((saved.get(name) or {}).get("start") != when
                    or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg))
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
-    return {"owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
+    extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
+    return {**extra, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
             "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+
+
+def _read_surfaces(gh, cfg: dict, st: dict) -> dict:
+    """The comments of each surface issue newer than its cursor, and its body. A failed read is recorded
+    as `failed: HTTP <status>` and reads nothing; decide then keeps the previous state."""
+    scfg, saved, out = cfg.get("surfaces") or {}, st.get("surfaces") or {}, {}
+    for key, cfg_key, prefix in SURFACES:
+        n = scfg.get(cfg_key)
+        rec = {"number": n, "prefix": prefix, "comments": [], "body": None, "scan": "ok"}
+        since = entries.since_param(load_surface(saved.get(key)))
+        try:
+            rec["comments"] = [{"id": c["id"], "user": {"login": (c.get("user") or {}).get("login")},
+                                "body": c.get("body") or "", "created_at": c.get("created_at"),
+                                "html_url": c.get("html_url")}
+                               for c in gh.get_all(f"/repos/{{repo}}/issues/{n}/comments",
+                                                   **({"since": since} if since else {}))]
+            rec["body"] = gh.get(f"/repos/{{repo}}/issues/{n}").get("body") or ""
+        except ghmod.GitHubError as e:
+            rec.update(comments=[], body=None,
+                       scan="failed: read truncated" if isinstance(e, ghmod.TruncatedRead) else f"failed: HTTP {e.status}")
+        out[key] = rec
+    return out
 
 
 # ---------- network: apply ----------
@@ -1715,6 +1840,8 @@ def apply_one(gh, a: dict, cfg: dict) -> None:
         gh.post(f"{repo}/actions/workflows/{a['workflow']}/dispatches", {"ref": "main", "inputs": a["inputs"]})
     elif op == "board":
         gh.patch(f"{repo}/issues/{cfg['board_issue']}", {"body": a["body"]})
+    elif op == "issue_body":
+        gh.patch(f"{repo}/issues/{a['number']}", {"body": a["body"]})
     elif op != "note":
         raise ValueError(f"unknown op {op}")
 
