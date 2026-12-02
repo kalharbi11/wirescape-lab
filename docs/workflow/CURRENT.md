@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (cloud, second pre-Fable technical run)
+- **A197, wirescape-test #98:** A195 is validated by trusted deterministic checks (labelled manifest, two helper runs, integrity before and after the model, trusted settings planter); seal git output is suppressed. The #103 corrections go to a GPT builder; the qualifying review is a separate Claude session on the final head.
+- **#1036:** `continuity.yml` `head_capture` dispatched on `main` `8703885` (run 46801403254). A Sonnet cloud session records the facts; acceptance stays with the Architect.
+- **#1114:** STOCK-ISO #1146 merged. Direction on #1114: `reset_attempts`, merge `main`, approve on green stock cards at the new head.
+- **Held:** #929 HOLD; product pause; #95 `agent/paused`; v3 reconciliation (#1142) is the next run.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, STOCK-ISO and WR-7 approved)
 - **#1146 STOCK-ISO (#1130): approved** at `09930d5`. One browser context per card; spec only; hosted stock cards green at the head; negative proof in the handoff. Lows: redundant first timeout, unindented `try` (cosmetic).
 - **#1145 WR-7 (#1061): approved** at `ad8ca81`. A196 applied (stock-card gate optional, globs equal to the workflow's paths); unknown paths fall back to Lab CI time. Low: two extra GETs per PR per snapshot.
