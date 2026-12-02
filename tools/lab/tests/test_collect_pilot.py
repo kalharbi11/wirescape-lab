@@ -36,6 +36,21 @@ class PilotTest(unittest.TestCase):
         self.assertIn("## Resolved by the Lead (1)\n\n#1", md)
         self.assertIn("## Handed over to the Architect (1)\n\n#2", md)
 
+    def test_earliest_lead_sighting_decides_handover(self):
+        lines = [run("2026-12-02T01:00:00Z", "lead", ["2:b:"]),
+                 run("2026-12-02T02:00:00Z", "architect", ["2:b:"]),
+                 run("2026-12-02T03:00:00Z", "lead", ["2:b:"])]
+        md = collect.pilot_report(lines, START, END)
+        self.assertIn("## Resolved by the Lead (0)", md)
+        self.assertIn("## Handed over to the Architect (1)\n\n#2", md)
+
+    def test_bad_pilot_time_exits_with_one_line(self):
+        for bad in ("nonsense", f"{START},nonsense", ""):
+            with self.assertRaises(SystemExit) as cm:
+                collect.main(["--out", "unused", "--pilot", bad or ","])
+            self.assertIn("--pilot", str(cm.exception.code))
+            self.assertNotIn("\n", str(cm.exception.code))
+
     def test_tokens_split_per_item_by_model(self):
         lines = [run("2026-12-02T01:00:00Z", "lead", ["1:a:", "2:b:"], bm("haiku", 100)),
                  run("2026-12-02T02:00:00Z", "architect", ["3:c:"], bm("opus", 300))]

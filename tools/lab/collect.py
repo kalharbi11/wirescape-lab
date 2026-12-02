@@ -231,13 +231,13 @@ def pilot_report(lines, start, end, baseline_days=7):
     arch = _runs(lines, "architect", s, e)
     base = _runs(lines, "architect", base_lo, s)
     after = _runs(lines, "architect", s, None)
-    last_lead = {}
+    first_lead = {}
     for t, _, its in lead:
         for i in its:
-            last_lead[i] = max(t, last_lead.get(i, t))
-    handed = sorted((i for i, lt in last_lead.items() if any(at > lt and i in its for at, _, its in after)),
+            first_lead[i] = min(t, first_lead.get(i, t))
+    handed = sorted((i for i, lt in first_lead.items() if any(at > lt and i in its for at, _, its in after)),
                     key=_item_sort)
-    resolved = sorted((i for i in last_lead if i not in handed), key=_item_sort)
+    resolved = sorted((i for i in first_lead if i not in handed), key=_item_sort)
     fmt = lambda xs: ", ".join(f"#{i}" for i in xs) or "none"  # noqa: E731
     out = ["# Lead pilot report", "", f"Window: {start} to {end or 'now'}. Architect baseline: "
            f"{baseline_days} days before the start.", "",
@@ -272,6 +272,16 @@ def main(argv=None):
     ap.add_argument("--since", help="ISO time; default: the whole ledger")
     ap.add_argument("--pilot", metavar="START[,END]", help="also write OUT/pilot.md for this ISO window")
     args = ap.parse_args(argv)
+    pilot_window = None
+    if args.pilot:
+        start, _, end = args.pilot.partition(",")
+        try:
+            _t(start.strip()), _t(end.strip())
+            if not start.strip():
+                raise ValueError("empty START")
+        except ValueError:
+            sys.exit(f"collect: --pilot needs ISO times as START[,END], got {args.pilot!r}")
+        pilot_window = (start.strip(), end.strip() or None)
     if not ghmod.trusted_logins():
         print("warning: OWNER_LOGIN and APP_SLUG are unset, so no ledger line or comment counts as trusted",
               file=sys.stderr)
@@ -285,10 +295,9 @@ def main(argv=None):
         json.dump(tasks, handle, indent=1)
     with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as handle:
         handle.write(summarise(lines, tasks) + "\n")
-    if args.pilot:
-        start, _, end = args.pilot.partition(",")
+    if pilot_window:
         with open(os.path.join(args.out, "pilot.md"), "w", encoding="utf-8") as handle:
-            handle.write(pilot_report(lines, start, end or None) + "\n")
+            handle.write(pilot_report(lines, *pilot_window) + "\n")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(os.path.join(args.out, "README.md"), "w", encoding="utf-8") as handle:
         handle.write(f"<!-- SPDX-License-Identifier: GPL-3.0-only -->\n# Workflow run data\n\n"
