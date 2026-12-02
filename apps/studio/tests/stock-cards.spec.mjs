@@ -20,25 +20,32 @@ test.use({ launchOptions: {
 } });
 const catalogue = JSON.parse(readFileSync(new URL('../public/wirescape_modules.json', import.meta.url), 'utf8'));
 
+// A192 (#1130): every card is captured from a freshly booted page in its own browser context, so
+// page-global state (PatchCanvas's z-index counter) cannot depend on how many cards came before.
+async function bootFrozen(page, theme) {
+  await boot(page);
+  // Freeze live telemetry drawing so a card shows only its static layout. Also stop the
+  // FakeEngine's simulated OSC traffic: each received message starts a 400 ms WAAPI pulse on
+  // the OSC card's dot (not stopped by the CSS below), which made osc.in differ base-vs-base.
+  await page.evaluate(t => {
+    document.documentElement.dataset.theme = t;
+    window.__wirescapeTest.ticker.stop();
+    window.__wirescapeTest.engine.debug.oscTraffic = false;
+  }, theme);
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+  await settle(page, 10);
+}
+
 for (const theme of ['light', 'dark']) {
-  test(`stock cards, ${theme}`, async ({ page }) => {
+  test(`stock cards, ${theme}`, async ({ browser, baseURL, viewport, userAgent, deviceScaleFactor }) => {
     test.skip(!OUT, 'set WS_CARD_OUT to a directory to record cards');
     test.setTimeout(240_000);
     const dir = join(OUT, theme);
     mkdirSync(dir, { recursive: true });
-    await boot(page);
-    // Freeze live telemetry drawing so a card shows only its static layout. Also stop the
-    // FakeEngine's simulated OSC traffic: each received message starts a 400 ms WAAPI pulse on
-    // the OSC card's dot (not stopped by the CSS below), which made osc.in differ base-vs-base.
-    await page.evaluate(t => {
-      document.documentElement.dataset.theme = t;
-      window.__wirescapeTest.ticker.stop();
-      window.__wirescapeTest.engine.debug.oscTraffic = false;
-    }, theme);
-    await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
-    await settle(page, 10);
     const only = process.env.WS_CARD_ONLY?.split(',');
     const rendered = catalogue.modules.filter(c => !only || only.includes(c.id));
+    // Each card boots its own page: allow 10 s per card on top of the base budget.
+    test.setTimeout(240_000 + 10_000 * rendered.length);
     // A136: the sorted IDs this run renders, so compare-cards.mjs can tell a newly promoted module from a stray file.
     writeFileSync(join(OUT, 'catalogue-ids.txt'), rendered.map(c => c.id).sort().join('\n') + '\n');
     // A158: hash of each module's panel file, so compare-cards.mjs can tell a declared panel change from drift.
@@ -49,6 +56,10 @@ for (const theme of ['light', 'dark']) {
     writeFileSync(join(OUT, 'panel-hashes.txt'),
       rendered.map(c => c.id).sort().map(id => `${id} ${panelHash(id)}`).join('\n') + '\n');
     for (const m of rendered) {
+      const context = await browser.newContext({ baseURL, viewport, userAgent, deviceScaleFactor });
+      try {
+      const page = await context.newPage();
+      await bootFrozen(page, theme);
       await page.evaluate(id => window.__wirescapeTest.load({
         format: 'wirescape.native.patch', version: 2,
         modules: [{ id: 1, module: id }], connections: [],
@@ -88,6 +99,9 @@ for (const theme of ['light', 'dark']) {
         });
       });
       writeFileSync(join(dir, `${m.id}.json`), JSON.stringify(snap));
+      } finally {
+        await context.close();
+      }
     }
   });
 }
