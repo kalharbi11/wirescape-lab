@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from helpers import BOARD, NOW, cfg, flight, issue, ops, snapshot, t
+from helpers import BOARD, comment, NOW, cfg, flight, issue, ops, snapshot, t
 import tick
 
 NL, NA = "needs/lead", "needs/architect"
@@ -41,6 +41,47 @@ def fail(c, actions, new_state):
                for a in actions]
     tick.reconcile_dispatches(None, c, new_state, results)
     return new_state
+
+
+def stale_claim(ago=120):
+    return comment(f"Claimed: builder/claude; {t(ago + 30)}; expires {t(ago - 30)}", ago)
+
+
+def stale_task(n=70, ago=120):
+    return issue(n, status="status/in-progress", comments=[stale_claim(ago)])
+
+
+class LeadStaleWakeTest(unittest.TestCase):
+    def test_stale_only_wakes_once_then_new_state_wakes_again(self):
+        c = on_cfg()
+        actions, _, new = run(c, [stale_task()])
+        self.assertEqual(len(lead_dispatches(actions)), 1)
+        again, _, new2 = run(c, [stale_task()], new)
+        self.assertEqual(lead_dispatches(again), [])
+        # A new claim that expires is a new stale state.
+        new["lead"]["dispatched_at"] = t(200)
+        actions, _, _ = run(c, [stale_task(ago=90)], new)
+        self.assertEqual(len(lead_dispatches(actions)), 1)
+
+    def test_failed_item_wakes(self):
+        failed = issue(71, status="status/ready", comments=[comment("Released: dispatch failed; x", 5)])
+        self.assertEqual(len(lead_dispatches(run(on_cfg(), [failed])[0])), 1)
+
+    def test_live_claim_does_not_wake(self):
+        live = issue(72, status="status/in-progress",
+                     comments=[comment(f"Claimed: builder/claude; {t(10)}; expires {t(-30)}", 10)])
+        self.assertEqual(lead_dispatches(run(on_cfg(), [live])[0]), [])
+
+    def test_failed_dispatch_keeps_stale_key_unseen(self):
+        c = on_cfg()
+        actions, _, new = run(c, [stale_task()])
+        new = fail(c, actions, new)
+        self.assertFalse(any(k.startswith("70:stale:") for k in new["lead"].get("seen") or []))
+
+    def test_disabled_ignores_stale(self):
+        actions, _, new = run(cfg(), [stale_task()])
+        self.assertEqual(lead_dispatches(actions), [])
+        self.assertNotIn("seen", new.get("lead") or {})
 
 
 class LeadWakeTest(unittest.TestCase):

@@ -1361,33 +1361,50 @@ class _Decider:
         return model_select.escalation_requested(comments, since, self.is_trusted)
 
     def pending_since(self, pr: dict) -> str | None:
-        """When a pending verdict began (the oldest unfinished run, else the head push, else first seen)."""
-        return self.pending_run_since(pr) or pr.get("head_pushed_at") \
-            or (self.state.get("pending_seen") or {}).get(pr["head_sha"])
+        """When the pending verdict began, dated as the Lead pack does (architect_pack.gather_recovery): the
+        `lab/verdict` status `updated_at`, else `created_at`. None when the status is not pending or has no
+        timestamp: that is not stale (explicit fallback)."""
+        cur = pr.get("verdict") or {}
+        return cur.get("since") if cur.get("state") == "pending" else None
 
-    def lead_item_class(self, n: int) -> str | None:
-        """`failed` (the task's latest trusted comment is a failed dispatch), `stale` (an in-progress claim
-        expired past the grace) or `stale` for a PR whose lab/verdict has been pending past
-        `verdict_stuck_minutes`; otherwise None. Mirrors architect_pack.recovery_items."""
+    def lead_item_state(self, n: int) -> tuple[str, str] | None:
+        """(class, stamp) of a recovery item, or None. `failed`: the task's latest trusted comment is a failed
+        dispatch (stamp: that comment's time). `stale`: an in-progress claim expired past the grace (stamp: the
+        claim's expiry) or a PR whose lab/verdict has been pending past `verdict_stuck_minutes` (stamp: the
+        status time). Mirrors architect_pack.recovery_items."""
         pr = self.prs.get(n)
         if pr and self.pr_verdict.get(n) == "pending":
             since = self.pending_since(pr)
             if since is not None and (minutes(self.now, since) or 0) > self.cfg["verdict_stuck_minutes"]:
-                return "stale"
+                return "stale", since
         issue = self.issues.get(n)
         names = self.labels.get(n, ())
         if not issue or not ({"status/in-progress", "status/ready"} & set(names)):
             return None
         cs = sorted(self.comments(issue), key=lambda c: c["created_at"])
         if cs and cs[-1]["body"].startswith("Released: dispatch failed"):
-            return "failed"
+            return "failed", cs[-1]["created_at"]
         if "status/in-progress" in names:
             claims = [c for c in cs if c["body"].startswith("Claimed:")]
             m = _CLAIM.match(claims[-1]["body"]) if claims else None
             expires = ts(m.group(3).strip()) if m else None
             if expires and (self.now - expires).total_seconds() / 60 > self.cfg.get("claim_grace_minutes", 10):
-                return "stale"
+                return "stale", m.group(3).strip()
         return None
+
+    def lead_item_class(self, n: int) -> str | None:
+        got = self.lead_item_state(n)
+        return got[0] if got else None
+
+    def lead_recovery_keys(self) -> list[str]:
+        """Wake keys of the recovery items (`<n>:<class>:<claim or verdict time>`): the same stale state keys
+        the same, so it wakes the Lead once (0034 §6.4 Pace: "one actionable or stale item")."""
+        out = []
+        for n in sorted([*self.issues, *self.prs]):
+            got = self.lead_item_state(n) if n != self.board else None
+            if got:
+                out.append(f"{n}:{got[0]}:{got[1]}")
+        return out
 
     def lead_pack_numbers(self, items: list[dict]) -> list[int]:
         """Every item the Lead pack holds: the Lead items plus the recovery list (any in-progress or ready
@@ -1432,7 +1449,7 @@ class _Decider:
             or (k.split(":", 1)[0].split("-")[0] in ("IB", "WA") and (k in live_keys or k[:3] in held)))]
         if seen != lead.get("seen"):
             lead["seen"] = seen
-        keys = sorted({item_key(i) for i in items})
+        keys = sorted({item_key(i) for i in items} | set(self.lead_recovery_keys()))
         fresh = [k for k in keys if k not in seen]
         # A trusted `escalate: opus` newer than the last lead dispatch wakes an already-seen item once: the
         # dispatch moves `dispatched_at` past it, and a failed dispatch restores it (so the retry still sees it).
@@ -2094,7 +2111,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
             pr["review_evidence"] = _review_evidence(gh, raw["number"], events, sha, pr["head_pushed_at"])
             status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
             cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
-            pr["verdict"] = {"state": cur["state"], "description": cur.get("description")} if cur else None
+            pr["verdict"] = {"state": cur["state"], "description": cur.get("description"),
+                             "since": cur.get("updated_at") or cur.get("created_at")} if cur else None
             appr = [c for c in pr["comments"] if _APPROVAL.match(c["body"])]
             if appr and "architect-approved" in labels:
                 sha7 = _APPROVAL.match(max(appr, key=lambda c: c["created_at"])["body"]).group(1)

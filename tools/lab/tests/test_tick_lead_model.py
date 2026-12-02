@@ -72,14 +72,21 @@ class LeadModelTest(unittest.TestCase):
             with self.subTest(why):
                 self.assertEqual(model_of(run(on_cfg(), [item(52), extra])[0]), want)
 
-    def test_pending_verdict_older_than_threshold_counts(self):
+    def _pending_pr(self, status_ago, run_ago):
+        """A pending PR whose lab/verdict status is `status_ago` minutes old (None: no timestamp) and whose
+        unfinished run is `run_ago` minutes old, beside one normal fresh item."""
         task = issue(60, status="status/in-progress")
-        for ago, want in ((200, "opus"), (10, "sonnet")):
-            with self.subTest(ago):
-                p = pr(61, 60, runs=[ci_run(status="in_progress", minutes_ago=ago)], pushed_minutes_ago=ago)
-                actions, _, _ = tick.decide(snapshot(issues=[task, item(52)], prs=[p],
-                                                     state={"architect": {"last_run_at": t(60)}}), on_cfg(), NOW)
-                self.assertEqual(model_of(actions), want)
+        since = {"since": t(status_ago)} if status_ago is not None else {}
+        p = pr(61, 60, runs=[ci_run(status="in_progress", minutes_ago=run_ago)], pushed_minutes_ago=run_ago,
+               verdict={"state": "pending", "description": "x", **since})
+        actions, _, _ = tick.decide(snapshot(issues=[task, item(52)], prs=[p],
+                                             state={"architect": {"last_run_at": t(60)}}), on_cfg(), NOW)
+        return model_of(actions)
+
+    def test_pending_verdict_dated_from_status_like_the_pack(self):
+        self.assertEqual(self._pending_pr(200, 10), "opus")    # old status, new run: stale as the pack says
+        self.assertEqual(self._pending_pr(10, 200), "sonnet")  # new status, old run: not stale
+        self.assertEqual(self._pending_pr(None, 200), "sonnet")  # no status timestamp: not stale
 
     def test_stale_untrusted_and_old_escalation_ignored(self):
         old = comment("escalate: opus", 500)
