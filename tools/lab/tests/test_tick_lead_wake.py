@@ -236,3 +236,69 @@ class LeadLedgerFoldTest(unittest.TestCase):
     def test_no_lead_lines_no_lead_state(self):
         new = self.fold([self.line(3, 5, "architect", seen=[])])
         self.assertNotIn("lead", new)
+
+
+class LeadEntryWakeTest(unittest.TestCase):
+    """W2i (0034 §8.1 Stage 1a, P13/P16): a role:lead entry wakes the Lead while live, the Architect in fallback."""
+
+    @staticmethod
+    def surf_cfg(**over):
+        from test_tick_surfaces import INBOX, WA
+        c = on_cfg(**over)
+        c["surfaces"] = {"enabled": True, "inbox_issue": INBOX, "assessment_issue": WA}
+        return c
+
+    @staticmethod
+    def go(c, state=None, scan="ok", minutes_ago=50, text="New: handoff role:lead\nplease"):
+        from test_tick_surfaces import raw, surf, with_surfaces
+        state = dict(state or {})
+        state.setdefault("architect", {"last_run_at": t(60)})
+        snap = with_surfaces(snapshot(state=state), surf([raw(10, text, minutes_ago)], scan=scan))
+        return tick.decide(snap, c, NOW)
+
+    def test_live_entry_wakes_lead_once_not_architect(self):
+        c = self.surf_cfg()
+        actions, _, st = self.go(c)
+        self.assertEqual(len(lead_dispatches(actions)), 1)
+        self.assertEqual(arch_dispatches(actions), [])
+        self.assertEqual([k.split(":")[0] for k in st["lead"]["seen"]], ["IB-10"])
+        st["lead"]["dispatched_at"] = t(200)  # gap and lock long gone
+        actions, _, st2 = self.go(c, st)
+        self.assertEqual(lead_dispatches(actions) + arch_dispatches(actions), [])
+        self.assertEqual(st2["lead"]["seen"], st["lead"]["seen"])
+
+    def test_fallback_entry_reaches_architect(self):
+        c = self.surf_cfg()
+        actions, _, st = self.go(c, {"lead": {"failed_launches": 2}})
+        self.assertEqual(lead_dispatches(actions), [])
+        self.assertEqual([a["inputs"]["reason"] for a in arch_dispatches(actions)], ["lead"])
+
+    def test_failed_dispatch_puts_key_back(self):
+        c = self.surf_cfg()
+        actions, _, st = self.go(c)
+        st = fail(c, actions, st)
+        self.assertEqual(st["lead"]["seen"], [])
+        self.assertEqual(st["lead"]["failed_launches"], 1)
+
+    def test_scan_failure_adds_and_drops_nothing(self):
+        c = self.surf_cfg()
+        actions, _, st = self.go(c, scan="failed: HTTP 502")
+        self.assertEqual(lead_dispatches(actions) + arch_dispatches(actions), [])
+        _, _, ok = self.go(c)
+        key = ok["lead"]["seen"][0]
+        actions, _, st = self.go(c, {"lead": {"seen": [key], "dispatched_at": t(200)}}, scan="failed: HTTP 502")
+        self.assertEqual(st["lead"]["seen"], [key])
+        # a changed entry text is a new key
+        _, _, ch = self.go(c, text="New: handoff role:lead\nplease, with more")
+        self.assertNotEqual(ch["lead"]["seen"], ok["lead"]["seen"])
+
+    def test_flag_off_unchanged(self):
+        from test_tick_surfaces import raw, surf, with_surfaces
+        c = cfg()
+        c["surfaces"] = {"enabled": True, "inbox_issue": 265, "assessment_issue": 1195}
+        snap = with_surfaces(snapshot(state={"architect": {"last_run_at": t(60)}}),
+                             surf([raw(10, "New: handoff role:lead\nplease", 50)]))
+        actions, _, st = tick.decide(snap, c, NOW)
+        self.assertEqual(lead_dispatches(actions), [])
+        self.assertEqual([a["inputs"]["reason"] for a in arch_dispatches(actions)], ["lead"])
+        self.assertNotIn("lead", st)
