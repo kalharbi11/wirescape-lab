@@ -65,17 +65,23 @@ musical look at something, add `needs/design-review` to its issue or PR.
    the seven Lab CI jobs as required checks (desktop, foundation, linux-arm64, linux-x64, sanitizers,
    studio, windows-x64). "Require branches to be up to date" and `lab/verdict` follow the table below.
 5. **Repository settings:** allow auto-merge; delete head branches automatically; Actions workflow
-   permissions = read; the settings in the table below.
+   permissions = read. Leave "Allow GitHub Actions to create and approve pull requests" **on** for now
+   (see the note under the table); the other settings follow the table below.
 6. **Claude plan:** leave extra paid usage off, or cap it, so a job stops at the plan limit.
 
 ### Settings Doctor checks (`doctor_expect` in `tools/lab/config.json`)
 | Setting | Expected | Read from |
 |---|---|---|
 | `agents` environment deployment branches | protected branches only, and `main` is the only protected branch | `environments/agents`, `branches?protected=true` |
-| Actions can approve pull request reviews | `false` | `actions/permissions/workflow` |
+| Actions can approve pull request reviews | `true` for now (see below) | `actions/permissions/workflow` |
 | Fork PR approval | `all_external_contributors` | `actions/permissions/fork-pr-contributor-approval` |
 | Required status checks `strict` on `main` | `false` (Tick updates branches itself) | `branches/main/protection/required_status_checks` |
 | `lab/verdict` among the required checks on `main` | `false` (Tick enforces it at merge time) | same response, `contexts` and `checks[].context` |
+
+The "Actions can approve" row stays `true` until `.github/workflows/facts.yml` opens its `facts-auto` PR
+with the App token instead of `github.token` (proposal 0032 §4 item (e)); that one switch covers both
+creating and approving, so turning it off earlier would break the facts PR. When that lands, set it to
+`false` here, in `doctor_expect`, and in the repository setting.
 
 Change a default in `doctor_expect` to expect the other value (the last two take `true` or `false`).
 Run `doctor` after any change here. Each setting prints one `PASS:` or `FAIL:` line with the actual and

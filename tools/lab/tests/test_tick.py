@@ -1788,7 +1788,7 @@ class DoctorSettingsWiringTest(Base):
         P = self.P
         return {P["env"]: {"deployment_branch_policy": {"protected_branches": True, "custom_branch_policies": False}},
                 P["br"]: [{"name": "main"}],
-                P["wf"]: {"can_approve_pull_request_reviews": False},
+                P["wf"]: {"can_approve_pull_request_reviews": True},
                 P["fork"]: {"approval_policy": "all_external_contributors"},
                 P["req"]: {"strict": False, "contexts": ["linux-x64"], "checks": [{"context": "linux-x64"}]}}
 
@@ -1837,7 +1837,7 @@ class DoctorSettingsWiringTest(Base):
 
     def test_config_defaults(self):
         self.assertEqual(self.cfg["doctor_expect"], {
-            "agents_branches": ["main"], "can_approve_pull_request_reviews": False,
+            "agents_branches": ["main"], "can_approve_pull_request_reviews": True,
             "fork_pr_approval": "all_external_contributors", "required_checks_strict": False,
             "required_lab_verdict": False})
 
@@ -1852,7 +1852,7 @@ class DoctorSettingsWiringTest(Base):
         P = self.P
         cases = {
             "branch": (P["br"], [{"name": "main"}, {"name": "dev"}], "deployment branches"),
-            "approve": (P["wf"], {"can_approve_pull_request_reviews": True}, "Actions can approve"),
+            "approve": (P["wf"], {"can_approve_pull_request_reviews": False}, "Actions can approve"),
             "fork": (P["fork"], {"approval_policy": "first_time_contributors"}, "fork PR"),
             "strict": (P["req"], {"strict": True, "contexts": [], "checks": []}, "strict"),
             "verdict_ctx": (P["req"], {"strict": False, "contexts": ["lab/verdict"], "checks": []}, "required lab/verdict"),

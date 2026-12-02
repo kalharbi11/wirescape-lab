@@ -574,8 +574,9 @@ class _Decider:
 
     def verdict_prs(self):
         """Every open PR by a trusted author from this repository, on any branch. Tick enforces
-        lab/verdict at merge time (it is not a required status check on main unless doctor_expect says so), so
-        a PR that is not a task or Architect PR (the owner's, a cloud session's) gets one too, to be mergeable. Merging and fixing stay with tracked()."""
+        lab/verdict at merge time (it is not a required status check on main unless doctor_expect
+        says so), so a PR that is not a task or Architect PR (the owner's, a cloud session's) gets
+        one too, to be mergeable. Merging and fixing stay with tracked()."""
         for n in sorted(self.prs):
             pr = self.prs[n]
             if self.is_trusted(pr.get("author")) and pr.get("same_repo"):
@@ -1831,7 +1832,7 @@ def doctor(gh, cfg: dict, write: bool, has_claude_token: bool) -> int:
     for wf in (BUILD_WF, ARCH_WF):
         check(f"{wf} on main", lambda wf=wf: bool(gh.get(f"/repos/{{repo}}/contents/.github/workflows/{wf}", ref="main")))
     settings_lines: list[str] = []
-    settings_fails = doctor_settings.run_checks(gh, cfg["doctor_expect"], out=settings_lines.append)
+    doctor_settings.run_checks(gh, cfg["doctor_expect"], out=settings_lines.append)
     for line in settings_lines:
         checks.append((None if "UNKNOWN: needs an admin read" in line else not line.startswith("FAIL"), line))
     if write:
