@@ -68,6 +68,26 @@ def rec(plat, hashes):
             "machine": {"platform": plat, "cpu": "cpu-" + plat, "os": "os-" + plat}}
 
 
+class ProbeAccess(unittest.TestCase):
+    """#1122: Engine::p_ is private by class default; the probe reads it through a bench-local
+    explicit-instantiation accessor with a hidden friend, never an access macro."""
+    SRC = plan_order.PROBE.read_text()
+    CODE = re.sub(r"//[^\n]*", "", SRC)
+
+    def test_no_access_macros(self):
+        self.assertIsNone(re.search(r"#\s*define\s+(private|protected|class|struct)\b", self.CODE))
+        self.assertIsNone(re.search(r"#\s*undef\s+(private|protected|class)\b", self.CODE))
+
+    def test_explicit_instantiation_of_member_pointer(self):
+        self.assertRegex(self.CODE, r"template\s+struct\s+\w+\s*<\s*&\s*wirescape::engine2::Engine::p_\s*>\s*;")
+
+    def test_hidden_friend_accessor(self):
+        self.assertRegex(self.CODE, r"template\s*<\s*auto\s+\w+\s*>\s*struct")
+        self.assertRegex(self.CODE, r"friend\s+auto\s+engine_impl_member\s*\(")
+        self.assertRegex(self.CODE, r"\.\*\s*engine_impl_member\s*\(")
+        self.assertNotRegex(self.CODE, r"\.\s*p_\b|->\s*p_\b")
+
+
 class PlanOrder(unittest.TestCase):
     def test_detect_platform(self):
         d = plan_order.detect_platform

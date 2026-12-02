@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // S1 (0013 section 8): prints the component execution order the engine settled on for one patch.
 // Bench-only: built against the Release libs; changes no engine file. It includes engine/impl.h
-// read-only and reads Engine::p_ (private) through a bench-local access define.
+// read-only and reads Engine::p_ (private by class default) through a bench-local, macro-free
+// explicit-instantiation accessor: access checks do not apply to the template arguments of an
+// explicit instantiation ([temp.spec]), so &Engine::p_ may be named there and handed out by a
+// hidden friend. Engine::Impl is never named; its fields are public.
 // Usage: plan_order_probe PATCH.json   -> one JSON line on stdout.
 #include <algorithm>
 #include <array>
@@ -21,12 +24,19 @@
 #include "../../engine/engine2.h"
 #include "../../engine/control/app_engine.h"
 #include "../../host/document/runtime_patch.h"
-#define private public
 #include "../../engine/impl.h"
-#undef private
 
 using Json = nlohmann::json;
 namespace {
+struct EngineImplTag {
+    friend auto engine_impl_member(EngineImplTag);  // hidden friend; defined by the instantiation below
+};
+template <auto Member>
+struct EngineImplAccess {
+    friend auto engine_impl_member(EngineImplTag) { return Member; }
+};
+template struct EngineImplAccess<&wirescape::engine2::Engine::p_>;
+
 std::string quoted(const std::string& s) {
     Json j = s;
     return j.dump();
@@ -52,7 +62,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     auto& native = app_engine_native(engine.get());
-    const auto* layout = native.p_->render_layout ? native.p_->render_layout : native.p_->layout.get();
+    const auto& impl = native.*engine_impl_member(EngineImplTag{});
+    const auto* layout = impl->render_layout ? impl->render_layout : impl->layout.get();
     std::printf("{\"status\":\"ok\",\"order\":[");
     bool first = true;
     for (const auto& component : layout->components)
