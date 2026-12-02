@@ -39,6 +39,40 @@ class PausedTest(Base):
         self.assertIn("PAUSED", md)
 
 
+class DispatchableCountTest(Base):
+    """WR-15b: ready `runner: local` tasks count only up to Codex's advertised slots."""
+
+    def count(self, issues, line=CODEX_ON):
+        d = tick._Decider(snapshot(issues=issues, codex_line=line), self.cfg, NOW)
+        d.fold_ledger()
+        return d.count_dispatchable()
+
+    def local3(self):
+        return [issue(n, paths=f"p{n}/**", runner="local") for n in (1, 2, 3)]
+
+    def test_local_capped_at_advertised_slots(self):
+        self.assertEqual(self.count(self.local3(), CODEX_ON + "   slots: 1"), 1)
+        self.assertEqual(self.count(self.local3(), CODEX_ON + "   slots: 2"), 2)
+
+    def test_local_in_progress_uses_slots(self):
+        busy = issue(9, "status/in-progress", paths="z/**", runner="local", comments=[claim(9, minutes_ago=1)])
+        # in-progress task counts 1; the ready local tasks add 0
+        self.assertEqual(self.count(self.local3() + [busy], CODEX_ON + "   slots: 1"), 1)
+
+    def test_missing_slots_field_is_one_slot(self):
+        self.assertEqual(tick.codex_slots(CODEX_ON), 1)
+        self.assertEqual(self.count(self.local3(), CODEX_ON), 1)
+
+    def test_codex_offline_adds_no_local(self):
+        off = f"codex: state=offline; last_seen={t(1)}   slots: 3"
+        self.assertEqual(self.count(self.local3(), off), 0)
+
+    def test_runner_any_unchanged(self):
+        any_ = [issue(n, paths=f"q{n}/**") for n in (4, 5)]
+        self.assertEqual(self.count(self.local3() + any_, CODEX_ON + "   slots: 1"), 3)
+        self.assertEqual(self.count(any_, ""), 2)
+
+
 class UnblockTest(Base):
     def test_auto_release(self):
         snap = snapshot(issues=[issue(5, "status/queued", depends="#4")], deps={"4": {"state": "closed",
@@ -1031,9 +1065,12 @@ class WakeTest(Base):
 
     def test_runner_local_counts_only_with_codex(self):
         local = [issue(n, paths=f"p{n}/**", runner="local") for n in range(1, 19)]
-        for line, expected in (("", [{"role": "architect", "reason": "queue"}]), (CODEX_ON, [])):
+        for line, expected in (("", [{"role": "architect", "reason": "queue"}]), (CODEX_ON + "   slots: 8", [])):
             actions, _, _ = self.decide(snapshot(issues=local, flight=self.busy, codex_line=line))
             self.assertEqual(self.wake(actions), expected)
+        # WR-15b: with one advertised slot (or none stated) the local rows no longer hide idle hosted slots.
+        actions, _, _ = self.decide(snapshot(issues=local, flight=self.busy, codex_line=CODEX_ON))
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "queue"}])
 
     def test_cooldown_sets_missed(self):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]

@@ -182,6 +182,12 @@ def meter_scan_due(rec: dict) -> bool:
     return "meter" in rec and rec["meter"] is None and not rec.get("meter_scanned")
 
 
+def codex_slots(line: str) -> int:
+    """`slots: N` in the Codex status line (codex_worker.py); a line without it counts as 1 slot."""
+    m = re.search(r"\bslots\s*[:=]\s*(\d+)", line or "")
+    return int(m.group(1)) if m else 1
+
+
 def codex_online(line: str, now: datetime, cfg) -> bool:
     """First line of the Codex issue, e.g. `codex: state=online; last_seen=2026-11-28T15:00:00Z`."""
     seen = re.search(r"last_seen\s*[:=]\s*([0-9][0-9T:.+\-Z]*)", line or "")
@@ -936,6 +942,10 @@ class _Decider:
                 if self.status(n) == "status/in-progress" and self.task(n)]
         busy += [b.paths for _, _, _, b in self.tracked() if b]
         count = sum(1 for n in self.issues if self.status(n) == "status/in-progress")
+        # WR-15b: ready local tasks fill only the Codex slots not already busy with local tasks.
+        local_room = codex_slots(self.snap.get("codex_line", "")) - sum(
+            1 for n in self.issues if self.status(n) == "status/in-progress" and self.task(n)
+            and self.task(n).runner == "local")
         interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
         cands = [n for n in self.issues if self.status(n) == "status/ready" and self.issue_trusted(n)
                  and self.task(n) and self.issues[n].get("comments_loaded")]
@@ -946,6 +956,10 @@ class _Decider:
                 continue
             if self.path_busy(b, busy):
                 continue
+            if b.runner == "local":
+                if local_room <= 0:
+                    continue
+                local_room -= 1
             busy.append(b.paths)
             count += 1
         return count
