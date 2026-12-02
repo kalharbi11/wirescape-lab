@@ -16,6 +16,8 @@ import gh as ghmod  # noqa: E402
 import doctor_settings  # noqa: E402
 import entries  # noqa: E402
 import ledger  # noqa: E402
+import owner_answer  # noqa: E402
+import snapshot as snapmod  # noqa: E402
 import verdict  # noqa: E402
 from state import human_part, read_state, render_body  # noqa: E402
 
@@ -245,6 +247,49 @@ def reconcile_dispatches(gh, cfg: dict, new_state: dict, results) -> list[str]:
         lines.append(f"- {undo['what']}: dispatch failed ({safe_title(err)}); will retry next tick"
                      + ("; release incomplete" if failed else ""))
     return lines
+
+
+# ---------- owner answers (0034 section 6.2, Stage 2a) and shadow reader (Stage 1b) ----------
+
+def owner_answers_on(cfg: dict) -> bool:
+    return bool((cfg.get("owner_answers") or {}).get("enabled"))
+
+
+def shadow_on(cfg: dict) -> bool:
+    return bool((cfg.get("snapshot_shadow") or {}).get("enabled"))
+
+
+def app_slug(obj: dict) -> str | None:
+    """The app that posted a comment or made an event (`performed_via_github_app`), or None."""
+    app = (obj or {}).get("performed_via_github_app")
+    if not app:
+        return None
+    return (app.get("slug") or app.get("name") or "unknown") if isinstance(app, dict) else str(app)
+
+
+def rest_comment(c: dict) -> dict:
+    """A snapshot comment in the REST shape `owner_answer` reads."""
+    return {"user": {"login": c.get("author") or ""}, "body": c.get("body") or "",
+            "created_at": c.get("created_at"), "performed_via_github_app": c.get("performed_via_github_app")}
+
+
+def shadow_read(gh, cfg: dict, snap: dict, now: datetime, tick_id: int) -> dict | None:
+    """Every `every_n_ticks`-th pass: snapshot.py's view against Tick's, for the log and one board line.
+    Never raises: the shadow reader must not change or stop a pass."""
+    if not shadow_on(cfg):
+        return None
+    every = max(1, int((cfg.get("snapshot_shadow") or {}).get("every_n_ticks") or 1))
+    if tick_id % every:
+        return None
+    try:
+        new = snapmod.summarize(snapmod.fetch(gh, cfg), cfg, now)
+        scan = dict(new.get("scan") or {})
+        diffs = snapmod.differences(new, snap)
+    except Exception as e:  # noqa: BLE001 - shadow only: report it, never act on it
+        return {"tick": tick_id, "n": None, "not_compared": ["all"],
+                "lines": [f"not compared: {type(e).__name__}: {e}"]}
+    lines = [f"{sec}: not compared ({why})" for sec, why in sorted(scan.items())] + diffs
+    return {"tick": tick_id, "n": len(diffs), "not_compared": sorted(scan), "lines": lines}
 
 
 # ---------- surfaces (0034 section 5, Stage 1a) ----------
@@ -1324,6 +1369,57 @@ class _Decider:
                 st["day"]["review_runs"] = st["day"].get("review_runs", 0) + 1
                 return
 
+    # --- owner answers (0034 section 6.2; login only while owner_answers.enabled is off) ---
+    def owner_answered(self, item: dict, after: str | None) -> bool:
+        """The item's last comment is the owner's answer and newer than `after`."""
+        last, owner = item.get("last_comment") or {}, self.owner.lower()
+        if not (owner and after and (last.get("author") or "").lower() == owner
+                and (last.get("created_at") or "") > after):
+            return False
+        if not owner_answers_on(self.cfg):
+            return True
+        if last.get("performed_via_github_app"):
+            return False
+        found = sorted(self.comments(item), key=lambda c: c.get("created_at") or "")
+        at = next((i for i in range(len(found) - 1, -1, -1)
+                   if (found[i].get("author") or "").lower() == owner
+                   and found[i].get("created_at") == last.get("created_at")), None)
+        if at is None:  # the body is unknown: not an answer
+            return False
+        return owner_answer.answers_owner_question(
+            rest_comment(found[at]), [rest_comment(c) for c in found[:at]], self.owner,
+            lambda c: self.is_trusted((c.get("user") or {}).get("login")))
+
+    def owner_close(self, rec: dict, after: str) -> bool:
+        """An `owner_closed` record is the owner's own close, after `after`."""
+        owner = self.owner.lower()
+        if not (owner and (rec.get("closed_by") or "").lower() == owner and (rec.get("closed_at") or "") > after):
+            return False
+        if not owner_answers_on(self.cfg):
+            return True
+        if not rec.get("close_at"):  # no close event read: not an answer
+            return False
+        event = {"event": "closed", "actor": {"login": rec.get("close_actor") or ""}, "created_at": rec["close_at"],
+                 "performed_via_github_app": rec.get("performed_via_github_app")}
+        window = (self.cfg.get("owner_answers") or {}).get("close_window_seconds", 120)
+        return owner_answer.is_owner_close(event, [rest_comment(c) for c in rec.get("comments") or []],
+                                           self.owner, window)
+
+    def fold_shadow(self) -> None:
+        got = self.snap.get("shadow")
+        if shadow_on(self.cfg) and got is not None:
+            self.state["shadow"] = {k: got[k] for k in ("tick", "n", "not_compared")}
+
+    def shadow_line(self) -> list[str]:
+        rec = self.state.get("shadow") if shadow_on(self.cfg) else None
+        if not rec:
+            return []
+        if rec.get("n") is None:
+            return [f"Shadow: not compared (tick {rec.get('tick')})"]
+        nc = rec.get("not_compared") or []
+        return [f"Shadow: {rec['n']} differences (tick {rec.get('tick')})"
+                + (f"; not compared: {', '.join(nc)}" if nc else "")]
+
     # --- rule 9b: queue_exhausted (W-10) ---
     def queue_flag(self) -> None:
         """The flag clears when the owner answers an `owner-decides` / `needs/owner` item; once it has stood for
@@ -1337,15 +1433,10 @@ class _Decider:
                 st.pop("flags")
             return
         since = st.setdefault("queue_exhausted_since", self.nowiso)
-        owner = self.owner.lower()
         watched = (NO, "owner-decides")
-        answered = bool(owner) and any(
-            (c.get("closed_by") or "").lower() == owner and (c.get("closed_at") or "") > since
-            for c in self.snap.get("owner_closed", []))
+        answered = any(self.owner_close(c, since) for c in self.snap.get("owner_closed", []))
         for item in list(self.issues.values()) + list(self.prs.values()):
-            last = item.get("last_comment") or {}
-            if (owner and any(lb in self.labels[item["number"]] for lb in watched)
-                    and (last.get("author") or "").lower() == owner and (last.get("created_at") or "") > since):
+            if any(lb in self.labels[item["number"]] for lb in watched) and self.owner_answered(item, since):
                 answered = True
         if answered:
             flags["queue_exhausted"] = False
@@ -1367,9 +1458,7 @@ class _Decider:
         for n, item in sorted(list(self.issues.items()) + list(self.prs.items())):
             if NO not in self.labels[n]:
                 continue
-            last, since = item.get("last_comment") or {}, (item.get("label_since") or {}).get(NO)
-            if (self.owner and since and (last.get("author") or "").lower() == self.owner.lower()
-                    and (last.get("created_at") or "") > since):
+            if self.owner_answered(item, (item.get("label_since") or {}).get(NO)):
                 self.add(n, NA, "Owner answered; Architect to act.")
                 self.remove(n, NO)
         pending = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
@@ -1521,6 +1610,7 @@ class _Decider:
                                                for i in self.items(ND)[:5]]
         week, arch = st.get("week") or {}, st.get("architect") or {}
         out += self.surfaces_line()
+        out += self.shadow_line()
         out += [f"**Codex:** {'online' if online else 'offline'}",
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
@@ -1544,6 +1634,7 @@ class _Decider:
     def run(self):
         self.fold_ledger()
         self.fold_surfaces()
+        self.fold_shadow()
         self.verdicts()
         paused = "agents/paused" in self.labels[self.board]
         hold = self.budget_hold()
@@ -1618,8 +1709,10 @@ def _timeline(gh, n: int, events: list[dict] | None = None) -> tuple[dict, list[
                 ready_actor = (ev.get("actor") or {}).get("login")
         elif ev.get("event") == "commented":
             who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
-            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at")})
-    last = {"author": comments[-1]["author"], "created_at": comments[-1]["created_at"]} if comments else None
+            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at"),
+                             "performed_via_github_app": app_slug(ev)})
+    last = {"author": comments[-1]["author"], "created_at": comments[-1]["created_at"],
+            "performed_via_github_app": comments[-1]["performed_via_github_app"]} if comments else None
     trusted = [c for c in comments if ghmod.is_trusted(c["author"])]
     return since, trusted, last, ready_actor
 
@@ -1630,15 +1723,29 @@ def _closer(gh, number: int) -> str:
     return ((info.get("closed_by") or {}).get("login")) or ""
 
 
-def _owner_closed(gh, since: str) -> list[dict]:
+def _owner_closed(gh, since: str, owner: str | None = None) -> list[dict]:
+    """Closed `owner-decides` / `needs/owner` issues since `since`. With `owner` (owner_answers.enabled),
+    each record also carries its last `closed` event (actor, time, app) and the owner-login comments."""
     out, seen = [], set()
     for lb in ("owner-decides", "needs/owner"):
         for raw in gh.get_all("/repos/{repo}/issues", state="closed", labels=lb, since=since):
             if "pull_request" in raw or not raw.get("closed_at") or raw["number"] in seen:
                 continue
             seen.add(raw["number"])
-            out.append({"number": raw["number"], "closed_at": raw["closed_at"],
-                        "closed_by": _closer(gh, raw["number"])})
+            rec = {"number": raw["number"], "closed_at": raw["closed_at"], "closed_by": _closer(gh, raw["number"])}
+            if owner:
+                rec.update(close_actor=None, close_at=None, performed_via_github_app=None, comments=[])
+                for ev in gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline"):
+                    if ev.get("event") == "closed":
+                        rec.update(close_actor=(ev.get("actor") or {}).get("login"), close_at=ev.get("created_at"),
+                                   performed_via_github_app=app_slug(ev))
+                    elif ev.get("event") == "commented":
+                        who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
+                        if who.lower() == owner.lower():
+                            rec["comments"].append({"author": who, "body": ev.get("body") or "",
+                                                    "created_at": ev.get("created_at"),
+                                                    "performed_via_github_app": app_slug(ev)})
+            out.append(rec)
     return out
 
 
@@ -1765,7 +1872,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                     deps[str(d)] = {"state": "missing", "state_reason": None}
     owner_closed = []
     if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
-        owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)))
+        owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)),
+                                     os.environ["OWNER_LOGIN"] if owner_answers_on(cfg) else None)
     last_tick = ts(st.get("last_tick"))
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
@@ -2008,6 +2116,11 @@ def main(argv: list[str] | None = None) -> int:
         return doctor(gh, cfg, not args.no_write, args.has_claude_token == "true")
     now = datetime.now(timezone.utc)
     snap = load_snapshot(gh, cfg, now)
+    shadow = shadow_read(gh, cfg, snap, now, int(os.environ.get("GITHUB_RUN_NUMBER") or 0))
+    if shadow is not None:
+        snap["shadow"] = shadow
+        for line in shadow["lines"]:
+            print(f"Shadow: {line}")
     actions, md, new_state = decide(snap, cfg, now)
     if args.mode == "dry-run":
         out = json.dumps(actions, indent=1) + "\n\n" + md
