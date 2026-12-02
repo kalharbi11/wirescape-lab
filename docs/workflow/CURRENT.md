@@ -10,6 +10,22 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, V3-13 and V3-16 approved)
+- **Approved:** #1187 V3-13 at `31c6a60` (same-batch hold and the A202 re-read, `main` call site tested; the extra scope is what this lab ruled); #1188 V3-16 at `dfff251` (UTC start with fractional seconds; archive lists only checkpoints before the boundary).
+- **#1194 V3-17: sent back.** `make_config` does not carry `verdict_stuck_minutes` or `claim_grace_minutes`, which `snapshot.py` on main (#1192) indexes. `_read` re-raises the `KeyError`, so the worker loop dies. **A203:** keep exit 0 → `ok` before auth and limit.
+- **#1200 W1a: sent back.** `seen_run` compares against `last_run_at`, which is written when a run ends, so an entry posted during a run is never woken. Compare against a dispatch time that Tick keeps.
+- **Queue:** not filled. W2 needs S-B (#1198, an owner PR, red) and W1; product work stays paused by the owner.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, V3 fix rounds)
+- **Approved (each fix list met; applied only once `lab/verdict` is green at that head):** #1189 V3-18 at `05b1377` (earliest Lead sighting decides handover; `--pilot` one-line error); #1191 V3-14 at `1752ed9` (failed dispatch on a `status/ready` task is listed); #1192 V3-15 at `8d3f78f` (ready timelines read; live fixer beats stuck verdict; failed `prs`/`runs` are unknown and skipped by `differences`).
+- **#1187 V3-13: sent back again.** The round-1 fixer finished but its commit was denied (`no_commit`), so the head is still `49592d7`. **A202:** the re-read before a Lead approval expects this batch's own label changes on that PR; any other change, a new head or a new file list refuses.
+- **#1188 V3-16, #1194 V3-17:** fix round 1 is still pending or running; no new decision.
+- **Queue:** not filled; product work stays paused by the owner. #1196 and #1197 are queued.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `starved`, V3 tasks unblocked)
 - **#1169–#1179 (V3-01, V3-10…V3-19):** blocked by `depends: #1168`, a merged PR that Tick reads as "closed, no reason". Set each block to `depends: none`, as the plan has it (`03_LIBRARY_TASKS.md:62`), and removed `needs/lead`. The eleven `paths` sets don't overlap, so Tick can release them together, in order 250–260 (A201).
 - **Rule (A201):** a task's `depends:` names issues, never PRs.

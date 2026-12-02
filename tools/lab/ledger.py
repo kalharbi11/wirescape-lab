@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+from datetime import datetime, timedelta, timezone
 
 import block
 from gh import is_trusted
@@ -91,6 +92,75 @@ def to_v2(line: dict, run_id=None, fields=USAGE_FIELDS) -> dict:
     return out
 
 
+VENUES = ("hosted", "pi", "windows", "cloud", "chatgpt")
+POOLS = ("claude", "codex", "chatgpt-subscription")
+
+
+def v3_fields(line: dict, env=None) -> dict:
+    """The v3 fields of a line: venue, pool, duration (seconds), escalation. Unknown is None, never 0. Pure."""
+    env = os.environ if env is None else env
+    venue = line.get("venue")
+    if venue not in VENUES:
+        venue = "hosted" if env.get("GITHUB_ACTIONS") == "true" else None
+    pool = line.get("pool")
+    if pool not in POOLS:
+        pool = line.get("engine") if line.get("engine") in ("claude", "codex") else None
+    duration = reported_number(line.get("duration"))
+    if duration is None:
+        ms = reported_number(line.get("duration_ms"))
+        duration = None if ms is None else ms / 1000
+    esc = line.get("escalation")
+    return {"venue": venue, "pool": pool, "duration": duration, "escalation": esc if isinstance(esc, str) else None}
+
+
+def _when(value):
+    try:
+        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def run_start(line: dict):
+    """ISO start of the run: `t` minus its duration when both are known, else `t` (None without `t`)."""
+    t = line.get("t")
+    when, dur = _when(t), reported_number(line.get("duration"))
+    if dur is None:
+        dur = v3_fields(line, {})["duration"]
+    if when is None or dur is None:
+        return t
+    start = (when - timedelta(seconds=dur)).astimezone(timezone.utc)
+    return start.strftime("%Y-%m-%dT%H:%M:%S") + (f".{start.microsecond:06d}".rstrip("0") if start.microsecond else "") + "Z"
+
+
+def period_of(line: dict, periods):
+    """The latest (name, start) period whose start <= run_start(line), or None. `periods` as tick.usage_periods."""
+    at = _when(run_start(line))
+    if at is None:
+        return None
+    best = None
+    for name, start in periods:
+        st = _when(start)
+        if st is not None and st <= at and (best is None or st >= best[0]):
+            best = (st, (name, start))
+    return best[1] if best else None
+
+
+def archive_record(periods, totals, boundary) -> dict:
+    """One frozen record of the earlier checkpoints: start, end (next start, or `boundary`) and totals.
+    `totals` maps a period's start to its totals; it may be None, and so may any entry. Pure."""
+    ordered = sorted(periods, key=lambda p: _when(p[1]) or datetime.max.replace(tzinfo=timezone.utc))
+    limit = _when(boundary)
+    if limit is not None:  # only checkpoints that start before the boundary: never a zero or negative period
+        ordered = [p for p in ordered if (_when(p[1]) or limit) < limit]
+    totals = totals or {}
+    out = []
+    for i, (name, start) in enumerate(ordered):
+        end = ordered[i + 1][1] if i + 1 < len(ordered) else boundary
+        out.append({"name": name, "start": start, "end": end, "totals": totals.get(start)})
+    return {"boundary": boundary, "checkpoints": out}
+
+
 def append(gh, line: dict) -> None:
     """Post one line as v2 (`v`, `event_id`, nullable usage). A line without `dispatched_by` gets it from the
     environment (omitted when unknown)."""
@@ -99,6 +169,8 @@ def append(gh, line: dict) -> None:
         if who:
             line = {**line, "dispatched_by": who}
     line = to_v2(line)
+    if block.load_config().get("ledger_v3_fields", False):
+        line = {**line, **v3_fields(line)}
     text = json.dumps(line, separators=(",", ":"), ensure_ascii=False)
     gh.post(f"/repos/{{repo}}/issues/{_issue()}/comments", {"body": "```json\n" + text + "\n```"})
 

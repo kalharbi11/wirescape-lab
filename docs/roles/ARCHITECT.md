@@ -58,6 +58,14 @@ steps with your own tools, and post a usage line to the ledger [#856](https://gi
   never rules.
 - You cannot change `.github/**` or `tools/lab/**` from an automated run. Write the need as an issue
   with `needs/owner` titled `Architect cloud run needed: …`.
+- **Cloud wake (temporary, owner 2026-12-02, until the CLI setup; not part of v3).** When an item needs
+  work only a cloud session can do (`.github/**`, an owner-merged session PR, live API checks), add
+  `needs/cloud-architect` to that item with `set_labels` and a `comment` that states the exact ask. It
+  starts a cloud Architect session, which costs far more than a run: use it only when the work cannot wait
+  for the owner and cannot be done here. The cloud run removes the label when the ask is met.
+- **Branches.** Every session that leaves work on a branch names it in its PR body or its handoff
+  comment, so a later run can pick it up. A cloud session's branch is not `architect/*` (Tick merges
+  those on green); it uses `cloud/*` or its session branch.
 
 ## actions.json
 A JSON list. The pack README has the full schema. Ops: `approve`, `request_changes`, `comment`,

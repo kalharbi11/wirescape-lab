@@ -939,7 +939,7 @@ class WakeTest(Base):
         """Owner, 2026-11-30 (A162): two items waiting and more than 30 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
                 "lead_wait_minutes", "max_fix_rounds", "slots")
-        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 20, 18, 45, 2, 8])
+        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 30, 18, 45, 2, 8])
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(31)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
@@ -970,9 +970,9 @@ class WakeTest(Base):
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(29)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 30
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 19}}
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 29}}
         self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
-        st["day"]["architect_runs"] = 20  # architect_max_runs_per_day is 20
+        st["day"]["architect_runs"] = 30  # architect_max_runs_per_day is 30 (owner, 2026-12-02, until v3 Stage 3)
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_codex_online_gets_the_first_look(self):
@@ -1143,7 +1143,7 @@ class WakeTest(Base):
         st = self.hist_state(items, 361, dispatched_at=t(30))
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st,
                                                         board_labels=["architect-ready"]))[0]), [])
-        st["day"] = {"date": tick.et_date(NOW), "architect_runs": 20}
+        st["day"] = {"date": tick.et_date(NOW), "architect_runs": self.cfg["architect_max_runs_per_day"]}
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_expired_item_stays_eligible_until_a_run_sees_it(self):

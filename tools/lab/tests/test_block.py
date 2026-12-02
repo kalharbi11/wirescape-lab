@@ -2,8 +2,10 @@
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import block  # noqa: E402
 from block import glob_match, parse_block, paths_overlap, touches  # noqa: E402
 
 
@@ -90,6 +92,49 @@ class ParseTest(unittest.TestCase):
         text = "## TASK BLOCK\n\n~~~text\npaths: a/**\neffort: light\nmerge: lead\n~~~\n```\npaths: b\n```"
         b, errors = parse_block(text)
         self.assertEqual((errors, b.paths), ([], ["a/**"]))
+
+
+def _cfg(enabled: bool):
+    cfg = block.load_config()
+    cfg["worker"] = {"enabled": enabled}
+    return mock.patch.object(block, "load_config", return_value=cfg)
+
+
+def _runner_body(runner: str) -> str:
+    return body("paths: a/**", "effort: light", "merge: lead", f"runner: {runner}")
+
+
+class RunnerVenueTest(unittest.TestCase):
+    def test_pi_and_windows_refused_while_worker_off(self):
+        for runner in ("pi", "windows"):
+            with _cfg(False):
+                b, errors = parse_block(_runner_body(runner))
+            self.assertIsNone(b)
+            self.assertTrue(any(f"runner {runner} needs the worker (Stage 6)" in e for e in errors), errors)
+
+    def test_pi_and_windows_accepted_with_worker_on(self):
+        for runner in ("pi", "windows"):
+            with _cfg(True):
+                b, errors = parse_block(_runner_body(runner))
+            self.assertEqual(errors, [])
+            self.assertEqual(b.runner, runner)
+
+    def test_local_still_parses_and_is_kept_as_local(self):
+        for enabled in (False, True):
+            with _cfg(enabled):
+                b, errors = parse_block(_runner_body("local"))
+            self.assertEqual(errors, [])
+            self.assertEqual(b.runner, "local")
+
+    def test_venue_of_each_value(self):
+        self.assertEqual([block.venue_of(r) for r in ("local", "windows", "pi", "cloud", "any")],
+                         ["windows", "windows", "pi", "hosted", "any"])
+
+    def test_bad_runner_still_refused(self):
+        with _cfg(True):
+            b, errors = parse_block(_runner_body("gpu"))
+        self.assertIsNone(b)
+        self.assertTrue(any("bad runner" in e for e in errors), errors)
 
 
 class GlobTest(unittest.TestCase):
