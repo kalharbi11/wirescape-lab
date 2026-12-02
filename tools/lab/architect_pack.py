@@ -53,13 +53,16 @@ def lead_live(cfg, state):
     return fails < lead.get("max_failed_launches", 2)
 
 
-def select_items(issues, cfg, role, state=None):
+def select_items(issues, cfg, role, state=None, live=None):
     """Open issues and PRs (the /issues list) carrying the role's labels, minus the lab's own issues.
     Each item is shaped as tick.item_key expects; head_sha is filled in later for PRs.
-    `state` is the board state; it tells whether the Lead is live (see lead_live)."""
+    `state` is the board state; it tells whether the Lead is live (see lead_live). `live`, when given, is
+    the decision a pack recorded and replaces that rule (apply revalidates with it, W2n)."""
     special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
     wanted = ROLE_LABELS[role]
-    if role == "architect" and lead_live(cfg, state):
+    if live is None:
+        live = lead_live(cfg, state)
+    if role == "architect" and live:
         wanted = tuple(lb for lb in wanted if lb != "needs/lead")  # the Lead's items are not the Architect's (P13)
     out = []
     for raw in issues:
@@ -92,9 +95,9 @@ def _green_architect_pr(gh, pr):
     return bool(cur and cur.get("state") == "success")
 
 
-def load_items(gh, cfg, role, state=None):
+def load_items(gh, cfg, role, state=None, live=None):
     raw_issues = gh.get_all("/repos/{repo}/issues", state="open")
-    items = select_items(raw_issues, cfg, role, state)
+    items = select_items(raw_issues, cfg, role, state, live)
     for item in items:
         if item["kind"] == "pr":
             item["pr"] = gh.get(f"/repos/{{repo}}/pulls/{item['number']}")
@@ -158,6 +161,22 @@ def _full_text(gh, e):
 def _fence(text):
     longest = max((len(m) for m in re.findall(r"`+|~+", text)), default=0)
     return "~" * max(4, longest + 1)
+
+
+def delivered_entry_keys(scans, roles, hashed):
+    """Keys of the entries render_entries shows: open entries of `roles` on surfaces whose scan was ok. A
+    failed scan delivers nothing. Tick keys an entry two ways: the Lead's wake by tick.item_key (id and a hash
+    of the text), the Architect's by the plain `IB-<id>` (`hashed` says which)."""
+    keys = set()
+    for key, _, prefix in tick.SURFACES:
+        rec = scans.get(key) or {}
+        if rec.get("scan") != "ok":
+            continue
+        for r in roles:
+            for e in entrymod.role_entries(rec["state"], r):
+                key = f"{prefix}-{e['id']}"
+                keys.add(tick.item_key({"entry": True, "key": key, "title": e.get("text") or ""}) if hashed else key)
+    return sorted(keys)
 
 
 def render_entries(gh, scans, roles):
@@ -605,15 +624,21 @@ def main(argv=None):
         write(os.path.join("items", f"{item['number']}.md"), render_item(item, data))
         entries.append({"number": item["number"], "kind": item["kind"], "key": tick.item_key(item),
                         "gate": item["number"] in gates})
+    show_entries = tick.surfaces_on(cfg) and args.role in ("architect", "lead")
+    scans = gather_entries(gh, cfg, state) if show_entries else None
+    if tick.lead_on(cfg) or show_entries:
+        # What this run was given, for apply (W2n): Tick's live/fallback decision and the delivered entry keys.
+        entries.append({"pack": True, "lead_live": lead_live(cfg, state),
+                        "entries": delivered_entry_keys(scans, entry_roles(cfg, state, args.role),
+                                                    args.role == "lead") if scans else [],
+                        "failed_scans": sorted(k for k, r in (scans or {}).items() if r["scan"] != "ok")})
     write("items.json", json.dumps(entries, indent=1) + "\n")
     if args.role in ("architect", "lead"):
         write("queue.md", render_queue(issues, now))
         week = tick.week_start(now)
         write("ledger.md", render_ledger(ledger.read(gh, min(week, tick.iso(now - timedelta(hours=24)))), now))
-    show_entries = tick.surfaces_on(cfg) and args.role in ("architect", "lead")
     if show_entries:
-        roles = entry_roles(cfg, state, args.role)
-        write("entries.md", render_entries(gh, gather_entries(gh, cfg, state), roles))
+        write("entries.md", render_entries(gh, scans, entry_roles(cfg, state, args.role)))
     recovery = None
     if args.role == "lead" or (args.role == "architect" and cfg.get("pack_recovery", False)):
         recovery = gather_recovery(gh, issues, now, cfg)
