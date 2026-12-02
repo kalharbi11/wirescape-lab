@@ -222,7 +222,8 @@ question until the owner confirms it on github.com. Agents never write answer-sh
 
 What is left open: a local CLI session that omits its signature still looks like the owner. The Pi and
 the Windows worker would add many such posts. They therefore get their own GitHub identity before they
-go live (D3-b, §6.5). Two things are unverified, and V3-11 tests both: that GitHub Mobile shows no app,
+go live (D3-b, §6.5). Two things are unverified. A builder has no network, so V3-11 codes the cautious rule and a session
+samples both and files the result in `facts/` before W1 trusts a close: that GitHub Mobile shows no app,
 and that a close event carries the same app field as a comment. Until the second is shown, a close
 counts as the owner's only when no agent comment came with it.
 
@@ -439,17 +440,17 @@ All tasks are `merge: architect` (lab tooling). Tiers are first guesses.
 
 | ID | Kind | Paths | Delivers | Stage | Depends |
 |---|---|---|---|---|---|
-| V3-01 | library | `tools/lab/gh.py`, new `tests/test_gh.py` | `get_all` raises at the cap unless the caller opts in | 0 | — |
+| V3-01 | library | `tools/lab/gh.py`, new `tests/test_gh.py`, `tests/test_collect.py` (one assertion that expects the silent cut, line 103) | `get_all` raises at the cap unless the caller opts in. The error is a `GitHubError`, so no current caller needs a change | 0 | — |
 | V3-10 | library | new `tools/lab/entries.py`, new test | the entry grammar: parse, fold, render, "unparsed", newer-than cursor | 1a | — |
-| V3-11 | library | new `tools/lab/owner_answer.py`, new test | §6.2 as pure functions over a comment or close event | 2a | — |
+| V3-11 | library | new `tools/lab/owner_answer.py`, new test | §6.2 as pure functions over a comment or close event; fixtures use the F14 shapes | 2a | — |
 | V3-12 | library | new `tools/lab/model_select.py`, new test | the Lead's model rule | 3 | — |
-| V3-13 | library, heavy | `tools/lab/architect_apply.py`, its test | the `lead` op list and refusals; `lead_doc_paths` docs PR; the role marker on approvals; `needs/lead` for the design reviewer (F11); `Merge main:` for the Lead | 3 | — |
-| V3-14 | library | `tools/lab/architect_pack.py`, `tests/test_review_role.py`, new test | the `lead` pack and prompt; the recovery list; role-file paths for both reviewers | 3 | — |
+| V3-13 | library, heavy | `tools/lab/architect_apply.py`, its test | the `lead` op list and refusals; `lead_doc_paths` docs PR; the role marker on approvals; `needs/lead` for the design reviewer (F11); `Merge main:` for the Lead; a read of the PR's changed files for the Lead's approve. `request_run` waits for W4 | 3 | — |
+| V3-14 | library | `tools/lab/architect_pack.py`, new test | the `lead` pack and prompt; the recovery list; the pause line; the new role-file names, used only when the file exists, so today's prompts stay valid | 3 | — |
 | V3-15 | library | `tools/lab/snapshot.py`, its test | item classes (§6.3); unlabelled items; a scan-status record; a pure difference function against the old readers | 1a, 1b | — |
-| V3-18 | library | `tools/lab/collect.py`, its test | the pilot report from the ledger: lead items resolved and handed over, tokens per item by model, the Architect baseline beside it | 3 | — |
-| V3-16 | library | `tools/lab/ledger.py`, its tests | `venue`, `pool`, `duration`, `escalation`; the `v3` checkpoint | 2a | — |
-| V3-17 | library, heavy | new `tools/lab/lab_worker.py`, new test | the worker of §6.5 from `codex_worker.py`: adapters, venues, typed outcomes, a token-free model process, no run caps; it reads state through `snapshot.py` | 6 | — |
-| V3-19 | library | `tools/lab/block.py`, its test | `runner: pi`, `runner: windows`, `local` as an old name | 6 | — |
+| V3-18 | library | `tools/lab/collect.py`, new `tests/test_collect_pilot.py` | the pilot report from the ledger: lead items resolved and handed over, tokens per item by model, the Architect baseline beside it | 3 | — |
+| V3-16 | library | `tools/lab/ledger.py`, its tests | `venue`, `pool`, `duration`, `escalation`; helpers for the `v3` checkpoint (a run counts where it started) and the archive record | 2a | — |
+| V3-17 | library, heavy | new `tools/lab/lab_worker.py`, new test | the worker of §6.5 from `codex_worker.py`: adapters, venues, typed outcomes, a token-free model process, no run caps. It reads tasks through `snapshot.py` and has its own small claim reader, which W5 moves into `snapshot.py`. It writes nothing to GitHub until W4 | 6 | — |
+| V3-19 | library | `tools/lab/block.py`, its test | `runner: pi`, `runner: windows`, `local` as an old name. The two new values are accepted only while `worker.enabled` is on: before W4, Tick would send them to a hosted builder (`tick.py:943,968`) | 6 | — |
 | S-A | session PR | `.github/workflows/agent-*.yml`, `tools/lab/config.json`, `tools/lab/publish.py` | Stage 0 for F6, tried in the workshop first (R7) | 0 | — |
 | S-B | session PR | `.github/workflows/agent-architect.yml`, `agent-watchdog.yml` | the `lead` role with an egress allowlist; the watchdog may post one inbox entry | 3 | V3-13, V3-14 |
 | W1 | wiring | `tools/lab/tick.py`, `config.json`, tick tests, AUTOMATION.md | surfaces and owner answers switched on; entries count as items for the wake rules; shadow differences logged | 1a, 2a | V3-10, V3-11, V3-15 |
@@ -462,15 +463,25 @@ All tasks are `merge: architect` (lab tooling). Tiers are first guesses.
 `tools/lab/tests/test_<module>.py`), so all are ready at once and the eight slots are full from the
 first Tick. S-A runs beside them in a session. The longest chain to activation is three steps: a
 library task, then W1, then W2, with S-A, S-B and the cutover PR merged by the owner along the way.
-V3-16 needs no wiring task: `ledger.append` fills the new fields, and the `v3` checkpoint is one config
-line in the Stage 3 switch. Stages 5 and 7 have no tasks yet; they are planned when their stage starts.
+V3-16's new fields need no wiring task. Its checkpoint helpers do: W2 calls them, so that a run which
+crosses the boundary counts where it started, and W2 posts the one archive comment. Stages 5 and 7 have no tasks yet; they are planned when their stage starts.
 
 **What the library tasks touch.** V3-10, V3-11, V3-12 and V3-17 add new files only. V3-13, V3-14,
 V3-15, V3-16, V3-18 and V3-19 extend modules that run today; each keeps the existing tests green and
-adds cases, and changes nothing a current run does. V3-01 changes behaviour on purpose: a read that
+adds cases. Anything a current run could see sits behind a key that is off by default and is read with
+`cfg.get`, so no library task edits `config.json`. V3-01 changes behaviour on purpose: a read that
 was cut silently now fails the Tick pass (Stage 0). How long that takes is unmeasured; it depends
 on review rounds and on how soon the owner merges S-A, S-B and the cutover PR. Product tasks use the
 slots the wiring phase leaves free, if the owner lifts the pause (D9).
+
+**Ready to file.** The eleven issue bodies are in
+[03_LIBRARY_TASKS.md](../docs/context/planner/v3/03_LIBRARY_TASKS.md), with the row for TASKS.md, `order` 250
+to 260 (before every open task) and the default-off keys. Each task block passes `block.parse_block`, and
+no two `paths` overlap under `block.paths_overlap`. Three tasks may need a second job on the same file,
+one after the other: V3-13 (ops and marker, then the Lead's docs PR), V3-15 (item classes, then scan status
+and the difference function) and V3-17 (core, then publishing and presence). The drafter's choices where
+this note was silent are listed at the end of that file. They are drafts: the Architect checks them when
+filing.
 
 ### 8.3 Parity list: each rule and what must exist before Stage 3
 
@@ -659,3 +670,25 @@ session or the Monitor opened (§3.1, §6.8); inbox entries count as items from 
 (§8.1); a Fixed item in CONSTRAINTS is the owner's even though the file is in the design record (§3.1).
 
 Signed: claude-planner (Fable), 2026-12-02
+
+## Appendix E. What this Planner run cost
+
+Read from the session's own transcripts by a Haiku subagent: `message.usage` summed once per API
+response, for the main session and each subagent. Snapshot at 2026-12-02 06:59 UTC, 40 minutes after the
+run started and before its last commits, so the final figure is somewhat higher. These are token counts,
+not a cost in money.
+
+| Part of the run | Model | API calls | Cache write | Cache read | Output | Total |
+|---|---|---:|---:|---:|---:|---:|
+| Main session: review, 0034, the docs rewrite, the PRs | Fable 5.2 | 54 | 417,164 | 12,877,301 | 190,868 | 13,485,449 |
+| Drafting the eleven tasks (with one Sonnet scout) | Opus 5.5 | 32 | 253,030 | 4,163,808 | 64,167 | 4,481,071 |
+| Lost-rule audit of the cutover docs | Opus 5.5 | 13 | 125,777 | 910,118 | 26,532 | 1,062,455 |
+| Code facts for the parity list | Sonnet 5.5 | 15 | 88,665 | 810,085 | 16,695 | 915,477 |
+| Claude Code settings lookup (F21) | Haiku 5.5 | 10 | 135,390 | 763,371 | 15,075 | 913,856 |
+| This token tally | Haiku 5.5 | 8 | 51,293 | 291,292 | 10,096 | 352,697 |
+| **All Claude** | | **132** | **1,071,319** | **19,815,975** | **323,433** | **21,211,005** |
+| Codex review of 0034 (gpt-6.2-sol, from its own log) | | 1 | | | | 25,933 |
+
+Uncached input was 278 tokens in all. Cache reads are 93% of the total: each call re-reads the context
+the session already holds, at the cache-read rate. New work is the cache writes and the output, about
+1.39M tokens. By model: Fable 13.49M, Opus 5.46M, Haiku 1.27M, Sonnet 1.00M.
