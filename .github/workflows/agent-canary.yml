@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [build, fix, probe, architect, reviewer, review]
+        job: [build, fix, probe, architect, lead, reviewer, review]
     steps:
       - uses: actions/checkout@v4
         with:

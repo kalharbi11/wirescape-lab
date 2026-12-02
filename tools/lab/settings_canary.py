@@ -35,6 +35,7 @@ JOBS = {
     "fix": ("agent-build.yml", ""),
     "probe": ("agent-build.yml", ""),
     "architect": ("agent-architect.yml", "architect"),
+    "lead": ("agent-architect.yml", "lead"),
     "reviewer": ("agent-architect.yml", "reviewer"),
     "review": ("agent-architect.yml", "review"),
 }
