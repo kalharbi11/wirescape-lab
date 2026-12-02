@@ -100,7 +100,9 @@ class LedgerPagingTest(unittest.TestCase):
 
         with mock.patch.object(ghmod.GitHub, "_request", request):
             g = ghmod.GitHub(token="", repo="o/r")
-            self.assertEqual(len(g.get_all("/x")), 1000)
+            with self.assertRaises(ghmod.TruncatedRead):
+                g.get_all("/x")
+            self.assertEqual(len(g.get_all("/x", truncate=True)), 1000)
             self.assertEqual(len(ledger.read(g)), pages * 100)
 
 if __name__ == "__main__":
