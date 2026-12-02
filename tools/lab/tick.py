@@ -123,6 +123,8 @@ def tier_up(tier: str, cfg) -> str:
 
 def item_key(item: dict) -> str:
     """Wake key (rule 8): number, head sha or body hash, sorted needs/* labels."""
+    if item.get("entry"):  # an inbox/assessment entry: its id and a hash of its text (a change is a new state)
+        return f"{item['key']}:{hashlib.sha1((item.get('title') or '').encode()).hexdigest()[:12]}"
     ident = item.get("head_sha") or hashlib.sha1((item.get("body") or "").encode()).hexdigest()[:12]
     needs = sorted(lb for lb in item.get("labels", []) if lb.startswith("needs/"))
     return f"{item['number']}:{ident}:{','.join(needs)}"
@@ -1233,7 +1235,7 @@ class _Decider:
             for e in entries.role_entries(self.surface.get(key) or entries.new_state(), role):
                 made = e.get("created_at") or self.nowiso
                 out.append({"number": None, "key": f"{prefix}-{e['id']}", "labels": [], "since": made,
-                            "title": e.get("text") or "", "entry": True,
+                            "title": e.get("text") or "", "entry": True, "surface": key,
                             "seen_run": bool(last and ts(made) and last > ts(made))})
         return out
 
@@ -1329,6 +1331,8 @@ class _Decider:
                 p = self.prs[n]
                 out.append({"number": n, "head_sha": p["head_sha"], "body": p.get("body"),
                             "labels": sorted(self.labels[n]), "title": p.get("title", ""), "since": self.nowiso})
+        if self.lead_live():  # open role:lead entries are the Lead's while it is live (P13); a failed scan adds none
+            out += [i for i in self.entry_items("lead") if self.scan.get(i["surface"]) == "ok"]
         return out
 
     def lead_live(self) -> bool:
@@ -1388,7 +1392,7 @@ class _Decider:
     def lead_pack_numbers(self, items: list[dict]) -> list[int]:
         """Every item the Lead pack holds: the Lead items plus the recovery list (any in-progress or ready
         task with an expired claim or a failed dispatch, any PR pending past the stuck limit)."""
-        nums = {i["number"] for i in items}
+        nums = {i["number"] for i in items if i["number"] is not None}
         nums |= {n for n in [*self.issues, *self.prs] if n != self.board and self.lead_item_class(n)}
         return sorted(nums)
 
@@ -1419,8 +1423,13 @@ class _Decider:
         lead = self.state.setdefault("lead", {})
         items = self.lead_items()
         open_n = set(self.issues) | set(self.prs)
-        seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and k.split(":", 1)[0].isdigit()
-                and int(k.split(":", 1)[0]) in open_n]
+        # Entry keys (`IB-<id>:<hash>`) stay while their entry is open, or while their surface's scan failed.
+        held = {f"{prefix}-" for key, _, prefix in SURFACES if self.scan.get(key) != "ok"} if surfaces_on(self.cfg) \
+            else set()
+        live_keys = {item_key(i) for i in items}
+        seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and (
+            (k.split(":", 1)[0].isdigit() and int(k.split(":", 1)[0]) in open_n)
+            or (k.split(":", 1)[0].split("-")[0] in ("IB", "WA") and (k in live_keys or k[:3] in held)))]
         if seen != lead.get("seen"):
             lead["seen"] = seen
         keys = sorted({item_key(i) for i in items})
@@ -1460,7 +1469,8 @@ class _Decider:
         A, L = self.items(NA), self.items(NL)
         if self.lead_live():  # the Lead's items are not the Architect's while the Lead is live (P13)
             L = [i for i in L if NA in i["labels"]]
-        EA, EL = self.entry_items("architect"), self.entry_items("lead")
+        EA = self.entry_items("architect")
+        EL = [] if self.lead_live() else self.entry_items("lead")  # live: the Lead's wake takes them (P13)
         self.reseen(A, L, [i["key"] for i in EA + EL])
         A, L = A + EA, L + EL
         online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
