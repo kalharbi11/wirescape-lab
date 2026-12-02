@@ -10,6 +10,109 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, STOCK-ISO and WR-7 approved)
+- **#1146 STOCK-ISO (#1130): approved** at `09930d5`. One browser context per card; spec only; hosted stock cards green at the head; negative proof in the handoff. Lows: redundant first timeout, unindented `try` (cosmetic).
+- **#1145 WR-7 (#1061): approved** at `ad8ca81`. A196 applied (stock-card gate optional, globs equal to the workflow's paths); unknown paths fall back to Lab CI time. Low: two extra GETs per PR per snapshot.
+- **#1114 PROMO Random:** still held under A192 at `3738944`; the fixer instruction (merge `main` after STOCK-ISO, stock cards green, nothing else) is on the PR. Its verdict turns red once WR-7 merges; that is expected.
+- **Queue:** unchanged; WR-9/10/11 start once WR-7 frees `tools/lab/**`. Nothing fileable from an automated run (#1088).
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-6 approved, STOCK-ISO released)
+- **#1140 WR-6: approved** at `f84b82d`. The A194 Medium is fixed (clock: pending run, else `head_pushed_at`, else `pending_seen`). Lows: error-text conflict match (accepted); committer date as push time (the A194 overturn case, watch).
+- **#1130 STOCK-ISO:** owner answered `any`; switched to `runner: any`, `must_pass` now a spec listing a job can run; hosted stock cards at the exact head and the negative proof stay the merge conditions (A192 row noted).
+- **#1114 PROMO Random:** still held under A192 at `3738944`; `needs/owner` removed.
+- **Queue:** 5 tasks against `queue_low` 18; nothing fileable from an automated run (#1088 waits for a planning pass).
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (cloud, final pre-Fable preparation for #929)
+- **A195, wirescape-test #98:** writable-path policy for the agent job (scratch writable; config, binary, runner and `PATH` protected; mid-run settings inert). V4 authorized at the final #103 head. #103 merges on five conditions; V5 is one supervised task after the merge. Codex is correcting #103.
+- **A196, #1061 WR-7:** the stock-card gate is in scope (task body amended). #1114 stays held under A192.
+- **#1125 split:** its two evidence-capture workflows move to this PR (comment now points to S1c #1122). The role-doc changes are not adopted. They are input on [#1142](https://github.com/kalharbi11/wirescape-lab/issues/1142). #1125 is closed as superseded.
+- **#1133 cleared:** its A192 row and 2026-12-01 entry are carried here byte for byte. #1133 is closed as superseded.
+- **#1142:** draft holder for the final workflow v3 and agent-docs package. #929 stays the working thread until the entry criteria are met.
+- **Held:** the #929 proposal (HOLD), the product pause, #95 `agent/paused`, #1036 behind this PR's merge.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-6 and Random)
+- **#1140 WR-6: changes requested** at `e74aab8`. The branch-conflict and snapshot-order parts are right. The new `stuck` rule escalates only a run that is still going and drops the case it was written for: a pending verdict with no run in progress (a required workflow that never started). A194: fall back to `head_pushed_at`, then `pending_seen`.
+- **#1114 PROMO Random:** still held under A192 at `3738944`, with `needs/owner` (the answer on #1130). Nothing changed.
+- **Queue:** 5 tasks against `queue_low` 18; nothing fileable from an automated run (#1088 waits for a planning pass).
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-3a and Random)
+- **#1138 WR-3a approved** at `756722e`. A builder wrote it within its paths; `Reviewed 756722e: ok`; Lab CI green. The legacy `seen` list now migrates before `fold_ledger` runs, so the order no longer matters. No findings.
+- **#1114 PROMO Random:** still held under A192 at `3738944`. It now also carries `needs/owner`, because it waits on the owner's one-line answer on #1130 (wait for Codex, or let a Claude builder take STOCK-ISO).
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, WR-5 and Random)
+- **#1136 WR-5 approved** at `093af8d`. A builder wrote it within its paths; `Reviewed 093af8d: ok`; Lab CI green; Tick tests pass at the head. The builder's label-time window and the prefix format are recorded as A193.
+- **#1114 PROMO Random:** still held under A192 at `3738944`. #1130 STOCK-ISO waits for Codex (offline) or the owner's answer on #1130. Nothing new to rule.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-01 (automated, reason `batch`, WR-3 and Random again)
+- **#1132 WR-3:** the Codex lead's `Approved for merge 3002705` stands (A187: a builder wrote it, within its task). I read the non-test hunks and found no High or Medium issue. I removed `needs/architect` so Tick can merge it. Low follow-up filed as WR-3a: the legacy `seen` migration can be skipped once `fold_ledger` creates `architect_hist`.
+- **#1114 PROMO Random:** still held under A192 at `3738944`. #1130 (runner local) waits for Codex, which is offline. The owner is asked on #1130 whether to wait for Codex or let a Claude builder take it (`runner: any`).
+- Once WR-3 merges, a key the Architect has seen twice escalates itself to `needs/owner` 6 h later. Expect that on #1114 if #1130 is still open.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `batch`, WR-4 and Random)
+- **#1128 WR-4 approved** at `59a8b15`. The Codex-authored correction has `Reviewed 59a8b15: ok`, which came after the cloud approval, so the approval is restated at the same head. Tick tests pass.
+- **#1114 PROMO Random: held under A192** until #1130 STOCK-ISO merges (runner local, Codex offline). After that: merge `main`, stock cards green at the new head, and a fresh approval.
+- **Still held:** `--render` is missing from the PROMO blocks' `matrix.py` must_pass line (#975 and later).
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (cloud, pre-Fable preparation for #929)
+- **#1128 WR-4 approved** at `59a8b15` (Codex-authored correction; 306 tests rerun; lab/verdict green). Low: live timeline shapes still to be watched on the first Tick board.
+- **A192, #1114 Random stock cards:** the GUTTR z-index 57→58 is a page-global counter in the sequential capture, not a panel change. The fix goes in the spec only, as task #1130 (codex-lead, runner: local); #1114 waits for it. No field is ignored.
+- **Workshop:** #101 (LFO LR-8 tail) reviewed and merged `6ad42dd`, #97 closed. #102 (LOOP re-block) merged `d443a88` after T0/T1 green at `dd10bfb`; #100 closed. Seven WR tasks and #1130 are ready, and no lab builder is live or stale (22:25 ET). The #98 security bar and the hosted validation steps V1–V5 are on wirescape-test#98; #95 stays `agent/paused`.
+- **Held:** the #929 proposal (owner HOLD); product queue and promotions (owner pause); #1125 (owner merge); #1036 capture behind #1125.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `batch`, WR splits second round)
+- **#1116 WR-9a, #1117 WR-11a, #1118 WR-7a approved** at `7173f40`, `805b72f`, `429f83e`. Each fix matches the last request, and each has `Reviewed <sha7>: ok`. WR-7a now settles from the Lab CI run's `created_at` instead of the commit date. The window stays 180 s (A178).
+- **#1128 WR-4: changes requested.** `review_state` only recognises `Reviewed <sha7>: changes requested`. The review job writes `Changes requested:` (REVIEW.md), so a real request never suppresses the merge prompt.
+- **#1114 PROMO Random: changes requested.** `Studio stock cards` is red on `3738944` and nobody has read the cause. A new module's card is allowed (A136), so the red needs its log read. Also: fill in the PR block at the new SHA.
+- **#1122 S1c: block fixed.** It had `effort: low`. Also `Engine::p_` is private by class default, so `#define private public` cannot reach it. Builders now use the explicit-instantiation accessor and drop the macro (`Impl`'s members are already public).
+- **PR #1123 superseded.** It conflicted, and its rulings reused A188/A189, which main had already given to #1110 and #1116. Its facts, M4, proposal 0033 and TASKS rows are carried here, renumbered **A190** (headless UI guide) and **A191** (M4 capture at `15661d4`). #1121, #1122, #1127 and the CN-6 commit cite A191 as "A189". The next run closes #1123 once this docs PR merges. #1124 depends on it, so it is not closed now.
+- **Held:** the PROMO task blocks' `matrix.py --module <m>` lacks `--render` (the tool requires it). Fix this when #975 and the later blocks are next edited.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (cloud, owner: #1036, #1088, Claude role docs)
+- **#1036 → A191** (filed as "A189"). `continuity.yml` `head_capture` at `15661d4` (= main `982d9a6`, workflow-only diff; run 46740680644). Gaps 1 and 4 closed (voice-count held note 3/3 identical; A50 285/285; A83 row in caps); `setTransport` 15/15. The three `setData` rows were **refused** (`invalid`, payload shape): CN-6 #1121. Gap 2 ruled: reply-based `restarted`. M4 not accepted yet.
+- **#1088 (option (a)).** Q-OBc row 5 measured (8 gestures, 0 clicks; local Windows run). M7: `offline-facts` at main (run 46740983793), Linux x64 pack committed; M7-A3 #1124 filed. S1: S1b merged `f1e6468`; the probe does not compile at main → S1c #1122. #939 item 3 → contract 0033 (A190; filed as "A188") for the headless session.
+- **Role docs** (control-path PR `claude/architect-cloud-2026-12-01b`, independent review then the owner's merge): ARCHITECT (lead work only while Codex is offline; cloud-run mechanics), BUILDER (deps cache A181, SR21 slices), REVIEWER and REVIEW (A187 routing), CLAUDE.md; plus the `head_capture` and plan-order workflow steps.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `batch`, the WR splits)
+- **#1110 WR-15 approved** at `5006dfc`. The review raised two points, both ruled in A188: the `queue` wake stays inside the daily gate, and local rows count while Codex is online. A Low follow-up, WR-15b, goes in TASKS "Not filed yet".
+- **#1115 WR-14b approved** at `b4fa80c` (`Reviewed b4fa80c: ok`; a two-line flip).
+- **#1116 WR-9a: changes requested.** Under A189 a `tokens` object keeps its shape, so manual/Codex usage is no longer lost.
+- **#1117 WR-11a: changes requested.** A null or list protection response crashed, and non-string contexts passed.
+- **#1118 WR-7a: changes requested.** A timestamp with no offset raised `TypeError`, and a partial path map skipped the settle delay.
+- **#1036, #1088 → `needs/owner`.** Both need a cloud `architect:run` that only the owner can start. Codex's `Review prep:` comments come from the owner's account and re-woke the Architect as "Owner answered".
+- **`queue_exhausted` set.** Nothing in the written plan can be filed from an automated run. A cloud or planner run that files rows clears it.
+
+Signed: claude-architect, 2026-12-01
+
+## Architect run — 2026-12-01 (automated, reason `waited`, WR-14 and the slots)
+- **#1095 WR-14 agreed.** Codex reviewed it (`Reviewed ec9c90d: ok`, one Low) and approved `ec9c90d` on a green verdict. That approval is valid: Claude wrote the code (A187). I read the `tick.py` and `config.json` hunks. The role is off (`review_enabled: false`), and the run title `review …` is classified correctly. `needs/architect` is removed, so Tick merges.
+- **WR-14b filed** (order 308, depends #1084): turn on `review_enabled`. #1083 landed the workflow role and `docs/roles/REVIEW.md`, so #1098 closes.
+- **#844 `reset_attempts`.** A181's trusted deps step landed in #1083 (`fb409a3`), so #1080 closes. The promotion chain runs as one lane.
+- **#1088 → `needs/owner`.** The plan still holds no disjoint product rows that an automated run can file. The Codex lead agrees. The owner's one-line choice is still (a), (b) or (c).
+
+Signed: claude-architect, 2026-12-01
+
 ## Architect run — 2026-12-01 (automated, reason `starved`, desktop runner race)
 - **#1095 WR-14 and #1104 SC6c (`UNRELATED:`) → A186.** Both heads (`tools/lab/`-only, `apps/studio/`-only) failed `apps/desktop/tests/scripting-runner.spec.cjs` with `ENOENT` on the stub's args file. From source: `scripting-runner.ts:88` sets `running` at spawn; the stub writes the file after it starts; the test reads at `running`. Two fact rows; no rerun or waiver. FLAKE-3 filed (test polls for the files, test only). Both PRs held under `needs/lead` until FLAKE-3 merges; the next run sends each to merge `main`.
 - **Starved:** the eight ready WR tasks share `tools/lab/**` with PR #1095 and stay blocked until it merges; FLAKE-3 is disjoint. #1088 still waits on the owner.

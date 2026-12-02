@@ -1,0 +1,59 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "method_details": {
+    "ADSR_method": "analytic-signal amplitude smoothed over 128 samples",
+    "function_method": "direct CV; 60 BPM clock drives 0.5-second gate",
+    "target_attack_s": 0.05,
+    "target_release_s": 0.1
+  },
+  "provenance": {
+    "block_sizes_frames": [
+      64,
+      128,
+      256
+    ],
+    "commit": "982d9a62106cd6362dda7e6ff032ac1d07388456",
+    "date_et": "2026-12-01",
+    "dsp_sample_rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "machine": {
+      "architecture": "x86_64",
+      "compiler": "c++",
+      "configuration": "Release",
+      "cpu": "Intel(R) Xeon(R) 6975P-C",
+      "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39"
+    },
+    "method": "python bench/offline/run_all.py",
+    "sample_rate_hz": 48000
+  },
+  "rows": [
+    {
+      "attack_error_ms": -5.000000000000004,
+      "attack_measured_s": 0.045,
+      "attack_set_s": 0.05,
+      "level_reference_fs": 0.9999999978371308,
+      "module": "essentials.adsr",
+      "release_error_ms": -10.000000000000009,
+      "release_measured_s": 0.09,
+      "release_set_s": 0.1,
+      "status": "measured"
+    },
+    {
+      "fall_error_ms": -1.020833333333346,
+      "fall_fraction": 0.01,
+      "fall_measured_s": 0.09897916666666666,
+      "fall_set_s": 0.1,
+      "module": "essentials.function_envelope",
+      "reference_peak_fs": 1.0,
+      "rise_error_ms": -0.5208333333333384,
+      "rise_fraction": 0.99,
+      "rise_measured_s": 0.049479166666666664,
+      "rise_set_s": 0.05,
+      "status": "measured"
+    }
+  ],
+  "section": "envelopes"
+}

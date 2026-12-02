@@ -233,6 +233,176 @@ class VerdictForAnyBranchTest(Base):
         self.assertEqual(len(ops(actions, "set_status")), 1)
 
 
+S7 = HEAD[:7]
+
+
+def rcomment(body, minutes_ago, author=OWNER, cid=1):
+    return {"id": cid, "author": author, "body": body, "created_at": t(minutes_ago)}
+
+
+def review(state, minutes_ago, commit=HEAD, author=OWNER, body="", rid=1):
+    return {"id": rid, "state": state, "author": author, "submitted_at": t(minutes_ago), "commit_id": commit,
+            "body": body}
+
+
+def other_pr(n=20, comments=(), reviews=(), since_minutes_ago=60, **kw):
+    p = pr(n, None, ref="claude/x", author=OWNER, pushed_minutes_ago=since_minutes_ago, **kw)
+    p["review_evidence"] = {"head_since": t(since_minutes_ago), "comments": list(comments), "reviews": list(reviews)}
+    return p
+
+
+class OtherPullRequestsTest(Base):
+    def board(self, *prs, **kw):
+        return self.decide(snapshot(prs=list(prs), **kw))[1]
+
+    def line(self, md, n=20):
+        return next(ln for ln in md.splitlines() if ln.startswith(f"- #{n} ") and "PR" in ln)
+
+    def test_five_states(self):
+        cases = [
+            (other_pr(), "no review yet"),
+            (other_pr(comments=[rcomment("looks fine so far", 10)]), "in review"),
+            (other_pr(comments=[rcomment(f"Reviewed {S7}: changes requested", 10)]), "changes requested"),
+            (other_pr(comments=[rcomment(f"Reviewed {S7}: ok", 10)]), "reviewed ok, waits for the owner"),
+            (other_pr(comments=[rcomment(f"Reviewed {S7}: ok", 10)], runs=[run(conclusion="failure")]),
+             "reviewed ok, verdict failure"),
+        ]
+        for p, want in cases:
+            md = self.board(p)
+            self.assertIn("### Other pull requests", md)
+            self.assertTrue(self.line(md).endswith(want), (want, self.line(md)))
+        self.assertIn("#20 PR 20: success; no review yet", self.board(cases[0][0]))
+
+    def test_github_changes_requested_review(self):
+        md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 10)]))
+        self.assertTrue(self.line(md).endswith("changes requested"))
+
+    def test_changes_requested_comment_current_head_and_tracked_prompt(self):
+        comment = rcomment("Changes requested: fix this", 10)
+        self.assertTrue(self.line(self.board(other_pr(comments=[comment]))).endswith("changes requested"))
+        tracked = pr(10, 1, verdict=green_status())
+        tracked["review_evidence"] = {"head_since": t(60), "comments": [comment], "reviews": []}
+        md = self.decide(snapshot(issues=[issue(1, status="status/review")], prs=[tracked]))[1]
+        self.assertIn("next: changes requested, no merge", md)
+        self.assertNotIn("next: merge", md)
+
+    def test_changes_requested_comment_before_head_is_ignored(self):
+        md = self.board(other_pr(comments=[rcomment("Changes requested: fix this", 90)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_newer_reviewed_ok_overrides_changes_requested_comment(self):
+        md = self.board(other_pr(comments=[rcomment("Changes requested: fix this", 30),
+                                           rcomment(f"Reviewed {S7}: ok", 5, cid=2)]))
+        self.assertTrue(self.line(md).endswith("reviewed ok, waits for the owner"))
+
+    def test_review_on_old_head_is_ignored(self):
+        md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 10, commit="b" * 40)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_old_head_disposition_and_old_comments_are_ignored(self):
+        md = self.board(other_pr(comments=[rcomment("Reviewed bbbbbbb: changes requested", 10),
+                                           rcomment("early remark", 90)]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_untrusted_activity_is_ignored(self):
+        md = self.board(other_pr(comments=[rcomment(f"Reviewed {S7}: changes requested", 10, author="stranger"),
+                                           rcomment("hello", 10, author="stranger")],
+                                 reviews=[review("CHANGES_REQUESTED", 10, author="stranger")]))
+        self.assertTrue(self.line(md).endswith("no review yet"))
+
+    def test_newer_disposition_wins(self):
+        md = self.board(other_pr(comments=[rcomment(f"Reviewed {S7}: changes requested", 30, cid=1),
+                                           rcomment(f"Reviewed {S7}: ok", 5, cid=2)]))
+        self.assertTrue(self.line(md).endswith("reviewed ok, waits for the owner"))
+        md = self.board(other_pr(reviews=[review("CHANGES_REQUESTED", 5)],
+                                 comments=[rcomment(f"Reviewed {S7}: ok", 30)]))
+        self.assertTrue(self.line(md).endswith("changes requested"))
+
+    def test_tie_prefers_changes_requested(self):
+        md = self.board(other_pr(comments=[rcomment(f"Reviewed {S7}: ok", 5, cid=9),
+                                           rcomment(f"Reviewed {S7}: changes requested", 5, cid=1)]))
+        self.assertTrue(self.line(md).endswith("changes requested"))
+
+    def test_untrusted_and_fork_prs_are_excluded(self):
+        theirs = pr(21, None, ref="patch-1", author="stranger")
+        fork = pr(22, None, ref="x", author=OWNER)
+        fork["same_repo"] = False
+        self.assertNotIn("Other pull requests", self.board(theirs, fork))
+
+    def test_tracked_pr_is_not_listed_but_invalid_task_is(self):
+        md = self.decide(snapshot(issues=[issue(1, status="status/review")], prs=[pr(10, 1)]))[1]
+        self.assertNotIn("Other pull requests", md)
+        lone = pr(11, 99)  # task/99-x with no such issue: untracked
+        md = self.decide(snapshot(prs=[lone]))[1]
+        self.assertIn("- #11 PR 11: success; no review yet", md)
+
+    def test_cap_and_omitted_count(self):
+        many = [other_pr(100 + i) for i in range(60)]
+        md = self.board(*many)
+        lines = md.splitlines()
+        self.assertEqual(lines[-1], "Last tick: see `last_tick` in the state below.")
+        self.assertLessEqual(len(lines), 59)
+        self.assertIn("### Other pull requests", md)
+        self.assertRegex(md, r"- \d+ more pull requests not shown")
+        shown = len(re.findall(r"^- #1\d\d PR ", md, re.M))
+        omitted = int(re.search(r"- (\d+) more pull requests", md).group(1))
+        self.assertEqual(shown + omitted, 60)
+
+    def test_changes_requested_hides_merge_prompt_on_tracked_line(self):
+        tracked = pr(10, 1, verdict=green_status())
+        snap = snapshot(issues=[issue(1, status="status/review")], prs=[tracked])
+        md = self.decide(snap)[1]
+        self.assertIn("next: merge", md)
+        tracked["review_evidence"] = {"head_since": t(60), "reviews": [review("CHANGES_REQUESTED", 5)],
+                                      "comments": []}
+        md = self.decide(snap)[1]
+        self.assertNotIn("next: merge", md)
+        self.assertIn("changes requested", md)
+
+    def test_snapshot_fetches_reviews_and_timeline_for_trusted_prs_only(self):
+        asked = []
+        events = [{"event": "commented", "id": 5, "user": {"login": OWNER}, "body": "hi", "created_at": t(10)},
+                  {"event": "commented", "id": 6, "user": {"login": "stranger"}, "body": "yo", "created_at": t(9)},
+                  {"event": "head_ref_force_pushed", "commit_id": HEAD, "created_at": t(20)}]
+        reviews = [{"id": 7, "state": "CHANGES_REQUESTED", "user": {"login": OWNER}, "submitted_at": t(8),
+                    "commit_id": HEAD, "body": "no"},
+                   {"id": 8, "state": "APPROVED", "user": {"login": "stranger"}, "submitted_at": t(7),
+                    "commit_id": HEAD, "body": ""}]
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                return {"body": "", "labels": [], "mergeable_state": "clean", "committer": {"date": t(60)},
+                        "statuses": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                asked.append(path)
+                if path.endswith("/issues"):
+                    return []
+                if path.endswith("/pulls"):
+                    return [{"number": n, "title": "P", "body": "", "labels": [], "user": {"login": u},
+                             "head": {"ref": "claude/x", "sha": HEAD, "repo": {"full_name": r}}, "updated_at": t(5)}
+                            for n, u, r in ((30, OWNER, "o/r"), (31, "stranger", "o/r"), (32, OWNER, "x/fork"))]
+                if path.endswith("/issues/30/timeline"):
+                    return events
+                if path.endswith("/pulls/30/reviews"):
+                    return reviews
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", side_effect=lambda u: u == OWNER):
+            snap = tick.load_snapshot(GH(), self.cfg, NOW)
+        self.assertEqual([p for p in asked if "/reviews" in p], ["/repos/{repo}/pulls/30/reviews"])
+        self.assertEqual(asked.count("/repos/{repo}/issues/30/timeline"), 1)
+        ev = snap["prs"][0]["review_evidence"]
+        self.assertEqual([c["id"] for c in ev["comments"]], [5])
+        self.assertEqual([r["id"] for r in ev["reviews"]], [7])
+        self.assertEqual(ev["head_since"], t(20))
+        self.assertNotIn("review_evidence", snap["prs"][1])
+        self.assertNotIn("review_evidence", snap["prs"][2])
+
+
 class MergeTest(Base):
     def snap(self, *prs_, issues=None, **kw):
         return snapshot(issues=issues or [issue(p["task_issue"], "status/review", paths=f"p{p['task_issue']}/**")
@@ -810,6 +980,28 @@ class WakeTest(Base):
         st["flags"] = {"queue_exhausted": True}
         self.assertEqual(self.wake(self.decide(snapshot(flight=self.busy, state=st))[0]), [])
 
+    def test_queue_wake_when_slots_cannot_fill(self):
+        """WR-15: 18 ready tasks on one path run one builder: the Architect wakes with reason `queue`."""
+        same = [issue(n, paths="engine/core/**", order=n) for n in range(1, 19)]
+        actions, md, _ = self.decide(snapshot(issues=same, flight=self.busy))
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "queue"}])
+        self.assertIn("**Queue low:** 1 of 8 slots can start; 18 tasks ready, queued or in progress", md)
+        st = {"flags": {"queue_exhausted": True}}
+        actions, _, _ = self.decide(snapshot(issues=same, flight=self.busy, state=st))
+        self.assertEqual(self.wake(actions), [])
+
+    def test_no_queue_wake_when_slots_can_fill(self):
+        many = [issue(n, paths=f"p{n}/**", order=n) for n in range(1, 19)]
+        actions, md, _ = self.decide(snapshot(issues=many, flight=self.busy))
+        self.assertEqual(self.wake(actions), [])
+        self.assertNotIn("Queue low", md)
+
+    def test_runner_local_counts_only_with_codex(self):
+        local = [issue(n, paths=f"p{n}/**", runner="local") for n in range(1, 19)]
+        for line, expected in (("", [{"role": "architect", "reason": "queue"}]), (CODEX_ON, [])):
+            actions, _, _ = self.decide(snapshot(issues=local, flight=self.busy, codex_line=line))
+            self.assertEqual(self.wake(actions), expected)
+
     def test_cooldown_sets_missed(self):
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         st = {"architect": {"last_run_at": t(300)}, "cooldown": {"since": t(10), "until": t(-60)}}
@@ -828,6 +1020,199 @@ class WakeTest(Base):
         self.assertEqual(new["architect"], {"last_run_at": t(5), "seen": ["1:x:"], "dispatched_at": None,
                                             "missed": False})
         self.assertEqual(new["day"]["jobs"], 1)
+
+
+    # --- WR-3: an unchanged waiting key wakes the Architect once more, then goes to the owner ---
+    def two(self, labels=("needs/architect",)):
+        return [issue(n, None, labels=list(labels)) for n in (1, 2)]
+
+    @staticmethod
+    def key(i):
+        return tick.item_key({"number": i["number"], "head_sha": None, "body": i["body"], "labels": i["labels"]})
+
+    def hist_state(self, items, first_ago, second_ago=None, **arch):
+        h = {self.key(i): {"first": t(first_ago), "last": t(second_ago or first_ago), "run": None,
+                           **({"second": t(second_ago)} if second_ago else {})} for i in items}
+        return {"architect": {"last_run_at": t(120), "seen": list(h), **arch}, "architect_hist": h}
+
+    def test_reseen_config_default(self):
+        self.assertEqual(self.cfg["architect_reseen_hours"], 6)
+
+    def test_legacy_seen_list_migrates_once_as_seen_now(self):
+        items = self.two()
+        st = {"architect": {"last_run_at": t(120), "seen": [self.key(i) for i in items]}}
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertEqual(self.wake(actions), [])
+        self.assertEqual({k: (e["first"], e["last"]) for k, e in new["architect_hist"].items()},
+                         {self.key(i): (tick.iso(NOW), tick.iso(NOW)) for i in items})
+        again = self.decide(snapshot(issues=items, flight=self.busy, state=new))[2]
+        self.assertEqual(again["architect_hist"], new["architect_hist"])
+
+    def test_legacy_seen_migrates_when_ledger_folds_first(self):
+        items = self.two()
+        k, other = self.key(items[0]), self.key(items[1])
+        st = {"architect": {"last_run_at": t(120), "seen": [k]}}
+        line = {"_comment_id": 3, "t": t(5), "kind": "architect", "role": "architect", "seen": [other],
+                "run": "77"}
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st, ledger=[line]))
+        self.assertEqual(self.wake(actions), [])
+        self.assertEqual((new["architect_hist"][k]["first"], new["architect_hist"][k].get("second")),
+                         (tick.iso(NOW), None))
+        self.assertIn(other, new["architect_hist"])
+
+    def test_no_wake_before_expiry_then_wake_under_normal_gates(self):
+        items = self.two()
+        snap = lambda ago, **kw: snapshot(issues=items, flight=self.busy,  # noqa: E731
+                                          state=self.hist_state(items, ago, **kw))
+        self.assertEqual(self.wake(self.decide(snap(359))[0]), [])
+        self.assertEqual(self.wake(self.decide(snap(361))[0]), [{"role": "architect", "reason": "batch"}])
+        # the normal gates still apply: gap, lock, day cap
+        st = self.hist_state(items, 361)
+        st["architect"]["last_run_at"] = t(10)
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+        st = self.hist_state(items, 361, dispatched_at=t(30))
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st,
+                                                        board_labels=["architect-ready"]))[0]), [])
+        st["day"] = {"date": tick.et_date(NOW), "architect_runs": 20}
+        self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
+
+    def test_expired_item_stays_eligible_until_a_run_sees_it(self):
+        items = self.two()
+        st = self.hist_state(items, 400)
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertEqual(len(self.wake(actions)), 1)
+        # a failed dispatch (no sighting recorded) leaves the history alone, so the next tick wakes again
+        self.assertEqual(new["architect_hist"], st["architect_hist"])
+        new["architect"]["dispatched_at"] = None
+        new["day"]["architect_runs"] = 0
+        self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=new))[0])), 1)
+
+    def test_second_sighting_from_ledger_counts_once(self):
+        items = self.two()
+        keys = [self.key(i) for i in items]
+        line = {"_comment_id": 3, "t": t(5), "kind": "architect", "role": "architect", "seen": keys, "run": "77"}
+        st = self.hist_state(items, 400)
+        snap = snapshot(issues=items, flight=self.busy, state=st, ledger=[line])
+        _, _, new = self.decide(snap)
+        for k in keys:
+            self.assertEqual((new["architect_hist"][k]["first"], new["architect_hist"][k]["second"]), (t(400), t(5)))
+        # the same run again (a replayed ledger line) changes nothing
+        line2 = dict(line, _comment_id=4, t=t(4))
+        _, _, again = self.decide(snapshot(issues=items, flight=self.busy, state=new, ledger=[line, line2]))
+        self.assertEqual(again["architect_hist"], new["architect_hist"])
+        # nor does a third sighting move the second one
+        line3 = dict(line, _comment_id=5, t=t(2), run="78")
+        _, _, third = self.decide(snapshot(issues=items, flight=self.busy, state=new, ledger=[line, line2, line3]))
+        self.assertEqual(third["architect_hist"][keys[0]]["second"], t(5))
+        self.assertEqual(third["architect_hist"][keys[0]]["last"], t(2))
+
+    def test_second_sighting_board_write_and_ledger_fold_count_once(self):
+        import architect_apply
+        items = self.two()
+        keys = [self.key(i) for i in items]
+
+        class GH:
+            def __init__(self, body):
+                self.body = body
+
+            def get(self, path):
+                return {"body": self.body}
+
+            def patch(self, path, data):
+                self.body = data["body"]
+        base = snapshot(issues=items, flight=self.busy, state=self.hist_state(items, 400))
+        gh = GH(base["board"]["body"])
+        with mock.patch.object(architect_apply, "now_iso", return_value=t(5)), \
+                mock.patch.dict("os.environ", {"GITHUB_RUN_ID": "77"}):
+            architect_apply.update_board(gh, {"board_issue": BOARD}, "architect", keys, {}, False)
+        line = {"_comment_id": 3, "t": t(6), "kind": "architect", "role": "architect", "seen": keys, "run": "77"}
+        board = dict(base["board"], body=gh.body)
+        _, _, new = self.decide(dict(base, board=board, ledger=[line]))
+        for k in keys:
+            self.assertEqual((new["architect_hist"][k]["second"], new["architect_hist"][k]["last"]), (t(5), t(5)))
+        # and the other order: the ledger fold first, then the board write
+        _, _, folded = self.decide(dict(base, ledger=[line]))
+        gh = GH(tick.render_body("board", folded))
+        with mock.patch.object(architect_apply, "now_iso", return_value=t(5)), \
+                mock.patch.dict("os.environ", {"GITHUB_RUN_ID": "77"}):
+            architect_apply.update_board(gh, {"board_issue": BOARD}, "architect", keys, {}, False)
+        after = tick.read_state(gh.body)["architect_hist"]
+        self.assertEqual(after, folded["architect_hist"])
+
+    def test_concurrent_board_write_keeps_both_histories(self):
+        a, b = self.two()
+        ka, kb = self.key(a), self.key(b)
+        old = {"architect_hist": {ka: {"first": t(400), "last": t(400)}, kb: {"first": t(400), "last": t(400)}}}
+        fresh = {"architect_hist": {ka: {"first": t(400), "last": t(5), "second": t(5), "run": "9"},
+                                    kb: old["architect_hist"][kb]}}
+        mine = {"architect_hist": {ka: dict(old["architect_hist"][ka]), kb: {"first": t(400), "last": t(1),
+                                                                             "second": t(1), "run": "8"}}}
+        merged = tick.merge_external(old, fresh, mine)
+        self.assertEqual(merged["architect_hist"][ka]["second"], t(5))
+        self.assertEqual(merged["architect_hist"][kb]["second"], t(1))
+        # fake board I/O through write_board
+        snap = snapshot(state=old)
+
+        class GH:
+            def __init__(self):
+                self.body = tick.render_body("board", {**old, **fresh})
+
+            def get(self, path):
+                return {"body": self.body}
+
+            def patch(self, path, data):
+                self.body = data["body"]
+        gh = GH()
+        tick.write_board(gh, {**self.cfg, "board_issue": BOARD}, snap, "md", {**old, **mine}, [])
+        hist = tick.read_state(gh.body)["architect_hist"]
+        self.assertEqual((hist[ka]["second"], hist[kb]["second"]), (t(5), t(1)))
+
+    def test_second_expiry_escalates_once_to_the_owner(self):
+        items = self.two()
+        st = self.hist_state(items, 800, 370)
+        snap = snapshot(issues=items, flight=self.busy, state=st)
+        actions, _, new = self.decide(snap)
+        self.assertEqual(self.wake(actions), [])
+        self.assertEqual([(a["number"], a["labels"]) for a in ops(actions, "add_labels") if "needs/owner" in a["labels"]],
+                         [(1, ["needs/owner"]), (2, ["needs/owner"])])
+        bodies = [a["body"] for a in ops(actions, "comment") if a["body"].startswith("Seen twice")]
+        self.assertEqual(bodies, ["Seen twice by the Architect and still waiting: needs/architect on #1.",
+                                  "Seen twice by the Architect and still waiting: needs/architect on #2."])
+        # applied: the item now carries needs/owner; ticks repeat nothing and never wake it
+        for i in items:
+            i["labels"].append("needs/owner")
+        for _ in range(2):
+            actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=new))
+            self.assertEqual((ops(actions, "add_labels"), self.wake(actions)), ([], []))
+
+    def test_escalation_waits_for_the_second_expiry_and_issues_one_for_two_labels(self):
+        items = [issue(1, None, labels=["needs/lead", "needs/architect"])]
+        early = self.hist_state(items, 800, 350)
+        self.assertEqual(labels_added(self.decide(snapshot(issues=items, flight=self.busy, state=early))[0], 1), [])
+        st = self.hist_state(items, 800, 361)
+        actions, _, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertEqual([a["body"] for a in ops(actions, "comment") if a["body"].startswith("Seen twice")],
+                         ["Seen twice by the Architect and still waiting: needs/architect on #1."])
+        self.assertEqual(labels_added(actions, 1).count("needs/owner"), 1)
+
+    def test_new_head_or_removed_label_starts_a_new_history(self):
+        items = self.two()
+        st = self.hist_state(items, 800, 370)
+        items[0]["body"] += "\nedited"
+        actions, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertNotIn(self.key(items[0]) , st["architect_hist"])
+        self.assertEqual(self.wake(actions), [{"role": "architect", "reason": "batch"}])
+        self.assertEqual(new["architect_hist"].keys(), {self.key(items[1])})  # old key dropped, no entry for the new
+        self.assertEqual([a["number"] for a in ops(actions, "add_labels") if "needs/owner" in a["labels"]], [2])
+        items[1]["labels"].remove("needs/architect")
+        _, _, new = self.decide(snapshot(issues=items, flight=self.busy, state=new))
+        self.assertEqual(new["architect_hist"], {})
+
+    def test_board_line_shows_the_last_sighting(self):
+        items = self.two()
+        st = self.hist_state(items, 800, 190)
+        _, md, _ = self.decide(snapshot(issues=items, flight=self.busy, state=st))
+        self.assertIn(", seen 3 h ago, still waiting", md)
 
 
 class DesignReviewTest(Base):
@@ -906,6 +1291,108 @@ class OwnerTest(Base):
         self.assertIn({"op": "comment", "number": 1, "body": "Owner answered; Architect to act."}, actions)
         item["last_comment"] = {"author": OWNER, "created_at": t(90)}
         self.assertFalse(labels_added(self.decide(snapshot(issues=[item]))[0], 1))
+
+
+class BoardReasonsTest(Base):
+    """WR-5: owner holds say why, and tracked PR lines name their state."""
+
+    def owner_line(self, item, n=1):
+        md = self.decide(snapshot(issues=[item]))[1]
+        return next(ln for ln in md.splitlines() if ln.startswith(f"- #{n} "))
+
+    def test_newest_trusted_question_wins(self):
+        item = issue(1, None, labels=["needs/owner"], comments=[
+            comment("Owner question: old one", 50, OWNER), comment("Owner question: pick A or B?\nmore", 20, OWNER),
+            comment("Owner question: from a stranger", 5, "stranger"), comment("Some other note", 2, OWNER)])
+        self.assertEqual(self.owner_line(item), "- #1 Task 1: Owner question: pick A or B?")
+
+    def test_question_is_cut_and_made_safe(self):
+        item = issue(1, None, labels=["needs/owner"],
+                     comments=[comment("Owner question: @bob <b>" + "x" * 200, 20, OWNER)])
+        line = self.owner_line(item)
+        reason = line[len("- #1 Task 1: "):]
+        self.assertEqual(len(reason.replace("(at)", "@").replace("&lt;", "<").replace("&gt;", ">")), 100)
+        self.assertTrue(reason.startswith("Owner question: (at)bob &lt;b&gt;x"))
+
+    def test_untrusted_question_is_ignored(self):
+        item = issue(1, None, labels=["needs/owner"], comments=[comment("Owner question: sneaky", 5, "stranger")])
+        self.assertTrue(self.owner_line(item).endswith(": (no reason recorded)"))
+
+    def test_tick_reason_same_pass(self):
+        item = issue(1, "status/queued", depends="none", release="owner")
+        md = self.decide(snapshot(issues=[item]))[1]
+        self.assertIn("- #1 Task 1: (no reason recorded)", md)  # label without a comment
+        # A label and comment planned in the same pass (as add() does) give the reason.
+        snap = snapshot(issues=[issue(1, None, labels=["needs/owner"])])
+        d = tick._Decider(snap, self.cfg, NOW)
+        d.act("add_labels", number=1, labels=["needs/owner"])
+        d.act("comment", number=1, body="Seen twice by the Architect and still waiting: x.\nline two")
+        self.assertEqual(d.owner_reason(1), "Seen twice by the Architect and still waiting: x.")
+
+    def test_tick_reason_persisted_needs_the_label_correlation(self):
+        tick_c = comment("Seen twice by the Architect and still waiting.", 59.5, APP)
+        unrelated = comment("Released: dependencies merged.", 300, APP)
+        item = issue(1, None, labels=["needs/owner"], label_since={"needs/owner": t(60)},
+                     comments=[unrelated, tick_c])
+        self.assertEqual(self.owner_line(item), "- #1 Task 1: Seen twice by the Architect and still waiting.")
+        item = issue(1, None, labels=["needs/owner"], label_since={"needs/owner": t(60)}, comments=[unrelated])
+        self.assertTrue(self.owner_line(item).endswith(": (no reason recorded)"))
+        item = issue(1, None, labels=["needs/owner"], comments=[tick_c])  # no label time recorded
+        self.assertTrue(self.owner_line(item).endswith(": (no reason recorded)"))
+
+    # --- tracked PR prefixes ---
+    def next_of(self, md, n=10):
+        return next(ln for ln in md.splitlines() if ln.startswith(f"- #{n} ") and "; next: " in ln).split("; next: ", 1)[1]
+
+    def pr_board(self, *, merge="lead", labels=(), comments=(), state=None, flight_=(), slots=None, **kw):
+        snap = snapshot(issues=[issue(1, "status/review", merge=merge)],
+                        prs=[pr(10, 1, labels=labels, comments=comments, **kw)], state=state, flight=flight_)
+        actions, md, _ = self.decide(snap, **({} if slots is None else {"slots": slots}))
+        return actions, md
+
+    def test_in_review(self):
+        _, md = self.pr_board(merge="architect")
+        self.assertEqual(self.next_of(md), "in review: Architect approval")
+        snap = snapshot(issues=[issue(1, "status/review", review="design-gate")], prs=[pr(10, 1)])
+        self.assertEqual(self.next_of(self.decide(snap)[1]), "in review: design review (gate)")
+
+    def test_changes_requested_label_and_newer_comment(self):
+        _, md = self.pr_board(labels=["changes-requested"], slots=0)  # no slot: the request is still outstanding
+        self.assertEqual(self.next_of(md), "changes requested: fixer (review) waits for a slot")
+        _, md = self.pr_board(labels=["changes-requested"])  # dispatched in this pass: taken up
+        self.assertEqual(self.next_of(md), "correction underway: fixer round 1 (review, standard)")
+        # A newer comment than the last dispatch on this head, with an older dispatch outside grace.
+        st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(40)}}
+        _, md = self.pr_board(comments=[comment("Changes requested: fix x", 5)], state=st, merge="architect")
+        self.assertEqual(self.next_of(md), "changes requested: Architect approval")
+        # Once the dispatch is newer than the request it counts as taken up.
+        st["fix_dispatched_at"] = {"10": t(2)}
+        _, md = self.pr_board(comments=[comment("Changes requested: fix x", 5)], state=st, merge="architect")
+        self.assertEqual(self.next_of(md), "correction underway: Architect approval")
+
+    def test_correction_underway(self):
+        _, md = self.pr_board(runs=[run(conclusion="failure", run_id=7)], flight_=[flight("fix #1 pr 10")])
+        self.assertEqual(self.next_of(md), "correction underway: fixer running")
+        st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(3)}}
+        _, md = self.pr_board(runs=[run(conclusion="failure", run_id=7)], state=st)
+        self.assertEqual(self.next_of(md), "correction underway: fixer done, no new head")
+        st["fix_dispatched_at"] = {"10": t(600)}  # older than claim_grace_minutes
+        _, md = self.pr_board(runs=[run(conclusion="failure", run_id=7)], state=st)
+        self.assertEqual(self.next_of(md), "fixer done, no new head")
+
+    def test_ready_for_the_owner(self):
+        actions, md = self.pr_board(labels=["needs/owner"])
+        self.assertEqual(self.next_of(md), "ready for the owner: held (draft or needs label)")
+        self.assertFalse(ops(actions, "merge"))
+        _, md = self.pr_board(labels=["needs/owner", "needs/lead"])
+        self.assertEqual(self.next_of(md), "held (draft or needs label)")
+
+    def test_unchanged_wording_and_decisions(self):
+        actions, md = self.pr_board()
+        self.assertEqual(self.next_of(md), "merge")
+        self.assertEqual(len(ops(actions, "merge")), 1)
+        _, md = self.pr_board(runs=[run(status="in_progress")])
+        self.assertEqual(self.next_of(md), "wait for the verdict")
 
 
 class IdempotenceTest(Base):
@@ -1179,5 +1666,234 @@ class LedgerWindowTest(unittest.TestCase):
         self.assertIsNone(since)
 
 
+class UpdateConflictExitTest(Base):
+    """main() recovers from an expected update_branch conflict and still fails for everything else."""
+
+    MM = "Merge main: no conflicts expected.\n\nSigned: claude-architect, 2026-11-30"
+
+    def run_main(self, update_error=None, other_fails=False, board_fails=False):
+        snap = snapshot(issues=[issue(1, "status/review", effort="light")],
+                        prs=[pr(10, 1, comments=[comment(self.MM, 2)], runs=[run(conclusion="failure", run_id=77)])])
+        if other_fails:
+            snap["issues"].append(issue(2, "status/ready"))
+        seen = {"states": []}
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                return {"body": snap["board"]["body"]}
+
+            def put(self, path, payload=None):
+                if "/update-branch" in path and update_error:
+                    raise tick.ghmod.GitHubError(422, update_error, "PUT", path)
+
+            def post(self, path, payload=None):
+                if other_fails and (path.endswith("/comments") or path.endswith("/labels")):
+                    raise tick.ghmod.GitHubError(500, "boom", "POST", path)
+                if board_fails:
+                    return None
+
+            def patch(self, path, payload):
+                if board_fails:
+                    raise tick.ghmod.GitHubError(500, "boom", "PATCH", path)
+                seen["states"].append(tick.read_state(payload["body"]))
+
+        with mock.patch.object(tick.ghmod, "GitHub", return_value=GH()), \
+                mock.patch.object(tick, "load_snapshot", return_value=snap), \
+                mock.patch.object(tick.block, "load_config", return_value=self.cfg), \
+                mock.patch.object(tick.ledger, "append"):
+            code = tick.main(["--mode", "run"])
+        return code, seen["states"]
+
+    def test_conflict_alone_recovers_and_exits_zero(self):
+        code, states = self.run_main("Merge conflict between base and head")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(states), 1)
+        self.assertNotIn("10", states[0].get("merge_main", {}))
+        self.assertNotIn("10", states[0].get("fix_dispatched", {}))
+
+    def test_other_422_fails(self):
+        self.assertEqual(self.run_main("expected_head_sha does not match")[0], 1)
+
+    def test_conflict_with_another_failed_action_fails(self):
+        self.assertEqual(self.run_main("Merge conflict between base and head", other_fails=True)[0], 1)
+
+    def test_conflict_with_failed_board_write_fails(self):
+        self.assertEqual(self.run_main("Merge conflict between base and head", board_fails=True)[0], 1)
+
+    def test_expected_conflict_needs_422_and_update_branch(self):
+        ub = {"op": "update_branch", "pr": 10}
+        self.assertTrue(tick.expected_conflict(ub, "PUT /x -> HTTP 422: Merge conflict"))
+        self.assertFalse(tick.expected_conflict(ub, "PUT /x -> HTTP 500: merge conflict"))
+        self.assertFalse(tick.expected_conflict({"op": "merge"}, "PUT /x -> HTTP 422: merge conflict"))
+        self.assertFalse(tick.expected_conflict(ub, None))
+
+
+class SnapshotRaceTest(Base):
+    def test_run_read_before_prs_so_a_new_pr_protects_the_claim(self):
+        """The build run is in flight when runs are read; its PR opens before the PR list is read."""
+        order = []
+
+        class GH:
+            repo = "o/r"
+            opened = False
+
+            def get(self, path, **kw):
+                if "/actions/workflows/" in path:
+                    order.append("runs")
+                    if path.endswith(tick.BUILD_WF + "/runs"):
+                        return {"workflow_runs": [{"status": "in_progress", "display_title": "build #1 Task 1",
+                                                   "created_at": t(5)}]}
+                    return {"workflow_runs": []}
+                return {"body": "", "labels": [], "mergeable_state": "clean", "committer": {"date": t(60)},
+                        "statuses": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/issues"):
+                    return [{"number": 1, "title": "T", "body": issue(1)["body"], "user": {"login": OWNER},
+                             "labels": [{"name": "status/in-progress"}], "updated_at": t(60)}]
+                if path.endswith("/pulls"):
+                    order.append("prs")
+                    return [{"number": 10, "title": "P", "body": "Closes #1", "labels": [], "user": {"login": APP},
+                             "head": {"ref": "task/1-task-1", "sha": HEAD, "repo": {"full_name": "o/r"}},
+                             "updated_at": t(1)}]
+                if path.endswith("/issues/1/timeline"):
+                    return [{"event": "commented", "id": 1, "user": {"login": APP}, "created_at": t(30),
+                             "body": claim(1)["body"]}]
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", side_effect=lambda u: u in (OWNER, APP)):
+            snap = tick.load_snapshot(GH(), self.cfg, NOW)
+        self.assertLess(order.index("runs"), order.index("prs"))
+        self.assertEqual([r["display_title"] for r in snap["runs_in_flight"]], ["build #1 Task 1"])
+        actions, _, _ = self.decide(snapshot(issues=[issue(1, "status/in-progress", comments=[claim(1, minutes_ago=30)])],
+                                             prs=[pr(10, 1)], flight=[]))
+        self.assertFalse([a for a in actions if a.get("number") == 1 and (
+            a.get("to") in ("status/ready", "status/blocked") or "produced no PR" in a.get("body", ""))])
+
+
+class PendingAgeTest(Base):
+    def stuck(self, *runs_, state=None, no_head_time=False, **kw):
+        p = pr(10, 1, runs=list(runs_), **kw)
+        if no_head_time:
+            p["head_pushed_at"] = None
+        snap = snapshot(issues=[issue(1, "status/review")], prs=[p], state=state)
+        actions, _, new = self.decide(snap)
+        return "needs/lead" in labels_added(actions, 10), actions
+
+    def test_first_sighting_with_an_old_run_escalates(self):
+        flagged, actions = self.stuck(run(status="queued", minutes_ago=200))
+        self.assertTrue(flagged)
+        self.assertTrue([a for a in actions if a["op"] == "comment" and "Verdict stuck pending" in a["body"]])
+
+    def test_recent_run_does_not(self):
+        self.assertFalse(self.stuck(run(status="in_progress", minutes_ago=20))[0])
+
+    def test_unrelated_old_run_is_ignored(self):
+        self.assertFalse(self.stuck(run(status="in_progress", minutes_ago=20),
+                                    run(name="Docs", status="queued", minutes_ago=500, run_id=2))[0])
+
+    def test_superseded_old_run_is_ignored(self):
+        self.assertFalse(self.stuck(run(status="queued", minutes_ago=500, run_id=1),
+                                    run(status="in_progress", minutes_ago=10, run_id=2))[0])
+
+    def test_bad_run_time_falls_back_to_head_pushed_at(self):
+        bad = run(status="queued")
+        bad["created_at"] = "not a time"
+        self.assertFalse(self.stuck(bad)[0])
+        self.assertTrue(self.stuck(bad, pushed_minutes_ago=200)[0])
+        self.assertFalse(self.stuck(run(status="completed", conclusion="success", minutes_ago=500))[0])
+
+    def test_no_runs_old_head_escalates_on_first_sighting(self):
+        flagged, actions = self.stuck(pushed_minutes_ago=200)
+        self.assertTrue(flagged)
+        self.assertTrue([a for a in actions if a["op"] == "comment"
+                         and "with no relevant run in progress" in a["body"]])
+
+    def test_no_runs_recent_head_does_not(self):
+        self.assertFalse(self.stuck(pushed_minutes_ago=20)[0])
+
+    def test_no_runs_no_head_time_falls_back_to_pending_seen(self):
+        old = {"pending_seen": {HEAD: t(200)}}
+        self.assertTrue(self.stuck(no_head_time=True, state=old)[0])
+        self.assertFalse(self.stuck(no_head_time=True, state={"pending_seen": {HEAD: t(20)}})[0])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChangedPathsVerdictTest(Base):
+    """WR-7: the changed paths reach verdict.compute; unknown paths take the Lab CI settle fallback."""
+
+    def state(self, changed, runs, pushed=600):
+        p = pr(10, 1, runs=runs, pushed_minutes_ago=pushed)
+        p["changed_paths"] = changed
+        actions, _, _ = self.decide(snapshot(issues=[issue(1, "status/review")], prs=[p]))
+        return [a["state"] for a in ops(actions, "set_status")][-1]
+
+    def test_known_paths_wait_for_a_matching_workflow(self):
+        self.assertEqual(self.state(["engine/a.cpp"], [run(minutes_ago=500)]), "pending")
+        golden = run(self.cfg["verdict_optional_workflows"][0], run_id=2)
+        m1 = run(self.cfg["verdict_optional_workflows"][1], run_id=3)
+        self.assertEqual(self.state(["engine/a.cpp"], [run(minutes_ago=500), golden, m1]), "success")
+
+    def test_docs_only_head_is_green_at_once(self):
+        self.assertEqual(self.state(["docs/a.md"], [run(minutes_ago=0)], pushed=0), "success")
+        self.assertEqual(self.state([], [run(minutes_ago=0)], pushed=0), "success")
+
+    def test_unknown_paths_settle_from_lab_ci_time(self):
+        self.assertEqual(self.state(None, [run(minutes_ago=1)]), "pending")
+        self.assertEqual(self.state(None, [run(minutes_ago=5)], pushed=0), "success")
+
+
+class ChangedPathsSnapshotTest(unittest.TestCase):
+    def load(self, pulls, files, second=None, fail_files=False):
+        """pulls: single-PR payload; second: payload on the re-read (default the same)."""
+        calls = []
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                if path.endswith("/pulls/10"):
+                    calls.append("pull")
+                    return pulls if calls.count("pull") == 1 or second is None else second
+                return {"body": "", "labels": [], "committer": {"date": t(60)}, "statuses": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                if path.endswith("/pulls"):
+                    return [{"number": 10, "title": "P", "body": "", "labels": [], "user": {"login": APP},
+                             "head": {"ref": "task/1-x", "sha": HEAD, "repo": {"full_name": "o/r"}},
+                             "updated_at": t(1)}]
+                if path.endswith("/pulls/10/files"):
+                    if fail_files:
+                        raise tick.ghmod.GitHubError(500, "boom", "GET", path)
+                    return files
+                return []
+
+        with mock.patch.object(tick.ledger, "read", return_value=[]), \
+                mock.patch.object(tick.ghmod, "is_trusted", side_effect=lambda u: u in (OWNER, APP)):
+            snap = tick.load_snapshot(GH(), cfg(), NOW)
+        return snap["prs"][0]["changed_paths"], snap["prs"][0]["head_pushed_at"]
+
+    def info(self, n, sha=HEAD):
+        return {"mergeable_state": "clean", "changed_files": n, "head": {"sha": sha}}
+
+    def test_complete_list_is_known_and_commit_date_kept(self):
+        paths, pushed = self.load(self.info(2), [{"filename": "a"}, {"filename": "b", "previous_filename": "c"}])
+        self.assertEqual(paths, ["a", "b", "c"])
+        self.assertEqual(pushed, t(60))
+
+    def test_confirmed_empty_list_is_known(self):
+        self.assertEqual(self.load(self.info(0), [])[0], [])
+
+    def test_partial_unavailable_malformed_or_racing_is_unknown(self):
+        self.assertIsNone(self.load(self.info(3), [{"filename": "a"}])[0])          # truncated
+        self.assertIsNone(self.load(self.info(1), [{"filename": "a"}], fail_files=True)[0])
+        self.assertIsNone(self.load(self.info(1), [{"name": "a"}])[0])              # malformed
+        self.assertIsNone(self.load({"mergeable_state": "clean"}, [])[0])           # no changed_files
+        self.assertIsNone(self.load(self.info(1, sha="b" * 40), [{"filename": "a"}])[0])  # head differs
+        self.assertIsNone(self.load(self.info(1), [{"filename": "a"}], second=self.info(1, "c" * 40))[0])

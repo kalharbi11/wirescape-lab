@@ -17,6 +17,11 @@ on:
         required: false
         default: false
         type: boolean
+      head_capture:
+        description: "Capture every default row plus both buffer rows at the dispatched head (M4 A176, #1036)"
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 jobs:
@@ -92,6 +97,46 @@ jobs:
           path: ${{ runner.temp }}/a50
           if-no-files-found: warn
           retention-days: 14
+
+  head-capture:
+    if: github.event_name == 'workflow_dispatch' && inputs.head_capture
+    name: A176 Linux x64 / ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [default, buffer]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install cmake==4.2.3 ninja==1.13.0
+      - name: Build the null-sink sidecar at this head
+        run: |
+          cmake -S native -B "$RUNNER_TEMP/build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/build" --target wirescape_engine_sidecar --parallel 2
+      - name: Capture (devices off)
+        env:
+          PART: ${{ matrix.part }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          only=()
+          if [[ "$PART" == buffer ]]; then
+            only=(--only 'setBufferFrames smaller' 'setBufferFrames larger')
+          fi
+          python bench/continuity/run.py             --engine "$RUNNER_TEMP/build/wirescape-engine"             --built-head "$HEAD_SHA" --repeats 3             --out "$RUNNER_TEMP/a176/report" --keep "$RUNNER_TEMP/a176/raw" "${only[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a176-${{ matrix.part }}
+          path: ${{ runner.temp }}/a176
+          if-no-files-found: warn
+          retention-days: 30
 
   a62-buffer-capture:
     if: github.event_name == 'pull_request'

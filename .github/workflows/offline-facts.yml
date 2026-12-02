@@ -60,6 +60,14 @@ jobs:
             Write-Host "Build log: $($_.Name)"
             Get-Content -LiteralPath $_.FullName
           }
+      # S1 (M10 acceptance 1): the collector writes only the Linux x64 leg today.
+      - name: Plan-order facts (Linux x64 leg)
+        if: matrix.runner == 'ubuntu-24.04'
+        continue-on-error: true  # the probe does not compile at main until S1c #1122
+        run: |
+          python bench/plan_order/plan_order.py
+          mkdir -p '${{ runner.temp }}/wirescape-offline-facts/plan_order'
+          cp -r facts/code/plan_order facts/code/plan_order.md '${{ runner.temp }}/wirescape-offline-facts/plan_order/'
       - name: Offline fact pack
         run: python bench/offline/run_all.py --quick --out-dir '${{ runner.temp }}/wirescape-offline-facts'
       - name: Validate mandatory fact evidence

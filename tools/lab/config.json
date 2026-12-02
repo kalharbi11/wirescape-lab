@@ -44,8 +44,24 @@
   "verdict_required_workflow": "Lab CI",
   "verdict_optional_workflows": [
     "Golden patch renders (same-runner base/head gate)",
-    "M1 paired stage evidence (nonrequired)"
+    "M1 paired stage evidence (nonrequired)",
+    "Studio stock cards (same-job base/head byte gate)"
   ],
+  "verdict_optional_paths": {
+    "Golden patch renders (same-runner base/head gate)": [
+      "native/**", "engine/**", "host/**", "modules/**", "sdk/**", "targets/**", "tests/native/**",
+      "tools/render/**", "tools/capture/**", "bench/golden/**", "bench/patches/coverage/**",
+      "bench/patches/owner/**", "facts/dsp/**", ".github/workflows/golden-renders.yml"
+    ],
+    "M1 paired stage evidence (nonrequired)": [
+      "native/**", "engine/**", "host/**", "modules/**", "sdk/**", "targets/**", "tests/native/**",
+      "tools/render/**", "tools/capture/**", "bench/m1/**", "tools/mb1/**",
+      ".github/workflows/m1-stage-evidence.yml"
+    ],
+    "Studio stock cards (same-job base/head byte gate)": [
+      "apps/studio/**", ".github/workflows/studio-stock-cards.yml"
+    ]
+  },
   "verdict_settle_seconds": 180,
   "verdict_stuck_minutes": 90,
   "control_paths": [
@@ -80,6 +96,7 @@
   "architect_max_runs_per_day": 20,
   "architect_lock_minutes": 120,
   "architect_daily_hours": 24,
+  "architect_reseen_hours": 6,
   "queue_low": 18,
   "max_jobs_per_day": 0,
   "merge_method": "squash",
@@ -94,7 +111,7 @@
     "max_turns": 60,
     "budget_usd": 5
   },
-  "review_enabled": false,
+  "review_enabled": true,
   "review_wait_minutes": 10,
   "review_min_gap_minutes": 20,
   "review_batch": 3,

@@ -116,6 +116,31 @@ def item_key(item: dict) -> str:
     return f"{item['number']}:{ident}:{','.join(needs)}"
 
 
+def record_sightings(st: dict, keys, when: str, run: str | None = None) -> None:
+    """Record that an Architect run saw these wake keys (`architect_hist` in the board state).
+
+    Each key keeps `first` and `second` (the first and the second sighting), `last` and the `run` that made
+    the latest one. The same run reaching here twice (its ledger line and its board write, or a replayed
+    report) counts once: by run id, or without one, by a sighting within ten minutes of the last."""
+    hist = st.setdefault("architect_hist", {})
+    at = ts(when)
+    for k in keys:
+        if not isinstance(k, str):
+            continue
+        e = hist.get(k)
+        if not isinstance(e, dict) or not ts(e.get("first")):
+            hist[k] = {"first": when, "last": when, "run": run}
+            continue
+        last = ts(e.get("last"))
+        if (run and e.get("run") == run) or ((not run or not e.get("run")) and at and last
+                                              and abs((at - last).total_seconds()) < 600):
+            continue
+        if not e.get("second") and at and at > ts(e["first"]):
+            e["second"] = when
+        if at and (not last or at > last):
+            e["last"], e["run"] = when, run
+
+
 def approval_carries(compare: dict, head: str, sha7: str) -> bool:
     """True when every commit on the branch's first-parent path from the approved sha to head is a
     two-parent, verified, GitHub-made (web-flow) merge."""
@@ -223,6 +248,7 @@ class _Decider:
         self.blocks = {n: block.parse_block(i["body"]) for n, i in self.issues.items()}
         self.flight = snap.get("runs_in_flight", [])
         self.dispatched = 0
+        self.dispatchable = 0
         self.pr_next: dict[int, str] = {}
         self.pr_verdict: dict[int, str] = {}
         self.ready_note: dict[int, str] = {}
@@ -315,6 +341,7 @@ class _Decider:
     # --- rule 0 ---
     def fold_ledger(self) -> None:
         st, ws, today = self.state, week_start(self.now), et_date(self.now)
+        self.migrate_legacy_seen()
         week = st.get("week") or {}
         if week.get("start") != ws:
             week = {"start": ws, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0, "cost_usd": 0.0}
@@ -387,6 +414,8 @@ class _Decider:
                 rec = st.setdefault(who, {})
                 rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
                            if isinstance(line.get("seen"), list) else [], dispatched_at=None)
+                if who == "architect":
+                    record_sightings(st, rec["seen"], iso(t), line.get("run") if isinstance(line.get("run"), str) else None)
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
         st.update(week=week, day=day, ledger_cursor=cursor)
@@ -507,7 +536,8 @@ class _Decider:
     def verdicts(self) -> None:
         pending_seen = {}
         for pr in self.verdict_prs():
-            state, desc = verdict.compute(pr.get("runs", []), pr.get("head_pushed_at"), self.now, self.cfg)
+            state, desc = verdict.compute(pr.get("runs", []), pr.get("head_pushed_at"), self.now, self.cfg,
+                                         pr.get("changed_paths"), self.cfg.get("verdict_optional_paths"))
             self.pr_verdict[pr["number"]] = state
             latest = verdict.latest_runs(pr.get("runs", []))
             reds = [r for r in latest.values() if r.get("conclusion") in verdict.RED]
@@ -521,15 +551,32 @@ class _Decider:
                     pr["head_sha"], self.nowiso)
         self.state["pending_seen"] = pending_seen
 
+    def pending_run_since(self, pr: dict) -> str | None:
+        """Creation time of the oldest still-pending run among the workflows the verdict considers (the latest
+        run per workflow: the required one and the configured optional ones seen on this head). None when
+        no such run has a readable time, so there is no run age to report."""
+        latest = verdict.latest_runs(pr.get("runs", []))
+        names = [self.cfg["verdict_required_workflow"]] + [
+            n for n in self.cfg.get("verdict_optional_workflows", []) if n in latest]
+        times = [(ts(latest[n].get("created_at")), latest[n]["created_at"]) for n in names
+                 if n in latest and latest[n].get("status") != "completed"]
+        times = [x for x in times if x[0] is not None]
+        return min(times, key=lambda x: x[0])[1] if times else None
+
     def stuck(self) -> None:
         for pr, _, _, _ in self.tracked():
             if self.pr_verdict[pr["number"]] != "pending":
                 continue
-            age = minutes(self.now, self.state["pending_seen"].get(pr["head_sha"])) or 0
-            running = any(r.get("status") != "completed" for r in pr.get("runs", []))
-            if age > self.cfg["verdict_stuck_minutes"] and not running:
-                self.add(pr["number"], NL, f"Verdict stuck pending since {et_label(self.state['pending_seen'][pr['head_sha']])} "
-                                          "with no run in progress.")
+            run_since = self.pending_run_since(pr)
+            since = run_since or pr.get("head_pushed_at") or (self.state.get("pending_seen") or {}).get(pr["head_sha"])
+            if since is None or (minutes(self.now, since) or 0) <= self.cfg["verdict_stuck_minutes"]:
+                continue
+            if run_since:
+                msg = f"Verdict stuck pending: a workflow run created {et_label(since)} is still not finished."
+            else:
+                msg = (f"Verdict stuck pending since {et_label(since)} (head pushed) "
+                       "with no relevant run in progress.")
+            self.add(pr["number"], NL, msg)
 
     def head_comment(self, pr: dict) -> dict | None:
         """The latest trusted Approved/Changes/INFRA/UNRELATED comment made after the head was pushed."""
@@ -545,6 +592,45 @@ class _Decider:
         sha7 = _APPROVAL.match(max(cands, key=lambda c: c["created_at"])["body"]).group(1)
         matches = pr["head_sha"].startswith(sha7) or bool(pr.get("approval_carry"))
         return matches and "architect-approved" in self.labels[pr["number"]], sha7
+
+    def review_state(self, pr: dict) -> str:
+        """Review state of a PR at its current head, from snapshot evidence (WR-4). Reviews match by full
+        commit id, disposition comments by sha7; a plain trusted comment counts only when it is newer than
+        the moment the head arrived."""
+        head, ev = pr["head_sha"], pr.get("review_evidence") or {}
+        sha7 = head[:7]
+        since = ev.get("head_since") or pr.get("head_pushed_at") or ""
+        activity, found = False, []  # found: (time, rank, id, "changes" | "ok")
+        for r in ev.get("reviews", []):
+            if not self.is_trusted(r.get("author")) or r.get("commit_id") != head:
+                continue
+            state, body = (r.get("state") or "").upper(), r.get("body") or ""
+            if state in ("DISMISSED", "PENDING"):
+                continue
+            activity = True
+            kind = ("changes" if state == "CHANGES_REQUESTED" or body.startswith(f"Reviewed {sha7}: changes requested")
+                    else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
+            if kind:
+                found.append((r.get("submitted_at") or "", int(kind == "changes"), str(r.get("id", "")), kind))
+        for c in ev.get("comments", []):
+            if not self.is_trusted(c.get("author")):
+                continue
+            body = c.get("body") or ""
+            kind = ("changes" if (body.startswith(f"Reviewed {sha7}: changes requested")
+                                  or (body.startswith("Changes requested:") and (c.get("created_at") or "") >= since))
+                    else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
+            if kind:
+                activity = True
+                found.append((c.get("created_at") or "", int(kind == "changes"), str(c.get("id", "")), kind))
+            elif not _REVIEWED.match(body) and (c.get("created_at") or "") >= since:
+                activity = True
+        if found:
+            kind = max(found, key=lambda f: (ts(f[0]) or datetime.min.replace(tzinfo=timezone.utc), f[1], f[2]))[3]
+            if kind == "changes":
+                return "changes requested"
+            v = self.pr_verdict.get(pr["number"])
+            return "reviewed ok, waits for the owner" if v == "success" else f"reviewed ok, verdict {v}"
+        return "in review" if activity else "no review yet"
 
     def prs_rule(self, can_dispatch: bool) -> None:
         st = self.state
@@ -788,6 +874,33 @@ class _Decider:
         return ((cap > 0 and week.get("tokens", 0) >= cap)
                 or (jobs > 0 and day.get("jobs", 0) >= jobs))
 
+    @staticmethod
+    def path_busy(b, busy: list) -> bool:
+        """SR16: the task's paths overlap a task in flight or one started before it."""
+        return any(block.paths_overlap(b.paths, p) for p in busy)
+
+    def count_dispatchable(self) -> int:
+        """WR-15: tasks in progress plus ready tasks Tick would start now if slots were free: same order,
+        same SR16 test as `builds`; not workflow paths, not `runner: local` while Codex is offline."""
+        online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
+        busy = [self.task(n).paths for n in self.issues
+                if self.status(n) == "status/in-progress" and self.task(n)]
+        busy += [b.paths for _, _, _, b in self.tracked() if b]
+        count = sum(1 for n in self.issues if self.status(n) == "status/in-progress")
+        interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
+        cands = [n for n in self.issues if self.status(n) == "status/ready" and self.issue_trusted(n)
+                 and self.task(n) and self.issues[n].get("comments_loaded")]
+        cands.sort(key=lambda n: (n not in interrupted, self.task(n).order, n))
+        for n in cands:
+            b = self.task(n)
+            if (b.runner == "local" and not online) or block.touches(b.paths, self.cfg["never_dispatch_paths"]):
+                continue
+            if self.path_busy(b, busy):
+                continue
+            busy.append(b.paths)
+            count += 1
+        return count
+
     def builds(self, hold: bool, can_dispatch: bool) -> None:
         if hold:
             self.add(self.board, "agents/budget-hold")
@@ -815,7 +928,7 @@ class _Decider:
             if hold or not can_dispatch:
                 self.ready_note[n] = "budget hold" if hold else "not dispatching"
                 continue
-            if any(block.paths_overlap(b.paths, p) for p in busy):
+            if self.path_busy(b, busy):
                 self.ready_note[n] = "paths overlap a task in flight"
                 continue
             if self.free_slots() <= 0:
@@ -891,10 +1004,43 @@ class _Decider:
         times = [t for t in (ts(rec.get("last_run_at")), ts(rec.get("dispatched_at"))) if t]
         return not times or (self.now - max(times)).total_seconds() / 60 >= gap
 
+    def sighted(self, e, hours: float) -> bool:
+        """True while an Architect sighting still holds the key back: any sighting after the second, or the
+        first one until `architect_reseen_hours` pass."""
+        if not isinstance(e, dict):
+            return False
+        return bool(e.get("second")) or age(self.now, e.get("first"), 1e9) < hours * 60
+
+    def migrate_legacy_seen(self) -> None:
+        """A legacy `architect.seen` list of keys becomes `architect_hist`, seen now, once. Runs before
+        `fold_ledger` can overwrite the list or create the history, so the order of the two does not matter."""
+        st = self.state
+        if "architect_hist" not in st:
+            st["architect_hist"] = {k: {"first": self.nowiso, "last": self.nowiso, "run": None}
+                                    for k in (st.get("architect") or {}).get("seen") or [] if isinstance(k, str)}
+
+    def reseen(self, A: list[dict], L: list[dict]) -> None:
+        """Keep the sighting history of the items still waiting, and escalate once to the owner an item
+        the Architect saw twice that is still waiting a full `architect_reseen_hours` after the second."""
+        st, hours = self.state, self.cfg["architect_reseen_hours"]
+        self.migrate_legacy_seen()
+        items = sorted(A + L, key=lambda i: i["number"])
+        hist = {k: v for k, v in st["architect_hist"].items() if k in {item_key(i) for i in items}}
+        st["architect_hist"] = hist
+        done = set()
+        for i in items:
+            n, e = i["number"], hist.get(item_key(i)) or {}
+            if n in done or NO in i["labels"] or not e.get("second") or age(self.now, e["second"], 0) < hours * 60:
+                continue
+            done.add(n)
+            label = NA if NA in i["labels"] else NL
+            self.add(n, NO, f"Seen twice by the Architect and still waiting: {label} on #{n}.")
+
     def architect_wake(self, blocked: bool, starved_ok: bool) -> None:
         cfg, st = self.cfg, self.state
         arch = st.setdefault("architect", {})
         A, L = self.items(NA), self.items(NL)
+        self.reseen(A, L)
         online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
         # A162: while Codex is online it gets the first look at each needs/architect item (LEAD.md
         # "Architect triage"): a younger item offers `lead-ready` instead and counts toward batch/waited
@@ -911,25 +1057,31 @@ class _Decider:
             locked = False
         queue = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         last = minutes(self.now, arch.get("last_run_at"))
+        open_q = not (st.get("flags") or {}).get("queue_exhausted")
+        daily_due = last is None or last >= cfg["architect_daily_hours"] * 60
+        thin = queue < cfg["queue_low"]
+        slots_idle = self.dispatchable < cfg["slots"]
         reasons = [("batch", len(A) >= cfg["architect_batch"]),
                    ("waited", bool(A) and self.oldest(A) >= cfg["architect_wait_minutes"]),
                    ("lead", lead),
                    ("starved", starved_ok and bool(A or L)),
                    ("missed", bool(arch.get("missed"))),
-                   ("daily", (last is None or last >= cfg["architect_daily_hours"] * 60)
-                    and bool(A or L or (queue < cfg["queue_low"]
-                                        and not (st.get("flags") or {}).get("queue_exhausted"))))]
+                   ("daily", daily_due and bool(A or L or (thin and open_q))),
+                   ("queue", daily_due and slots_idle and open_q)]
         if locked or self.runs("architect") or (st["day"].get("architect_runs", 0) >= cfg["architect_max_runs_per_day"]):
             return
-        keys = {item_key(i) for i in A + L}
-        seen = set(arch.get("seen") or [])
+        # Eligible keys: not yet seen, or seen once and the reseen time has passed. An item that waits for
+        # the owner is out of automatic wake.
+        hist, hours = st.get("architect_hist") or {}, cfg["architect_reseen_hours"]
+        keys = {item_key(i) for i in A + L if NO not in i["labels"]}
+        seen = {k for k in keys if self.sighted(hist.get(k), hours)}
         for reason, fires in reasons:
             if not fires:
                 continue
             gap = cfg["architect_starved_gap_minutes"] if reason == "starved" else cfg["architect_min_gap_minutes"]
             if not self.gap_ok(arch, gap):
                 continue
-            if reason not in ("daily", "missed") and keys <= seen:
+            if reason not in ("daily", "missed", "queue") and keys <= seen:
                 continue
             if self.in_cooldown():
                 arch["missed"] = True
@@ -1087,6 +1239,61 @@ class _Decider:
         self.state["owner_ping_hash"] = digest
 
     # --- rule 10 ---
+    def seen_note(self, e) -> str:
+        last = minutes(self.now, e.get("last")) if isinstance(e, dict) else None
+        return "" if last is None else f", seen {int(max(last, 0) // 60)} h ago, still waiting"
+
+    def owner_reason(self, n: int) -> str:
+        """Why an item waits for the owner, for one board line (WR-5): the newest trusted `Owner question:`,
+        else the comment Tick wrote with the needs/owner label (this pass, or found next to the label event),
+        else a note that none was recorded."""
+        item = self.issues.get(n) or self.prs.get(n) or {}
+        found = [c for c in self.comments(item) if c["body"].startswith("Owner question:")]
+        body = max(found, key=lambda c: ts(c["created_at"]) or datetime.min.replace(tzinfo=timezone.utc))["body"] if found else None
+        if body is None:
+            for i, a in enumerate(self.actions[:-1]):  # same pass: add() posts the comment right after the label
+                nxt = self.actions[i + 1]
+                if (a["op"] == "add_labels" and a["number"] == n and NO in a["labels"]
+                        and nxt["op"] == "comment" and nxt["number"] == n):
+                    body = nxt["body"]
+        if body is None:
+            since = ts((item.get("label_since") or {}).get(NO))
+            owner = self.owner.lower()
+            for c in sorted(self.comments(item), key=lambda c: c["created_at"]):
+                who, at = (c.get("author") or "").lower(), ts(c["created_at"])
+                # Tick's own comment: a trusted bot, posted with the label (an unrelated one does not qualify)
+                if (since and at and who.endswith("[bot]") and who != owner
+                        and since - timedelta(seconds=30) <= at <= since + timedelta(seconds=120)):
+                    body = c["body"]
+                    break
+        lines = (body or "").strip().splitlines()
+        text = " ".join(lines[0].split())[:100] if lines else ""
+        if not text:
+            return "(no reason recorded)"
+        return text.replace("@", "(at)").replace("<", "&lt;").replace(">", "&gt;")
+
+    def pr_prefix(self, pr: dict, nxt: str) -> str:
+        """State word for a tracked PR's next-step text (WR-5), from facts the decision already used."""
+        n, head, st, labels = pr["number"], pr["head_sha"], self.state, self.labels[pr["number"]]
+        latest = self.head_comment(pr)
+        req = ts(latest["created_at"]) if latest and latest["body"].startswith("Changes requested:") else None
+        sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        sent_t = ts(sent_at)
+        # an outstanding request: the label, or a request newer than the last fixer dispatch
+        if "changes-requested" in labels or (req and (sent_t is None or req > sent_t)):
+            return "changes requested"
+        grace = self.cfg["claim_grace_minutes"]
+        if n in self.run_target("fix") or (
+                (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_t
+                and (minutes(self.now, sent_at) or 0) <= grace):
+            return "correction underway"
+        if nxt in ("Architect approval", "design review (gate)"):
+            return "in review"
+        if (nxt == "held (draft or needs label)" and self.pr_verdict.get(n) == "success" and not pr.get("draft")
+                and labels & set(HOLD_LABELS) == {NO}):
+            return "ready for the owner"
+        return ""
+
     def board_md(self, paused: bool, hold: bool) -> str:
         st, cd = self.state, self.state.get("cooldown") or {}
         if paused:
@@ -1100,13 +1307,21 @@ class _Decider:
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}", "### Needs the owner"]
         owner = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
-        out += [f"- #{n} {t(n)}" for n in owner[:5]] + (["- budget hold: raise the cap or wait"] if hold else [])
+        out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]] + (
+            ["- budget hold: raise the cap or wait"] if hold else [])
         out += ["### Jobs in flight"] + [f"- {safe_title(r.get('display_title') or '?')} ({r.get('status')})"
                                          for r in self.flight[:4]]
         out.append("### Pull requests")
         for pr, _, _, _ in list(self.tracked())[:8]:
             n = pr["number"]
-            out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {self.pr_next.get(n, 'wait')}")
+            nxt = self.pr_next.get(n, "wait")
+            if nxt == "merge" and self.review_state(pr) == "changes requested":
+                nxt = "changes requested, no merge"
+            prefix = self.pr_prefix(pr, nxt)
+            if prefix and not nxt.startswith(prefix):
+                nxt = f"{prefix}: {nxt}"
+            out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {nxt}")
+        others_at = len(out)
         ready = sorted((n for n in self.issues if self.status(n) == "status/ready" and self.task(n)),
                        key=lambda n: (self.task(n).order, n))
         online = codex_online(self.snap.get("codex_line", ""), self.now, self.cfg)
@@ -1128,7 +1343,9 @@ class _Decider:
         blocked = [n for n in sorted(self.issues) if self.status(n) == "status/blocked"]
         out += ["### Blocked"] + [f"- #{n} {t(n)}" for n in blocked[:5]]
         out.append("### Waiting for the Architect / lead")
+        hist = st.get("architect_hist") or {}
         out += [f"- {who} #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
+                + self.seen_note(hist.get(item_key(i)))
                 for who, lb in (("A", NA), ("L", NL)) for i in self.items(lb)][:8]
         out += ["### Design review waiting"] + [f"- #{i['number']} {safe_title(i['title'])}, since {et_label(i['since'])}"
                                                for i in self.items(ND)[:5]]
@@ -1140,9 +1357,17 @@ class _Decider:
                 *self.since_lines(st),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}"]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
-        if active < self.cfg["queue_low"]:
-            out.append(f"**Queue low:** {active} tasks ready, queued or in progress")
+        if active < self.cfg["queue_low"] or self.dispatchable < self.cfg["slots"]:
+            out.append(f"**Queue low:** {self.dispatchable} of {self.cfg['slots']} slots can start; "
+                       f"{active} tasks ready, queued or in progress")
         out.append("Last tick: see `last_tick` in the state below.")
+        others = [f"- #{pr['number']} {t(pr['number'])}: {self.pr_verdict.get(pr['number'])}; {self.review_state(pr)}"
+                  for pr in self.verdict_prs() if not self.pr_task(pr)[0]]
+        room = 59 - len(out) - 1  # lines left after the header
+        if others and room >= 1:
+            shown = others if len(others) <= room else others[:room - 1] + [
+                f"- {len(others) - room + 1} more pull requests not shown"]
+            out[others_at:others_at] = ["### Other pull requests"] + shown
         return "\n".join(out[:59] + (["…"] if len(out) > 59 else []))
 
     def run(self):
@@ -1150,6 +1375,7 @@ class _Decider:
         self.verdicts()
         paused = "agents/paused" in self.labels[self.board]
         hold = self.budget_hold()
+        self.dispatchable = self.count_dispatchable()
         if not paused:
             self.cooldown()
             cool = self.in_cooldown()
@@ -1190,10 +1416,29 @@ def decide(snapshot: dict, cfg: dict, now: datetime) -> tuple[list[dict], str, d
 
 # ---------- network: snapshot ----------
 
-def _timeline(gh, n: int) -> tuple[dict, list[dict], dict | None, str | None]:
+def _review_evidence(gh, n: int, events: list[dict], head: str, pushed: str | None) -> dict:
+    """Trusted comments and reviews of an open PR, and when its current head arrived (WR-4)."""
+    since = pushed or ""
+    comments = []
+    for ev in events:
+        if ev.get("event") == "head_ref_force_pushed" and ev.get("commit_id") == head:
+            since = max(since, ev.get("created_at") or "")
+        elif ev.get("event") == "commented":
+            who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
+            if ghmod.is_trusted(who):
+                comments.append({"id": ev.get("id"), "author": who, "body": ev.get("body") or "",
+                                 "created_at": ev.get("created_at")})
+    reviews = [{"id": r.get("id"), "state": r.get("state"), "author": (r.get("user") or {}).get("login", ""),
+                "submitted_at": r.get("submitted_at"), "commit_id": r.get("commit_id"), "body": r.get("body") or ""}
+               for r in gh.get_all(f"/repos/{{repo}}/pulls/{n}/reviews")
+               if ghmod.is_trusted((r.get("user") or {}).get("login", ""))]
+    return {"head_since": since, "comments": comments, "reviews": reviews}
+
+
+def _timeline(gh, n: int, events: list[dict] | None = None) -> tuple[dict, list[dict], dict | None, str | None]:
     """(label -> last labeled time, comments, last comment, actor of the last status/ready label)."""
     since, comments, ready_actor = {}, [], None
-    for ev in gh.get_all(f"/repos/{{repo}}/issues/{n}/timeline"):
+    for ev in (gh.get_all(f"/repos/{{repo}}/issues/{n}/timeline") if events is None else events):
         if ev.get("event") == "labeled":
             name = (ev.get("label") or {}).get("name", "")
             since[name] = ev.get("created_at")
@@ -1225,6 +1470,37 @@ def _owner_closed(gh, since: str) -> list[dict]:
     return out
 
 
+MAX_CHANGED_FILES = 3000  # GitHub's own cap for the pull request files list
+
+
+def _changed_paths(gh, number: int, sha: str, info) -> list[str] | None:
+    """File names changed by the PR at `sha`, or None when they cannot be trusted: unreadable, malformed,
+    truncated (fewer files than `changed_files`, or over the bound), or the head moved while reading.
+    A confirmed empty list is a known result."""
+    def head_state(d):
+        if not isinstance(d, dict) or not isinstance((d.get("head") or {}).get("sha"), str):
+            return None
+        n = d.get("changed_files")
+        return (d["head"]["sha"], n) if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None
+    before = head_state(info)
+    if before is None or before[0] != sha or before[1] > MAX_CHANGED_FILES:
+        return None
+    try:
+        files = gh.get_all(f"/repos/{{repo}}/pulls/{number}/files", max_items=MAX_CHANGED_FILES)
+        if head_state(gh.get(f"/repos/{{repo}}/pulls/{number}")) != before:
+            return None
+    except ghmod.GitHubError:
+        return None
+    if (not isinstance(files, list) or len(files) != before[1]
+            or not all(isinstance(f, dict) and isinstance(f.get("filename"), str) for f in files)):
+        return None
+    paths = [f["filename"] for f in files]
+    for f in files:  # a rename also touches the old path
+        if isinstance(f.get("previous_filename"), str):
+            paths.append(f["previous_filename"])
+    return paths
+
+
 def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     board_n, codex_n = cfg["board_issue"], cfg["codex_issue"]
     special = {board_n, cfg["ledger_issue"], codex_n}
@@ -1234,6 +1510,14 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     board_comments = [{"author": c["user"]["login"], "body": c.get("body") or "", "created_at": c["created_at"]}
                       for c in gh.get_all(f"/repos/{{repo}}/issues/{board_n}/comments", since=iso(now - timedelta(hours=6)))
                       if ghmod.is_trusted(c["user"]["login"])]
+    # Runs in flight first: a build that finishes and opens its PR while the lists below load must be seen
+    # as a PR, not missed as both a finished run and an absent PR.
+    flight = []
+    for wf in (BUILD_WF, ARCH_WF):
+        for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
+            if r.get("status") in IN_FLIGHT:
+                flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
+                               "status": r["status"], "created_at": r.get("created_at")})
     names = lambda obj: [lb["name"] for lb in obj.get("labels", [])]  # noqa: E731
     issues = []
     for raw in gh.get_all("/repos/{repo}/issues", state="open"):
@@ -1257,18 +1541,22 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "same_repo": ((raw["head"].get("repo") or {}).get("full_name") or "").lower() == gh.repo.lower(),
               "updated_at": raw["updated_at"], "task_issue": int(m.group(1)) if m else None,
               "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
-              "verdict": None, "mergeable_state": None, "approval_carry": None}
+              "verdict": None, "mergeable_state": None, "approval_carry": None, "changed_paths": None}
         tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
         verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
+        events = list(gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline")) if (tracked or verdict_only) else None
         if tracked or any(lb.startswith("needs/") for lb in labels):
-            pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"])
+            pr["label_since"], pr["comments"], pr["last_comment"], _ = _timeline(gh, raw["number"], events)
         if tracked or verdict_only:
             sha = pr["head_sha"]
-            pr["mergeable_state"] = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}").get("mergeable_state")
+            info = gh.get(f"/repos/{{repo}}/pulls/{raw['number']}")
+            pr["mergeable_state"] = info.get("mergeable_state")
             pr["runs"] = [{k: r.get(k) for k in ("id", "name", "status", "conclusion", "run_attempt", "created_at",
                                                  "html_url", "event")}
                           for r in gh.get_all("/repos/{repo}/actions/runs", head_sha=sha)]
             pr["head_pushed_at"] = gh.get(f"/repos/{{repo}}/git/commits/{sha}")["committer"]["date"]
+            pr["changed_paths"] = _changed_paths(gh, raw["number"], sha, info)
+            pr["review_evidence"] = _review_evidence(gh, raw["number"], events, sha, pr["head_pushed_at"])
             status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
             cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
             pr["verdict"] = {"state": cur["state"], "description": cur.get("description")} if cur else None
@@ -1306,12 +1594,6 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     owner_closed = []
     if (st.get("flags") or {}).get("queue_exhausted") and os.environ.get("OWNER_LOGIN"):
         owner_closed = _owner_closed(gh, st.get("queue_exhausted_since") or iso(now - timedelta(days=1)))
-    flight = []
-    for wf in (BUILD_WF, ARCH_WF):
-        for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
-            if r.get("status") in IN_FLIGHT:
-                flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
-                               "status": r["status"], "created_at": r.get("created_at")})
     last_tick = ts(st.get("last_tick"))
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
@@ -1373,6 +1655,12 @@ def apply_one(gh, a: dict, cfg: dict) -> None:
         raise ValueError(f"unknown op {op}")
 
 
+def expected_conflict(a: dict, err: str | None) -> bool:
+    """An `update_branch` that GitHub refused with HTTP 422 because main conflicts with the branch. The
+    recovery in write_board (a fixer next tick) handles it, so it is a diagnostic, not a failed run."""
+    return bool(err) and a.get("op") == "update_branch" and "HTTP 422" in err and "merge conflict" in err.lower()
+
+
 def apply(gh, actions: list[dict], cfg: dict | None = None) -> list[tuple[dict, str | None]]:
     """Run the actions in order; a failure is recorded and the rest continue. Returns (action, error)."""
     cfg = cfg or block.load_config()
@@ -1416,6 +1704,13 @@ def _get(d: dict, path: tuple):
 
 
 def merge_external(old: dict, fresh: dict, new: dict) -> dict:
+    # Sightings an Architect run wrote while Tick ran: per key, so Tick's own sightings and pruning stay.
+    fh, oh = fresh.get("architect_hist") or {}, old.get("architect_hist") or {}
+    if fh != oh:
+        merged = new.setdefault("architect_hist", {})
+        for k, e in fh.items():
+            if e != oh.get(k):
+                merged[k] = e
     for path in _EXTERNAL:
         if _get(fresh, path) != _get(old, path):
             target = new
@@ -1525,7 +1820,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     results = apply(gh, actions, cfg)
     board_err = write_board(gh, cfg, snap, md, new_state, results)
-    failed = [e for _, e in results if e] + ([board_err] if board_err else [])
+    failed = [e for a, e in results if e and not expected_conflict(a, e)] + ([board_err] if board_err else [])
     summary(f"Tick: {len(actions)} actions, {len(failed)} failed.")
     print(f"Tick: {len(actions)} actions, {len(failed)} failed.")
     return 1 if failed else 0
