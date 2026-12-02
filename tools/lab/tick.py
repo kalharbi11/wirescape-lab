@@ -737,10 +737,8 @@ class _Decider:
         cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
         return max(cands, key=lambda c: c["created_at"]) if cands else None
 
-    def merge_check(self, pr: dict) -> str | None:
-        """0034 §3.2 (W2d, P7, P9, P10): the missing condition for merging a `merge: architect` PR, or None.
-        P8 (the approved head is the merged head) is `approval()`, checked before this."""
-        paths = pr.get("changed_paths")
+    def approval_missing(self, pr: dict) -> str | None:
+        """The role-marked approval part of the merge check (W2d), or None."""
         c = self.approval_comment(pr)  # trusted only: the owner's login or the App
         if not c:
             return "no role-marked approval"
@@ -750,6 +748,11 @@ class _Decider:
                 return "no role-marked approval"
             if role == "lead" and (NA in self.labels[pr["number"]] or self.design_record_pr(pr)):
                 return "a Lead approval on an Architect-only item"
+        return None
+
+    def paths_missing(self, pr: dict) -> str | None:
+        """The path part of the merge check (0034 §3.1, §3.2, P9, P10), by the actual diff, for any class."""
+        paths = pr.get("changed_paths")
         if paths is None:
             return "changed paths unknown"
         owner_paths = self.cfg.get("owner_merge_paths", [])
@@ -759,6 +762,32 @@ class _Decider:
                 and not self.review_state(pr).startswith("reviewed ok")):
             return "tools/lab needs an independent review"
         return None
+
+    def run_docs_missing(self, pr: dict) -> str | None:
+        """W2g: an `architect/run-*` or `lead/run-*` PR must lie inside its role's doc paths."""
+        ref = pr["head_ref"]
+        role = next((r for r in ("architect", "lead") if ref.startswith(f"{r}/run-")), None)
+        paths = pr.get("changed_paths")
+        if role is None or paths is None:
+            return None
+        allowed = (self.cfg.get("architect_doc_paths", []) if role == "architect"
+                   else self.cfg.get("lead_doc_paths", architect_apply.LEAD_DOC_PATHS))
+        if any(not any(block.glob_match(f, g) for g in allowed) for f in paths):
+            return "run docs outside doc paths"
+        return None
+
+    def merge_check(self, pr: dict, cls: str = "architect") -> str | None:
+        """0034 §3.2 (W2d, W2g, P7, P9, P10): the missing condition for merging a tracked PR, or None.
+        P8 (the approved head is the merged head) is `approval()`, checked before this. Every class gets the
+        path fence by its actual paths; `architect` always needs a role-marked approval, and a `lead` PR whose
+        diff touches `tools/lab/**` is lab tooling and needs one too."""
+        lab = (cls == "lead" and not pr["head_ref"].startswith(("architect/run-", "lead/run-"))
+               and any(block.glob_match(f, "tools/lab/**") for f in pr.get("changed_paths") or []))
+        if cls == "architect" or lab:
+            missing = self.approval_missing(pr)
+            if missing:
+                return missing
+        return self.run_docs_missing(pr) or self.paths_missing(pr) if cls == "lead" else self.paths_missing(pr)
 
     def approval(self, pr: dict) -> tuple[bool, str | None]:
         """(valid, sha7 of the latest approval comment)."""
@@ -867,7 +896,7 @@ class _Decider:
             if pr.get("draft") or labels & set(HOLD_LABELS):
                 self.pr_next[n] = "held (draft or needs label)"
                 continue
-            missing = self.merge_check(pr) if cls == "architect" and merge_check_on(self.cfg) else None
+            missing = self.merge_check(pr, cls) if merge_check_on(self.cfg) else None
             if missing:
                 if missing.startswith("protected path"):
                     asked = st.setdefault("owner_merge_asked", {})
