@@ -27,7 +27,7 @@ def load_config() -> dict:
 
 
 ENUMS = {"effort": ("light", "standard", "heavy"), "merge": ("lead", "architect"),
-         "release": ("auto", "architect", "owner"), "runner": ("any", "cloud", "local"),
+         "release": ("auto", "architect", "owner"), "runner": ("any", "cloud", "local", "pi", "windows"),
          "review": ("none", "design", "design-gate")}
 LIST_KEYS = ("paths", "read_first", "inputs")
 KEYS = set(ENUMS) | set(LIST_KEYS) | {"must_pass", "done_when", "depends", "order"}
@@ -53,6 +53,14 @@ class Block:
     order: int = 500
     inputs: list[str] = field(default_factory=list)
     review: str = "none"
+
+
+_VENUES = {"local": "windows", "windows": "windows", "pi": "pi", "cloud": "hosted", "any": "any"}
+
+
+def venue_of(runner: str) -> str:
+    """Where a runner value runs: local is the old name for windows."""
+    return _VENUES[runner]
 
 
 def _block_lines(body: str) -> list[str] | None:
@@ -84,6 +92,8 @@ def parse_block(body: str) -> tuple[Block | None, list[str]]:
     if lines is None:
         return None, ["no task block (a fenced block under '## Task block')"]
     errors: list[str] = []
+    config = load_config()
+    worker_on = bool(config.get("worker", {}).get("enabled", False))
     values: dict = {"must_pass": []}
     for raw in lines:
         if not raw.strip() or raw.lstrip().startswith("#"):
@@ -108,6 +118,9 @@ def parse_block(body: str) -> tuple[Block | None, list[str]]:
             value = value.lower()
             if value not in ENUMS[key]:
                 errors.append(f"bad {key}: {value!r} (one of {', '.join(ENUMS[key])})")
+                continue
+            if key == "runner" and value in ("pi", "windows") and not worker_on:
+                errors.append(f"runner {value} needs the worker (Stage 6)")
                 continue
         elif key in LIST_KEYS:
             if _python_list(value):
@@ -138,7 +151,7 @@ def parse_block(body: str) -> tuple[Block | None, list[str]]:
     if errors:
         return None, errors
     block = Block(**values)
-    if touches(block.paths, load_config()["control_paths"]) and block.merge != "architect":
+    if touches(block.paths, config["control_paths"]) and block.merge != "architect":
         return None, ["control paths need merge: architect"]
     return block, []
 
