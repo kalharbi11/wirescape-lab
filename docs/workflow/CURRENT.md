@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, owner answer #1245, W2j sent back)
+- **#1245 → A215:** the owner answered with their own login: "no, my own reply". A relayed approval is direction, not an answer to a gate question. 0034 §6.2 and the stage 2a tests stay as they are. #1245 closed.
+- **#1254 W2j → A216:** sent back for findings 1 and 2 from the independent review: the off-path check must compare every byte with a fixture made from the pre-change code, and `_full_text` must parse the comment the way `entries.parse` does. Both were checked against the code.
+- **Finding 3 → W2n (filed):** apply still re-derives the items without the board state (`architect_apply.py:598`), and the entry keys delivered to the Lead are lost at completion. This is outside #1235's paths, so it is a new task with its contract in A216. #1236 W2k gets W2n in its `depends:` next run, and Stage 3 waits for it.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, W2i and FLAKE-4b approved)
 - **#1247 FLAKE-4b:** approved at `5dff4d0`. The A213 items are met (the soak smoke accepts only a wake-only overrun that carries its one diagnostic; no retry; red-first evidence quoted). The review job said ok.
 - **#1252 W2i:** approved at `aaf38cf`. Lows accepted as designed: entry keys are pruned from `lead.seen` while the Lead is not live (one extra wake when it recovers), and the live path has no age gate.
