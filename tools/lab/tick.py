@@ -351,6 +351,7 @@ class _Decider:
         self.dispatched = 0
         self.dispatchable = 0
         self.pr_next: dict[int, str] = {}
+        self.lead_prs: list[int] = []  # green merge: architect PRs routed to the live Lead this tick (W2c)
         self.pr_verdict: dict[int, str] = {}
         self.ready_note: dict[int, str] = {}
         self.surface: dict[str, dict] = {}  # folded state per surface (only with surfaces.enabled)
@@ -816,6 +817,12 @@ class _Decider:
             if review != "none" and ND not in labels and "design-reviewed" not in labels:
                 self.add(n, ND)
             if cls == "architect" and not valid:
+                if NA not in labels and self.lead_live() and not self.design_record_pr(pr):
+                    # 0034 §6.3, P14: the live Lead approves it; Tick never removes needs/architect.
+                    if not any(lb.startswith("needs/") for lb in labels):
+                        self.lead_prs.append(n)
+                    self.pr_next[n] = "Lead approval"
+                    continue
                 if NA not in labels and "changes-requested" not in labels:
                     self.add(n, NA, f"Head changed after approval of {sha7}." if sha7 else None)
                 self.pr_next[n] = "Architect approval"
@@ -1223,9 +1230,24 @@ class _Decider:
             self.add(n, NO, f"Seen twice by the Architect and still waiting: {label} on #{n}.")
 
     # --- hosted Lead (0034 §6.4, W2b; only with lead.enabled) ---
+    def design_record_pr(self, pr: dict) -> bool:
+        """The PR touches the design record, or its changed paths are unknown (the safe side)."""
+        paths = pr.get("changed_paths")
+        if paths is None:
+            return True
+        design = self.cfg.get("design_record_paths", snapmod.DESIGN_RECORD)
+        return any(block.glob_match(f, g) for f in paths for g in design)
+
     def lead_items(self) -> list[dict]:
-        """Open needs/lead items without needs/architect (architect_pack.select_items(..., "lead"))."""
-        return [i for i in self.items(NL) if NA not in i["labels"]]
+        """Open needs/lead items without needs/architect (architect_pack.select_items(..., "lead")), and
+        green merge: architect PRs with no approval and no needs/* label, keyed with their head (W2c)."""
+        out = [i for i in self.items(NL) if NA not in i["labels"]]
+        for n in self.lead_prs:
+            if not any(lb.startswith("needs/") for lb in self.labels[n]):
+                p = self.prs[n]
+                out.append({"number": n, "head_sha": p["head_sha"], "body": p.get("body"),
+                            "labels": sorted(self.labels[n]), "title": p.get("title", ""), "since": self.nowiso})
+        return out
 
     def lead_live(self) -> bool:
         """Enabled and under the failed-launch limit. Otherwise lead items stay the Architect's (P16)."""
@@ -1592,7 +1614,7 @@ class _Decider:
                 (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_t
                 and (minutes(self.now, sent_at) or 0) <= grace):
             return "correction underway"
-        if nxt in ("Architect approval", "design review (gate)"):
+        if nxt in ("Architect approval", "Lead approval", "design review (gate)"):
             return "in review"
         if (nxt == "held (draft or needs label)" and self.pr_verdict.get(n) == "success" and not pr.get("draft")
                 and labels & set(HOLD_LABELS) == {NO}):
@@ -1718,13 +1740,13 @@ class _Decider:
             can = not cool and not hold
             self.unblock()
             self.stuck()
+            self.lead_seen_run()  # before prs_rule: routing reads lead_live() (W2c)
             self.prs_rule(can)
             if not cool:
                 self.in_progress()
             self.builds(hold, not cool)
             starved = (self.free_slots() > 0 and not self.runs("build") and not self.runs("fix")
                        and self.dispatched == 0 and "pending" not in self.pr_verdict.values())
-            self.lead_seen_run()
             self.lead_wake(hold)
             self.architect_wake(hold, starved)
             if not cool and not hold:
