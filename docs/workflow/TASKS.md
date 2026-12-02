@@ -172,13 +172,13 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 |---|---|---|---|
 | 261 | [#1196](https://github.com/kalharbi11/wirescape-lab/issues/1196) W1a | Tick folds inbox and assessment entries (flag off) | PR #1200 approved at `6a2736f` (2026-12-02) |
 | 262 | [#1197](https://github.com/kalharbi11/wirescape-lab/issues/1197) W1b | owner answers and shadow reader log (flags off) | PR #1212 approved at `13dda44` (2026-12-02, A207) |
-| 263 | [#1207](https://github.com/kalharbi11/wirescape-lab/issues/1207) W2a | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | queued behind #1197 |
-| 264 | W2b (filed 2026-12-02) | Lead wake, pace, lock, fallback (`lead.enabled` off) | queued behind #1207 |
-| 265 | W2c (draft) | routing: green `merge: architect` PRs go to the Lead (P14) | after W2b |
+| 263 | [#1207](https://github.com/kalharbi11/wirescape-lab/issues/1207) W2a | Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off | PR #1219 approved at `622ed95` (2026-12-02, A208) |
+| 264 | [#1213](https://github.com/kalharbi11/wirescape-lab/issues/1213) W2b | Lead wake, pace, lock, fallback (`lead.enabled` off) | queued behind #1207 |
+| 265 | W2c (filed 2026-12-02) | routing: green `merge: architect` PRs go to the Lead (P14) | queued behind #1213 |
 | 266 | W2d (draft) | merge-time check (`merge_check.enabled` off) | after W2c |
 | 267 | [#1208](https://github.com/kalharbi11/wirescape-lab/issues/1208) W2e | the Architect pack lists the Lead's approvals (P24) | PR #1210 approved at `f6edff9` (2026-12-02) |
-| 268 | W1c (filed 2026-12-02) | an `Owner question:` in the item's own body counts (found reviewing #1212; before `owner_answers.enabled`) | queued behind #1207 |
-| 269 | W2e-b (filed 2026-12-02) | Lead-approvals file: no `none` without a login; paging stops at `since` (Lows from #1210) | queued behind #1208 |
+| 268 | [#1214](https://github.com/kalharbi11/wirescape-lab/issues/1214) W1c | an `Owner question:` in the item's own body counts (found reviewing #1212; before `owner_answers.enabled`) | queued behind #1207 |
+| 269 | [#1215](https://github.com/kalharbi11/wirescape-lab/issues/1215) W2e-b | Lead-approvals file: no `none` without a login; paging stops at `since` (Lows from #1210) | PR #1218 approved at `b37db41` (2026-12-02) |
 | — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
 | — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
 

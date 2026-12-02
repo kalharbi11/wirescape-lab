@@ -3,6 +3,7 @@
 
 W2a (Tick knows lead runs and `lead/run-*` docs PRs; `lead` block off) and W2e (the Architect pack lists the Lead's approvals) were filed in this run.
 The next three each depend on the issue before them, so they are filed one run later, once those numbers exist.
+**Filed:** W2b #1213 (2026-12-02); W2c (2026-12-02, behind #1213). W2d is filed once W2c has a number.
 File them in order, replacing `#W2A`, `#W2B` and `#W2C` in each task block with the real issue numbers (A201: issues only).
 Labels: `status/queued`. Titles:
 

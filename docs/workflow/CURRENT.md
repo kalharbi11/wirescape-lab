@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (automated, reason `batch`, W2a and W2e-b approved; W2c filed)
+- **Approved:** #1219 W2a at `622ed95` (review job ok; `lead` block off; `lead/` heads merge on green, A208); #1218 W2e-b at `b37db41` (review job ok; no login reads `read failed`; paging stops at `since`).
+- **Filed:** W2c routing (P14), behind #1213. W2d is filed next run, behind W2c.
+- **Queue:** W2b #1213 and W1c #1214 release when #1219 merges; both edit `tick.py`, so they run one at a time. Product work is blocked (PROMO chain, #1088 with the owner).
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `batch`, W1b and W2e approved; #1205 held for the owner)
 - **Approved:** #1210 W2e at `f6edff9` (review job ok; two Lows filed as W2e-b); #1212 W1b at `13dda44`, flags off. Its SR11 review was a subagent of this run, because no review-job review existed at pack time (A207).
 - **#1205 (A206):** the 11:21Z answer is an agent post "on behalf of the owner", signed `gpt-reviewer`. Under 0034 §6.2 that is direction, not a gate answer. A204 stands. `needs/owner` is back on, and the owner confirms in one line on github.com. FLAKE-4b is queued behind #1205.
