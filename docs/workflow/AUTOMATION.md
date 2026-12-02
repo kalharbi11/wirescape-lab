@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # The automatic workflow: owner's guide
 
-> **Effective at Workflow v3 Stage 3:** the sections "Entries" and "Usage line" and the two Codex rows under
+> **Effective at Workflow v3 Stage 3:** the section "Usage line" and the two Codex rows under
 > "Start, stop, check". The wiring tasks of `proposals/0034` §8.2 update the other sections as each
 > mechanism is switched on.
 
@@ -59,12 +59,14 @@ musical look at something, add `needs/design-review` to its issue or PR.
 ## Inbox and assessment (Stage 1a)
 Proposal [0034](../../proposals/0034-workflow-v3.md) §5. Two always-open issues hold questions, handoffs
 and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the workflow assessment issue
-(#1195, `WA-<id>`). The ID is the comment's ID.
+([#1195](https://github.com/kalharbi11/wirescape-lab/issues/1195), `WA-<id>`). The ID is the comment's ID.
+A question about one item stays on that item; the inbox links to it.
 
 - **New entry:** a comment whose first line is `New: <question|handoff|flag> role:<architect|lead|owner>`,
-  optionally with `urgent` and `refs:#a,#b`. The rest of the comment is free text.
+  optionally with `urgent` and `refs:#a,#b`. The rest of the comment is free text. Sign it.
 - **Close:** `Update IB-<id>: resolved <link>` or `Update IB-<id>: deferred <link>` (`WA-<id>` on the
-  assessment issue). The link is an `https://` URL or `#n`. Without a link the entry stays open.
+  assessment issue). The link points to the ruling, review, merge or result: an `https://` URL or `#n`.
+  Without a link the entry stays open.
 - Only trusted authors count. A malformed comment is listed under "Unparsed" and never dropped.
 - Tick reads only the comments newer than the last one it folded, keeps the state in the board state
   (`surfaces.inbox`, `surfaces.assessment`) and rewrites only the text between
@@ -248,18 +250,3 @@ reads only the first block in a comment, so post one line per comment. A value y
 ````
 
 `limits` holds what the CLI's status shows, when it shows it.
-
-## Entries (inbox and workflow assessment)
-The inbox [#265](https://github.com/kalharbi11/wirescape-lab/issues/265) holds questions, handoffs and
-escalations that have no item of their own. The workflow assessment issue holds flags about the
-workflow itself. Both work the same way.
-- **A new entry** is a comment whose first line is
-  `New: <question|handoff|flag> role:<architect|lead|owner>`, with optional `urgent` and `refs:#a,#b`.
-  The rest is free text. Sign it.
-- **Its ID** is the comment's ID. Tick shows it as `IB-<id>` (inbox) or `WA-<id>` (assessment).
-- **To close one,** comment `Update IB-<id>: resolved <link>` or `Update IB-<id>: deferred <link>`. The
-  link points to the ruling, review, merge or result. Without a link the entry stays open.
-- **Tick** folds the entries into the table in the issue body. Nobody else edits that body. A malformed
-  entry is listed under "unparsed". An entry for the Lead or the Architect counts as an item for that
-  role. An entry with `role:owner` appears under "Needs the owner" on the board.
-- A question about one item stays on that item; the inbox links to it.

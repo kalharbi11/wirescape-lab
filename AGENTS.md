@@ -68,7 +68,7 @@ you read. In a hosted job you never merge, never push (a script pushes) and neve
   Tick applies `architect-ready` and `lead-ready`, and only on the board. Nobody applies a wake label
   by hand.
 - **A question with no item of its own** goes to the inbox
-  [#265](https://github.com/kalharbi11/wirescape-lab/issues/265) as an entry (AUTOMATION "Entries"). A
+  [#265](https://github.com/kalharbi11/wirescape-lab/issues/265) as an entry (AUTOMATION "Inbox and assessment"). A
   question about one item stays on that item.
 - **Merges:** Tick merges, and the owner merges protected paths. Agents do not merge by hand; the two
   exceptions are in ARCHITECT.md and LEAD.md.

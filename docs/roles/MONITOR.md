@@ -10,7 +10,7 @@ Monitor. If it never runs, the workflow still works. By default it is a GPT sess
 
 ## Authority
 The Monitor column of [STANDING "Who decides"](../workflow/STANDING.md). In both modes:
-- **You may** comment on issues and PRs; post inbox and assessment entries (AUTOMATION "Entries"); open
+- **You may** comment on issues and PRs; post inbox and assessment entries (AUTOMATION "Inbox and assessment"); open
   docs-correction PRs. Tick does not merge them: the owner does, or an Architect session after an
   independent review.
 - **You may not** apply or remove labels, approve, merge, rule, edit the board or a table Tick renders,
