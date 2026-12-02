@@ -74,6 +74,9 @@ and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the wo
 - **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
   nothing for these issues and the board is unchanged.
 
+## Lead runs (W2a)
+0034 §6.4. The `lead` block in `tools/lab/config.json` (`enabled` **off** by default) holds the Lead run's settings. Tick counts a run titled `lead …` as a Lead run, not an Architect run, and a `lead/run-*` docs PR from a trusted author in this repository merges on green like the Architect's `architect/run-*` PR.
+
 ## Owner answers (Stage 2a)
 0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
 queue-exhausted flag. With `owner_answers.enabled` (`tools/lab/config.json`, **off** by default), Tick
