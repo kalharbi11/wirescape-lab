@@ -145,12 +145,12 @@ class EditSoakTests(unittest.TestCase):
                           'overrun_wake_max_us': 0.0})
 
     def test_overrun_diagnostics_preserved_in_failure(self):
-        line = ('bench blocks=1000 p50=1 p99=2 max=3.5 overruns=1 faults=0 '
+        line = ('bench blocks=1000 p50=1 p99=2 max=3.5 overruns=2 faults=0 '
                 'overrun_render_count=0 overrun_render_max_us=42 '
                 'overrun_wake_count=1 overrun_wake_max_us=6000')
         with self.assertRaises(soak.SoakFailure) as caught:
             soak.parse_bench([line], 2)
-        self.assertIn('overruns=1', str(caught.exception))
+        self.assertIn('overruns=2', str(caught.exception))
         self.assertIn('overrun_render_max_us=42.0', str(caught.exception))
         self.assertIn('overrun_wake_max_us=6000.0', str(caught.exception))
         for field, invalid in (('overrun_render_count=0', 'overrun_render_count=2'),
@@ -166,33 +166,55 @@ class EditSoakTests(unittest.TestCase):
         self.assertIn('seed=42 step=', str(caught.exception))
         self.assertIn(fragment, str(caught.exception))
 
-    def test_hosted_windows_wake_retry_is_one_shot_and_strict(self):
-        cases = [(('wake-only', 'ok'), True, 0, 2),
-                 (('wake-only', 'wake-only'), True, 1, 2),
-                 (('wake-only', 'render-overrun'), True, 1, 2),
-                 (('render-overrun', 'ok'), True, 1, 1),
-                 (('faults', 'ok'), True, 1, 1),
-                 (('wake-only', 'ok'), False, 1, 1)]
-        for modes, hosted, expected, launches in cases:
-            with self.subTest(modes=modes, hosted=hosted), self.engine(modes):
-                stdout, stderr = io.StringIO(), io.StringIO()
-                with patch.object(soak, 'hosted_windows', return_value=hosted):
-                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-                        status = soak.main(['--engine', str(self.stub), '--seconds', '.02'])
-                self.assertEqual(status, expected)
-                self.assertEqual(self.launches, launches)
-                verdict = json.loads(stdout.getvalue())
-                self.assertEqual(verdict['status'], 'passed' if not status else 'failed')
-                if hosted and modes == ('wake-only', 'ok'):
-                    retry = verdict.get('wake_retry')
-                    self.assertIsInstance(retry, dict)
-                    self.assertIn('overrun_wake_count=1', retry['attempt1'])
-                    self.assertEqual(retry['attempt2'], 'passed')
-                else:
-                    self.assertNotIn('wake_retry', verdict)
-                if hosted and modes[0] == 'wake-only':
-                    self.assertIn('wake-only attempt 1 failed', stderr.getvalue())
-                    self.assertEqual('attempt 2 passed' in stderr.getvalue(), status == 0)
+    WAKE = ('bench blocks=1000 p50=1 p99=2 max=3.5 overruns=1 faults=0 '
+            'overrun_render_count=0 overrun_render_max_us=0 '
+            'overrun_wake_count=1 overrun_wake_max_us=6204.57')
+
+    def test_wake_only_overrun_passes_and_keeps_wake_fields(self):
+        values = soak.parse_bench([self.WAKE], 2)
+        self.assertIs(values['wake_only_overrun'], True)
+        self.assertEqual(values['overrun_wake_count'], 1)
+        self.assertEqual(values['overrun_wake_max_us'], 6204.57)
+        self.assertNotIn('wake_only_overrun', soak.parse_bench([self.WAKE.replace(
+            'overruns=1', 'overruns=0').replace('overrun_wake_count=1', 'overrun_wake_count=0')], 2))
+
+    def test_render_overrun_still_fails(self):
+        for line in (self.WAKE.replace('overrun_render_count=0', 'overrun_render_count=1'),
+                     self.WAKE.replace('overrun_render_count=0', 'overrun_render_count=1')
+                     .replace('overrun_wake_count=1', 'overrun_wake_count=0')):
+            with self.assertRaises(soak.SoakFailure):
+                soak.parse_bench([line], 2)
+
+    def test_mixed_overrun_still_fails(self):
+        with self.assertRaises(soak.SoakFailure):
+            soak.parse_bench([self.WAKE.replace('overruns=1', 'overruns=2')], 2)
+
+    def test_fault_still_fails(self):
+        with self.assertRaises(soak.SoakFailure):
+            soak.parse_bench([self.WAKE.replace('faults=0', 'faults=1')], 2)
+
+    def test_wake_only_result_reports_diagnostic(self):
+        with self.engine('wake-only'):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                status = soak.main(['--engine', str(self.stub), '--seconds', '.02'])
+            self.assertEqual(status, 0)
+            self.assertEqual(self.launches, 1)
+            verdict = json.loads(stdout.getvalue())
+            self.assertEqual(verdict['status'], 'passed')
+            self.assertNotIn('wake_retry', verdict)
+            evidence = verdict['performance_evidence']
+            self.assertEqual(evidence['overrun_wake_count'], 1)
+            self.assertEqual(evidence['overrun_wake_max_us'], 5795.14)
+            self.assertEqual(len(verdict['diagnostics']), 1)
+            self.assertTrue(verdict['diagnostics'][0].startswith('wake-only overrun: bench '))
+            self.assertIn(verdict['diagnostics'][0], stderr.getvalue())
+
+    def test_render_overrun_run_fails_without_retry(self):
+        with self.engine('render-overrun'):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(soak.main(['--engine', str(self.stub), '--seconds', '.02']), 1)
+        self.assertEqual(self.launches, 1)
 
     def test_refusal_fails(self):
         self.assert_failed('refusal', 'refused busy')
