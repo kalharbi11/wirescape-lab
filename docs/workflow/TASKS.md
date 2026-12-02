@@ -149,7 +149,7 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 340 | [#1063](https://github.com/kalharbi11/wirescape-lab/issues/1063) WR-9 | Ledger: one event id per line, folded once | architect |
 | 345 | [#1064](https://github.com/kalharbi11/wirescape-lab/issues/1064) WR-10 | Board: the checkpoint meter reading ("not seen") | architect |
 | 350 | [#1065](https://github.com/kalharbi11/wirescape-lab/issues/1065) WR-11 | Doctor: the five GitHub settings the workflow relies on. PR #1155 sent back (A200, 2026-12-02): Actions-approve default `true` until `facts.yml` uses the App token; fix approved at `8f2268a` (2026-12-02) | architect |
-| 355 | WR-15b (filed 2026-12-02, after #1065) | `count_dispatchable` caps ready `runner: local` tasks at Codex's advertised slots (A188) | architect |
+| 355 | [#1157](https://github.com/kalharbi11/wirescape-lab/issues/1157) WR-15b (filed 2026-12-02, after #1065) | `count_dispatchable` caps ready `runner: local` tasks at Codex's advertised slots (A188). PR #1165 approved at `e8ab79a` (2026-12-02) | architect |
 | 356 | CHK-1 (filed 2026-12-02, after #1065) | usage checkpoint `plan-0032` at the WR-9 merge, `2026-12-02T05:08:18Z` (0032 Stage 2) | architect |
 | 357 | RUL-1 (filed 2026-12-02) | move spent, evidence-only and superseded rows to `docs/archive/RULINGS_closed.md` (0032 Stage 2; no row edited) | lead |
 | 307 | [#1084](https://github.com/kalharbi11/wirescape-lab/issues/1084) WR-14 | Tick starts an independent review job for green `merge: architect` PRs (filed 2026-12-01, cloud run). PR #1095 is off by default (`review_enabled`). A185 and A186 held it; Codex approved `ec9c90d` and the Architect agreed (2026-12-01) | architect |
