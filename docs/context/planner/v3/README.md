@@ -20,6 +20,8 @@ and that is intended.
    reasons. Read it **instead of** the threads. Afterwards read only the #929 comments newer than
    `7336241451`.
 2. [02_VERIFIED_STATE.md](02_VERIFIED_STATE.md): facts F1–F13, with file and line, at `d38f35a`.
+   Added by the Planner run: F14–F23, and [03_LIBRARY_TASKS.md](03_LIBRARY_TASKS.md), the eleven
+   library-task drafts for 0034 §8.2 (not filed).
 3. [`proposals/0034-workflow-v3.md`](../../../../proposals/0034-workflow-v3.md): the Architect's draft. This
    is the main object of review.
 4. The current text of only the files you rewrite: `AGENTS.md`, `CLAUDE.md`, `CODEX.md`,
