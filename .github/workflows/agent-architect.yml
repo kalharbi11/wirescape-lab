@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# One Architect run (with the lead's work), one Claude reviewer run (proposals/0027 §9, §9a) or one independent review run (A187).
+# One Architect run (with the lead's work), one hosted Lead run (0034 §6.4, Stage 3; S-B), one Claude reviewer run
+# (proposals/0027 §9, §9a) or one independent review run (A187).
 # Started by Tick only. Pack in, actions.json out.
 #
 # Two jobs, as in agent-build.yml: `model` runs `claude -p` as the unprivileged user `agent` with no
@@ -12,7 +13,7 @@ on:
     inputs:
       role:
         type: choice
-        options: [architect, reviewer, review]   # review: independent code review job (A187, WR-14)
+        options: [architect, lead, reviewer, review]   # review: independent code review job (A187, WR-14); lead: 0034 §6.4
         default: architect
       reason:
         type: string
@@ -120,7 +121,7 @@ jobs:
           sudo chown -R agent:agent "$WORK"
           sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
 
-      # 0034 Stage 0 (F20): the architect and review roles get the build job's egress limit, so the model's own
+      # 0034 Stage 0 (F20): the architect, lead (Stage 3, S-B) and review roles get the build job's egress limit, so the model's own
       # process can reach only the Anthropic API (agent-build.yml has the reasons and ranges). The reviewer
       # (design) role keeps web access: it researches with WebFetch and WebSearch.
       - name: Egress limit for the agent user (Anthropic API only; not the reviewer role)
@@ -199,15 +200,16 @@ jobs:
               sudo -u agent head -c 500000 "$WORK/.lab-out/$f" > "$LAB/lab-out/$f"
             fi
           done
-          if [ "$ROLE" = "architect" ]; then
+          # The Architect and the Lead may leave doc edits; architect_apply checks them against the role's doc paths.
+          if [ "$ROLE" = "architect" ] || [ "$ROLE" = "lead" ]; then
             sudo -u agent -H bash -c '
               cd "$0" || exit 0
               git add -A -- . ":(exclude).lab-out"
-              git diff --cached --quiet || git commit -q -m "Architect run: docs"
+              git diff --cached --quiet || git commit -q -m "$2 run: docs"
               if [ "$(git rev-list --count "$1"..HEAD 2>/dev/null || echo 0)" -gt 0 ]; then
                 git bundle create "$HOME/out.bundle" "$1"..HEAD
               fi
-            ' "$WORK" "$start"
+            ' "$WORK" "$start" "$ROLE"
             if sudo -u agent test -f /home/agent/out.bundle; then
               sudo -u agent cat /home/agent/out.bundle > "$LAB/out.bundle"
             fi
@@ -262,20 +264,20 @@ jobs:
         with:
           name: agent-result
           path: ${{ runner.temp }}/lab
-      - name: Fresh tree with the Architect's doc commit (the bundle is data)
+      - name: Fresh tree with the Architect's or the Lead's doc commit (the bundle is data)
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/lab"; work="$RUNNER_TEMP/work"
           mkdir -p "$lab/lab-out" "$lab/pack"
           git clone --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$work"
           cd "$work"
-          if [ "$ROLE" = "architect" ] && [ -f "$lab/out.bundle" ] && [ -f "$lab/start_head" ]; then
+          if { [ "$ROLE" = "architect" ] || [ "$ROLE" = "lead" ]; } && [ -f "$lab/out.bundle" ] && [ -f "$lab/start_head" ]; then
             start="$(cat "$lab/start_head")"
             [[ "$start" =~ ^[0-9a-f]{40}$ ]] || { echo "bad start head"; exit 1; }
             git bundle verify "$lab/out.bundle"
             git fetch --no-tags "$lab/out.bundle" HEAD
             git merge-base --is-ancestor "$start" FETCH_HEAD
-            git checkout -B "architect/run-${GITHUB_RUN_ID}" FETCH_HEAD
+            git checkout -B "${ROLE}/run-${GITHUB_RUN_ID}" FETCH_HEAD
           fi
       # Both steps run even when the tree step failed (a bundle that does not verify or descend from the
       # start head): the tree is then main, so no docs PR, but the ledger line, board state and lock follow.

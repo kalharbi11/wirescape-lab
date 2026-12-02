@@ -61,6 +61,26 @@ class EgressTest(unittest.TestCase):
             self.assertIn(rule, step)
 
 
+class LeadRoleTest(unittest.TestCase):
+    """S-B (0034 §6.4, Stage 3): the lead role is a job with the Architect's isolation and egress limit."""
+
+    def test_lead_is_a_dispatchable_role_with_the_canary(self):
+        text = workflow("agent-architect.yml")
+        self.assertIn("options: [architect, lead, reviewer, review]", text)
+        self.assertEqual(canary.JOBS["lead"], ("agent-architect.yml", "lead"))
+        self.assertIn("job: [build, fix, probe, architect, lead, reviewer, review]", workflow("agent-canary.yml"))
+
+    def test_lead_has_no_web_tools(self):
+        argv = canary.claude_argv(workflow("agent-architect.yml"), "lead")
+        self.assertIn("WebFetch", argv[argv.index("--disallowedTools") + 1])
+        self.assertNotIn("WebFetch", argv[argv.index("--allowedTools") + 1])
+
+    def test_lead_docs_bundle_and_branch(self):
+        text = workflow("agent-architect.yml")
+        self.assertEqual(text.count('[ "$ROLE" = "architect" ] || [ "$ROLE" = "lead" ]'), 2)
+        self.assertIn('git checkout -B "${ROLE}/run-${GITHUB_RUN_ID}" FETCH_HEAD', text)
+
+
 class ProtectedPathsTest(unittest.TestCase):
     def test_config(self):
         with open(os.path.join(ROOT, "tools", "lab", "config.json"), encoding="utf-8") as f:

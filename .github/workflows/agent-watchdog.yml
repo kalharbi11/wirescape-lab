@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Watchdog (A153, issue #936). No model and no App key: it starts agent-tick.yml once when the board's
 # last_tick is over 30 minutes old and no Tick run is recent. It never dispatches the Architect or a
-# builder and never writes labels, comments or the board state. Tick does that once it runs.
+# builder and never writes labels or the board state. From W3 (0034 §6.3) it may post one inbox entry on
+# #265 when Tick stays stalled (S-B grants issues: write for that); until then it writes no comment.
 name: Agent watchdog
 run-name: watchdog (${{ github.event_name }})
 
@@ -29,7 +30,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write   # workflow_dispatch of agent-tick.yml only
-      issues: read     # the board issue
+      issues: write    # the board issue (read); one inbox entry on #265 when Tick stays stalled (0034 §6.3, S-B; W3 writes the code)
     steps:
       - name: Check out trusted scripts (main)
         uses: actions/checkout@v4
