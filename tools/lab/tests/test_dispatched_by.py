@@ -58,6 +58,77 @@ class DispatchedByTest(unittest.TestCase):
         self.assertIn('"dispatched_by":"codex"', gh.bodies[0])
 
 
+class EventIdentityTest(unittest.TestCase):
+    """WR-9: every appended line is v2 with a stable event_id; a resend reproduces it."""
+
+    def line(self, env, payload):
+        import json
+        body = self.appended(env, payload)
+        return json.loads(body.split("\n")[1])
+
+    appended = DispatchedByTest.appended
+    ENV = {"GITHUB_RUN_ID": "500"}
+
+    def test_task_shapes(self):
+        with mock.patch.dict(os.environ, self.ENV, clear=True):
+            build = publish.ledger_line(TASK, USAGE, "pr_opened", 5, "h")
+            fix = publish.ledger_line({**TASK, "mode": "fix", "attempt": 2}, USAGE, "fix_pushed", 5, "h")
+            probe = publish.ledger_line({**TASK, "mode": "probe", "tier": "probe", "model": None}, USAGE, "ok", None, None)
+        got = [self.line({}, p) for p in (build, fix, probe)]
+        self.assertEqual([g["event_id"] for g in got], ["500:1", "500:2", "500:probe"])
+        self.assertTrue(all(g["v"] == 2 for g in got))
+
+    def test_architect_reviewer_and_tick_shapes(self):
+        arch = {"kind": "architect", "role": "architect", "run": "600", "tokens": None}
+        rev = {**arch, "role": "reviewer", "run": "601"}
+        tickl = {"kind": "tick", "run": "602", "ops": []}
+        self.assertEqual([self.line({}, p)["event_id"] for p in (arch, rev, tickl)],
+                         ["600:architect", "601:reviewer", "602:tick"])
+
+    def test_resend_is_stable_and_distinct_jobs_differ(self):
+        a = {"kind": "job", "role": "builder", "attempt": 1, "run": "7", "tokens": {"input": 5}}
+        b = {**a, "run": "8"}
+        self.assertEqual(self.line({}, a)["event_id"], self.line({"GITHUB_EVENT_NAME": "schedule"}, a)["event_id"])
+        self.assertNotEqual(self.line({}, a)["event_id"], self.line({}, b)["event_id"])
+
+    def test_missing_usage_stays_null(self):
+        got = self.line({}, {"kind": "manual", "role": "builder", "run": "loc-1", "tokens": None})
+        self.assertIsNone(got["tokens"])
+        self.assertEqual(self.line({}, {"kind": "job", "run": "1", "tokens": {"input": 0, "output": None}})["tokens"],
+                         {"input": 0, "output": None})
+
+    def test_codex_finish_carries_the_saved_run_id(self):
+        import codex_worker
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)
+        cfg = {"model": "m", "limit_regex": "NEVERMATCH", "limit_tail_lines": 5, "default_cooldown_hours": 5}
+        run = {"id": "loc-9", "kind": "build", "issue": 4, "output": "", "exit_code": 0,
+               "started_at": "2026-12-01T14:00:00Z"}
+        act = codex_worker.finish_action(run, cfg, now)
+        self.assertEqual(act["ledger"]["run"], "loc-9")
+        lead = codex_worker.finish_action({**run, "kind": "lead"}, cfg, now)
+        first = self.line({}, lead["ledger"])
+        self.assertEqual(first["event_id"], "loc-9:lead")
+        self.assertEqual(self.line({}, act["ledger"])["event_id"], "loc-9:builder")
+        # a resend of the persisted record gives the same ID
+        self.assertEqual(self.line({}, {"dispatched_by": "codex", **lead["ledger"]})["event_id"], "loc-9:lead")
+
+    def test_older_queued_codex_record_without_run_id_uses_a_stable_fallback(self):
+        import codex_worker
+        old = {"t": "2026-11-30T10:00:00Z", "kind": "manual", "role": "builder", "engine": "codex", "issue": 4,
+               "tokens": None, "outcome": "ended"}
+        gh1, gh2 = Posted(), Posted()
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(ledger, "_issue", return_value=856):
+            codex_worker.Worker._flush_ledger(object(), gh1, {"ledger_queue": [dict(old)]})
+            codex_worker.Worker._flush_ledger(object(), gh2, {"ledger_queue": [dict(old)]})
+            other = codex_worker.Worker._flush_ledger(object(), gh2, {"ledger_queue": [{**old, "issue": 5}]})
+        import json
+        ids = [json.loads(b.split("\n")[1])["event_id"] for b in gh1.bodies + gh2.bodies]
+        self.assertEqual(ids[0], ids[1])
+        self.assertTrue(ids[0].startswith("rec-"))
+        self.assertNotEqual(ids[0], ids[2])
+
+
 class NoCommitReasonTest(unittest.TestCase):
     def test_without_handoff(self):
         for note in ("", "  \n", None):

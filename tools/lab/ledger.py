@@ -92,11 +92,13 @@ def to_v2(line: dict, run_id=None, fields=USAGE_FIELDS) -> dict:
 
 
 def append(gh, line: dict) -> None:
-    """Post one line. A line without `dispatched_by` gets it from the environment (omitted when unknown)."""
+    """Post one line as v2 (`v`, `event_id`, nullable usage). A line without `dispatched_by` gets it from the
+    environment (omitted when unknown)."""
     if "dispatched_by" not in line:
         who = dispatched_by()
         if who:
             line = {**line, "dispatched_by": who}
+    line = to_v2(line)
     text = json.dumps(line, separators=(",", ":"), ensure_ascii=False)
     gh.post(f"/repos/{{repo}}/issues/{_issue()}/comments", {"body": "```json\n" + text + "\n```"})
 

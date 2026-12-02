@@ -62,6 +62,9 @@ def age(now: datetime, value, default: float) -> float:
     return default if m is None else m
 
 
+EVENT_ID_CAP = 256  # newest v2 event IDs kept in the board state (the body is capped at 65536 characters)
+
+
 def _number(value) -> float:
     """A ledger figure as a float; 0 for anything that is not a plain number."""
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
@@ -361,14 +364,26 @@ class _Decider:
                 fresh.add(name)
             recs[name] = rec
         cursor = st.get("ledger_cursor") or 0
+        # v2 events fold once: IDs of this ET week live in the week record; `pass_seen` covers this read.
+        week_ids = list(week.get("event_ids") or [])
+        known, pass_seen = set(week_ids), set()
         for line in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"]):
             old = line["_comment_id"] <= cursor
+            eid = line["event_id"] if line.get("v") == 2 and isinstance(line.get("event_id"), str) else None
             if old and not fresh:
+                if eid:
+                    pass_seen.add(eid)
                 continue
             if not old:
-                cursor = line["_comment_id"]
+                cursor = line["_comment_id"]  # advances even when the comment turns out to be a duplicate
             if line.get("kind") not in ("job", "architect"):
                 continue
+            if eid:
+                if eid in pass_seen or (not old and eid in known):
+                    continue
+                pass_seen.add(eid)
+            v2_tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
+            unreported = 1 if eid and not any(ledger.reported_number(v) is not None for v in v2_tokens.values()) else 0
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
             for name, rec in recs.items():
                 if (old and name not in fresh) or iso(t) < rec["start"]:
@@ -378,6 +393,8 @@ class _Decider:
                 rec["output"] += int(_number(tk.get("output")))
                 rec["cache_read"] += int(_number(tk.get("cache_read")))
                 rec["jobs"] += 1
+                if unreported:
+                    rec["tokens_unreported"] = rec.get("tokens_unreported", 0) + 1
                 if name and rec.get("meter") is None:
                     rec["meter"] = _seven_day(line)
             if old:
@@ -390,6 +407,11 @@ class _Decider:
                 week["output"] = week.get("output", 0) + int(_number(tokens.get("output")))
                 week["cache_read"] = week.get("cache_read", 0) + int(_number(tokens.get("cache_read")))
                 week["jobs"] += 1
+                if unreported:
+                    week["tokens_unreported"] = week.get("tokens_unreported", 0) + 1
+                if eid:
+                    week_ids.append(eid)
+                    known.add(eid)
             if et_date(t) == today:
                 day["jobs"] = day.get("jobs", 0) + 1
             limit = line.get("limit") if isinstance(line.get("limit"), dict) else {}
@@ -418,6 +440,8 @@ class _Decider:
                     record_sightings(st, rec["seen"], iso(t), line.get("run") if isinstance(line.get("run"), str) else None)
                 if who == "architect" and not limit.get("hit"):
                     rec["missed"] = False
+        if week_ids:
+            week["event_ids"] = week_ids[-EVENT_ID_CAP:]
         st.update(week=week, day=day, ledger_cursor=cursor)
         if None in recs:
             st["since"] = recs.pop(None)
