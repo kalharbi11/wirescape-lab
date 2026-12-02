@@ -1775,8 +1775,11 @@ class SnapshotRaceTest(Base):
 
 
 class PendingAgeTest(Base):
-    def stuck(self, *runs_, **kw):
-        snap = snapshot(issues=[issue(1, "status/review")], prs=[pr(10, 1, runs=list(runs_), **kw)])
+    def stuck(self, *runs_, state=None, no_head_time=False, **kw):
+        p = pr(10, 1, runs=list(runs_), **kw)
+        if no_head_time:
+            p["head_pushed_at"] = None
+        snap = snapshot(issues=[issue(1, "status/review")], prs=[p], state=state)
         actions, _, new = self.decide(snap)
         return "needs/lead" in labels_added(actions, 10), actions
 
@@ -1796,13 +1799,26 @@ class PendingAgeTest(Base):
         self.assertFalse(self.stuck(run(status="queued", minutes_ago=500, run_id=1),
                                     run(status="in_progress", minutes_ago=10, run_id=2))[0])
 
-    def test_no_pending_run_timestamp_means_no_age(self):
-        self.assertFalse(self.stuck(run(status="in_progress", minutes_ago=0))[0])
+    def test_bad_run_time_falls_back_to_head_pushed_at(self):
         bad = run(status="queued")
         bad["created_at"] = "not a time"
         self.assertFalse(self.stuck(bad)[0])
-        self.assertFalse(self.stuck()[0])
+        self.assertTrue(self.stuck(bad, pushed_minutes_ago=200)[0])
         self.assertFalse(self.stuck(run(status="completed", conclusion="success", minutes_ago=500))[0])
+
+    def test_no_runs_old_head_escalates_on_first_sighting(self):
+        flagged, actions = self.stuck(pushed_minutes_ago=200)
+        self.assertTrue(flagged)
+        self.assertTrue([a for a in actions if a["op"] == "comment"
+                         and "with no relevant run in progress" in a["body"]])
+
+    def test_no_runs_recent_head_does_not(self):
+        self.assertFalse(self.stuck(pushed_minutes_ago=20)[0])
+
+    def test_no_runs_no_head_time_falls_back_to_pending_seen(self):
+        old = {"pending_seen": {HEAD: t(200)}}
+        self.assertTrue(self.stuck(no_head_time=True, state=old)[0])
+        self.assertFalse(self.stuck(no_head_time=True, state={"pending_seen": {HEAD: t(20)}})[0])
 
 
 if __name__ == "__main__":

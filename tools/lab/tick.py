@@ -566,10 +566,16 @@ class _Decider:
         for pr, _, _, _ in self.tracked():
             if self.pr_verdict[pr["number"]] != "pending":
                 continue
-            since = self.pending_run_since(pr)
-            if since is not None and (minutes(self.now, since) or 0) > self.cfg["verdict_stuck_minutes"]:
-                self.add(pr["number"], NL, f"Verdict stuck pending: a workflow run created {et_label(since)} "
-                                          "is still not finished.")
+            run_since = self.pending_run_since(pr)
+            since = run_since or pr.get("head_pushed_at") or (self.state.get("pending_seen") or {}).get(pr["head_sha"])
+            if since is None or (minutes(self.now, since) or 0) <= self.cfg["verdict_stuck_minutes"]:
+                continue
+            if run_since:
+                msg = f"Verdict stuck pending: a workflow run created {et_label(since)} is still not finished."
+            else:
+                msg = (f"Verdict stuck pending since {et_label(since)} (head pushed) "
+                       "with no relevant run in progress.")
+            self.add(pr["number"], NL, msg)
 
     def head_comment(self, pr: dict) -> dict | None:
         """The latest trusted Approved/Changes/INFRA/UNRELATED comment made after the head was pushed."""
