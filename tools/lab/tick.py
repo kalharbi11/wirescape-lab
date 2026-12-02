@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import block  # noqa: E402
 import gh as ghmod  # noqa: E402
+import doctor_settings  # noqa: E402
 import ledger  # noqa: E402
 import verdict  # noqa: E402
 from state import human_part, read_state, render_body  # noqa: E402
@@ -572,9 +573,10 @@ class _Decider:
                 yield self.prs[n], cls, issue, b
 
     def verdict_prs(self):
-        """Every open PR by a trusted author from this repository, on any branch. lab/verdict is a required
-        check, so a PR that is not a task or Architect PR (the owner's, a cloud session's) must get one too,
-        or it could never merge. Merging and fixing stay with tracked()."""
+        """Every open PR by a trusted author from this repository, on any branch. Tick enforces
+        lab/verdict at merge time (it is not a required status check on main unless doctor_expect
+        says so), so a PR that is not a task or Architect PR (the owner's, a cloud session's) gets
+        one too, to be mergeable. Merging and fixing stay with tracked()."""
         for n in sorted(self.prs):
             pr = self.prs[n]
             if self.is_trusted(pr.get("author")) and pr.get("same_repo"):
@@ -1829,12 +1831,10 @@ def doctor(gh, cfg: dict, write: bool, has_claude_token: bool) -> int:
         checks.append((False, f"board labels: HTTP {e.status}"))
     for wf in (BUILD_WF, ARCH_WF):
         check(f"{wf} on main", lambda wf=wf: bool(gh.get(f"/repos/{{repo}}/contents/.github/workflows/{wf}", ref="main")))
-    try:
-        prot = gh.get("/repos/{repo}/branches/main/protection/required_status_checks")
-        required = "lab/verdict" in (prot.get("contexts") or []) + [c.get("context") for c in prot.get("checks") or []]
-        checks.append((None, f"lab/verdict required on main: {'yes' if required else 'no'}"))
-    except ghmod.GitHubError:
-        checks.append((None, "lab/verdict required on main: unknown (needs admin)"))
+    settings_lines: list[str] = []
+    doctor_settings.run_checks(gh, cfg["doctor_expect"], out=settings_lines.append)
+    for line in settings_lines:
+        checks.append((None if "UNKNOWN: needs an admin read" in line else not line.startswith("FAIL"), line))
     if write:
         def write_check():
             c = gh.post(f"/repos/{{repo}}/issues/{cfg['ledger_issue']}/comments", {"body": "doctor write check (deleted)"})

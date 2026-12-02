@@ -45,8 +45,7 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | An optional cap you set is reached | Board shows BUDGET HOLD and asks you; merges continue | 0 |
 
 ## What still needs you
-- **Once:** the GitHub setup below; removing `agents/paused`; adding `lab/verdict` to the required
-  checks after it has reported on real PRs; later, an hour on the laptop for the Codex worker (W-6).
+- **Once:** the GitHub setup below; removing `agents/paused`; later, an hour on the laptop for the Codex worker (W-6).
 - **When the board says so:** `needs/owner` items ("Fixed" items in CONSTRAINTS, the required-check
   list, `release: owner` tasks, prepared design decisions).
 - **Devices:** `--confirm-audio` / `--confirm-midi` runs and Pi hardware tests.
@@ -58,33 +57,50 @@ musical look at something, add `needs/design-review` to its issue or PR.
    **Workflows and Administration = no access**; installed on `wirescape-lab` only (and
    `wirescape-test` if wanted; never `wirescape-pi`).
 2. **Claude token:** run `claude setup-token` once on any machine and copy the token.
-3. **Environment `agents`** (Settings → Environments): deployment branches = `main` only. Secrets
+3. **Environment `agents`** (Settings → Environments): deployment branches = protected branches only
+   (`main` is the only protected branch that may deploy). Secrets
    `CLAUDE_CODE_OAUTH_TOKEN`, `AGENT_APP_PRIVATE_KEY` (the whole `.pem`). Variables `AGENT_APP_ID`,
    `OWNER_LOGIN`.
-4. **Branch protection on `main`:** "Require branches to be up to date" on; required approvals 0; the
-   App is **not** on the bypass list. Do not add `lab/verdict` as required until it has reported.
+4. **Branch protection on `main`:** required approvals 0; the App is **not** on the bypass list. Keep
+   the seven Lab CI jobs as required checks (desktop, foundation, linux-arm64, linux-x64, sanitizers,
+   studio, windows-x64). "Require branches to be up to date" and `lab/verdict` follow the table below.
 5. **Repository settings:** allow auto-merge; delete head branches automatically; Actions workflow
-   permissions = read; "Allow GitHub Actions to create and approve pull requests" off.
+   permissions = read. Leave "Allow GitHub Actions to create and approve pull requests" **on** for now
+   (see the note under the table); the other settings follow the table below.
 6. **Claude plan:** leave extra paid usage off, or cap it, so a job stops at the plan limit.
 
-Run `doctor` after any change here.
+### Settings Doctor checks (`doctor_expect` in `tools/lab/config.json`)
+| Setting | Expected | Read from |
+|---|---|---|
+| `agents` environment deployment branches | protected branches only, and `main` is the only protected branch | `environments/agents`, `branches?protected=true` |
+| Actions can approve pull request reviews | `true` for now (see below) | `actions/permissions/workflow` |
+| Fork PR approval | `all_external_contributors` | `actions/permissions/fork-pr-contributor-approval` |
+| Required status checks `strict` on `main` | `false` (Tick updates branches itself) | `branches/main/protection/required_status_checks` |
+| `lab/verdict` among the required checks on `main` | `false` (Tick enforces it at merge time) | same response, `contexts` and `checks[].context` |
 
-## Making `lab/verdict` a required check (once, after the first real PR)
+The "Actions can approve" row stays `true` until `.github/workflows/facts.yml` opens its `facts-auto` PR
+with the App token instead of `github.token` (proposal 0032 §4 item (e)); that one switch covers both
+creating and approving, so turning it off earlier would break the facts PR. When that lands, set it to
+`false` here, in `doctor_expect`, and in the repository setting.
+
+Change a default in `doctor_expect` to expect the other value (the last two take `true` or `false`).
+Run `doctor` after any change here. Each setting prints one `PASS:` or `FAIL:` line with the actual and
+expected values; a FAIL makes Doctor exit nonzero. The hosted Doctor uses the App token, which has no
+Administration access, so reads of protection and environment settings it may not make print
+`UNKNOWN: needs an admin read` and do not fail. To get a real answer for those lines, run Doctor with a
+read credential that has Administration read (for example the owner's token on the laptop).
+
+## Making `lab/verdict` a required check (optional)
 `lab/verdict` is a commit status that Tick posts on **every open PR from this repository by you or the
 agent App** (any branch name), green only when Lab CI and the Golden and M1 checks passed on that
-exact head. It is what lets Tick merge safely, because the other checks live in different workflows.
-GitHub can only offer a check in the "required" list after it has reported once in the last 7 days.
-
-1. Wait until one PR shows a `lab/verdict` status (the first Trial A1 PR, a few hours after you start).
-2. Settings → Branches → the rule for `main` → **Edit** (or Settings → Rules → Rulesets → the `main`
-   ruleset → "Require status checks to pass").
-3. In "Require status checks to pass", search `lab/verdict` and select it. Keep the seven Lab CI jobs.
-   "Require branches to be up to date" stays on.
-4. Save. Nothing else changes.
+exact head. Tick enforces it when it merges, so it is **not** required on `main` by default
+(`required_lab_verdict` is `false`). If you add it under Settings → Branches (or Rules → Rulesets →
+"Require status checks to pass"), set `required_lab_verdict` to `true` in `doctor_expect` so Doctor expects
+it. GitHub offers a check in that list only after it has reported in the last 7 days. To undo, remove it
+from the list and set the value back to `false`.
 
 If a PR is ever stuck on "Expected: waiting for status", Tick has not seen it: check that it is not
 from a fork and that Tick is running (a paused board still posts verdicts, nothing else).
-To undo, remove `lab/verdict` from the same list.
 
 ## When something looks stuck
 | Sign | Meaning | Who acts |

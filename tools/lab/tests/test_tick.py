@@ -1776,6 +1776,154 @@ class UpdateConflictExitTest(Base):
         self.assertFalse(tick.expected_conflict(ub, None))
 
 
+class DoctorSettingsWiringTest(Base):
+    """Doctor prints the five workflow-settings lines; run mode never reads them."""
+
+    P = {"env": "/repos/{repo}/environments/agents", "br": "/repos/{repo}/branches",
+         "wf": "/repos/{repo}/actions/permissions/workflow",
+         "fork": "/repos/{repo}/actions/permissions/fork-pr-contributor-approval",
+         "req": "/repos/{repo}/branches/main/protection/required_status_checks"}
+
+    def good(self):
+        P = self.P
+        return {P["env"]: {"deployment_branch_policy": {"protected_branches": True, "custom_branch_policies": False}},
+                P["br"]: [{"name": "main"}],
+                P["wf"]: {"can_approve_pull_request_reviews": True},
+                P["fork"]: {"approval_policy": "all_external_contributors"},
+                P["req"]: {"strict": False, "contexts": ["linux-x64"], "checks": [{"context": "linux-x64"}]}}
+
+    def fake(self, data):
+        calls = []
+
+        class GH:
+            repo = "o/r"
+
+            def _v(self, path):
+                calls.append(path)
+                if path in data:
+                    v = data[path]
+                    if isinstance(v, Exception):
+                        raise v
+                    return v
+                if path.endswith("/issues/855") or path.endswith("/issues/856") or path.endswith("/issues/857"):
+                    return {"state": "open", "user": {"login": OWNER}, "labels": []}
+                if path == "/repos/{repo}":
+                    return {"full_name": "o/r"}
+                return [{}]
+
+            def get(self, path, **kw):
+                return self._v(path)
+
+            def get_all(self, path, max_items=0, **kw):
+                return self._v(path)
+
+        return GH(), calls
+
+    def doctor(self, data, expect=None):
+        import contextlib
+        import io
+        gh, calls = self.fake(data)
+        c = dict(self.cfg)
+        if expect:
+            c["doctor_expect"] = dict(c["doctor_expect"], **expect)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), mock.patch.dict("os.environ", {"OWNER_LOGIN": OWNER, "APP_SLUG": "lab-app"}):
+            code = tick.doctor(gh, c, False, True)
+        return code, buf.getvalue(), calls
+
+    def settings_lines(self, out):
+        keys = ("deployment branches", "Actions can approve", "fork PR", "strict", "required lab/verdict")
+        return [ln for ln in out.splitlines() if any(k in ln for k in keys)]
+
+    def test_config_defaults(self):
+        self.assertEqual(self.cfg["doctor_expect"], {
+            "agents_branches": ["main"], "can_approve_pull_request_reviews": True,
+            "fork_pr_approval": "all_external_contributors", "required_checks_strict": False,
+            "required_lab_verdict": False})
+
+    def test_five_pass_lines(self):
+        code, out, _ = self.doctor(self.good())
+        lines = self.settings_lines(out)
+        self.assertEqual(len(lines), 5, out)
+        self.assertTrue(all("PASS: " in ln for ln in lines), lines)
+        self.assertEqual(code, 0, out)
+
+    def test_each_mismatch_is_one_fail(self):
+        P = self.P
+        cases = {
+            "branch": (P["br"], [{"name": "main"}, {"name": "dev"}], "deployment branches"),
+            "approve": (P["wf"], {"can_approve_pull_request_reviews": False}, "Actions can approve"),
+            "fork": (P["fork"], {"approval_policy": "first_time_contributors"}, "fork PR"),
+            "strict": (P["req"], {"strict": True, "contexts": [], "checks": []}, "strict"),
+            "verdict_ctx": (P["req"], {"strict": False, "contexts": ["lab/verdict"], "checks": []}, "required lab/verdict"),
+            "verdict_chk": (P["req"], {"strict": False, "contexts": [], "checks": [{"context": "lab/verdict"}]},
+                            "required lab/verdict"),
+        }
+        for name, (path, val, word) in cases.items():
+            d = self.good()
+            d[path] = val
+            code, out, _ = self.doctor(d)
+            fails = [ln for ln in self.settings_lines(out) if "FAIL: " in ln]
+            self.assertEqual(len(fails), 1, (name, out))
+            self.assertIn(word, fails[0])
+            self.assertEqual(code, 1, name)
+
+    def test_strict_and_verdict_expected_true(self):
+        d = self.good()
+        d[self.P["req"]] = {"strict": True, "contexts": [], "checks": [{"context": "lab/verdict"}]}
+        code, out, _ = self.doctor(d, {"required_checks_strict": True, "required_lab_verdict": True})
+        self.assertEqual(code, 0, out)
+
+    def test_denied_read_is_unknown_and_stays_green(self):
+        denied = tick.ghmod.GitHubError(403, "Resource not accessible", "GET", "x")
+        code, out, _ = self.doctor({p: denied for p in self.P.values()})
+        lines = self.settings_lines(out)
+        self.assertEqual(len(lines), 5, out)
+        self.assertTrue(all("UNKNOWN: needs an admin read" in ln for ln in lines), lines)
+        self.assertEqual(code, 0, out)
+
+    def test_missing_field_and_other_error_fail(self):
+        for path, val in ((self.P["wf"], {}), (self.P["fork"], tick.ghmod.GitHubError(404, "nf", "GET", "x"))):
+            d = self.good()
+            d[path] = val
+            code, out, _ = self.doctor(d)
+            self.assertEqual(code, 1, out)
+            self.assertEqual(sum("FAIL: " in ln for ln in self.settings_lines(out)), 1, out)
+
+    def test_run_mode_never_reads_settings(self):
+        snap = snapshot()
+        paths = []
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                paths.append(path)
+                return {"body": snap["board"]["body"]}
+
+            def get_all(self, path, **kw):
+                paths.append(path)
+                return []
+
+            def put(self, path, payload=None):
+                paths.append(path)
+
+            def post(self, path, payload=None):
+                paths.append(path)
+
+            def patch(self, path, payload):
+                paths.append(path)
+
+        with mock.patch.object(tick.ghmod, "GitHub", return_value=GH()), \
+                mock.patch.object(tick, "load_snapshot", return_value=snap), \
+                mock.patch.object(tick.block, "load_config", return_value=self.cfg), \
+                mock.patch.object(tick, "doctor", side_effect=AssertionError("doctor in run mode")), \
+                mock.patch.object(tick.ledger, "append"):
+            tick.main(["--mode", "run"])
+        banned = ("environments/", "actions/permissions", "protection", "/branches")
+        self.assertFalse([p for p in paths if any(b in p for b in banned)], paths)
+
+
 class SnapshotRaceTest(Base):
     def test_run_read_before_prs_so_a_new_pr_protects_the_claim(self):
         """The build run is in flight when runs are read; its PR opens before the PR list is read."""
