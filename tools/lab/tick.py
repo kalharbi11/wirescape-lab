@@ -413,7 +413,8 @@ class _Decider:
             title = run.get("display_title") or ""
             if run["workflow"] == ARCH_WF:
                 k = ("reviewer" if title.startswith("reviewer") else
-                     "review" if title.startswith("review") else "architect")
+                     "review" if title.startswith("review") else
+                     "lead" if title.startswith("lead") else "architect")
             elif title.startswith("probe"):
                 k = "probe"
             else:
@@ -645,7 +646,7 @@ class _Decider:
         """(tracked, class, issue number, block) for a PR."""
         if not self.is_trusted(pr.get("author")) or not pr.get("same_repo"):
             return False, None, None, None
-        if pr["head_ref"].startswith("architect/"):
+        if pr["head_ref"].startswith(("architect/", "lead/")):
             return True, "lead", None, None
         n = pr.get("task_issue")
         if not pr["head_ref"].startswith("task/") or n not in self.issues or not self.issue_trusted(n):
@@ -1821,7 +1822,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "updated_at": raw["updated_at"], "task_issue": int(m.group(1)) if m else None,
               "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
               "verdict": None, "mergeable_state": None, "approval_carry": None, "changed_paths": None}
-        tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/"))
+        tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/", "lead/"))
         verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
         events = list(gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline")) if (tracked or verdict_only) else None
         if tracked or any(lb.startswith("needs/") for lb in labels):
