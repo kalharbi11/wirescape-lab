@@ -1281,6 +1281,108 @@ class OwnerTest(Base):
         self.assertFalse(labels_added(self.decide(snapshot(issues=[item]))[0], 1))
 
 
+class BoardReasonsTest(Base):
+    """WR-5: owner holds say why, and tracked PR lines name their state."""
+
+    def owner_line(self, item, n=1):
+        md = self.decide(snapshot(issues=[item]))[1]
+        return next(ln for ln in md.splitlines() if ln.startswith(f"- #{n} "))
+
+    def test_newest_trusted_question_wins(self):
+        item = issue(1, None, labels=["needs/owner"], comments=[
+            comment("Owner question: old one", 50, OWNER), comment("Owner question: pick A or B?\nmore", 20, OWNER),
+            comment("Owner question: from a stranger", 5, "stranger"), comment("Some other note", 2, OWNER)])
+        self.assertEqual(self.owner_line(item), "- #1 Task 1: Owner question: pick A or B?")
+
+    def test_question_is_cut_and_made_safe(self):
+        item = issue(1, None, labels=["needs/owner"],
+                     comments=[comment("Owner question: @bob <b>" + "x" * 200, 20, OWNER)])
+        line = self.owner_line(item)
+        reason = line[len("- #1 Task 1: "):]
+        self.assertEqual(len(reason.replace("(at)", "@").replace("&lt;", "<").replace("&gt;", ">")), 100)
+        self.assertTrue(reason.startswith("Owner question: (at)bob &lt;b&gt;x"))
+
+    def test_untrusted_question_is_ignored(self):
+        item = issue(1, None, labels=["needs/owner"], comments=[comment("Owner question: sneaky", 5, "stranger")])
+        self.assertTrue(self.owner_line(item).endswith(": (no reason recorded)"))
+
+    def test_tick_reason_same_pass(self):
+        item = issue(1, "status/queued", depends="none", release="owner")
+        md = self.decide(snapshot(issues=[item]))[1]
+        self.assertIn("- #1 Task 1: (no reason recorded)", md)  # label without a comment
+        # A label and comment planned in the same pass (as add() does) give the reason.
+        snap = snapshot(issues=[issue(1, None, labels=["needs/owner"])])
+        d = tick._Decider(snap, self.cfg, NOW)
+        d.act("add_labels", number=1, labels=["needs/owner"])
+        d.act("comment", number=1, body="Seen twice by the Architect and still waiting: x.\nline two")
+        self.assertEqual(d.owner_reason(1), "Seen twice by the Architect and still waiting: x.")
+
+    def test_tick_reason_persisted_needs_the_label_correlation(self):
+        tick_c = comment("Seen twice by the Architect and still waiting.", 59.5, APP)
+        unrelated = comment("Released: dependencies merged.", 300, APP)
+        item = issue(1, None, labels=["needs/owner"], label_since={"needs/owner": t(60)},
+                     comments=[unrelated, tick_c])
+        self.assertEqual(self.owner_line(item), "- #1 Task 1: Seen twice by the Architect and still waiting.")
+        item = issue(1, None, labels=["needs/owner"], label_since={"needs/owner": t(60)}, comments=[unrelated])
+        self.assertTrue(self.owner_line(item).endswith(": (no reason recorded)"))
+        item = issue(1, None, labels=["needs/owner"], comments=[tick_c])  # no label time recorded
+        self.assertTrue(self.owner_line(item).endswith(": (no reason recorded)"))
+
+    # --- tracked PR prefixes ---
+    def next_of(self, md, n=10):
+        return next(ln for ln in md.splitlines() if ln.startswith(f"- #{n} ") and "; next: " in ln).split("; next: ", 1)[1]
+
+    def pr_board(self, *, merge="lead", labels=(), comments=(), state=None, flight_=(), slots=None, **kw):
+        snap = snapshot(issues=[issue(1, "status/review", merge=merge)],
+                        prs=[pr(10, 1, labels=labels, comments=comments, **kw)], state=state, flight=flight_)
+        actions, md, _ = self.decide(snap, **({} if slots is None else {"slots": slots}))
+        return actions, md
+
+    def test_in_review(self):
+        _, md = self.pr_board(merge="architect")
+        self.assertEqual(self.next_of(md), "in review: Architect approval")
+        snap = snapshot(issues=[issue(1, "status/review", review="design-gate")], prs=[pr(10, 1)])
+        self.assertEqual(self.next_of(self.decide(snap)[1]), "in review: design review (gate)")
+
+    def test_changes_requested_label_and_newer_comment(self):
+        _, md = self.pr_board(labels=["changes-requested"], slots=0)  # no slot: the request is still outstanding
+        self.assertEqual(self.next_of(md), "changes requested: fixer (review) waits for a slot")
+        _, md = self.pr_board(labels=["changes-requested"])  # dispatched in this pass: taken up
+        self.assertEqual(self.next_of(md), "correction underway: fixer round 1 (review, standard)")
+        # A newer comment than the last dispatch on this head, with an older dispatch outside grace.
+        st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(40)}}
+        _, md = self.pr_board(comments=[comment("Changes requested: fix x", 5)], state=st, merge="architect")
+        self.assertEqual(self.next_of(md), "changes requested: Architect approval")
+        # Once the dispatch is newer than the request it counts as taken up.
+        st["fix_dispatched_at"] = {"10": t(2)}
+        _, md = self.pr_board(comments=[comment("Changes requested: fix x", 5)], state=st, merge="architect")
+        self.assertEqual(self.next_of(md), "correction underway: Architect approval")
+
+    def test_correction_underway(self):
+        _, md = self.pr_board(runs=[run(conclusion="failure", run_id=7)], flight_=[flight("fix #1 pr 10")])
+        self.assertEqual(self.next_of(md), "correction underway: fixer running")
+        st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(3)}}
+        _, md = self.pr_board(runs=[run(conclusion="failure", run_id=7)], state=st)
+        self.assertEqual(self.next_of(md), "correction underway: fixer done, no new head")
+        st["fix_dispatched_at"] = {"10": t(600)}  # older than claim_grace_minutes
+        _, md = self.pr_board(runs=[run(conclusion="failure", run_id=7)], state=st)
+        self.assertEqual(self.next_of(md), "fixer done, no new head")
+
+    def test_ready_for_the_owner(self):
+        actions, md = self.pr_board(labels=["needs/owner"])
+        self.assertEqual(self.next_of(md), "ready for the owner: held (draft or needs label)")
+        self.assertFalse(ops(actions, "merge"))
+        _, md = self.pr_board(labels=["needs/owner", "needs/lead"])
+        self.assertEqual(self.next_of(md), "held (draft or needs label)")
+
+    def test_unchanged_wording_and_decisions(self):
+        actions, md = self.pr_board()
+        self.assertEqual(self.next_of(md), "merge")
+        self.assertEqual(len(ops(actions, "merge")), 1)
+        _, md = self.pr_board(runs=[run(status="in_progress")])
+        self.assertEqual(self.next_of(md), "wait for the verdict")
+
+
 class IdempotenceTest(Base):
     def test_second_tick_is_quiet(self):
         snap = snapshot(

@@ -1218,6 +1218,57 @@ class _Decider:
         last = minutes(self.now, e.get("last")) if isinstance(e, dict) else None
         return "" if last is None else f", seen {int(max(last, 0) // 60)} h ago, still waiting"
 
+    def owner_reason(self, n: int) -> str:
+        """Why an item waits for the owner, for one board line (WR-5): the newest trusted `Owner question:`,
+        else the comment Tick wrote with the needs/owner label (this pass, or found next to the label event),
+        else a note that none was recorded."""
+        item = self.issues.get(n) or self.prs.get(n) or {}
+        found = [c for c in self.comments(item) if c["body"].startswith("Owner question:")]
+        body = max(found, key=lambda c: ts(c["created_at"]) or datetime.min.replace(tzinfo=timezone.utc))["body"] if found else None
+        if body is None:
+            for i, a in enumerate(self.actions[:-1]):  # same pass: add() posts the comment right after the label
+                nxt = self.actions[i + 1]
+                if (a["op"] == "add_labels" and a["number"] == n and NO in a["labels"]
+                        and nxt["op"] == "comment" and nxt["number"] == n):
+                    body = nxt["body"]
+        if body is None:
+            since = ts((item.get("label_since") or {}).get(NO))
+            owner = self.owner.lower()
+            for c in sorted(self.comments(item), key=lambda c: c["created_at"]):
+                who, at = (c.get("author") or "").lower(), ts(c["created_at"])
+                # Tick's own comment: a trusted bot, posted with the label (an unrelated one does not qualify)
+                if (since and at and who.endswith("[bot]") and who != owner
+                        and since - timedelta(seconds=30) <= at <= since + timedelta(seconds=120)):
+                    body = c["body"]
+                    break
+        lines = (body or "").strip().splitlines()
+        text = " ".join(lines[0].split())[:100] if lines else ""
+        if not text:
+            return "(no reason recorded)"
+        return text.replace("@", "(at)").replace("<", "&lt;").replace(">", "&gt;")
+
+    def pr_prefix(self, pr: dict, nxt: str) -> str:
+        """State word for a tracked PR's next-step text (WR-5), from facts the decision already used."""
+        n, head, st, labels = pr["number"], pr["head_sha"], self.state, self.labels[pr["number"]]
+        latest = self.head_comment(pr)
+        req = ts(latest["created_at"]) if latest and latest["body"].startswith("Changes requested:") else None
+        sent_at = (st.get("fix_dispatched_at") or {}).get(str(n))
+        sent_t = ts(sent_at)
+        # an outstanding request: the label, or a request newer than the last fixer dispatch
+        if "changes-requested" in labels or (req and (sent_t is None or req > sent_t)):
+            return "changes requested"
+        grace = self.cfg["claim_grace_minutes"]
+        if n in self.run_target("fix") or (
+                (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_t
+                and (minutes(self.now, sent_at) or 0) <= grace):
+            return "correction underway"
+        if nxt in ("Architect approval", "design review (gate)"):
+            return "in review"
+        if (nxt == "held (draft or needs label)" and self.pr_verdict.get(n) == "success" and not pr.get("draft")
+                and labels & set(HOLD_LABELS) == {NO}):
+            return "ready for the owner"
+        return ""
+
     def board_md(self, paused: bool, hold: bool) -> str:
         st, cd = self.state, self.state.get("cooldown") or {}
         if paused:
@@ -1231,7 +1282,8 @@ class _Decider:
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}", "### Needs the owner"]
         owner = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
-        out += [f"- #{n} {t(n)}" for n in owner[:5]] + (["- budget hold: raise the cap or wait"] if hold else [])
+        out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]] + (
+            ["- budget hold: raise the cap or wait"] if hold else [])
         out += ["### Jobs in flight"] + [f"- {safe_title(r.get('display_title') or '?')} ({r.get('status')})"
                                          for r in self.flight[:4]]
         out.append("### Pull requests")
@@ -1240,6 +1292,9 @@ class _Decider:
             nxt = self.pr_next.get(n, "wait")
             if nxt == "merge" and self.review_state(pr) == "changes requested":
                 nxt = "changes requested, no merge"
+            prefix = self.pr_prefix(pr, nxt)
+            if prefix and not nxt.startswith(prefix):
+                nxt = f"{prefix}: {nxt}"
             out.append(f"- #{n} {t(n)}: {self.pr_verdict.get(n)}; next: {nxt}")
         others_at = len(out)
         ready = sorted((n for n in self.issues if self.status(n) == "status/ready" and self.task(n)),
