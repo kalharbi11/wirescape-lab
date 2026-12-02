@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Workflow v3 library tasks: issue drafts (0034 §8.2)
 
-> **Status: drafts. Nothing is filed.** Filing them is the owner's decision D11 (a) in
+> **Status: filed by the Architect on 2026-12-02 (owner accepted D11 (a)).** Earlier status: drafts. Filing them is the owner's decision D11 (a) in
 > [0034](../../../../proposals/0034-workflow-v3.md) §9. Written by an Opus subagent of the Planner run
 > (2026-12-02) from the code at `main` `d38f35a`. The Planner checked the header's claims at the source
 > (`test_collect.py:103`, `tick.py:943,968,1377`) and folded its corrections into 0034 §8.2. Whoever files
