@@ -372,7 +372,7 @@ class Worker:
         st["outcomes"] = (st.get("outcomes", []) + [line])[-200:]
         self.log(f"outcome #{item}: {line['outcome']}" if item is not None else f"outcome: {line['outcome']}")
 
-    def _read(self, now: datetime) -> list[dict]:
+    def _read(self, now: datetime) -> tuple[list[dict], list[int]]:
         gh = self.gh_factory()
         claims, conflicts = read_claims(gh, self.cfg)
         for n in conflicts:
