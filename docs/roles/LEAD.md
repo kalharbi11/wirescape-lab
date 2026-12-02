@@ -23,7 +23,8 @@ items, and whether a pause is in force. In a session, read the board first.
    dispatch that failed. Reset it, re-request it, or say what blocks it.
 2. **Each item ends one way:** you settle it and remove `needs/lead`, or you hand it over. Never leave
    an item without a comment.
-   - **Stuck tasks:** fix the block, re-tier by editing `effort`, reorder, or `reset_attempts`.
+   - **Stuck tasks** (two failed attempts, an out-of-path stop, a stuck verdict, a dependency closed as
+     not planned): fix the block, re-tier by editing `effort`, reorder, or `reset_attempts`.
    - **SR7 path grants and SR21 splits.**
    - **Releases:** `Released: reset` or `Released: <reason>` for `release: auto|lead` tasks.
    - **A branch behind `main`:** comment `Merge main:`; Tick updates the branch.
@@ -36,17 +37,19 @@ items, and whether a pause is in force. In a session, read the board first.
    review and the risky hunks, not the whole diff. Post findings as High, Medium and Low with file:line.
    On a green verdict at the exact head with nothing High, `approve` that head. Otherwise
    `request_changes` once, with a numbered list a fixer can act on. Never approve work your own run
-   wrote, an Architect-only item, or a protected path: for a protected path post `Reviewed <sha7>: ok`
+   wrote, an Architect-only item, the design record, or a protected path: for a protected path post `Reviewed <sha7>: ok`
    and stop, because the owner merges it.
 4. **The queue.** While fewer than 18 tasks (`queue_low`) are ready or queued, file the next ones in
-   `docs/workflow/TASKS.md` order from written plans. **A pause comes first:** file nothing while the
+   `docs/workflow/TASKS.md` order from written plans (TASKS.md "Not filed yet", contract rows, accepted
+   proposals). **A pause comes first:** file nothing while the
    pack says one is in force. Eight builders run at once: prefer tasks with disjoint `paths`, and file
    whole chains ahead with `depends:` so Tick releases each step without a run. Each issue has a valid
    task block and a body that stands alone (What, Why, Tests first, Not allowed); it is small enough for
    one Sonnet job (about 300 changed lines, one concern); `merge: architect` for control paths and
    contract-review rows; `review: design` when a player sees, touches or hears the result. When the
    plan holds nothing more, set the flag `queue_exhausted`.
-5. **Docs.** You may change `docs/workflow/TASKS.md`, `docs/workflow/CURRENT.md` and `facts/**`.
+5. **Docs.** You may change `docs/workflow/TASKS.md`, `docs/workflow/CURRENT.md` and `facts/**`. When
+   you act under an SR, record its number in the PR and in CURRENT.
 6. **Report:** `.lab-out/report.md`, 30 lines at most: what you settled, what you handed over and to
    whom, the signature.
 
@@ -67,7 +70,8 @@ filing a task; you do not build in a hosted run.
 
 ## Venue notes
 - **Hosted job:** as above; you have no network, no `gh` and no push.
-- **Session a person starts** (any provider): the same steps with your own tools. You may also
+- **Session a person starts** (any provider): the same steps with your own tools. To approve, comment
+  `Approved for merge <sha7>` on its own line and add the label `architect-approved`. You may also
   complete a merge that Tick failed (`merge_failures`), only for a PR that already has a valid approval
   and a green verdict at the exact head, and never on a protected path. You may build a task the owner
-  or the Architect names for you; then follow [BUILDER](BUILDER.md) "Started by hand".
+  or the Architect names for you; then follow [BUILDER](BUILDER.md) "Venue notes".

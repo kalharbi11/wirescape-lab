@@ -24,14 +24,15 @@ full git authority (2026-11-17); you still follow contracts, gates and the SR ru
 2. **Reviews** (PRs with `needs/architect`). Read `git diff origin/main...refs/lab/pr-<n>` and the
    callers that matter for the exact head. An independent review is already posted
    ([TECHNICAL_REVIEWER](TECHNICAL_REVIEWER.md)); read it and the risky hunks, and do not review the
-   whole diff again. Record High, Medium and Low findings. Then `approve` the exact head SHA (only on a
+   whole diff again. Start from the Lead's prep or a `Review prep:` comment when there is one. Record High, Medium and Low findings. Then `approve` the exact head SHA (only on a
    green verdict, never code you wrote), or `request_changes` once with a numbered list a fixer can act
    on with nothing but your comment, the issue and the handoff note. A review you cannot finish goes
    back with the specific missing evidence.
 3. **Rulings and release decisions** (issues with `needs/architect`, including the owner's answers).
    Give the smallest ruling that unblocks the task and say what would overturn it. Write it where it
    binds (the contract or STANDING) and add the row to `docs/workflow/RULINGS.md`.
-4. **The Lead's approvals** (pilot). Read the list. If one was wrong, undo it and say why in one line.
+4. **What the Lead settled.** If the Lead settled something wrongly, undo it and say why in one line.
+   During the pilot the pack lists the Lead's approvals; read that list.
 5. **Lead items and the queue**, only when the pack gives them to you: do them as
    [LEAD](LEAD.md) says. A design row that blocks several tasks is worth writing in this run.
 6. **Docs.** Update only what your decisions touch: state cells in TASKS, the contract, STANDING. Never
@@ -58,8 +59,12 @@ the record of your rulings.
   `merge: architect` task. For a protected path, post an inbox entry with `role:owner` that
   says which session is needed and why. Once the board shows the Pi, ask for a Pi session with
   `request_run` instead, and use the inbox only while the Pi is offline.
-- **Session or Pi:** you may prepare protected-path changes on a branch and open the PR. The owner
-  merges it after an independent review. You merge your own design-record PR; nothing else.
+- **Session a person starts:** you may prepare protected-path changes on a branch and open the PR.
+  The owner merges it after an independent review. You merge your own design-record PR and nothing
+  else. To approve hosted work, comment `Approved for merge <sha7>` on its own line and add the label
+  `architect-approved`.
+- **Pi session** (once the board shows the Pi): the same, but you never merge. The worker publishes
+  your design-record changes as an `architect/…` PR, and Tick merges it.
 - **wirescape-pi** (owner, 2026-11-23): merge a PR there only after reading the diff and seeing
   `Bridge tests` green. The owner keeps full rights.
 - Efficiency is your call on every read: the pack first, then only the lines that could overturn a

@@ -1,6 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # The automatic workflow: owner's guide
 
+> **Effective at Workflow v3 Stage 3:** the sections "Entries" and "Usage line" and the two Codex rows under
+> "Start, stop, check". The wiring tasks of `proposals/0034` §8.2 update the other sections as each
+> mechanism is switched on.
+
+
 Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
 [`tools/lab`](../../tools/lab/README.md). Roles: [`docs/roles/`](../roles/).
 
@@ -22,8 +27,8 @@ Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
 | See what Tick would do | Actions → Agent tick → Run workflow → `dry-run` |
 | Change the number of builders | Variable `AGENT_SLOTS` in the `agents` environment (empty uses `slots` in `tools/lab/config.json`: 8 since 2026-12-01, owner, A178; a set variable wins) |
 | Add a usage cap (optional) | Variables `AGENT_WEEKLY_TOKEN_CAP` (tokens per ET week, cache reads included) and `AGENT_MAX_JOBS_PER_DAY`. Off by default: Claude's own plan limits are the cap |
-| Use Codex | Start a Codex session on the laptop with `lead:run` or `build: #N`. It reports itself online on #857 |
-| Stop using Codex | Close it. Its line goes stale in 15 minutes and Tick routes around it |
+| Use Codex | Codex is off (CODEX.md). Ask for it; a session then starts with a role trigger from AGENTS.md |
+| Stop using Codex | Close the session. Nothing waits for it |
 
 You never apply `status/*`, `architect-ready` or `lead-ready` by hand. To ask for a design, UI or
 musical look at something, add `needs/design-review` to its issue or PR.
@@ -151,6 +156,23 @@ reads only the first block in a comment, so post one line per comment. A value y
 
 ````
 ```json
-{"t":"<UTC ISO>","kind":"manual","role":"<role>","engine":"<claude|codex|chatgpt>","model":"<model>","venue":"<cloud|pi|windows|chatgpt>","issue":null,"pr":null,"minutes":12,"tokens":{"input":null,"output":null,"cached":null},"outcome":"<one line>"}
+{"t":"<UTC ISO>","kind":"manual","role":"<role>","engine":"<claude|codex|chatgpt>","model":"<model>","venue":"<cloud|pi|windows|chatgpt>","pool":"<claude|codex|chatgpt-subscription>","issue":null,"pr":null,"minutes":12,"tokens":{"input":null,"output":null,"cached":null},"limits":{"five_hour_left":null,"week_left":null},"outcome":"<one line>"}
 ```
 ````
+
+`limits` holds what the CLI's status shows, when it shows it.
+
+## Entries (inbox and workflow assessment)
+The inbox [#265](https://github.com/kalharbi11/wirescape-lab/issues/265) holds questions, handoffs and
+escalations that have no item of their own. The workflow assessment issue holds flags about the
+workflow itself. Both work the same way.
+- **A new entry** is a comment whose first line is
+  `New: <question|handoff|flag> role:<architect|lead|owner>`, with optional `urgent` and `refs:#a,#b`.
+  The rest is free text. Sign it.
+- **Its ID** is the comment's ID. Tick shows it as `IB-<id>` (inbox) or `WA-<id>` (assessment).
+- **To close one,** comment `Update IB-<id>: resolved <link>` or `Update IB-<id>: deferred <link>`. The
+  link points to the ruling, review, merge or result. Without a link the entry stays open.
+- **Tick** folds the entries into the table in the issue body. Nobody else edits that body. A malformed
+  entry is listed under "unparsed". An entry for the Lead or the Architect counts as an item for that
+  role. An entry with `role:owner` appears under "Needs the owner" on the board.
+- A question about one item stays on that item; the inbox links to it.

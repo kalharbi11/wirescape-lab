@@ -2,6 +2,7 @@
 # Standing rulings: what the lead decides without asking
 
 > **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
+
 The cutover changes "Who decides what" and the wording of SR11, SR12 and SR21(b).
 
 Accepted by Fable, 2026-11-16 (ET). These rulings apply to every active contract, unless a contract says otherwise.
@@ -142,9 +143,9 @@ link here.
 | Lab tooling and other docs | — | may | **approves** lab tooling | reviews | — | reviews (extra) | — | merges |
 | Stuck task, SR7 grant, SR21 split, `reset_attempts`, re-tier, `Merge main:`, queue filling, in-scope rulings that apply written design | — | covers when the Lead is off, failed twice, or the pipeline is starved | **decides** | — | — | — | — | applies |
 | Approve a routine validation run (for example a workshop `action_required` T0/T1) | — | may | **may**, if delegated | — | — | — | — | — |
-| Waive a gate, add a tolerance, skip a test | the required-check list (SR3) | a bounded exception only: named rows, platforms, cap and expiry (SR24); never a required check | never | never | never | never | never | never |
+| Waive a gate, add a tolerance, skip a test | the required-check list (SR3) | a bounded exception only: named rows, platforms, cap and expiry (SR24); never a required check, and never to pass a PR that is failing the gate (0017 §1 rule 2) | never | never | never | never | never | never |
 | Design, UI or musical judgement | follow-up review | — | routes it | — | **prepares** | — | — | dispatches |
-| Ask for a run on the Pi | yes | yes | yes | — | — | — | — | **decides** |
+| Ask for a session on the Pi (once the board shows the Pi) | yes | yes | yes | — | — | — | — | **decides** |
 | Open docs-correction PRs | — | yes | yes | — | — | yes | — | — |
 
 Every row keeps these rules: the exact head; no self-review and no self-approval; a pause comes before
@@ -161,26 +162,32 @@ An item is routed to the Architect when it carries `needs/architect` or its diff
 record. The Lead judges (a) to (c) on what reaches it and moves the item across.
 
 ### Path classes
-A diff that touches more than one class takes the strictest one.
+A diff that touches more than one class takes the strictest one. "Control paths" in task rules means the
+protected class and lab tooling together: they are always `merge: architect`.
 
 | Class | Paths | Who merges | What the merge needs |
 |---|---|---|---|
 | Protected | `.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | the owner | an independent review at the exact head |
 | Lab tooling | `tools/lab/**` | Tick | `merge: architect`; an independent `Reviewed <sha7>: ok`; the lab suite green; an approval by the Lead, or by the Architect for an Architect-only item |
-| Design record | `proposals/**`, this file, `docs/context/CONSTRAINTS.md`, `docs/workflow/milestones/**` | Tick | written by the Architect in its run, or approved by the Architect |
+| Design record | `proposals/**`, this file, `docs/context/CONSTRAINTS.md`, `docs/workflow/milestones/**` | Tick | written by the Architect in its run, or approved by the Architect. A Fixed item in CONSTRAINTS needs the owner |
 | Other docs | any other docs-only diff | Tick | an independent `Reviewed <sha7>: ok` and green checks (SR13) |
 | Product | everything else | Tick | the task's merge class (`merge: lead` or `merge: architect`) |
 
+"Tick merges" means the PRs Tick tracks: task PRs and a run's own docs PR. A PR that a session or the
+Monitor opened is merged by the owner, or by an Architect session after an independent review.
+
 ### Independence and the merge
+
 - **Independent** means: the reviewing or approving run wrote no commit on that head.
 - **Hosted work:** each role is a separate run with its own op list, and an approval records its role.
   Tick accepts an approval only from the roles `architect` and `lead`.
 - **Session work** (a cloud or local session, the Monitor, Codex): Tick does not merge it. A session
   never approves or merges code that another session wrote without an independent review by a hosted
-  run or a different provider. Protected paths always wait for the owner.
+  run or a different provider. A session may approve hosted work with `Approved for merge <sha7>` and
+  the `architect-approved` label, signed. Protected paths always wait for the owner.
 - **Tick merges only when**, at that moment: the head is the approved head (a verified merge of `main`
-  keeps the approval); the approval is from an allowed role and, for a Lead approval, the item is not
-  Architect-only; the required CI and design verdicts are green at that head; and no file the PR
+  keeps the approval); where the class or the task asks for an approval, it is from an allowed role or from the owner's login
+  and, for a Lead approval, the item is not Architect-only; the required CI and design verdicts are green at that head; and no file the PR
   changes is protected.
 - A review from another provider (a GPT Monitor, an owner-started Codex session) is a welcome extra on
   protected paths. It is never required.

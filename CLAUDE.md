@@ -3,7 +3,7 @@
 > **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
 # Claude in this lab
-Claude runs every role by default. The roles and the rules are in AGENTS.md, which is loaded above. This
+Claude is the default provider for every role except the Monitor. The roles and the rules are in AGENTS.md, which is loaded above. This
 file says only how Claude finds its role and what changes with the place it runs in.
 
 ## Which role you are
@@ -30,15 +30,13 @@ role: your authority is the same in every venue.
 
 ## Sessions (cloud or local)
 These add to AGENTS.md "A session a person starts".
-- If the board carries `architect-ready` or `lead-ready` and a job of your role is running, stop and
-  say so. One Architect and one Lead run at a time.
+
 - Never leave a decision only in chat. Update the docs the decision touches: one docs PR, then stop.
-- Protected paths and `tools/lab/**` change only in an Architect session or a `merge: architect` task.
-  Someone else reviews what you wrote: a hosted reviewer or a session on another provider. The owner
-  merges protected paths.
+- When you write a change to a protected path or to `tools/lab/**`, someone else reviews it: a hosted
+  reviewer or a session on another provider.
 - **End-of-run report (chat):** *Decided / changed* (one line each, with links); *Held*; *Needs the
   owner*; *Until the milestone*; last line `Signed: <role>, <YYYY-MM-DD> <HH:MM> ET`.
-- A cloud session cannot read its own token use. Write `null` in the usage line, never `0`.
+- A cloud session cannot read its own token use; the usage line has a way to say so.
 
 ## Subagents
 - A subagent never rules, approves or signs. The role that started it checks quoted lines at the

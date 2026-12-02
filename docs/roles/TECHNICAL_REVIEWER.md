@@ -42,7 +42,7 @@ One PR conversation comment, findings as High, Medium and Low, each with file:li
 - If the item is an Architect-only matter (STANDING lists them), or the review is beyond you, add one
   line: `Escalate: architect: <reason>`. The approver reads it and sets the label. You set none.
 - If you see a blocked item that nobody holds, post an inbox entry with `role:lead` or
-  `role:architect`. Tick counts it; you do not need to ask for a run.
+  `role:architect`. Tick counts it as an item for that role; you do not need to ask for a run.
 
 ## Venue notes
 - **Hosted review job:** Sonnet by default. Haiku at high effort for 100 changed lines or fewer, or

@@ -7,6 +7,9 @@ owner's guide [AUTOMATION](AUTOMATION.md)). **Live state is on the board
 in what order, and what comes next.
 
 ## Rules
+> Rule 4 as written here is effective at Workflow v3 Stage 3; until then the version in `main` applies.
+
+
 1. **A task is an issue with a task block** (0027 §3): `paths`, `read first`, `must pass`, `done when`,
    `effort`, `merge`, `depends`, `release`, `runner`, and optionally `order`, `review`, `inputs`.
 2. **Nobody claims by hand.** Tick releases a task when its `depends` are merged, starts the job and

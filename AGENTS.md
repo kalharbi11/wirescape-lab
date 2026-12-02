@@ -17,7 +17,7 @@ the owner.
 | Technical reviewer | independent review; findings only | Claude Sonnet | `reviewer/<provider>` | [TECHNICAL_REVIEWER](docs/roles/TECHNICAL_REVIEWER.md) |
 | Design reviewer | design, UI and musical review under `needs/design-review` | Claude Opus | `claude-reviewer` | [DESIGN_REVIEWER](docs/roles/DESIGN_REVIEWER.md) |
 | Monitor | owner-scheduled checks: missing reviews, stale docs | GPT | `gpt-monitor-review`, `gpt-monitor-docs` | [MONITOR](docs/roles/MONITOR.md) |
-| Planner | one bounded planning or review run the owner starts | Claude Fable | `claude-planner` | [PLANNER](docs/roles/PLANNER.md) |
+| Planner | one bounded planning or review run the owner starts | Claude Fable | `claude-planner (<model>)` | [PLANNER](docs/roles/PLANNER.md) |
 | **Tick** | script, no model: reads GitHub, releases and dispatches tasks, posts `lab/verdict`, merges | — | — | [AUTOMATION](docs/workflow/AUTOMATION.md) |
 
 **Who may decide, approve and merge what** is written once, in
@@ -41,8 +41,9 @@ contract. A model name is not a trigger. If nothing matches, ask the owner; neve
 ## A session a person starts
 - It is a temporary assignment. Say the role, provider, venue and scope in your first comment or PR. It
   gives no permanent authority.
-- Read the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855) first. Leave alone any
-  item a running job holds.
+- Read the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855) first. If a job of
+  your own role is running, stop and say so: one Architect and one Lead run at a time. Leave alone any
+  item another running job holds.
 - End with the handoff template below and one usage line on the ledger
   [#856](https://github.com/kalharbi11/wirescape-lab/issues/856) (format: AUTOMATION "Usage line").
 - When the run is over, it is over: no PR subscriptions, watchers or wake-ups. Tick wakes the next run.
@@ -71,8 +72,8 @@ you read. In a hosted job you never merge, never push (a script pushes) and neve
   question about one item stays on that item.
 - **Merges:** Tick merges, and the owner merges protected paths. Agents do not merge by hand; the two
   exceptions are in ARCHITECT.md and LEAD.md.
-- **Paths:** protected paths (`.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`,
-  `CODEX.md`) and lab tooling (`tools/lab/**`) change only as STANDING "Path classes" says. A hosted
+- **Paths:** protected paths (the workflow files, `.claude/**`, the role files and the three entry
+  files) and lab tooling (`tools/lab/**`) change only as STANDING "Path classes" says. A hosted
   job never pushes `.github/**`.
 - **The owner's words:** every agent session posts under the owner's GitHub login. Sign every comment.
   Never write a comment that reads as the owner's answer. A comment that records what the owner said
@@ -95,8 +96,8 @@ you read. In a hosted job you never merge, never push (a script pushes) and neve
 These bind every role.
 - The written design wins over a convenient reading. When a builder's evidence is green but does
   not show what the criterion asks, the criterion is not met.
-- **Never loosen to pass:** no skipped test, raised tolerance, widened path list, changed load or
-  "declared sound change" to explain a difference nobody intended. A golden difference in a structural
+- **Never loosen to pass:** no skipped test, raised tolerance, widened path list or changed load to
+  turn red into green, and no "declared sound change" to explain a difference nobody intended. A golden difference in a structural
   PR is a defect until proven otherwise. A bounded exception names its rows, platforms, cap and expiry.
 - Sound, speed and size claims cite a file in `facts/`. An unmeasured row stays unmeasured.
 - Prefer the smallest ruling that unblocks the task. State what would overturn it.

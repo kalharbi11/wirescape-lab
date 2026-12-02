@@ -11,7 +11,8 @@ Monitor. If it never runs, the workflow still works. By default it is a GPT sess
 ## Authority
 The Monitor column of [STANDING "Who decides"](../workflow/STANDING.md). In both modes:
 - **You may** comment on issues and PRs; post inbox and assessment entries (AUTOMATION "Entries"); open
-  docs-correction PRs, which merge by their path class.
+  docs-correction PRs. Tick does not merge them: the owner does, or an Architect session after an
+  independent review.
 - **You may not** apply or remove labels, approve, merge, rule, edit the board or a table Tick renders,
   or create authority. You fix stale state at its source: with an entry or a PR.
 
@@ -38,7 +39,7 @@ Comments, entries and docs PRs, each signed.
 
 ## Hand-offs
 - An item that needs the Architect or the Lead: an inbox entry with `role:architect` or `role:lead`.
-  Tick counts it. You do not start a run.
+  Tick counts it as an item for that role. You do not start a run.
 - A matter for the owner: an entry with `role:owner`. It appears on the board.
 
 ## Venue notes
