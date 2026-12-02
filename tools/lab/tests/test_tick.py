@@ -1897,3 +1897,89 @@ class ChangedPathsSnapshotTest(unittest.TestCase):
         self.assertIsNone(self.load({"mergeable_state": "clean"}, [])[0])           # no changed_files
         self.assertIsNone(self.load(self.info(1, sha="b" * 40), [{"filename": "a"}])[0])  # head differs
         self.assertIsNone(self.load(self.info(1), [{"filename": "a"}], second=self.info(1, "c" * 40))[0])
+
+
+class V2FoldTest(Base):
+    """WR-9: a v2 event ID folds once (checkpoints, usage, cooldown, roles); legacy lines fold as before."""
+
+    def v2(self, cid, eid, mins=30, **over):
+        ln = {"_comment_id": cid, "v": 2, "event_id": eid, "t": t(mins), "kind": "job", "role": "builder",
+              "issue": 3, "cost_usd": 1.0, "tokens": {"input": 10, "output": 5}}
+        ln.update(over)
+        return ln
+
+    def test_duplicates_with_different_comment_ids_fold_once_in_one_pass(self):
+        lines = [self.v2(5, "9:1"), self.v2(6, "9:1"), self.v2(7, "9:2")]
+        _, _, new = self.decide(snapshot(issues=[issue(1)], ledger=lines))
+        self.assertEqual((new["week"]["jobs"], new["week"]["tokens"], new["week"]["cost_usd"]), (2, 30, 2.0))
+        self.assertEqual(new["ledger_cursor"], 7)  # the duplicate still moves the cursor
+        self.assertEqual(new["week"]["event_ids"], ["9:1", "9:2"])
+
+    def test_duplicate_across_two_passes_and_cursor_advances(self):
+        snap = snapshot(issues=[issue(1)], ledger=[self.v2(5, "9:1")])
+        _, _, first = self.decide(snap)
+        again = dict(snap, board=snapshot(state=first)["board"], ledger=[self.v2(6, "9:1")])
+        _, _, second = self.decide(again)
+        self.assertEqual((second["week"]["jobs"], second["week"]["tokens"]), (1, 15))
+        self.assertEqual(second["ledger_cursor"], 6)
+        self.assertEqual(second["day"]["jobs"], 1)
+
+    def test_duplicate_limit_hit_and_architect_fold_once(self):
+        limit = self.v2(5, "9:1", limit={"hit": True, "resets_at": t(-60), "text": "5h"})
+        _, _, first = self.decide(snapshot(issues=[issue(1)], ledger=[limit]))
+        self.assertEqual(first["cooldown"]["interrupted"], [3])
+        arch = self.v2(7, "8:architect", kind="architect", role="architect", seen=["1:x:"])
+        _, _, new = self.decide(snapshot(issues=[issue(1)], state=first, ledger=[arch, dict(arch, _comment_id=8)]))
+        self.assertEqual((new["week"]["jobs"], new["ledger_cursor"]), (2, 8))
+
+    def test_week_rollover_expires_ids(self):
+        snap = snapshot(issues=[issue(1)], ledger=[self.v2(5, "9:1")])
+        _, _, first = self.decide(snap)
+        later_now = NOW + tick.timedelta(days=7)
+        line = self.v2(6, "9:1", mins=-7 * 24 * 60 + 30)
+        later = tick.decide(dict(snap, board=snapshot(state=first)["board"], ledger=[line]), self.cfg, later_now)[2]
+        self.assertNotEqual(later["week"]["start"], first["week"]["start"])
+        self.assertEqual(later["week"]["jobs"], 1)  # a new week counts it again; the old IDs are gone
+        self.assertEqual(later["week"]["event_ids"], ["9:1"])
+
+    def test_checkpoint_replay_dedupes_within_the_read_and_keeps_old_totals(self):
+        lines = [self.v2(1, "7:1", mins=80), self.v2(2, "7:1", mins=79), self.v2(3, "7:2", mins=20)]
+        cks = [{"name": "a", "t": t(100)}]
+        _, _, new = self.decide(snapshot(issues=[issue(1)], state={"ledger_cursor": 2}, ledger=lines),
+                                usage_baseline=None, usage_checkpoints=cks)
+        self.assertEqual((new["checkpoints"]["a"]["jobs"], new["checkpoints"]["a"]["tokens"]), (2, 30))
+        # only comment 3 is new for the week: the old ones keep their previously folded totals
+        self.assertEqual((new["week"]["jobs"], new["ledger_cursor"]), (1, 3))
+
+    def test_unreported_usage_is_null_not_zero_and_zero_is_a_measurement(self):
+        manual_like = self.v2(5, "9:1", tokens=None, cost_usd=None)
+        zero = self.v2(6, "9:2", tokens={"input": 0, "output": 0})
+        _, _, new = self.decide(snapshot(issues=[issue(1)], ledger=[manual_like]))
+        self.assertEqual((new["week"]["jobs"], new["week"]["tokens"], new["week"]["tokens_unreported"]), (1, 0, 1))
+        _, _, new = self.decide(snapshot(issues=[issue(1)], ledger=[zero]))
+        self.assertEqual((new["week"]["jobs"], new["week"]["tokens"]), (1, 0))
+        self.assertNotIn("tokens_unreported", new["week"])  # reported zeros: measured
+
+    def test_manual_v2_lines_still_do_not_fold(self):
+        man = self.v2(5, "loc-1:builder", kind="manual", tokens=None)
+        _, _, new = self.decide(snapshot(issues=[issue(1)], ledger=[man]))
+        self.assertEqual((new["week"]["jobs"], new["ledger_cursor"]), (0, 5))
+
+    def test_legacy_lines_golden_totals(self):
+        # Old line shapes, sanitized. Totals match what Tick produced before WR-9 (no `v`, no IDs).
+        def job(cid, mins, **kw):
+            return {"_comment_id": cid, "t": t(mins), "kind": "job", "role": "builder", "issue": 3, **kw}
+        lines = [job(1, 600, tokens={"input": 100, "output": 9}, cost_usd=0.5),
+                 job(2, 30, tokens={"input": 10, "output": 5, "cache_read": 20}, cost_usd=1.25),
+                 job(3, 30, tokens={"input": 10, "output": 5, "cache_read": 20}, cost_usd=1.25),  # same figures: both count
+                 job(4, 20, tokens=None, cost_usd="n/a"),
+                 {"_comment_id": 5, "t": t(10), "kind": "manual", "role": "builder", "tokens": None},
+                 {"_comment_id": 6, "t": t(5), "kind": "tick", "ops": []}]
+        cks = [{"name": "a", "t": t(100)}]
+        _, _, new = self.decide(snapshot(issues=[issue(1)], ledger=lines), usage_baseline=None, usage_checkpoints=cks)
+        self.assertEqual(new["week"], {"start": new["week"]["start"], "jobs": 4, "tokens": 179, "output": 19,
+                                       "cache_read": 40, "cost_usd": 3.0})
+        self.assertEqual(new["day"]["jobs"], 4)
+        self.assertEqual(new["checkpoints"]["a"], {"start": t(100), "jobs": 3, "tokens": 70, "output": 10,
+                                                   "cache_read": 40, "meter": None})
+        self.assertEqual(new["ledger_cursor"], 6)

@@ -314,7 +314,7 @@ def finish_action(run: dict, cfg: dict, now: datetime) -> dict:
     else:
         code = run.get("exit_code")
         outcome = "ended" if code is None else f"exit {code}"
-    line = {"t": iso(now), "kind": "manual", "role": "lead" if run["kind"] == "lead" else "builder",
+    line = {"t": iso(now), "kind": "manual", "run": str(run["id"]), "role": "lead" if run["kind"] == "lead" else "builder",
             "engine": "codex", "model": cfg.get("model"), "issue": run.get("issue"), "pr": None,
             "minutes": round((now - started).total_seconds() / 60), "tokens": parse_tokens(output),
             "limits": None, "outcome": outcome}
