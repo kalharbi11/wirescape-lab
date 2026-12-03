@@ -76,6 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Check out trusted scripts (main)
         uses: actions/checkout@v4
@@ -93,6 +94,8 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ vars.AGENT_APP_SLUG }}
         run: |
           if [ ! -f trusted/tools/lab/mustpass.py ]; then
             echo "tools/lab/mustpass.py is not on main yet (W3d #1337); nothing to run."
