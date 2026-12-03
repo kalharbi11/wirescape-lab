@@ -27,7 +27,10 @@ CTX = {"special": {855, 856, 857},
        "info": {40: info(40, True, labels=["needs/architect"]), 41: info(41, True, green=False),
                 42: info(42, True, trusted=False), 43: info(43, True, review="design-gate"),
                 44: info(44, True, review="design-gate", labels=["design-changes"]),
-                12: info(12, labels=["status/queued"]), 13: info(13, trusted=False), 14: info(14, state="closed")}}
+                12: info(12, labels=["status/queued"]), 13: info(13, trusted=False), 14: info(14, state="closed"),
+                45: info(45, True, head_ref="lead/run-2026-12-02"), 46: info(46, True, head_ref="architect/run-7"),
+                47: info(47, True, head_ref="feature/x"), 48: info(48, True, head_ref="lead/run-3", trusted=False),
+                49: info(49, True, head_ref="lead/run-4", state="closed")}}
 PACK = {40: "40:k", 41: "41:k", 42: "42:k", 43: "43:k", 44: "44:k", 12: "12:k"}
 
 
@@ -106,6 +109,11 @@ class ValidateTest(unittest.TestCase):
         self.ok({"op": "close_issue", "number": 12, "reason": "not_planned"})
         self.bad({"op": "close_issue", "number": 14, "reason": "completed"}, text="not open")
         self.bad({"op": "close_issue", "number": 12, "reason": "duplicate"}, text="bad reason")
+        self.ok({"op": "close_issue", "number": 45, "reason": "not_planned", "comment": "superseded by #50"})
+        self.ok({"op": "close_issue", "number": 46, "reason": "not_planned"})
+        self.bad({"op": "close_issue", "number": 47, "reason": "not_planned"}, text="is a pull request")
+        self.bad({"op": "close_issue", "number": 48, "reason": "not_planned"}, text="is a pull request")
+        self.bad({"op": "close_issue", "number": 49, "reason": "not_planned"}, text="not open")
         self.ok({"op": "reset_attempts", "number": 12})
         self.ok({"op": "set_flag", "name": "queue_exhausted", "value": True})
         self.bad({"op": "set_flag", "name": "paused", "value": True}, text="only queue_exhausted")
@@ -216,6 +224,20 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(gh.calls[-1], ("PATCH", "/repos/{repo}/issues/12", {"state": "closed",
                                                                             "state_reason": "completed"}))
 
+    def test_close_superseded_docs_pr_comments_then_closes(self):
+        gh = FakeGitHub()
+        with mock.patch.object(aa, "et_date", return_value="2026-12-03"):
+            aa.apply_action(gh, {"op": "close_issue", "number": 45, "reason": "not_planned",
+                                 "comment": "superseded by #50"}, "architect", [])
+        self.assertEqual(gh.calls[0][:2], ("POST", "/repos/{repo}/issues/45/comments"))
+        self.assertEqual(gh.calls[-1], ("PATCH", "/repos/{repo}/issues/45", {"state": "closed",
+                                                                            "state_reason": "not_planned"}))
+
+    def test_item_info_carries_pr_head_ref(self):
+        now = aa.datetime.now(aa.timezone.utc)
+        self.assertEqual(aa.item_info(PRRefGitHub("lead/run-x"), aa.block.load_config(), 61, now)["head_ref"],
+                         "lead/run-x")
+
 
     def test_block_text_round_trips(self):
         body = ("## Task block\n```\npaths: engine/**, docs/x.md\nread first: docs/a.md, docs/b.md\n"
@@ -294,6 +316,26 @@ class FilesGitHub(FakeGitHub):
             if isinstance(self.files, Exception):
                 raise self.files
             return self.files
+        return []
+
+
+class PRRefGitHub(FakeGitHub):
+    """Enough of GitHub for item_info on one open, trusted, same-repo PR whose head branch is `ref`."""
+
+    def __init__(self, ref):
+        super().__init__()
+        self.ref = ref
+
+    def get(self, path, **params):
+        if path.endswith("/pulls/61"):
+            return {"head": {"sha": HEAD, "ref": self.ref, "repo": {"full_name": "o/r"}}, "body": "", "changed_files": 1}
+        if path.endswith("/issues/61"):
+            return {"number": 61, "pull_request": {}, "state": "open", "user": {"login": "lab-agent[bot]"}, "labels": []}
+        if "/commits/" in path:
+            return {"commit": {"committer": {"date": "2026-12-01T00:00:00Z"}}}
+        return {"labels": []}
+
+    def get_all(self, path, max_items=None, **params):
         return []
 
 
