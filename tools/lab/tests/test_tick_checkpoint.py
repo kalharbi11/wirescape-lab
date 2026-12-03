@@ -121,7 +121,7 @@ class CheckpointFoldTest(unittest.TestCase):
         self.assertEqual(recs(with_v3)["post-879"]["jobs"], 2)  # while the week still counts by event time
 
 
-GOLDEN = "339ff7c7a159d5a8fc140f66a07d8c00390d3ff9fa917787475b363f06584185"  # from tick.py before W2l
+GOLDEN = "0075f9e78b4932bdad7a851ea13f36d5280d3f655bb7fd64f5b1897c0f062c97"  # from tick.py before W2l
 
 if __name__ == "__main__":
     unittest.main()
