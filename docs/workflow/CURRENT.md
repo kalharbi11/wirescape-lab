@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-02 (cloud, owner; W2l approved, v3 final review, Owner Board plan)
+- **#1267 W2l:** approved at `95b7cdb`. The independent review is ok, and the lab suite passes on the head merged with `main` (732 tests). A223.
+- **S1c #1122:** merged `3ecb983` with a red `must_pass` (`test_real_file`, which is S1 acceptance). The Architect dispatched offline-facts run 46999177325 on `main`. **S1d [#1272](https://github.com/kalharbi11/wirescape-lab/issues/1272)** is filed and held as v3 trial T2.
+- **PROMO #975 / PR #1269:** Lab CI was pending at the end of the run. The diff is checked (byte copy verified, S0 is a pure insertion). It needs Architect approval when green. Its `must_pass` matrix line lacks `--render` (#1270 G2).
+- **[#1270](https://github.com/kalharbi11/wirescape-lab/issues/1270):** the v3 final pre-activation review, G1–G8, and the two-task trial. **[#1271](https://github.com/kalharbi11/wirescape-lab/issues/1271):** the Owner Board plan (OB). Both wait for the planner's review-only run.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `manual`; W2n and W2k-a approved)
 - **#1264 W2n:** approved at `9c36991` (independent review ok, 703 lab tests). Lows go to W2k-b #1236, including a full Tick pass after a failed-scan completion. A222.
 - **#1265 W2k-a:** approved at `7eedb26` (independent review ok, 715 lab tests). W2k-b rewrites `V3_ACCEPTANCE.md`: row 2a is not flags-on evidence, and the head line is stale. A222.
