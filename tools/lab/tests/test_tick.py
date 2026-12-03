@@ -2053,16 +2053,19 @@ class PendingAgeTest(Base):
 
 
 class UsageCheckpointConfigTest(unittest.TestCase):
-    """The shipped config lists the named usage checkpoints in time order (0032 Stage 2)."""
+    """The shipped config lists the named usage checkpoints in time order (0032 Stage 2; v3 entry, A221)."""
 
-    def test_checkpoints_in_time_order_with_plan_0032_last(self):
+    def test_checkpoints_in_time_order_with_v3_last(self):
         import json
         import os
         path = os.path.join(os.path.dirname(__file__), "..", "config.json")
         with open(path, encoding="utf-8") as f:
             cks = json.load(f)["usage_checkpoints"]
-        self.assertEqual([c["name"] for c in cks], ["post-879", "plan-0028", "plan-0032"])
-        self.assertEqual(cks[-1], {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"})
+        self.assertEqual([c["name"] for c in cks], ["post-879", "plan-0028", "plan-0032", "v3"])
+        self.assertEqual(cks[-2], {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"})
+        # A221 step 4: the v3 boundary is #1163's merge time and sha.
+        self.assertEqual(cks[-1], {"name": "v3", "t": "2026-12-03T04:52:26Z",
+                                   "sha": "805f6ab2503afb32c1336ca380d3f18aa3de8c17"})
         times = [c["t"] for c in cks]
         self.assertEqual(times, sorted(times))
 
