@@ -27,6 +27,9 @@ build against. A change to a field's meaning is a version bump, decided by the A
   "sections": {"<name>": {"status": "ok|partial|stale|not_implemented", "fresh_at": "<ISO or null>", "items": []}}
 }
 ```
+**Sections and sources (A231).** A section depends on a source when its name equals the source `id` or its
+optional `sources` list names it. A `stale` section, or one tied to a failed source, carries `null`, never `0`.
+
 Section names: `owner_actions`, `development`, `merges`, `milestones`, `builds`, `owner_tests`,
 `local_requests`, `modules`, `workflow`, `usage`, `decisions`, `resources`. A section with no code yet is
 `not_implemented` and is not rendered in the Markdown view.
@@ -39,7 +42,7 @@ State between runs is only the last published JSON (the merge cursor lives in it
 | Section | Item fields | Source | Task |
 |---|---|---|---|
 | `owner_actions` | `id`, `title`, `url`, `type` (`decision`, `testing`, `approval`, `setup`, `deferred`, `unknown`), `urgent` (`true` or `null`), `since`, `conflict` (list of label pairs or `[]`) | `needs/owner`, `owner-decides`, `owner-reviews`, `owner/*` labels; v3 owner entries (empty while `surfaces` is off) | RB-3 |
-| `merges` | `id`, `title`, `summary`, `merged_at`, `merge_sha`, `category` (`product`, `docs`, `evidence`, `workflow`), `url` | GitHub `merged_at` and merge sha only; `**Summary:**` handoff line, else the title | RB-2a, RB-2b |
+| `merges` | `id`, `title`, `summary`, `merged_at`, `merge_sha`, `category` (`product`, `docs`, `evidence`, `workflow`; A231: `workflow` = `.github/**`, `.claude/**`, `tools/lab/**`, `tools/report/**`, `docs/roles/**`, `docs/workflow/**`, the three entry files; `evidence` = `facts/**`, `bench/**`; `docs` = other `docs/**`, `proposals/**`, other top-level `*.md`; `product` = the rest; the first class present in the order product, workflow, evidence, docs; unreadable list `null`), `url` | GitHub `merged_at` and merge sha only; `**Summary:**` handoff line, else the title | RB-2a, RB-2b |
 | `development` | counts by status, active PRs with head and verdict, stalled items with their age | `lab-state` on #855 and `snapshot.summarize` | RB-4a |
 | `workflow` | Tick freshness, failed dispatches, CI failures on `main`, items waiting by label | same | RB-4a |
 | `usage` | the meters `lab-state` publishes (week, checkpoints, `v3` after activation), each figure or `null` | `lab-state` | RB-4b |
@@ -53,14 +56,14 @@ Lanes run in parallel after RB-1. Merge class `lead` unless shown. Size S ≤ 15
 |---|---|---|---|---|
 | RB-C | this file and 0035 | — | — | merged with the Architect docs PR of 2026-12-03 |
 | RB-L | labels `owner/urgent`, `owner/setup`, `owner/deferred` | — | — | created 2026-12-03 |
-| RB-0 | package skeleton, test import pattern, one Lab CI line (`.github/workflows/ci.yml`); `merge: architect`, owner merges; venue: cloud session | — | first | [#1282](https://github.com/kalharbi11/wirescape-lab/issues/1282) |
-| RB-1 | `model.py`: schema, records, IDs, freshness and unknown rules; fixture | RB-0 | all | [#1283](https://github.com/kalharbi11/wirescape-lab/issues/1283) |
+| RB-0 | package skeleton, test import pattern, one Lab CI line (`.github/workflows/ci.yml`); `merge: architect`, owner merges; venue: cloud session | — | first | [#1282](https://github.com/kalharbi11/wirescape-lab/issues/1282), merged `8e730ca` (PR #1289) |
+| RB-1 | `model.py`: schema, records, IDs, freshness and unknown rules; fixture | RB-0 | all | [#1283](https://github.com/kalharbi11/wirescape-lab/issues/1283), PR #1292 |
 | RB-2a | lab merged-PR collector: incremental with overlap, dedup, cursor, the 1000-item cap | RB-1 | B | [#1284](https://github.com/kalharbi11/wirescape-lab/issues/1284) |
-| RB-2b | category from paths, `Summary:` or title, cold start and reconcile | RB-2a | B | filed when RB-2a closes |
+| RB-2b | category from paths, `Summary:` or title, cold start and reconcile | RB-2a | B | [#1293](https://github.com/kalharbi11/wirescape-lab/issues/1293) |
 | RB-3 | owner attention | RB-1 | C | [#1285](https://github.com/kalharbi11/wirescape-lab/issues/1285) |
 | RB-3b | Architect and Lead ops may set the Q8 labels (`tools/lab/architect_apply.py`; `merge: architect`) | W2o #1258 merged | control | later |
 | RB-4a | `development` and `workflow` | RB-1 | A | [#1286](https://github.com/kalharbi11/wirescape-lab/issues/1286) |
-| RB-4b | `usage` and `resources` | RB-4a | A | filed when RB-4a closes |
+| RB-4b | `usage` and `resources` | RB-4a | A | [#1294](https://github.com/kalharbi11/wirescape-lab/issues/1294) |
 | RB-5a | `owner_board.py --json/--markdown`, contract test on a recorded live fixture | RB-2b, RB-3, RB-4b | join | later |
 | RB-5b | publisher `tools/lab/report_publish.py`, `.github/workflows/agent-report.yml`, the issue; owner merges (deployment 1) | RB-5a | join | later |
 | RB-7 | build records parser and per-device records | RB-1 | C | [#1287](https://github.com/kalharbi11/wirescape-lab/issues/1287) |
