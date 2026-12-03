@@ -110,11 +110,12 @@ def _seven_day(line: dict):
 
 
 # USD per million tokens, the facts file's section 2 (as tools/report/usage_study.py PRICES; cache writes at
-# the 5-minute price). Only for the board's cost share by token type; the sum shown is the ledger's cost_usd.
+# the 1-hour price (facts F2: the main session writes only the 1h tier)). Only for the board's cost share by token
+# type; the sum shown is the ledger's cost_usd.
 COST_TYPES = ("input", "output", "cache_write", "cache_read")
 PRICE_PER_MTOK = {
-    "fable": (8.0, 40.0, 10.0, 0.20), "opus": (4.0, 20.0, 5.0, 0.20),
-    "sonnet": (2.0, 10.0, 2.5, 0.10), "haiku": (0.10, 0.50, 0.125, 0.01)}
+    "fable": (8.0, 40.0, 16.0, 0.20), "opus": (4.0, 20.0, 8.0, 0.20),
+    "sonnet": (2.0, 10.0, 4.0, 0.10), "haiku": (0.10, 0.50, 0.20, 0.01)}
 
 
 def _type_costs(line: dict):

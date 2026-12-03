@@ -2288,3 +2288,12 @@ class V2FoldTest(Base):
                                                    "cache_read": 40, "meter": None, "cost_usd": 2.5,
                                                    "cost_unknown": 1, "cost_type_unknown": 3})
         self.assertEqual(new["ledger_cursor"], 6)
+
+
+class CostShareCacheTierTest(unittest.TestCase):
+    def test_type_costs_match_ledger_cost_at_1h_cache_write_price(self):
+        # A real #856 by_model line; the main session writes only the 1-hour cache tier (facts F2).
+        line = {"by_model": {"claude-opus-5-5": {"input": 18, "output": 3640, "cache_write": 33879,
+                                                 "cache_read": 328592, "cost_usd": 0.40962240000000005}}}
+        total = sum(tick._type_costs(line).values())
+        self.assertAlmostEqual(total / 0.4096224, 1.0, delta=0.02)
