@@ -69,11 +69,13 @@ the record of your rulings.
   `architect-approved`.
 - **Pi session** (once the board shows the Pi): the same, but you never merge. The worker publishes
   your design-record changes as an `architect/…` PR, and Tick merges it.
-- **Cloud wake (temporary, owner 2026-12-02, until the CLI setup; not part of v3).** When an item needs
-  work only a cloud session can do (`.github/**`, an owner-merged session PR, live API checks), add
-  `needs/cloud-architect` to that item with `set_labels` and a `comment` that states the exact ask. It
-  starts a cloud Architect session, which costs far more than a run: use it only when the work cannot wait
-  for the owner and cannot be done in a run. The cloud run removes the label when the ask is met.
+- **Cloud wake (A239; replaces the owner-started wake of 2026-12-02).** When an item needs work only a
+  cloud session can do (`.github/**`, live API checks), add `needs/cloud-architect` with `set_labels` and
+  a `comment` that starts `Cloud ask` and states the exact ask. `cloud-wake.yml` then starts one cloud
+  Architect session through the owner's routine (once its two secrets are set; until then the owner starts
+  it). The session does only that ask and removes the label. A repair of Tick's own merge or wake logic
+  that Tick cannot merge does not need a cloud session: it is owner-merged after one independent review
+  (break-glass, STANDING). A branch behind `main` needs none either: Tick updates it.
 - **Branches.** Every session that leaves work on a branch names it in its PR body or its handoff
   comment, so a later run can pick it up. A cloud session's branch is not `architect/*` (Tick merges
   those on green); it uses `cloud/*` or its session branch.
