@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-03 (automated, reason `batch`; W2l and PROMO P2 approved)
+- **#1267 W2l:** approved at `95b7cdb` (two independent reviews ok). Unblocks W2m #1250, then W2k-b #1236 and W2o #1258. A224.
+- **#1269 PROMO Clock Div/Mult (#975):** approved at `f56cdbe`; every exact-head workflow green. `owner-reviews` keeps the first touch. With #1122 already merged (S1c), this clears the #1122/#975 activation precondition (A221) once Tick merges.
+- **#1272 S1d:** block fixed (`effort: light`); `needs/lead` removed; stays `status/blocked` for trial T2.
+- **Queue:** nothing filed. Product is held until v3 activation (A221) and every v3 task is filed.
+
+Signed: claude-architect, 2026-12-03
+
 ## Architect run — 2026-12-02 (automated, reason `manual`; W2n and W2k-a approved)
 - **#1264 W2n:** approved at `9c36991` (independent review ok, 703 lab tests). Lows go to W2k-b #1236, including a full Tick pass after a failed-scan completion. A222.
 - **#1265 W2k-a:** approved at `7eedb26` (independent review ok, 715 lab tests). W2k-b rewrites `V3_ACCEPTANCE.md`: row 2a is not flags-on evidence, and the head line is stale. A222.
