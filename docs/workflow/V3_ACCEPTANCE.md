@@ -7,7 +7,7 @@ config `v3_cfg()` built inside that module (`surfaces`, `owner_answers`, `lead`,
 Where an existing test already proves a row with the flag on, the acceptance test runs it by name (`existing()`)
 instead of copying it, so a rename or failure there fails the row here.
 
-Run: `python -m unittest discover -s tools/lab/tests -b` (head `0431954` plus this change: 715 tests, OK).
+Run: `python -m unittest discover -s tools/lab/tests -b` (750 tests, OK with W2k-b).
 All rows below: **pass** at this head. Test names are `test_v3_acceptance.<Class>.<test>`.
 
 ## W2k-a #1262: merged rows
@@ -35,13 +35,30 @@ All rows below: **pass** at this head. Test names are `test_v3_acceptance.<Class
 | P7 an `architect_apply` approval is accepted by Tick end to end (apply, comment body, `merge_check`) | `RowP7.test_p7_architect_apply_approval_is_merged_by_tick` (architect and lead roles) | none | pass |
 | P7 an unmarked App approval is refused | `RowP7.test_p7_unmarked_app_approval_is_refused` | related: `MergeCheckOn.test_no_role_marker_blocks` | pass |
 
-## Checkpoint rows: W2k-b #1236
+## Checkpoint rows: W2k-b #1236 (owner #1243, A212, A214; W2l #1244, W2m #1250)
 
-Not written here. W2k-b adds the `v3` ledger checkpoint rows.
+Each test runs `tick.decide` with `ck_cfg()` (the `v3_cfg()` flags plus the `post-879`, `plan-1` and `v3` checkpoints,
+the `v3` entry carrying a merge sha) and also runs the named existing tests by name. Class `RowCheckpoint`.
 
-## W2n rows: W2k-b #1236
+| Row | Acceptance test | Existing tests it runs | Result |
+|---|---|---|---|
+| `v3` entry starts the meter at its time; the archive record carries the sha | `test_checkpoint_v3_entry_starts_meter_and_archive_carries_sha` | `test_tick_checkpoint_archive.ArchiveTest.test_one_post_at_the_boundary`, `test_totals_equal_archive_record`; `test_tick_checkpoint.CheckpointFoldTest.test_line_at_boundary_counts_v3` | pass |
+| fresh `v3` meter: only later runs count; earlier totals stop moving | `test_checkpoint_fresh_v3_meter_counts_only_runs_started_after_boundary` | `CheckpointFoldTest.test_line_at_boundary_counts_v3` | pass |
+| boundary replay: a crossing run counts where it started, each event once, week/day unchanged | `test_checkpoint_v3_boundary_replay_crossing_run_counts_where_it_started` | `CheckpointFoldTest.test_crossing_run_counts_in_earlier_period`, `test_late_completion_reconciled_once`, `test_replay_deterministic`, `test_week_and_day_unchanged` | pass |
+| duplicate and replayed ledger lines counted once | `test_checkpoint_duplicate_and_replayed_lines_counted_once` | `CheckpointFoldTest.test_duplicate_event_id_counts_once` | pass |
+| unknown usage stays `null` (never `0`); usage split by pool (`claude`, `codex`, `chatgpt-subscription`) | `test_checkpoint_unknown_usage_stays_null_and_is_split_by_pool` | `CheckpointFoldTest.test_by_pool_and_unknown` | pass |
+| archive posted once on #856 (rerun, lost state, late completion); board #855 links it | `test_checkpoint_archive_posted_once_and_board_links_it` | `ArchiveTest.test_no_second_post_on_rerun`, `test_no_second_post_on_lost_state`, `test_late_completion_never_reposts_and_is_counted`, `test_board_link_and_live_lines`, `test_failed_post_is_undone` | pass |
 
-Not written here. W2k-b adds the rows for W2n #1255 once it merges.
+## W2n rows: W2k-b #1236 (A216; W2n #1255)
+
+Class `RowW2n`: the pack, apply and Tick run together with `surfaces` and `lead` on, over the fake GitHub of
+`test_w2n_delivery`.
+
+| Row | Acceptance test | Existing tests it runs | Result |
+|---|---|---|---|
+| two failed Lead launches: the Architect pack carries `needs/lead` items and `role:lead` entries; apply accepts them | `test_w2n_two_failed_lead_launches_fallback_pack_and_apply_agree` | `test_w2n_delivery.FallbackItemsTest` (three tests; the pack decision rules over a live board at apply time) | pass |
+| entry-only dispatch, pack, apply, next Tick: delivered keys stay in `seen`; no second wake | `test_w2n_entry_only_dispatch_pack_apply_next_tick_no_second_wake` | `EntryDeliveryTest.test_pack_records_delivered_entry_keys_in_ticks_form`, `test_entry_only_dispatch_then_completion_no_second_wake` | pass |
+| failed surface scan: entries not marked delivered; next Tick after a good scan wakes | `test_w2n_failed_scan_not_delivered_then_wakes_after_a_good_scan` | `EntryDeliveryTest.test_failed_scan_acknowledges_nothing_and_wakes_again`, `test_update_board_drops_dispatch_mark_only_when_a_scan_failed`, `test_failed_scan_entry_wakes_architect_after_completion` | pass |
 
 ## Activation evidence
 
