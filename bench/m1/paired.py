@@ -6,9 +6,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import re
 import sys
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -18,13 +21,80 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 RETIRED = "fixed/abi1_mono"  # exact S4 historical-only metric; never measured on head
 CHORD = {"module/essentials.chord/voices1", "module/essentials.chord/voices8"}
 REASON = "exit 2: module_cpu_probe: create/prepare failed"
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+MAX_DECLARED = 3
 FIELDS = ("schema", "machine", "architecture", "valgrind_version", "method",
           "configuration", "sample_rate_hz", "measurement_block_frames",
           "lengths_blocks", "note_source")
 
 
+def _number(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _nth_sunday(year, month, n):
+    first = datetime(year, month, 1, tzinfo=timezone.utc)
+    return first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))
+
+
+def _today_new_york(now=None):
+    """Today's date in America/New_York. A Windows runner without the tzdata package has no
+    zone data (same precedent as tools/lab/codex_worker.py), so fall back to the US rule:
+    EDT (UTC-4) from the 2nd Sunday of March 07:00Z to the 1st Sunday of November 06:00Z,
+    EST (UTC-5) otherwise."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        return now.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    except ZoneInfoNotFoundError:
+        pass
+    utc = now.astimezone(timezone.utc)
+    start = _nth_sunday(utc.year, 3, 2) + timedelta(hours=7)
+    end = _nth_sunday(utc.year, 11, 1) + timedelta(hours=6)
+    offset = 4 if start <= utc < end else 5
+    return (utc - timedelta(hours=offset)).strftime("%Y-%m-%d")
+
+
+def load_declared():
+    """A237: Architect-owned declared override changes. Returns (entries, failures)."""
+    path = Path(os.environ.get("WS_M1_CHANGES")
+                or ROOT / "docs/workflow/m1-declared-changes.json")
+    if not path.exists():
+        return [], []
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        return [], [f"declared list: not readable JSON: {error}"]
+    if not isinstance(doc, dict) or doc.get("format") != 1 or not isinstance(doc.get("changes"), list):
+        return [], ['declared list: need {"format":1,"changes":[...]}']
+    entries = doc["changes"]
+    for c in entries:
+        ok = (isinstance(c, dict) and isinstance(c.get("id"), str) and c["id"]
+              and (_number(c.get("task")) or (isinstance(c.get("task"), str) and c["task"]))
+              and isinstance(c.get("expires"), str) and DATE.fullmatch(c["expires"])
+              and _number(c.get("max_percent")) and c["max_percent"] > 1
+              and isinstance(c.get("why"), str) and c["why"])
+        if ok:
+            try:
+                datetime.strptime(c["expires"], "%Y-%m-%d")
+            except ValueError:
+                ok = False
+        if not ok:
+            return [], [f"declared list: bad entry {json.dumps(c)}"]
+    if len(entries) > MAX_DECLARED:
+        return [], [f"declared list: too many entries {len(entries)} (max {MAX_DECLARED})"]
+    today = _today_new_york()
+    expired = [c for c in entries if today > c["expires"]]
+    if expired:
+        return [], [f"declared list: expired {c['id']} (#{c['task']}, expired {c['expires']})"
+                    for c in expired]
+    return entries, []
+
+
 def compare_pair(base, head, base_sha, head_sha, machine):
     failures, exceptions, measured, retired, new = [], [], [], [], []
+    declared_rows = []
+    declared, list_failures = load_declared()
+    failures.extend(list_failures)
     if not all(SHA.fullmatch(x or "") for x in (base_sha, head_sha)):
         failures.append("both revision pins must be 40 lowercase hexadecimal characters")
     if base_sha == head_sha:
@@ -120,13 +190,22 @@ def compare_pair(base, head, base_sha, head_sha, machine):
                          "head_ir": h["ir_per_block"], "percent": change,
                          "base_totals": b["totals"], "head_totals": h["totals"]})
         if change > 1.0 + 1e-10:
-            failures.append(f"{key}: +{change:.9f}% exceeds strict +1%")
+            d = next((c for c in declared if key.startswith(f"module/{c['id']}/")), None)
+            if d is None:
+                failures.append(f"{key}: +{change:.9f}% exceeds strict +1%")
+            elif change > d["max_percent"] + 1e-10:
+                failures.append(f"{key}: +{change:.9f}% exceeds declared ceiling "
+                                f"+{d['max_percent']}% (#{d['task']})")
+            else:
+                declared_rows.append({"id": d["id"], "key": key, "change": change,
+                                      "task": d["task"], "expires": d["expires"]})
     if len(measured) + len(exceptions) != len(required):
         failures.append("incomplete measured/exception inventory")
     return {"status": "failed" if failures else "passed", "base_sha": base_sha,
             "head_sha": head_sha, "machine": machine,
             "expected_count": len(required), "measured_count": len(measured),
             "paired_unavailable_count": len(exceptions), "retired_count": len(retired),
+            "declared_count": len(declared_rows), "declared": declared_rows,
             "failures": failures, "exceptions": exceptions, "measured": measured,
             "retired": retired, "new": new, "new_count": len(new)}
 
@@ -153,7 +232,10 @@ def main(argv=None):
           f"measured={result.get('measured_count', 0)}; "
           f"paired-unavailable={len(result['exceptions'])}; "
           f"retired={len(result.get('retired', []))}; "
+          f"declared={result.get('declared_count', 0)}; "
           f"failures={len(result['failures'])}", flush=True)
+    for d in result.get("declared", []):
+        print(f"DECLARED {d['key']} +{d['change']:.3f}% (#{d['task']}, expires {d['expires']})")
     for err in result["failures"]:
         print("FAIL: " + err, file=sys.stderr)
     return 0 if result["status"] == "passed" else 1

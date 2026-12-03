@@ -48,10 +48,18 @@ for (const theme of ['light', 'dark']) {
     test.setTimeout(240_000 + 10_000 * rendered.length);
     // A136: the sorted IDs this run renders, so compare-cards.mjs can tell a newly promoted module from a stray file.
     writeFileSync(join(OUT, 'catalogue-ids.txt'), rendered.map(c => c.id).sort().join('\n') + '\n');
-    // A158: hash of each module's panel file, so compare-cards.mjs can tell a declared panel change from drift.
+    // A158/A237: hash of each module's panel file bytes (or `none`) and the canonical JSON of its catalogue row,
+    // so compare-cards.mjs can tell a declared change from drift (a panel edit or a catalogue-row edit).
+    const canon = v => Array.isArray(v) ? `[${v.map(canon).join(',')}]`
+      : v && typeof v === 'object' ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`
+        : JSON.stringify(v);
     const panelHash = id => {
       const f = new URL(`../public/panels/${id}.json`, import.meta.url);
-      return existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : 'none';
+      const h = createHash('sha256');
+      h.update(existsSync(f) ? readFileSync(f) : 'none');
+      h.update('\0');
+      h.update(canon(catalogue.modules.find(c => c.id === id)));
+      return h.digest('hex');
     };
     writeFileSync(join(OUT, 'panel-hashes.txt'),
       rendered.map(c => c.id).sort().map(id => `${id} ${panelHash(id)}`).join('\n') + '\n');
