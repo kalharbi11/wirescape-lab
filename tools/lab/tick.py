@@ -121,6 +121,28 @@ def tier_up(tier: str, cfg) -> str:
     return order[min(order.index(tier) + 1, len(order) - 1)] if tier in order else tier
 
 
+def head_reviewed(head: str, pushed: str, comments: list[dict], reviews: list[dict] = ()) -> bool:
+    """W2o: the review wake's test that a PR is already reviewed at `head`. `comments` are trusted. A comment
+    or review newer than the head push counts when it holds the exact-head marker (architect_apply.review_marker),
+    starts with `Changes requested:`, or is an approval of the head. A review counts only for the full head id."""
+    for c in comments:
+        body = c["body"]
+        if (c["created_at"] or "") < pushed:
+            continue
+        a = _APPROVAL.match(body)
+        if (architect_apply.review_marker(body, head) or body.startswith("Changes requested:")
+                or (a and head.startswith(a.group(1)))):
+            return True
+    return any(r.get("commit_id") == head and (r.get("state") or "").upper() not in ("DISMISSED", "PENDING")
+               and architect_apply.review_marker(r.get("body"), head) for r in reviews)
+
+
+def issue_prepped(since: str, comments: list[dict]) -> bool:
+    """W2o: an issue already has a trusted `Review prep:` comment newer than its needs/* label."""
+    return bool(since) and any(c["body"].startswith("Review prep:") and (c["created_at"] or "") >= since
+                               for c in comments)
+
+
 def item_key(item: dict) -> str:
     """Wake key (rule 8): number, head sha or body hash, sorted needs/* labels."""
     if item.get("entry"):  # an inbox/assessment entry: its id and a hash of its text (a change is a new state)
@@ -902,7 +924,6 @@ class _Decider:
         commit id, disposition comments by sha7; a plain trusted comment counts only when it is newer than
         the moment the head arrived."""
         head, ev = pr["head_sha"], pr.get("review_evidence") or {}
-        sha7 = head[:7]
         since = ev.get("head_since") or pr.get("head_pushed_at") or ""
         activity, found = False, []  # found: (time, rank, id, "changes" | "ok")
         for r in ev.get("reviews", []):
@@ -912,17 +933,18 @@ class _Decider:
             if state in ("DISMISSED", "PENDING"):
                 continue
             activity = True
-            kind = ("changes" if state == "CHANGES_REQUESTED" or body.startswith(f"Reviewed {sha7}: changes requested")
-                    else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
+            marker = architect_apply.review_marker(body, head)
+            kind = "changes" if state == "CHANGES_REQUESTED" or marker == "changes" else marker
             if kind:
                 found.append((r.get("submitted_at") or "", int(kind == "changes"), str(r.get("id", "")), kind))
         for c in ev.get("comments", []):
             if not self.is_trusted(c.get("author")):
                 continue
             body = c.get("body") or ""
-            kind = ("changes" if (body.startswith(f"Reviewed {sha7}: changes requested")
+            marker = architect_apply.review_marker(body, head)
+            kind = ("changes" if (marker == "changes"
                                   or (body.startswith("Changes requested:") and (c.get("created_at") or "") >= since))
-                    else "ok" if body.startswith(f"Reviewed {sha7}: ok") else None)
+                    else marker)
             if kind:
                 activity = True
                 found.append((c.get("created_at") or "", int(kind == "changes"), str(c.get("id", "")), kind))
@@ -1673,18 +1695,8 @@ class _Decider:
             if cls != "architect" or self.pr_verdict.get(n) != "success":
                 continue
             pushed = pr.get("head_pushed_at") or ""
-            done = False
-            for c in self.comments(pr):
-                body = c["body"]
-                if c["created_at"] < pushed:
-                    continue
-                m = _REVIEWED.search(body)
-                a = _APPROVAL.match(body)
-                if ((m and head.startswith(m.group(1))) or body.startswith("Changes requested:")
-                        or (a and head.startswith(a.group(1)))):
-                    done = True
-                    break
-            if done:
+            reviews = [r for r in (pr.get("review_evidence") or {}).get("reviews", []) if self.is_trusted(r.get("author"))]
+            if head_reviewed(head, pushed, self.comments(pr), reviews):
                 continue
             labels = sorted(self.labels[n])
             out.append({"number": n, "head_sha": head, "body": pr.get("body"), "labels": labels,
@@ -1694,8 +1706,7 @@ class _Decider:
                 n = i["number"]
                 if n not in self.issues or any(o["number"] == n for o in out):
                     continue
-                if any(c["body"].startswith("Review prep:") and c["created_at"] >= i["since"]
-                       for c in self.comments(self.issues[n])):
+                if issue_prepped(i["since"], self.comments(self.issues[n])):
                     continue
                 out.append(i)
         return out
