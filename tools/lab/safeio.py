@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gh import GitHubError  # noqa: E402
 
 ET = ZoneInfo("America/New_York")
-BRANCH_RE = re.compile(r"^(task|architect)/[A-Za-z0-9._-]+$")
+BRANCH_RE = re.compile(r"^(task|architect|lead)/[A-Za-z0-9._-]+$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
