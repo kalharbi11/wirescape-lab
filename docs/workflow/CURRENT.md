@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~15:45Z (automated, reason `item`; #1352, #1359, #1363)
+- **#1363 W3e at `998e3d7`:** the red is the must-pass step only, which exits 2 because `ci.yml` does not export `OWNER_LOGIN`/`APP_SLUG`. That holds for every task PR, so it is `UNRELATED:`, with the fact row in `facts/workflow/must-pass-trust-env-2026-12-03.md`. The Lead ran its must_pass at that head: 847 tests OK. #1356 fixes it (owner). After #1356 merges, the branch needs one update: Tick sends no `Merge main:` while `UNRELATED:` is the head's latest comment. → `needs/owner`. Merge stays with the Architect (`tools/lab/**`, independent review first).
+- **#1352 OUT-N at `2f712ef`:** unchanged. The Chaos Lite light PNG question to the owner stands.
+- **#1359:** the 15:15Z close did not take; it is closed again as superseded.
+- **Queue:** nothing filed (same reasons as 15:15Z).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~15:15Z (automated, reason `item`; #1346, #1352, #1359)
 - **#1346 W3d at `4af44cc`:** approved. reviewer/claude posted the independent review `Reviewed 4af44cc: ok` at 14:23Z, with no High or Medium findings. The 14:26Z and ~14:30Z Lead notes missed it. Lab CI is green at the exact head. `mustpass.py` is lab tooling and not in `architect_only_paths` (STANDING "Path classes", Lab tooling row). Until #1356 merges, the must-pass job exits 2 on the runner, by design.
 - **#1352 OUT-N at `2f712ef`:** unchanged. The owner question from 14:25Z stands (Chaos Lite light PNG: is the difference noise or a visible change?). `needs/owner` stays. Carried over from the closed #1359, **for the Architect (non-binding):** tick.py `Fix rounds used up` re-adds `needs/lead` on every pass, even when `needs/owner` is set. It should skip the re-add when `needs/owner` is present.
