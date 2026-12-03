@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import io
 import os
 import sys
+import urllib.error
 import unittest
 from unittest import mock
 
@@ -81,6 +83,77 @@ class GetAllCapTest(unittest.TestCase):
     def test_short_list_unchanged(self):
         with mock.patch.object(ghmod.GitHub, "_request", fake(42)):
             self.assertEqual(client().get_all("/x"), list(range(42)))
+
+
+class _Resp:
+    headers = {}
+
+    def __init__(self, raw=b'{"ok": 1}'):
+        self.raw = raw
+
+    def read(self):
+        return self.raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def http_error(code):
+    return urllib.error.HTTPError("https://api.github.com/x", code, "m", {}, io.BytesIO(b"body"))
+
+
+class RetryTest(unittest.TestCase):
+    def run_with(self, effects, call):
+        with mock.patch.object(ghmod.urllib.request, "urlopen", side_effect=effects) as uo, \
+                mock.patch.object(ghmod.time, "sleep") as sl:
+            try:
+                result = call(client())
+            except ghmod.GitHubError as e:
+                result = e
+        return result, uo.call_count, [c.args[0] for c in sl.call_args_list]
+
+    def test_get_fails_twice_then_succeeds(self):
+        fx = [urllib.error.URLError("dropped"), ConnectionResetError(), _Resp()]
+        r, calls, sleeps = self.run_with(fx, lambda c: c.get("/x"))
+        self.assertEqual(r, {"ok": 1})
+        self.assertEqual((calls, sleeps), (3, [1, 3]))
+
+    def test_get_retries_502(self):
+        r, calls, _ = self.run_with([http_error(502), _Resp()], lambda c: c.get("/x"))
+        self.assertEqual((r, calls), ({"ok": 1}, 2))
+
+    def test_post_500_is_not_retried(self):
+        r, calls, _ = self.run_with([http_error(500), _Resp()], lambda c: c.post("/x", {}))
+        self.assertIsInstance(r, ghmod.GitHubError)
+        self.assertEqual((r.status, calls), (500, 1))
+
+    def test_post_503_is_not_retried(self):
+        r, calls, _ = self.run_with([http_error(503), _Resp()], lambda c: c.post("/x", {}))
+        self.assertEqual((r.status, calls), (503, 1))
+
+    def test_post_retried_on_connection_refused(self):
+        fx = [urllib.error.URLError(ConnectionRefusedError()), _Resp()]
+        r, calls, _ = self.run_with(fx, lambda c: c.post("/x", {}))
+        self.assertEqual((r, calls), ({"ok": 1}, 2))
+
+    def test_404_raises_at_once(self):
+        r, calls, sleeps = self.run_with([http_error(404), _Resp()], lambda c: c.get("/x"))
+        self.assertEqual((r.status, calls, sleeps), (404, 1, []))
+
+    def test_timeout_three_times_raises_naming_path(self):
+        r, calls, _ = self.run_with([TimeoutError("t")] * 3, lambda c: c.get("/x/y?q=1"))
+        self.assertIsInstance(r, ghmod.GitHubError)
+        self.assertIn("/x/y", str(r))
+        self.assertNotIn("q=1", str(r))
+        self.assertEqual(calls, 3)
+
+    def test_remote_disconnected_is_retried(self):
+        fx = [ghmod.http.client.RemoteDisconnected("gone"), _Resp()]
+        r, calls, _ = self.run_with(fx, lambda c: c.get("/x"))
+        self.assertEqual((r, calls), ({"ok": 1}, 2))
 
 
 if __name__ == "__main__":

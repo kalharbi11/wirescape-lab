@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Thin GitHub REST client (stdlib only). Never logs or prints the token."""
+import http.client
 import json
 import os
 import re
@@ -11,6 +12,8 @@ from typing import Any
 
 API = "https://api.github.com"
 RETRY_STATUSES = {502, 503, 504}
+BACKOFF = (1, 3)  # seconds before retry 1 and 2
+_NET_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionResetError, http.client.RemoteDisconnected)
 MAX_ITEMS = 1000
 _NEXT = re.compile(r'<([^>]+)>;\s*rel="next"')
 
@@ -64,8 +67,8 @@ class GitHub:
             except urllib.error.HTTPError as e:
                 text = e.read().decode("utf-8", "replace")
                 wait = None
-                if e.code in RETRY_STATUSES:
-                    wait = 2 * (attempt + 1)
+                if e.code in RETRY_STATUSES and method == "GET":  # a response arrived: only GET is safe to repeat
+                    wait = BACKOFF[min(attempt, len(BACKOFF) - 1)]
                 elif e.code == 403 and e.headers.get("Retry-After"):
                     try:
                         wait = min(30, int(e.headers["Retry-After"]))
@@ -74,6 +77,10 @@ class GitHub:
                 if wait is None or attempt == 2:
                     raise GitHubError(e.code, text, method, shown) from None
                 time.sleep(wait)
+            except _NET_ERRORS as e:  # no response arrived, so any method may be repeated
+                if attempt == 2:
+                    raise GitHubError(0, f"{type(e).__name__}: {e}", method, shown) from None
+                time.sleep(BACKOFF[attempt])
         raise AssertionError("unreachable")
 
     def get(self, path: str, **params) -> Any:
