@@ -77,8 +77,11 @@ class GitHub:
                 if wait is None or attempt == 2:
                     raise GitHubError(e.code, text, method, shown) from None
                 time.sleep(wait)
-            except _NET_ERRORS as e:  # no response arrived, so any method may be repeated
-                if attempt == 2:
+            except _NET_ERRORS as e:
+                # GET repeats on any network error. Other methods repeat only on URLError, raised before
+                # the request was sent (e.g. connection refused); a timeout, reset or disconnect may come
+                # after the server acted on it.
+                if attempt == 2 or (method != "GET" and not isinstance(e, urllib.error.URLError)):
                     raise GitHubError(0, f"{type(e).__name__}: {e}", method, shown) from None
                 time.sleep(BACKOFF[attempt])
         raise AssertionError("unreachable")

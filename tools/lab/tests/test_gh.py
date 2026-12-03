@@ -139,6 +139,17 @@ class RetryTest(unittest.TestCase):
         r, calls, _ = self.run_with(fx, lambda c: c.post("/x", {}))
         self.assertEqual((r, calls), ({"ok": 1}, 2))
 
+    def test_post_timeout_is_not_retried(self):
+        r, calls, sleeps = self.run_with([TimeoutError("t"), _Resp()], lambda c: c.post("/x", {}))
+        self.assertIsInstance(r, ghmod.GitHubError)
+        self.assertEqual((r.status, calls, sleeps), (0, 1, []))
+
+    def test_post_remote_disconnected_is_not_retried(self):
+        fx = [ghmod.http.client.RemoteDisconnected("gone"), _Resp()]
+        r, calls, sleeps = self.run_with(fx, lambda c: c.post("/x", {}))
+        self.assertIsInstance(r, ghmod.GitHubError)
+        self.assertEqual((r.status, calls, sleeps), (0, 1, []))
+
     def test_404_raises_at_once(self):
         r, calls, sleeps = self.run_with([http_error(404), _Resp()], lambda c: c.get("/x"))
         self.assertEqual((r.status, calls, sleeps), (404, 1, []))
