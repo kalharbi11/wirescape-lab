@@ -7,17 +7,22 @@ Every row runs with the stage's flags ON. `v3_cfg()` below is the fixture config
 
 Rows that an existing test already proves with the flag on are not copied: `existing()` runs the named test
 here, so the row fails if that test fails or is renamed. Rows that need the flags together are written here.
-The checkpoint and W2n rows are W2k-b (#1236). Results are in docs/workflow/V3_ACCEPTANCE.md.
+The checkpoint and W2n rows are W2k-b (#1236), at the end of the file. Results are in docs/workflow/V3_ACCEPTANCE.md.
 """
+import copy
 import io
 import json
+import os
 import unittest
 from unittest import mock
 
 from helpers import APP, HEAD, NOW, cfg, comment, issue, labels_added, ops, pr, run as ci_run, snapshot, t
 import architect_apply as aa
 import test_architect_apply as taa
+import test_tick_checkpoint as ttc
+import test_tick_checkpoint_archive as ttca
 import test_tick_merge_check as tmc
+import test_w2n_delivery as w2n
 import tick
 
 NL = "needs/lead"
@@ -244,6 +249,331 @@ class RowP7(unittest.TestCase):
         actions, md, _ = tmc.decide(v3_cfg(), tmc.approved_pr(appr=unmarked))
         self.assertFalse(ops(actions, "merge"))
         self.assertIn("merge check: no role-marked approval", tmc.nxt(md))
+
+
+# ---- W2k-b (#1236): checkpoint rows (owner #1243, A212, A214; W2l #1244/#1267, W2m #1250/#1275) ----
+
+V3_T = ttca.V3
+V3_SHA = ttca.SHA
+
+
+def ck_cfg() -> dict:
+    """The v3 fixture config plus the three checkpoints; the last is the `v3` entry with its merge sha."""
+    c = dict(v3_cfg(), usage_baseline=None)
+    c["usage_checkpoints"] = ttca.cks()
+    return c
+
+
+def ck_tick(lines, state=None, now=NOW):
+    return tick.decide(snapshot(issues=[issue(1)], state=state, ledger=lines), ck_cfg(), now)
+
+
+def ck_recs(new):
+    return ttc.recs(new)
+
+
+def ck_lines():
+    """Four runs before the boundary, a crossing run, three after it (two pools, a duplicate, an unknown)."""
+    mk = ttca.line
+    return [mk(1, "1:1", 280), mk(2, "2:1", 150),
+            mk(3, "3:1", 110, dur=1200),                        # crossing: starts before, ends after
+            dict(mk(4, "4:1", 50), pool="codex"),
+            dict(mk(5, "5:1", 40), pool="chatgpt-subscription"),
+            dict(mk(6, "5:1", 39), pool="chatgpt-subscription"),  # replayed line: same event id
+            dict(mk(7, "7:1", 30), tokens=None)]                # unknown usage
+
+
+def ck_archive_posts(actions):
+    return ttca.posts(actions)
+
+
+class RowCheckpoint(unittest.TestCase):
+    """Each row runs through `tick.decide` with the v3 fixture config (all stage flags on)."""
+
+    def test_checkpoint_v3_entry_starts_meter_and_archive_carries_sha(self):
+        existing(_owner(ttca, "test_one_post_at_the_boundary"), "test_one_post_at_the_boundary",
+                 "test_totals_equal_archive_record")
+        existing(ttc.CheckpointFoldTest, "test_line_at_boundary_counts_v3")
+        actions, _, st = ck_tick(ck_lines())
+        self.assertEqual(st["checkpoints"]["v3"]["start"], V3_T)
+        posts = ck_archive_posts(actions)
+        self.assertEqual(len(posts), 1)
+        rec = ttca.parsed(posts[0])
+        self.assertEqual((rec["kind"], rec["boundary"], rec["sha"]), ("archive", V3_T, V3_SHA))
+        self.assertEqual(st["checkpoint_archive"]["boundary"], V3_T)
+
+    def test_checkpoint_fresh_v3_meter_counts_only_runs_started_after_boundary(self):
+        existing(ttc.CheckpointFoldTest, "test_line_at_boundary_counts_v3")
+        before = ck_recs(ck_tick(ck_lines()[:3])[2])
+        after = ck_recs(ck_tick(ck_lines())[2])
+        self.assertEqual(before["v3"]["jobs"], 0)
+        self.assertEqual(after["v3"]["jobs"], 3)  # codex, chatgpt (once) and the unknown-usage run
+        for name in ("post-879", "plan-1"):  # the earlier totals stop moving once later runs arrive
+            self.assertEqual(before[name], after[name], name)
+
+    def test_checkpoint_v3_boundary_replay_crossing_run_counts_where_it_started(self):
+        existing(ttc.CheckpointFoldTest, "test_crossing_run_counts_in_earlier_period",
+                 "test_late_completion_reconciled_once", "test_replay_deterministic",
+                 "test_week_and_day_unchanged")
+        crossing = ck_lines()[2]
+        plan = ck_recs(ck_tick([crossing])[2])["plan-1"]
+        self.assertEqual(plan["jobs"], 1)  # started in plan-1, finished after v3
+        self.assertEqual(ck_recs(ck_tick([crossing])[2])["v3"]["jobs"], 0)
+        lines = ck_lines()
+        whole = ck_tick(lines)[2]
+        st = None
+        for chunk in (lines[:2], lines[:5], lines):  # replay in growing chunks
+            st = ck_tick(chunk, state=st)[2]
+        self.assertEqual(ck_recs(st), ck_recs(whole))
+        self.assertEqual(ck_recs(ck_tick(lines, state=None)[2]), ck_recs(whole))  # state lost
+        without = tick.decide(snapshot(issues=[issue(1)], ledger=lines),
+                              dict(ck_cfg(), usage_checkpoints=ttca.cks(v3=False)), NOW)[2]
+        self.assertEqual((whole["week"], whole["day"]), (without["week"], without["day"]))
+
+    def test_checkpoint_duplicate_and_replayed_lines_counted_once(self):
+        existing(ttc.CheckpointFoldTest, "test_duplicate_event_id_counts_once")
+        lines = ck_lines()
+        once = ck_recs(ck_tick(lines)[2])
+        twice = ck_recs(ck_tick(lines + [dict(lines[3], _comment_id=90), dict(lines[2], _comment_id=91)],
+                                state=copy.deepcopy(ck_tick(lines)[2]))[2])
+        self.assertEqual(once, twice)
+        self.assertEqual(once["v3"]["by_pool"]["chatgpt-subscription"]["jobs"], 1)
+
+    def test_checkpoint_unknown_usage_stays_null_and_is_split_by_pool(self):
+        existing(ttc.CheckpointFoldTest, "test_by_pool_and_unknown")
+        v3 = ck_recs(ck_tick(ck_lines())[2])["v3"]
+        self.assertEqual(sorted(v3["by_pool"]), ["chatgpt-subscription", "claude", "codex"])
+        self.assertEqual(v3["by_pool"]["codex"]["jobs"], 1)
+        self.assertEqual(v3["by_pool"]["chatgpt-subscription"]["jobs"], 1)
+        self.assertEqual(v3["by_pool"]["claude"]["jobs"], 1)  # the unknown-usage line is a claude run
+        self.assertEqual(v3["tokens_unreported"], 1)  # counted as unreported, never added as 0 tokens
+        self.assertEqual(v3["by_pool"]["claude"]["tokens_unreported"], 1)
+        self.assertEqual(v3["tokens"], 30)  # two reported runs of 15; the null run adds nothing
+        self.assertNotIn(None, v3["by_pool"])
+
+    def test_checkpoint_archive_posted_once_and_board_links_it(self):
+        existing(ttca.ArchiveTest, "test_no_second_post_on_rerun", "test_no_second_post_on_lost_state",
+                 "test_late_completion_never_reposts_and_is_counted", "test_board_link_and_live_lines",
+                 "test_failed_post_is_undone")
+        lines = ck_lines()
+        a, md, st = ck_tick(lines)
+        self.assertEqual(len(ck_archive_posts(a)), 1)
+        self.assertEqual(ck_archive_posts(ck_tick(lines, state=copy.deepcopy(st))[0]), [])  # rerun
+        posted = ttca.posted_line(ck_archive_posts(a)[0])
+        a2, md2, st2 = ck_tick(lines + [posted], state=st)
+        self.assertEqual(ck_archive_posts(a2), [])
+        self.assertIn("**Archive (before v3):** https://github.com/", md2)
+        self.assertIn("#issuecomment-99", md2)
+        lost = ck_tick(lines + [posted], state=None)  # lost state: the posted record is found on the ledger
+        self.assertEqual(ck_archive_posts(lost[0]), [])
+        late = ttca.line(100, "9:1", 150, dur=300)  # started in plan-1, completed after the archive
+        a3, _, st3 = ck_tick(lines + [posted, late], state=st2)
+        self.assertEqual(ck_archive_posts(a3), [])
+        self.assertEqual(ck_archive_posts(ck_tick(lines + [posted, late], state=st3)[0]), [])
+
+
+class ArchiveGh:
+    """A stateful fake of what a whole Tick pass reads and writes: board body, ledger comments, nothing else.
+    `fail_ledger_posts` makes a comment post on the ledger fail with HTTP 500 (the archive post)."""
+
+    def __init__(self, lines):
+        self.repo = "o/r"
+        self.board = tick.render_body("board", {})
+        self.comments = [self._comment(ln["_comment_id"], {k: v for k, v in ln.items() if k != "_comment_id"})
+                         for ln in lines]
+        self.fail_ledger_posts = False
+        self.reads = []  # `since` of each ledger read
+
+    @staticmethod
+    def _comment(cid, line):
+        return {"id": cid, "user": {"login": f"{os.environ['APP_SLUG']}[bot]"}, "created_at": line.get("t") or t(1),
+                "body": "```json\n" + json.dumps(line) + "\n```"}
+
+    def ledger_posts(self):
+        return [c for c in self.comments if '"kind":"archive"' in c["body"].replace(" ", "")]
+
+    def get(self, path, **kw):
+        if path.endswith(f"/issues/{NBOARD}"):
+            return {"number": NBOARD, "body": self.board, "labels": []}
+        if "/actions/" in path:
+            return {"workflow_runs": []}
+        return {"body": "", "labels": []}
+
+    def get_all(self, path, **kw):
+        if path.endswith(f"/issues/{NLEDGER}/comments"):
+            self.reads.append(kw.get("since"))
+            return [c for c in self.comments if not kw.get("since") or c["created_at"] >= kw["since"]]
+        return []
+
+    def post(self, path, body=None):
+        if path.endswith(f"/issues/{NLEDGER}/comments"):
+            if self.fail_ledger_posts:
+                raise tick.ghmod.GitHubError(500, "boom", "POST", path)
+            cid = 1000 + len(self.comments)
+            self.comments.append(self._comment(cid, json.loads(body["body"].split("```json\n")[1].split("\n```")[0])
+                                               | {"t": t(0.5)}))
+            return {"id": cid}
+        return {}
+
+    def patch(self, path, body=None):
+        if path.endswith(f"/issues/{NBOARD}"):
+            self.board = body["body"]
+        return {}
+
+    put = delete = post
+
+
+def full_pass(gh, c=None):
+    """One real pass: load_snapshot (whole ledger read when due), decide, apply, write_board."""
+    c = c or ck_cfg()
+    snap = tick.load_snapshot(gh, c, NOW)
+    actions, md, new = tick.decide(snap, c, NOW)
+    results = tick.apply(gh, actions, c)
+    tick.write_board(gh, c, snap, md, new, results)
+    return actions, tick.read_state(gh.board)
+
+
+NBOARD, NLEDGER = 855, 856
+
+
+class ArchiveFullPassTest(unittest.TestCase):
+    """A225: the archive rows through `load_snapshot`, not through hand-built snapshots."""
+
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"})
+        env.start()
+        self.addCleanup(env.stop)
+        for target in ("append",):
+            patch = mock.patch.object(tick.ledger, target)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    @staticmethod
+    def archive_comments(a):
+        return [x for x in a if x["op"] == "comment" and x["number"] == NLEDGER]
+
+    def test_checkpoint_archive_lost_state_keeps_cursor_reads_whole_ledger_and_does_not_repost(self):
+        gh = ArchiveGh(ttca.LINES)
+        a1, st1 = full_pass(gh)
+        self.assertEqual(len(self.archive_comments(a1)), 1)
+        self.assertEqual(len(gh.ledger_posts()), 1)
+        a2, st2 = full_pass(gh)  # the post is now on the ledger: found, recorded, not repeated
+        self.assertEqual(self.archive_comments(a2), [])
+        self.assertEqual(st2["checkpoint_archive"]["comment_id"], gh.ledger_posts()[0]["id"])
+        # Lose the archive state but keep the ledger cursor.
+        lost = {k: v for k, v in st2.items() if k != "checkpoint_archive"}
+        self.assertTrue(lost.get("ledger_cursor"))
+        gh.board = tick.render_body("board", lost)
+        gh.reads.clear()
+        a3, st3 = full_pass(gh)
+        self.assertIn(None, gh.reads)  # load_snapshot read the whole ledger, not just the recent window
+        self.assertEqual(self.archive_comments(a3), [])
+        self.assertEqual(len(gh.ledger_posts()), 1)
+        self.assertEqual(st3["checkpoint_archive"]["comment_id"], gh.ledger_posts()[0]["id"])
+
+    def test_checkpoint_archive_failed_post_clears_state_shows_retry_and_posts_once_next_pass(self):
+        gh = ArchiveGh(ttca.LINES)
+        gh.fail_ledger_posts = True
+        a1, st1 = full_pass(gh)
+        self.assertEqual(len(self.archive_comments(a1)), 1)  # attempted ...
+        self.assertEqual(gh.ledger_posts(), [])  # ... and failed
+        self.assertNotIn("checkpoint_archive", st1)  # the persisted state does not claim a post
+        self.assertIn("pre-v3 archive: post failed", gh.board)
+        self.assertIn("will retry next tick", gh.board)
+        gh.fail_ledger_posts = False
+        a2, st2 = full_pass(gh)
+        self.assertEqual(len(self.archive_comments(a2)), 1)
+        self.assertEqual(len(gh.ledger_posts()), 1)
+        a3, st3 = full_pass(gh)
+        self.assertEqual(self.archive_comments(a3), [])
+        self.assertEqual(len(gh.ledger_posts()), 1)  # exactly one in total
+        self.assertEqual(st3["checkpoint_archive"]["comment_id"], gh.ledger_posts()[0]["id"])
+
+
+# ---- W2k-b (#1236): W2n delivery rows (A216; W2n #1255/#1264) ----
+
+class RowW2n(unittest.TestCase):
+    """Pack, apply and Tick together, with the v3 fixture flags on (`surfaces`, `lead`)."""
+
+    def setUp(self):
+        env = mock.patch.dict(os.environ, w2n.ENV)
+        env.start()
+        self.addCleanup(env.stop)
+        self.c = dict(v3_cfg(), board_issue=1, ledger_issue=2, codex_issue=3, lead=w2n.LEAD, surfaces=w2n.SURF)
+        self.inbox = w2n.INBOX
+
+    def entry(self, cid, role):
+        return {"id": cid, "user": {"login": "owner"}, "body": f"New: handoff role:{role}\nplease",
+                "created_at": t(50), "html_url": "u"}
+
+    def test_w2n_two_failed_lead_launches_fallback_pack_and_apply_agree(self):
+        existing(w2n.FallbackItemsTest, "test_fallback_pack_item_survives_apply_even_if_board_reads_live",
+                 "test_live_pack_drops_the_lead_item_in_apply_too", "test_load_items_live_overrides_state")
+        gh = w2n.Gh(w2n.FALLBACK, [w2n.issue_raw(11, NL), w2n.issue_raw(13, "needs/architect")],
+                    comments={self.inbox: [self.entry(10, "lead")], w2n.WA: []})
+        rows = w2n.run_pack(gh, self.c)
+        decision = next(r for r in rows if r.get("pack"))
+        self.assertIs(decision["lead_live"], False)
+        self.assertEqual([r["number"] for r in rows if "number" in r], [11, 13])  # needs/lead carried
+        self.assertEqual(len(decision["entries"]), 1)  # the role:lead entry is carried too
+        # Apply sees a live board now; the pack's fallback decision still rules and re-derives the same set.
+        _, led = w2n.run_apply(gh, self.c, rows, live_state={"lead": {"failed_launches": 0}})
+        self.assertEqual(len(led["seen"]), 3)
+        self.assertIn(decision["entries"][0], led["seen"])
+
+    def test_w2n_entry_only_dispatch_pack_apply_next_tick_no_second_wake(self):
+        existing(w2n.EntryDeliveryTest, "test_pack_records_delivered_entry_keys_in_ticks_form",
+                 "test_entry_only_dispatch_then_completion_no_second_wake")
+        case = w2n.EntryDeliveryTest("test_entry_only_dispatch_then_completion_no_second_wake")
+        case.c = self.c
+        gh = w2n.Gh({}, comments={self.inbox: [self.entry(10, "architect")], w2n.WA: []})
+        rows = w2n.run_pack(gh, self.c)
+        board, led = w2n.run_apply(gh, self.c, rows)
+        self.assertEqual(led["seen"], ["IB-10"])
+        self.assertEqual(board[0][3], led["seen"])
+        actions, _, st = case.tick_state(led["seen"], t(40))
+        self.assertEqual([a for a in actions if a["op"] == "dispatch"], [])
+        self.assertEqual(st["architect"]["seen"], ["IB-10"])  # the delivered key stays in `seen`
+
+    def test_w2n_failed_scan_not_delivered_then_wakes_after_a_good_scan(self):
+        """One run, start to finish: the inbox scan fails, the assessment scan delivers a different entry."""
+        existing(w2n.EntryDeliveryTest, "test_failed_scan_acknowledges_nothing_and_wakes_again",
+                 "test_update_board_drops_dispatch_mark_only_when_a_scan_failed",
+                 "test_failed_scan_entry_wakes_architect_after_completion")
+        wa_entry = {**self.entry(20, "architect"), "body": "New: handoff role:architect\nassessment"}
+        ib_entry = self.entry(10, "lead")  # the inbox entry is for the Lead
+        gh = w2n.Gh({}, comments={self.inbox: [ib_entry], w2n.WA: [wa_entry]}, failing={self.inbox})
+        rows = w2n.run_pack(gh, self.c)
+        decision = next(r for r in rows if r.get("pack"))
+        self.assertEqual((decision["entries"], decision["failed_scans"]), (["WA-20"], ["inbox"]))
+        board, led = w2n.run_apply(gh, self.c, rows)
+        self.assertEqual(led["seen"], ["WA-20"])  # only the entry that was really read is delivered
+        self.assertTrue(board[0][6])  # and the dispatch mark is dropped (something was not delivered)
+        line = {"_comment_id": 5, "t": t(1), "kind": "architect", "role": "architect", "cost_usd": 1.0,
+                "run": "9", "seen": led["seen"]}
+
+        def full_tick(state):
+            snap = snapshot(state=state, ledger=[line])
+            with mock.patch.object(tick.ledger, "read", return_value=[line]):
+                snap["surfaces"] = tick._read_surfaces(gh, self.c, state)
+            return tick.decide(snap, self.c, NOW)
+
+        def woken(actions):
+            return sorted(a["inputs"]["role"] for a in actions if a["op"] == "dispatch")
+
+        arch = {"architect": {"last_run_at": t(300), "dispatched_at": t(5), "last_dispatch_at": t(40)}}
+        # A full Tick after completion, the inbox still failing: nothing is woken, the delivered key stays seen.
+        actions, _, st = full_tick(arch)
+        self.assertEqual(woken(actions), [])
+        self.assertEqual(st["architect"]["seen"], ["WA-20"])
+        # The inbox scan recovers: the Lead is woken for IB-10; the architect is not woken for WA-20 again.
+        gh.failing = set()
+        actions, _, st = full_tick(json.loads(json.dumps(st)))
+        self.assertEqual(woken(actions), ["lead"])
+        self.assertIn("WA-20", st["architect"]["seen"])
+        # And once that run is in flight, nothing is woken a second time for either key.
+        actions, _, st = full_tick(json.loads(json.dumps(st)))
+        self.assertEqual(woken(actions), [])
 
 
 if __name__ == "__main__":
