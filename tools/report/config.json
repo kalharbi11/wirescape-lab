@@ -1,0 +1,5 @@
+{
+  "sections": {},
+  "repos": {"lab": "kalharbi11/wirescape-lab", "test": "kalharbi11/wirescape-test", "headless": "kalharbi11/wirescape-headless"},
+  "devices": ["pi5", "win-laptop"]
+}
