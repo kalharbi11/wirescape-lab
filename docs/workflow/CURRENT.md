@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~21:05Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1375)
+- **#1375 (stuck verdict):** a superseded Lead docs PR (the ~19:20Z entry). It conflicts with `main`, has no CI run, and later entries replace it → `needs/owner`: close it unmerged (Lead can't close PRs until LEAD-CLOSE #1371 merges).
+- **#1345, #1352, #1354, #1359 unchanged:** they wait for the owner's Lab CI variables (A241); the owner closes #1359 by hand. `needs/lead` removed.
+- **Queue:** nothing filed (same reasons as ~20:15Z).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~20:15Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1369, #1371)
 - **#1345, #1352, #1354, #1359 unchanged:** the `needs/lead` re-add again; they wait for the owner's Lab CI variables (A241), and the owner closes #1359 by hand. `needs/lead` removed.
 - **#1371 LEAD-CLOSE at `ca491e3`:** the handoff is `done` and the head applies A242(2) exactly (only the `close_issue` op line in the generator and both fixture READMEs, plus the NOTE.md line). Red is the same must-pass exit 2 (A241). `tools/lab/**` and `merge: architect`, so → `needs/owner` + `needs/architect` (approve on green).
