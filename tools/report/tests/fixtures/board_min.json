@@ -1,0 +1,23 @@
+{
+  "schema_version": "owner-board/v1",
+  "snapshot_id": "2026-12-03T10:00:00Z-8e730ca",
+  "generated_at": "2026-12-03T10:00:00Z",
+  "repo_sha": "8e730ca",
+  "last_tick": null,
+  "sources": [
+    {"id": "lab-state", "fresh_at": "2026-12-03T09:55:00Z", "ok": true, "error": null},
+    {"id": "merges", "fresh_at": null, "ok": false, "error": "fixture: source unavailable"}
+  ],
+  "sections": {
+    "owner_actions": {
+      "status": "ok",
+      "fresh_at": "2026-12-03T09:55:00Z",
+      "items": [
+        {"id": "lab#1241", "title": "Example decision", "url": "https://github.com/kalharbi11/wirescape-lab/issues/1241",
+         "type": "decision", "urgent": null, "since": "2026-12-01T08:00:00Z", "conflict": []}
+      ]
+    },
+    "merges": {"status": "stale", "fresh_at": null, "items": []},
+    "milestones": {"status": "not_implemented", "fresh_at": null, "items": []}
+  }
+}

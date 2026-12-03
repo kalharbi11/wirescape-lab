@@ -9,6 +9,10 @@
   "owner_answers": {"enabled": false, "close_window_seconds": 120},
   "snapshot_shadow": {"enabled": false, "every_n_ticks": 6},
   "merge_check": {"enabled": false},
+  "architect_only_paths": [
+    "tools/lab/config.json", "tools/lab/tick.py", "tools/lab/verdict.py",
+    "tools/lab/architect_apply.py", "tools/lab/publish.py", "tools/lab/block.py"
+  ],
   "owner_merge_paths": [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md", "CLAUDE.md", "CODEX.md"],
   "usage_baseline": "2026-11-29T09:06:44Z",
   "usage_checkpoints": [
