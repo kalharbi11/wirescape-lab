@@ -64,7 +64,10 @@ class Fixture(unittest.TestCase):
         for key in ("surfaces", "owner_answers", "lead", "merge_check"):
             self.assertTrue(c[key]["enabled"], key)
         self.assertTrue(c["approval_role_marker"] and c["reviewer_needs_lead"])
-        self.assertFalse(cfg()["lead"]["enabled"])  # the fixture copies; it never edits the shipped file
+        # the fixture copies; it never edits the shipped file (PR-A: type, not value, A227)
+        c["lead"]["enabled"] = "mutated"
+        self.assertIsNot(c["lead"], cfg()["lead"])
+        self.assertIsInstance(cfg()["lead"]["enabled"], bool)
 
 
 class Row1a(unittest.TestCase):
