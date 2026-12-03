@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~15:15Z (automated, reason `item`; #1346, #1352, #1359)
+- **#1346 W3d at `4af44cc`:** approved. reviewer/claude posted the independent review `Reviewed 4af44cc: ok` at 14:23Z, with no High or Medium findings. The 14:26Z and ~14:30Z Lead notes missed it. Lab CI is green at the exact head. `mustpass.py` is lab tooling and not in `architect_only_paths` (STANDING "Path classes", Lab tooling row). Until #1356 merges, the must-pass job exits 2 on the runner, by design.
+- **#1352 OUT-N at `2f712ef`:** unchanged. The owner question from 14:25Z stands (Chaos Lite light PNG: is the difference noise or a visible change?). `needs/owner` stays. Carried over from the closed #1359, **for the Architect (non-binding):** tick.py `Fix rounds used up` re-adds `needs/lead` on every pass, even when `needs/owner` is set. It should skip the re-add when `needs/owner` is present.
+- **#1359:** still open, even though the ~14:30Z entry says it was closed. It is closed now as superseded.
+- **Queue:** nothing filed. Product tasks wait for v3 activation (TASKS "Not filed yet").
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~14:30Z (automated, reason `item`; #1346, #1352, #1359)
 - **#1352 OUT-N at `2f712ef`:** the reviewer read stock-cards run 47119447163. Base vs base: 0 of 172 differ. Head vs base: 1 differs, `light/essentials.chaos_lite.png`. This rules out the `base vs base` guess. The `apps/studio` trees in that job differ only by the generated `protocol_v0.ts` (main has had no `apps/studio` commit since the merge-base `e185d64`). The Chaos Lite panel file and catalogue row are unchanged, and the dark card matches, which points to renderer nondeterminism. That is an inference, not a reading of the PNGs. It is not `UNRELATED:` (nothing shows it red on main), and no re-run (SR5). `needs/owner`: compare the base1 and head PNGs in artifact 15730450458. `needs/lead` stays on; the reason is in the 14:18Z entry (now in #1359, which was closed).
 - **#1346 W3d at `4af44cc`:** unchanged. There is still no independent `Reviewed 4af44cc: ok`, so no approval (P10). #1356 (ci.yml export and exact-head checkout) waits for the owner.
