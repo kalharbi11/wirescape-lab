@@ -102,5 +102,5 @@ Gate: [#1309](https://github.com/kalharbi11/wirescape-lab/issues/1309), closed b
 | 2 | #1124 M7-A3 (L2) | released 2026-12-03 | | |
 | 3 | #1311 RB-10a `modules` section | released 2026-12-03 | | |
 | 4 | #1310 US-1 usage_study.py | released 2026-12-03 | | |
-| 5 | #1258 W2o (L3) | PR #1280 reopened 2026-12-03 with `main` merged (`576c318`, 794 tests OK); no new builder (A227) | | review and Architect approval at the exact head |
+| 5 | #1258 W2o (L3) | PR #1280 reopened 2026-12-03 with `main` merged (`576c318`, 794 tests OK); no new builder (A227); fixer merged `main` again, head `95e4a25`, Lab CI green | | review and Architect approval at the exact head. Architect run 2026-12-03: held at `95e4a25`, no independent review there yet; Architect read of the risky hunks found nothing High or Medium |
 | 6–8 | #1040 → #1041 → #1042 PROMO chain | behind #976, one at a time | | |
