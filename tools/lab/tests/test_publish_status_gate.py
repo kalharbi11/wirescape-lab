@@ -26,7 +26,7 @@ NEWEST_20 = {
 
 def run(task, handoff):
     outcome = "pr_opened" if task["mode"] == "build" else "fix_pushed"
-    gh = FakeGitHub({"/repos/{repo}/pulls": []})
+    gh = OrderedGH({"/repos/{repo}/pulls": []})
     with mock.patch.object(publish, "push_head", return_value="ok"):
         publish.execute(gh, task, USAGE, {"outcome": outcome, "push": True, "bad_files": []}, handoff, "/w", "T",
                         "b" * 40)
@@ -39,27 +39,35 @@ def run(task, handoff):
 
 class OrderedGH(FakeGitHub):
     """Records every call in order; `fail` is a substring of a POST path that raises."""
-    def __init__(self, gets=None, fail=None, order=None):
+    def __init__(self, gets=None, fail=None, order=None, graphql=None):
         super().__init__(gets)
         self.fail, self.order = fail, order if order is not None else []
+        self.graphql = graphql if graphql is not None else {"data": {}}
 
     def post(self, path, body=None):
         self.order.append(("post", path, body))
         if self.fail and self.fail in path:
             raise RuntimeError("boom")
-        return super().post(path, body)
+        super().post(path, body)
+        if path.endswith("/pulls"):
+            return {"number": 41, "node_id": "PR_x"}
+        return self.graphql if path == "/graphql" else {}
 
 
 def labelled(order):
     return [i for i, (k, p, b) in enumerate(order) if k == "post" and p.endswith("/labels") and b == {"labels": ["needs/lead"]}]
 
 
-def gate(task, handoff, existing=False, fail=None):
+def graphql_calls(order):
+    return [i for i, o in enumerate(order) if o[1] == "/graphql"]
+
+
+def gate(task, handoff, existing=False, fail=None, graphql=None):
     """Run execute with a recording gh and push_head; returns (order, raised)."""
     order = []
     outcome = "pr_opened" if task["mode"] == "build" else "fix_pushed"
     gets = {"/repos/{repo}/pulls": [{"number": 41}] if existing else []}
-    gh = OrderedGH(gets, fail, order)
+    gh = OrderedGH(gets, fail, order, graphql)
 
     def push(*a, **k):
         order.append(("push", None, None))
@@ -116,6 +124,40 @@ class HoldBeforePushTest(unittest.TestCase):
         order, raised = gate(BUILD, self.PARTIAL, fail="/labels")
         self.assertIsNotNone(raised)
         self.assertTrue([o for o in order if o[1] and o[1].endswith("/pulls")][0][2]["draft"])
+
+    def test_new_pr_is_marked_ready_last(self):
+        order, raised = gate(BUILD, self.PARTIAL)
+        self.assertIsNone(raised)
+        self.assertEqual(graphql_calls(order), [len(order) - 1])
+        comments = [i for i, o in enumerate(order) if o[1] and o[1].endswith("/comments")]
+        self.assertEqual(len(comments), 2)
+        self.assertLess(max(labelled(order) + comments), len(order) - 1)
+        body = order[-1][2]
+        self.assertEqual(body["variables"], {"id": "PR_x"})
+        self.assertIn("markPullRequestReadyForReview", body["query"])
+
+    def test_no_ready_when_the_label_or_a_comment_fails(self):
+        for fail in ("/labels", "/comments"):
+            with self.subTest(fail=fail):
+                order, raised = gate(BUILD, self.PARTIAL, fail=fail)
+                self.assertIsNotNone(raised)
+                self.assertEqual(graphql_calls(order), [])
+
+    def test_graphql_errors_raise(self):
+        order, raised = gate(BUILD, self.PARTIAL, graphql={"errors": [{"message": "nope"}]})
+        self.assertIsNotNone(raised)
+        self.assertEqual(len(graphql_calls(order)), 1)
+        self.assertTrue([o for o in order if o[1] and o[1].endswith("/pulls")][0][2]["draft"])
+        self.assertEqual(len(labelled(order)), 1)
+
+    def test_no_ready_for_existing_pr_fix_or_done(self):
+        for task, existing, handoff in ((FIX, False, self.PARTIAL), (BUILD, True, self.PARTIAL),
+                                        (FIX, False, "**Status:** done\n"), (BUILD, False, "**Status:** done\n"),
+                                        (BUILD, True, "**Status:** done\n")):
+            with self.subTest(mode=task["mode"], existing=existing, handoff=handoff):
+                order, raised = gate(task, handoff, existing=existing)
+                self.assertIsNone(raised)
+                self.assertEqual(graphql_calls(order), [])
 
     def test_done_is_unchanged(self):
         for task, existing in ((FIX, False), (BUILD, False), (BUILD, True)):

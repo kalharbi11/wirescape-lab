@@ -270,13 +270,16 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
             pr = existing["number"]
         else:
             body = f"Closes #{issue}\n\n" + pr_body_text(handoff.strip() or "(no handoff note)")
-            pr = gh.post("/repos/{repo}/pulls", {"title": task["title"], "head": task["branch"], "base": "main",
-                                                 "body": body[:60000], "draft": held})["number"]
+            created = gh.post("/repos/{repo}/pulls", {"title": task["title"], "head": task["branch"],
+                                                      "base": "main", "body": body[:60000], "draft": held})
+            pr = created["number"]
             if held:
                 add_labels(gh, pr, ["needs/lead"])
         comment(gh, pr, full_note)
         held_comment(gh, pr, word)
         swap_status(gh, issue, "status/review")
+        if held and not existing:
+            mark_ready(gh, created.get("node_id"))  # last step: a failure leaves a labelled draft
         return outcome, pr
     comment(gh, pr, full_note)  # fix_pushed
     held_comment(gh, pr, word)
@@ -290,6 +293,19 @@ def status_word(handoff):
         return None
     words = value.split()
     return re.sub(r"[^\w]", "", words[0]).lower() if words else ""
+
+
+READY_MUTATION = ("mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) "
+                  "{ pullRequest { isDraft } } }")
+
+
+def mark_ready(gh, node_id):
+    """A230: un-draft a held new PR once it is labelled and commented. Raises on any GraphQL error."""
+    if not node_id:
+        raise RuntimeError("the created PR has no node_id; it stays a labelled draft")
+    resp = gh.post("/graphql", {"query": READY_MUTATION, "variables": {"id": node_id}})
+    if (resp or {}).get("errors"):
+        raise RuntimeError(f"markPullRequestReadyForReview failed: {str(resp['errors'])[:300]}")
 
 
 def held_comment(gh, pr, word):
