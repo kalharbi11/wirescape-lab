@@ -706,6 +706,101 @@ class FixerTest(Base):
         actions, _, _ = self.decide(self.snap(labels=["fix-round/1", "fix-round/2"], comments=[mm]))
         self.assertEqual((ops(actions, "update_branch"), labels_added(actions, 10)), ([], ["needs/lead"]))
 
+    # --- W3e (#1338): a stale red branch is updated once per main SHA; a red that main shares goes to the lead ---
+    MAIN = "m" * 40
+
+    def moved(self, labels=(), state=None, behind=3, main_minutes_ago=5, main_runs=None, **kw):
+        snap = self.snap(labels=labels, state=state, **kw)
+        snap["prs"][0]["behind_by"] = behind
+        snap["main"] = {"sha": self.MAIN, "date": t(main_minutes_ago)}
+        snap["main_runs"] = main_runs or {}
+        return snap
+
+    def test_1325_red_rounds_used_main_moved_updates_once_per_main_sha(self):
+        labels = ["fix-round/1", "fix-round/2", "needs/lead"]
+        actions, md, new = self.decide(self.moved(labels=labels))
+        self.assertEqual(ops(actions, "update_branch"), [{"op": "update_branch", "pr": 10, "expected_head_sha": HEAD}])
+        self.assertEqual((self.dispatches(actions), labels_added(actions, 10)), ([], []))
+        self.assertEqual(new["main_update"], {"10": self.MAIN})
+        self.assertIn("branch update (main moved)", md)
+        # Next tick, same main (the update failed or has not landed yet): no second update.
+        actions, _, _ = self.decide(self.moved(labels=labels, state=new))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        # main moves again: one more update.
+        snap = self.moved(labels=labels, state=new)
+        snap["main"]["sha"] = "n" * 40
+        self.assertEqual(len(ops(self.decide(snap)[0], "update_branch")), 1)
+
+    def test_red_pr_at_current_main_is_not_updated(self):
+        actions, _, new = self.decide(self.moved(behind=0))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(len(self.dispatches(actions)), 1)
+        self.assertNotIn("main_update", new)
+
+    def test_main_older_than_the_verdict_is_not_an_update(self):
+        # The red run (30 min ago) already saw this main (60 min ago): a fixer as before.
+        actions, _, _ = self.decide(self.moved(main_minutes_ago=60))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(len(self.dispatches(actions)), 1)
+
+    def test_no_update_while_a_fixer_runs(self):
+        actions, _, _ = self.decide(self.moved(flight_=[flight("fix #1 pr 10")]))
+        self.assertEqual(ops(actions, "update_branch"), [])
+
+    def test_failing_workflow_red_on_main_goes_to_lead_without_fixer(self):
+        main_runs = {"Lab CI": {"id": 900, "name": "Lab CI", "conclusion": "failure",
+                                "html_url": "https://x/runs/900"}}
+        actions, md, new = self.decide(self.moved(behind=0, main_runs=main_runs))
+        self.assertEqual((self.dispatches(actions), labels_added(actions, 10)), ([], ["needs/lead"]))
+        bodies = [a["body"] for a in ops(actions, "comment") if a["number"] == 10]
+        self.assertEqual(len(bodies), 1)
+        self.assertIn("Lab CI", bodies[0])
+        self.assertIn("https://x/runs/900", bodies[0])
+        # Next tick, label still on: no fixer, no second comment.
+        snap = self.moved(labels=["needs/lead"], behind=0, main_runs=main_runs, state=new)
+        actions, _, _ = self.decide(snap)
+        self.assertEqual((self.dispatches(actions), ops(actions, "comment")), ([], []))
+        # The lead removed the label: the fixer goes as before.
+        actions, _, _ = self.decide(self.moved(behind=0, main_runs=main_runs, state=new))
+        self.assertEqual(len(self.dispatches(actions)), 1)
+
+    def test_failing_workflow_green_on_main_gets_a_fixer(self):
+        main_runs = {"Lab CI": {"id": 900, "name": "Lab CI", "conclusion": "success",
+                                "html_url": "https://x/runs/900"}}
+        actions, _, _ = self.decide(self.moved(behind=0, main_runs=main_runs))
+        self.assertEqual(labels_added(actions, 10), ["fix-round/1"])
+        self.assertEqual(len(self.dispatches(actions)), 1)
+
+    def test_only_some_failing_workflows_red_on_main_gets_a_fixer(self):
+        runs = [run(conclusion="failure", run_id=77), run(name="Studio", conclusion="failure", run_id=78)]
+        main_runs = {"Lab CI": {"id": 900, "name": "Lab CI", "conclusion": "failure", "html_url": "u"},
+                     "Studio": {"id": 901, "name": "Studio", "conclusion": "success", "html_url": "v"}}
+        actions, _, _ = self.decide(self.moved(behind=0, main_runs=main_runs, runs=runs))
+        self.assertEqual(len(self.dispatches(actions)), 1)
+
+    def test_main_facts_read_only_for_red_task_prs(self):
+        calls = []
+
+        class GH:
+            def get(self, path, **kw):
+                calls.append(path)
+                if path.endswith("/commits/main"):
+                    return {"sha": "m" * 40, "commit": {"committer": {"date": t(5)}}}
+                if path.endswith("/actions/runs"):
+                    return {"workflow_runs": [
+                        {"id": 3, "name": "Lab CI", "conclusion": "failure", "created_at": t(10), "event": "push"},
+                        {"id": 2, "name": "Lab CI", "conclusion": "success", "created_at": t(20), "event": "push"},
+                        {"id": 4, "name": "Lab CI", "conclusion": "success", "created_at": t(1),
+                         "event": "pull_request"}]}
+                return {"behind_by": 2}
+        green = pr(11, 2)
+        self.assertEqual(tick._main_facts(GH(), [green]), {})
+        self.assertEqual(calls, [])
+        red = pr(10, 1, runs=[run(conclusion="failure")])
+        facts = tick._main_facts(GH(), [green, red])
+        self.assertEqual((facts["main"]["sha"], facts["main_runs"]["Lab CI"]["id"]), ("m" * 40, 3))
+        self.assertEqual((red["behind_by"], green.get("behind_by")), (2, None))
+
     def test_unrelated_goes_to_lead(self):
         actions, _, _ = self.decide(self.snap(comments=[comment("UNRELATED: flaky host test", 5)]))
         self.assertEqual(self.dispatches(actions), [])

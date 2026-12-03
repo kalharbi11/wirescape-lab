@@ -1079,6 +1079,9 @@ class _Decider:
                     or (p["head_sha"] != upd.get("head") and self.pr_verdict.get(p["number"]) != "pending")):
                 upd = {}
         st["updating"] = upd
+        for key in ("main_update", "main_red_seen"):  # W3e marks, kept for open PRs only
+            if key in st:
+                st[key] = {k: v for k, v in st[key].items() if k.isdigit() and int(k) in self.prs}
         merged = False
         failures = st.setdefault("merge_failures", {})
         for pr, cls, issue, b in self.tracked():
@@ -1090,6 +1093,13 @@ class _Decider:
             if cls == "architect" and "architect-approved" in labels and not valid:
                 self.remove(n, "architect-approved")
             latest = self.head_comment(pr)
+            if v == "failure" and issue is not None and self.main_moved(pr):
+                # W3e (#1338): main moved since this red head's checks ran; update the branch once per main SHA,
+                # whatever the fix rounds (no round spent, no model job).
+                self.act("update_branch", pr=n, expected_head_sha=head)
+                st.setdefault("main_update", {})[str(n)] = self.snap["main"]["sha"]
+                self.pr_next[n] = "branch update (main moved)"
+                continue
             if latest and latest["body"].startswith("UNRELATED:"):
                 seen = st.setdefault("unrelated_seen", {})
                 if seen.get(str(n)) != latest["created_at"]:  # once per comment: the lead may remove the label
@@ -1163,6 +1173,30 @@ class _Decider:
             else:
                 self.pr_next[n] = f"mergeable state {state}"
 
+    def main_moved(self, pr: dict) -> bool:
+        """A red head whose branch is behind main, where main's head commit is newer than the head's latest
+        checks, and no update was made yet for this main SHA. Not while a fixer or a `Merge main:` update runs."""
+        main, n = self.snap.get("main") or {}, pr["number"]
+        if not main.get("sha") or not (pr.get("behind_by") or 0) > 0:
+            return False
+        if (self.state.get("main_update") or {}).get(str(n)) == main["sha"] or n in self.run_target("fix"):
+            return False
+        mm = (self.state.get("merge_main") or {}).get(str(n))
+        if mm and mm.get("head") == pr["head_sha"] and (minutes(self.now, mm.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
+            return False
+        checked = max((r.get("created_at") or "" for r in verdict.latest_runs(pr.get("runs", [])).values()), default="")
+        main_t, checked_t = ts(main.get("date")), ts(checked)
+        return main_t is not None and (checked_t is None or main_t > checked_t)
+
+    def red_on_main(self, pr: dict) -> list[tuple[str, dict]]:
+        """(workflow, main run) for every failing check on the head, when each one's latest completed run on main
+        also failed; [] when any failing check is not red on main (or nothing is known about main)."""
+        main_runs = self.snap.get("main_runs") or {}
+        failing = [name for name, r in verdict.latest_runs(pr.get("runs", [])).items()
+                   if r.get("status") == "completed" and r.get("conclusion") in verdict.RED]
+        out = [(name, main_runs.get(name) or {}) for name in failing]
+        return out if out and all(r.get("conclusion") in verdict.RED for _, r in out) else []
+
     def flags_differ(self) -> bool:
         """D6: merge_check.enabled and approval_role_marker must be on or off together."""
         return merge_check_on(self.cfg) != approval_marker_on(self.cfg)
@@ -1222,6 +1256,21 @@ class _Decider:
                 st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
                 mm[str(n)] = {"head": head, "at": self.nowiso}
                 self.pr_next[n] = f"branch update (Merge main:, round {used + 1})"
+                return
+            # W3e (#1338): every failing check is red on main too: the lead decides, no fixer. Once per head; a
+            # lead who removes needs/lead lets the fixer go as before.
+            shared = self.red_on_main(pr)
+            seen = st.setdefault("main_red_seen", {})
+            if shared and seen.get(str(n)) != head:
+                named = "; ".join(f"`{w}` (main run {r.get('html_url') or r.get('id')})" for w, r in shared)
+                note = f"Red on `main` too, so no fixer was sent: {named}."
+                if not self.add(n, NL, note):
+                    self.act("comment", number=n, body=note)
+                seen[str(n)] = head
+                self.pr_next[n] = "lead: red on main too"
+                return
+            if shared and NL in self.labels[n]:
+                self.pr_next[n] = "lead: red on main too"
                 return
         # A trusted `Changes requested:` newer than the last fixer dispatch is new information, even on the same
         # head (#899): it gets a review round. max_fix_rounds still caps the rounds below.
@@ -2346,6 +2395,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                             raise
                         pr["approval_carry"] = False
         prs.append(pr)
+    main = _main_facts(gh, prs)
     # A reset (`Released: reset`) on the task of an open tracked PR must be seen whatever the issue's status.
     for pr in prs:
         issue = next((i for i in issues if i["number"] == pr["task_issue"]), None)
@@ -2378,10 +2428,39 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
         or archive_due(cfg, st, now)
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
-    return {**extra, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
+    return {**extra, **main, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
             "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+
+
+def _main_facts(gh, prs: list[dict]) -> dict:
+    """W3e (#1338): for task PRs with a red check, main's head (sha, date), the latest completed run per workflow
+    on main, and each such PR's `behind_by`. Nothing is read (and {} returned) when no task PR is red."""
+    red = [p for p in prs if p["head_ref"].startswith("task/") and p["runs"] and any(
+        r.get("status") == "completed" and r.get("conclusion") in verdict.RED
+        for r in verdict.latest_runs(p["runs"]).values())]
+    if not red:
+        return {}
+    head = gh.get("/repos/{repo}/commits/main")
+    main = {"sha": head.get("sha"), "date": ((head.get("commit") or {}).get("committer") or {}).get("date")}
+    main_runs: dict[str, dict] = {}
+    for r in gh.get("/repos/{repo}/actions/runs", branch="main", status="completed",
+                    per_page=100).get("workflow_runs", []):
+        if r.get("event") == "pull_request":
+            continue
+        name = r.get("name") or ""
+        if name not in main_runs or (r.get("created_at") or "") > (main_runs[name].get("created_at") or ""):
+            main_runs[name] = {k: r.get(k) for k in ("id", "name", "conclusion", "created_at", "html_url")}
+    for p in red:
+        if not main["sha"]:
+            break
+        try:
+            p["behind_by"] = gh.get(f"/repos/{{repo}}/compare/{main['sha']}...{p['head_sha']}").get("behind_by")
+        except ghmod.GitHubError as e:
+            if e.status not in (404, 422):
+                raise
+    return {"main": main, "main_runs": main_runs}
 
 
 def _read_surfaces(gh, cfg: dict, st: dict) -> dict:
