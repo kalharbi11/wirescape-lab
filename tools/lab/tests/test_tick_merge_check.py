@@ -14,6 +14,7 @@ NA, NO = "needs/architect", "needs/owner"
 def on_cfg() -> dict:
     c = cfg()
     c["merge_check"] = {"enabled": True}
+    c["approval_role_marker"] = True
     return c
 
 
@@ -145,13 +146,18 @@ class MergeCheckOn(unittest.TestCase):
 
     def test_all_conditions_met_merges(self):
         for role in ("architect", "lead"):
-            for changed, reviewed in ((("engine/a/x.cpp",), False), (("tools/lab/tick.py",), True)):
+            tooling = "tools/lab/tick.py" if role == "architect" else "tools/lab/snapshot.py"
+            for changed, reviewed in ((("engine/a/x.cpp",), False), ((tooling,), True)):
                 with self.subTest(role=role, changed=changed):
                     actions, md, _ = decide(on_cfg(), approved_pr(appr=approval(role=role), changed=changed,
                                                                   reviewed=reviewed))
                     self.assertEqual(ops(actions, "merge"), [{"op": "merge", "pr": 10, "sha": HEAD,
                                                                "title": "PR 10 (#10)"}])
                     self.assertNotIn("merge check", md)
+        # A227: a reviewed Lead-marked approval on gate code does not merge
+        actions, _, _ = decide(on_cfg(), approved_pr(appr=approval(role="lead"),
+                                                     changed=("tools/lab/tick.py",), reviewed=True))
+        self.assertFalse(ops(actions, "merge"))
 
     def test_approved_head_is_merged_head(self):
         """P8 stays: a stale approval does not merge; a verified merge of main carries it."""
