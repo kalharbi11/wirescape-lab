@@ -122,6 +122,31 @@ def load_items(gh, cfg, role, state=None, live=None):
     return items
 
 
+def needing_review(gh, items):
+    """Review role (W2o): the items Tick's review wake counts as needing review, by its predicates
+    (tick.head_reviewed, tick.issue_prepped); a reviewed PR head or an already-prepped issue is left out."""
+    out = []
+    for item in items:
+        if not ghmod.is_trusted(item["author"]):
+            out.append(item)  # untrusted items carry no readable comments; unchanged
+            continue
+        since, comments, _, _ = tick._timeline(gh, item["number"])
+        if item["kind"] == "pr":
+            head = item["head_sha"]
+            pushed = gh.get(f"/repos/{{repo}}/git/commits/{head}")["committer"]["date"]
+            reviews = [{"state": r.get("state"), "commit_id": r.get("commit_id"), "body": r.get("body") or ""}
+                       for r in gh.get_all(f"/repos/{{repo}}/pulls/{item['number']}/reviews")
+                       if ghmod.is_trusted(_login(r))]
+            if tick.head_reviewed(head, pushed, comments, reviews):
+                continue
+        else:
+            held = [since.get(lb) or "" for lb in item["labels"] if lb in ("needs/architect", "needs/lead")]
+            if tick.issue_prepped(max(held, default=""), comments):
+                continue
+        out.append(item)
+    return out
+
+
 def entry_roles(cfg, state, role):
     """The entry roles whose open entries can wake `role`, by the same rule as Tick: the Lead gets
     role:lead; the Architect gets role:architect, and role:lead too while the Lead is not live."""
@@ -616,6 +641,8 @@ def main(argv=None):
     issues = gh.get_all("/repos/{repo}/issues", state="open")
     state = read_state(board.get("body") or "")
     items = load_items(gh, cfg, args.role, state)
+    if args.role == "review":
+        items = needing_review(gh, items)
     entries, gates = [], set()
     for item in items:
         data = gather(gh, cfg, item, args.role, args.work)

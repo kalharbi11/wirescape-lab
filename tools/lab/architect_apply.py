@@ -61,6 +61,48 @@ SIGNERS = {"architect": "claude-architect", "lead": "claude-lead", "reviewer": "
 REVIEW_OPS = {"review", "prep"}
 REVIEWED_LINE = re.compile(r"^Reviewed ([0-9a-f]{7}): ok$")
 NUMBERED_LIST = re.compile(r"\A[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*1[.)][ \t]+\S")
+_MARKER_LINE = re.compile(r"^Reviewed ([0-9a-f]{7,40}): (ok|changes requested)$")
+
+
+def review_marker(body, head) -> str | None:
+    """The one parser of the independent-review marker (W2o). `"ok"` or `"changes"` when `body` holds
+    `Reviewed <sha7>: ok` / `Reviewed <sha7>: changes requested` on a line of its own for the exact head
+    `head`, else None. A line inside a `>` quote or a code fence never counts. The caller has already
+    checked the author is trusted. The last matching line wins."""
+    found, fence = None, None
+    for line in (body or "").splitlines():
+        s = line.strip()
+        if fence:
+            if s and set(s) == {fence[0]} and len(s) >= len(fence):
+                fence = None
+            continue
+        if s.startswith(("```", "~~~")):
+            fence = s[:len(s) - len(s.lstrip(s[0]))]
+            continue
+        if s.startswith(">"):
+            continue
+        m = _MARKER_LINE.match(line.rstrip())
+        if m and head and head.startswith(m.group(1)):
+            found = "ok" if m.group(2) == "ok" else "changes"
+    return found
+
+
+def duplicate_review(gh, a, ctx) -> str | None:
+    """Just before a `review` or `prep` post (W2o): re-read the item; a reason to skip when a passing,
+    changes-requested or prep comment for the same head is already there, else None."""
+    import tick  # lazily: tick imports this module
+    if a["op"] == "prep":
+        since, comments, _, _ = tick._timeline(gh, a["number"])
+        held = [since.get(lb) or "" for lb in ctx["info"][a["number"]]["labels"] if lb in ("needs/architect", "needs/lead")]
+        if tick.issue_prepped(max(held, default=""), comments):
+            return f"prep: #{a['number']} already has a Review prep: comment"
+        return None
+    head = ctx["info"][a["pr"]]["head_sha"]
+    comments = tick._timeline(gh, a["pr"])[1]
+    pushed = gh.get(f"/repos/{{repo}}/git/commits/{head}")["committer"]["date"]
+    if tick.head_reviewed(head, pushed, comments):
+        return f"review: #{a['pr']} already has a review for {head[:7]}"
+    return None
 
 
 # Pure validation --------------------------------------------------------------------------------
@@ -644,6 +686,11 @@ def main(argv=None):
                         err = lead_recheck(gh, a, info, expected.get(a["pr"], set(info["labels"])), ctx)
                         if err:
                             skipped.append((None, err))
+                            continue
+                    if role == "review" and a["op"] in ("review", "prep"):
+                        dup = duplicate_review(gh, a, ctx)
+                        if dup:
+                            skipped.append((a.get("pr") or a.get("number"), dup))
                             continue
                     apply_action(gh, a, role, created, cfg)
                     counts[a["op"]] += 1

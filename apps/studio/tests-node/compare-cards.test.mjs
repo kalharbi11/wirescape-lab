@@ -148,3 +148,20 @@ test('a missing list file means no declared changes', () => {
     assert.equal(r.status, 0, r.stdout);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+// A237: the per-ID hash also covers the catalogue row; compare-cards only sees the hash line change.
+test('declared ID with only its catalogue row changed (panel bytes same) passes as DECLARED', () => {
+  const r = runDeclared([entry('x.one')], 'x.one panel-same+row-old\n', 'x.one panel-same+row-new\n');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /DECLARED light\/x\.one\.png/);
+});
+test('undeclared ID with a changed catalogue row fails', () => {
+  const r = runDeclared([entry('x.other')], 'x.one row-old\n', 'x.one row-new\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF light\/x\.one\.png/);
+});
+test('base vs base stays strict: identical hashes do not excuse a differing card', () => {
+  const r = runDeclared([entry('x.one')], 'x.one row-old\n', 'x.one row-old\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF/);
+});
