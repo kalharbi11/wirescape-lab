@@ -283,5 +283,5 @@ item with a `needs/*` label, and lists a green `owner-reviews` item as "waits fo
 ## Must-pass job
 `tools/lab/mustpass.py` (W3d, #1337) runs in the non-required `must-pass` job of `ci.yml`, only when the file exists in `main`.
 For a `task/<n>-*` PR it reads issue n and trusts the block only from a trusted author with a `status/*` label, then runs each
-`must_pass` line with `bash -c` on the PR head (20 min per line, `GH_TOKEN` removed). Lines naming `/opt/inputs` or a missing
-path are `skipped`. It writes a table to the step summary, exits 1 on a failed line, and writes nothing to GitHub.
+`must_pass` line with `bash -c` on the PR head (20 min per line, `GH_TOKEN` removed). Only lines naming `/opt/inputs` are
+`skipped`. It writes a table to the step summary, exits 1 on a failed line, exits 2 (nothing run) when `OWNER_LOGIN`/`APP_SLUG` are unset, and writes nothing to GitHub.

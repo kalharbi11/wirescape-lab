@@ -19,11 +19,12 @@ import gh  # noqa: E402
 
 TIMEOUT = 20 * 60
 TAIL = 30
+NO_TRUST = "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
 _BRANCH = re.compile(r"^task/(\d+)(?:-|$)")
 
 
 def needs_path(line: str) -> str | None:
-    """The first absolute path in the line that is /opt/inputs or missing on this runner."""
+    """The first path in the line under /opt/inputs (the only kind of line that is skipped)."""
     try:
         tokens = shlex.split(line, comments=False)
     except ValueError:
@@ -31,8 +32,6 @@ def needs_path(line: str) -> str | None:
     for tok in tokens:
         for part in re.split(r"[=:,;]", tok):
             if part.startswith("/opt/inputs"):
-                return part
-            if part.startswith("/") and not os.path.exists(part):
                 return part
     return None
 
@@ -116,7 +115,10 @@ def main(argv=None) -> int:
     if not _BRANCH.match(args.head_ref):
         print("not a task PR")
         return 0
-    code, text = execute(gh.GitHub(repo=args.repo), args.head_ref, args.tree)
+    if not gh.trusted_logins():
+        code, text = 2, NO_TRUST + "\n"
+    else:
+        code, text = execute(gh.GitHub(repo=args.repo), args.head_ref, args.tree)
     print(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

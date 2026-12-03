@@ -52,11 +52,46 @@ class MustPassTest(unittest.TestCase):
         self.assertIn("status/*", text)
 
     def test_inputs_skipped(self):
-        code, text = self.go(["ls /opt/inputs/x", "cat /nonexistent/zzz"])
+        code, text = self.go(["ls /opt/inputs/x"])
         self.assertEqual(code, 0)
         self.assertIn("skipped: needs /opt/inputs/x", text)
-        self.assertIn("skipped: needs /nonexistent/zzz", text)
         self.assertIn("nothing runnable", text)
+
+    def test_missing_absolute_path_runs(self):
+        new = os.path.join(self.tmp.name, "made", "new.txt")
+        code, text = self.go([f"mkdir -p {os.path.dirname(new)} && echo x > {new} && exit 4"])
+        self.assertEqual(code, 1)
+        self.assertIn("| fail |", text)
+        self.assertNotIn("skipped", text)
+        self.assertTrue(os.path.exists(new))
+
+    def main_run(self, env, user="owner"):
+        marker = os.path.join(self.tmp.name, "ran")
+        fake = FakeGH(user=user, lines=[f"touch {marker}"])
+        summary = os.path.join(self.tmp.name, "summary.md")
+        env = dict(env, GITHUB_STEP_SUMMARY=summary)
+        with mock.patch.dict(os.environ, env), mock.patch.object(mustpass.gh, "GitHub", return_value=fake), \
+                mock.patch("sys.stdout"):
+            for k in ("OWNER_LOGIN", "APP_SLUG"):
+                if k not in env:
+                    os.environ.pop(k, None)
+            code = mustpass.main(["--repo", "o/r", "--head-ref", "task/5-x", "--tree", self.tmp.name])
+        with open(summary, encoding="utf-8") as f:
+            return code, os.path.exists(marker), f.read()
+
+    def test_main_trust_config_missing(self):
+        code, ran, text = self.main_run({})
+        self.assertEqual((code, ran), (2, False))
+        self.assertIn(mustpass.NO_TRUST, text)
+
+    def test_main_trust_config_present_runs(self):
+        code, ran, _ = self.main_run({"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"})
+        self.assertEqual((code, ran), (0, True))
+
+    def test_main_untrusted_author_with_config(self):
+        code, ran, text = self.main_run({"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"}, user="mallory")
+        self.assertEqual((code, ran), (0, False))
+        self.assertIn("not trusted", text)
 
     def test_non_task_branch(self):
         gh = FakeGH(lines=["false"])
