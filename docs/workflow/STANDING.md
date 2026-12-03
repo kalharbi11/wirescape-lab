@@ -148,6 +148,14 @@ link here.
 | Ask for a session on the Pi (once the board shows the Pi) | yes | yes | yes | — | — | — | — | **decides** |
 | Open docs-correction PRs | — | yes | yes | — | — | yes | — | — |
 
+**Venues before Stage 6 (A227, owner Q6).** A `runner: cloud`, `local`, `pi` or `windows` task stays
+`status/blocked`, with its venue and a launch command in the body, and is listed under "Needs the owner"
+until the owner starts a session for it. It is never sent to a hosted builder.
+**Filing rule (A227).** Every `must_pass` line runs green at `main` when the task is filed, or it names its
+expected-red rows.
+**Emergency rollback (A227, owner Q5).** The Architect may merge the one-line `lead.enabled: false` at once
+and get it reviewed afterwards. Turning the Lead back on follows the normal path.
+
 Every row keeps these rules: the exact head; no self-review and no self-approval; a pause comes before
 refilling the queue; SR19 (a pending question blocks only its task). A question names the role it is for.
 
@@ -168,7 +176,7 @@ protected class and lab tooling together: they are always `merge: architect`.
 | Class | Paths | Who merges | What the merge needs |
 |---|---|---|---|
 | Protected | `.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | the owner | an independent review at the exact head |
-| Lab tooling | `tools/lab/**` | Tick | `merge: architect`; an independent `Reviewed <sha7>: ok`; the lab suite green; an approval by the Lead, or by the Architect for an Architect-only item |
+| Lab tooling | `tools/lab/**` | Tick | `merge: architect`; an independent `Reviewed <sha7>: ok`; the lab suite green; an approval by the Lead, or by the Architect for an Architect-only item. **A change to `architect_only_paths`** (`tools/lab/config.json` and the gate code `tick.py`, `verdict.py`, `architect_apply.py`, `publish.py`, `block.py`) **needs the Architect**, enforced by Tick; caps and models also need the owner's word (A227, owner Q4) |
 | Design record | `proposals/**`, this file, `docs/context/CONSTRAINTS.md`, `docs/workflow/milestones/**` | Tick | written by the Architect in its run, or approved by the Architect. A Fixed item in CONSTRAINTS needs the owner |
 | Other docs | any other docs-only diff | Tick | an independent `Reviewed <sha7>: ok` and green checks (SR13) |
 | Product | everything else | Tick | the task's merge class (`merge: lead` or `merge: architect`) |

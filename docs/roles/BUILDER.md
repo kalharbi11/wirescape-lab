@@ -43,12 +43,15 @@ Your final message is the handoff note, 40 lines at most, in this shape:
 
 ```
 **Status:** done | partial | blocked
+**Summary:** ≤8 words for the owner (optional)
 **Done:** what changed, by file
 **Tests:** each command → its exact result line
 **Not verified:** what you could not check here (for example Windows, a device, the Pi)
 **Noticed:** a related problem outside this task, one line each; "none" otherwise. Do not fix it here
 **Next:** ordered steps for whoever continues; "none" when done
 ```
+`done` only when every `must_pass` line passed in this job; otherwise `partial` or `blocked`. A PR whose
+Status is not `done` is held with `needs/lead` (A227).
 
 ## Hand-offs
 Each of these is the **first line** of your note. Commit nothing for the last two.

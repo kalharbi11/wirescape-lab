@@ -112,14 +112,16 @@ These bind every role.
 
 ## Handoff template
 ```
-**Status:** done | handoff-ready | blocked   **PR:** #…   **Head:** sha7
+**Status:** done | partial | blocked   **PR:** #…   **Head:** sha7
+**Summary:** ≤8 words for the owner (optional; the PR title is used without it)
 **Done:** …
 **Next:** ordered steps any agent can follow
 **Tests:** command or run link → result
 **Gotchas / follow-ups:** …
 Signed: <name>, <YYYY-MM-DD>
 ```
-The last line of every handoff, review and summary is the signature. Dates are New York time (ET).
+`done` means every `must_pass` line passed in this job. Any other Status word, or none, holds the PR with
+`needs/lead` (A227). The last line of every handoff, review and summary is the signature. Dates are New York time (ET).
 
 ## Commands (devices off)
 In a job: run the task's `must pass` commands locally before the last commit.
