@@ -3,6 +3,7 @@
   "note": "Architect-owned (A158). Declared stock-card changes the stock-cards gate accepts: module ID, task, expiry (YYYY-MM-DD, ET). At most 3 entries; an expired entry fails the gate.",
   "format": 1,
   "changes": [
-    { "id": "guttr", "task": 931, "expires": "2026-12-07", "why": "LR-4: teal panel accent on header strip, code badge and hero knobs" }
+    { "id": "guttr", "task": 931, "expires": "2026-12-07", "why": "LR-4: teal panel accent on header strip, code badge and hero knobs" },
+    { "id": "essentials.function_envelope", "task": 1040, "expires": "2026-12-12", "why": "PROMO Function Envelope override (A125): card gains mode, hold and delay; accepted once CARD-2 (A237) hashes the catalogue row" }
   ]
 }

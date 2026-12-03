@@ -206,8 +206,9 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 |---|---|---|---|
 | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) | PROMO Rhythm Lanes (P3) | L1 | queued |
 | [#1124](https://github.com/kalharbi11/wirescape-lab/issues/1124) | M7-A3 after-numbers summary | L2 | queued |
-| [#1258](https://github.com/kalharbi11/wirescape-lab/issues/1258) | W2o review-marker parser | L3 | PR #1280 reopened, `main` merged at `576c318` (794 tests OK); in review |
+| [#1258](https://github.com/kalharbi11/wirescape-lab/issues/1258) | W2o review-marker parser | L3 | PR #1280 approved at `95e4a25`; Tick cannot merge it (A236), cloud Architect merges at that head |
 | [#1040](https://github.com/kalharbi11/wirescape-lab/issues/1040) → [#1041](https://github.com/kalharbi11/wirescape-lab/issues/1041) → [#1042](https://github.com/kalharbi11/wirescape-lab/issues/1042) | PROMO Function Envelope, ADSR, LFO | product | queued, chained behind #976 |
+| M1-D/CARD-2 (filed 2026-12-03) | Declared override changes in the M1 paired and stock-cards gates (A237) | product | queued; #1325 waits for it, #1041 will need it |
 | [#1311](https://github.com/kalharbi11/wirescape-lab/issues/1311) | RB-10a `modules` section | Owner Board | queued |
 | [#1310](https://github.com/kalharbi11/wirescape-lab/issues/1310) | US-1 usage_study.py (0036) | usage study | queued |
 | [#1313](https://github.com/kalharbi11/wirescape-lab/issues/1313) US-2, [#1312](https://github.com/kalharbi11/wirescape-lab/issues/1312) US-3 | meter fit and facts; monitoring fixes | after the trial | queued behind #1309 (not trial tasks) |

@@ -45,6 +45,7 @@
   "essentials.macro",
   "guttr",
   "essentials.random",
-  "essentials.clock_divmult"
+  "essentials.clock_divmult",
+  "sequencing.rhythm_lanes"
  ]
 }
