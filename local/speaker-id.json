@@ -1,0 +1,126 @@
+{
+ "format": "wirescape.native.patch",
+ "version": 2,
+ "name": "Speaker ID: out1 A3, out2 C#4, out3 E4, out4 A4",
+ "settings": {
+  "seed": 7
+ },
+ "modules": [
+  {
+   "id": 1,
+   "module": "essentials.vco",
+   "parameters": {
+    "frequency": 220
+   }
+  },
+  {
+   "id": 11,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 2,
+   "module": "essentials.vco",
+   "parameters": {
+    "frequency": 277.18
+   }
+  },
+  {
+   "id": 12,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 3,
+   "module": "essentials.vco",
+   "parameters": {
+    "frequency": 329.63
+   }
+  },
+  {
+   "id": 13,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 4,
+   "module": "essentials.vco",
+   "parameters": {
+    "frequency": 440
+   }
+  },
+  {
+   "id": 14,
+   "module": "essentials.output",
+   "parameters": {}
+  }
+ ],
+ "connections": [
+  {
+   "kind": "signal",
+   "from": {
+    "module": 1,
+    "port": "audio"
+   },
+   "to": {
+    "module": 11,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "audio"
+   },
+   "to": {
+    "module": 12,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 3,
+    "port": "audio"
+   },
+   "to": {
+    "module": 13,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 4,
+    "port": "audio"
+   },
+   "to": {
+    "module": 14,
+    "port": "audio"
+   }
+  }
+ ],
+ "outputs": [
+  {
+   "module": 11,
+   "port": "audio",
+   "bus_channel": 0
+  },
+  {
+   "module": 12,
+   "port": "audio",
+   "bus_channel": 1
+  },
+  {
+   "module": 13,
+   "port": "audio",
+   "bus_channel": 2
+  },
+  {
+   "module": 14,
+   "port": "audio",
+   "bus_channel": 3
+  }
+ ]
+}
