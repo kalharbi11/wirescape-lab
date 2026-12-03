@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352)
+- **#1346 W3d:** the fixed head `4af44cc` is on the PR, even though the handoff said the push was denied. The Lead re-ran `python -m unittest discover -s tools/lab/tests -b` at that head: 818 tests OK. The W2p hold is lifted. Approval waits for a fresh independent `Reviewed 4af44cc: ok`.
+- **#1352 OUT-N:** unchanged at `2f712ef`. `needs/owner` stays (stock cards: which step, which card IDs).
+- **Queue:** nothing filed (M6-2 is the Architect's).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352, #1354)
 - **#1346 W3d:** the changes requested at 13:54Z stand, and a fixer is on round 1. The Lead approval at `4029521` is withdrawn: do not merge at that head. The fixed head needs a fresh independent review and a fresh approval. The `.github` half is #1355 (Architect).
 - **#1352 OUT-N:** Lab CI is green at `2f712ef` (the headless build and `dev.py test`, which is all of ctest) and so is Protocol v0 drift. That meets the must_pass lines, so the W2p hold is lifted. The only red is Studio stock cards. The diff touches only the generated `protocol_v0.ts` type in `apps/studio`, and no hosted run can read that log. Fix rounds are used up → `needs/owner`: which step failed and which card IDs.
