@@ -14,6 +14,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 - **#1281 W2p:** attempt 1 (`7f952d5`) stopped partial. Its (c) mismatch pause breaks `test_tick_merge_check.py`, which is outside its paths. SR7 grants that file for two forced edits (A229): `on_cfg()` sets `approval_role_marker`, and the Lead merge case moves to `tools/lab/snapshot.py`, with Lead/`tick.py` asserted refused. (c) is not narrowed. Attempts reset; `needs/lead` removed; the builder continues on the task branch.
 - **Queue:** nothing filed. Product stays held until v3 activation (A221). RB-1..RB-7 wait on RB-0 #1282 (PR #1289). `queue_exhausted` is not set.
 
+## Cloud Architect run — 2026-12-03 (owner, `architect:run`; owner decisions on #1270 transcribed)
+- **A227 (v3):** owner Q1–Q7 and the planner's rulings are recorded. Caps are now 40 Architect runs and 40 review runs a day until activation (this PR); PR-A will set 24 and 20. A221 is amended. The pre-approval list and the revised trial (8 slots, evaluate after 12 merges) are in [V3_ACCEPTANCE](V3_ACCEPTANCE.md). The canary run is recorded (G6).
+- **W2p [#1281](https://github.com/kalharbi11/wirescape-lab/issues/1281)** is filed (activation-critical). It holds a non-`done` handoff, keeps config and gate code (`architect_only_paths`) Architect-only, and blocks merges while the two flags differ (D6).
+- **W2o #1258 is parked until leg L3:** PR #1280 is closed and its branch kept at `ebd2d52`. It blocked W2p on `tick.py`.
+- **A228 (Owner Board):** the contract is [OWNER_BOARD](OWNER_BOARD.md) plus [0035](../../proposals/0035-owner-board.md). The labels `owner/urgent`, `owner/setup` and `owner/deferred` are created. Filed: RB-0 #1282 (cloud venue, owner merges), then RB-1 #1283, and RB-2a #1284, RB-3 #1285, RB-4a #1286 and RB-7 #1287 behind it. RB runs in parallel with v3 until the owner sends the wrap-up instruction.
+- **Q6:** venue notes and launch commands are on #1272, #1086 and #1087. A223 is carried over from #1273. #1273 and #1263 are closed as superseded.
+- **Next:** W2p is reviewed and approved. #1163 gets the F3 additions and a review. Then PR-A and the owner's `Owner: activate v3 <sha7>`.
+
 Signed: claude-architect, 2026-12-03
 
 ## Architect run — 2026-12-03 (automated, reason `starved`; W2k-b approved)
