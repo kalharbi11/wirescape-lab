@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 (automated, reason `item`)
+- **#1345 US-2 (`UNRELATED:`) → A183 applied (SR20e).** The red is the fourth Windows `abi2_sidecar_audio_recovery_tests` event, now named by FLAKE-2: section `asio-osc-rebind`, "OSC graph loads into fake ASIO playback" (run 47103486938). The PR changes only `tools/report/` and a facts file. Fact row; no rerun (SR5). `Merge main:` (fix round 2); approval waits for a green new head. FLAKE-6 filed on the named check.
+- **#1322 WIN-1:** held by SR16, not stuck: its `tools/foundation/tests/test_ui_catalogue.py` is a file every PROMO task edits (#1319 did), so the PROMO chain holds it (#1325 in flight, then #1041, #1042). Reordered to 400 so it starts before #1041 once #1325 merges.
+
+Signed: claude-lead, 2026-12-03
+
 ## Cloud Architect run — 2026-12-03 05:00 ET (owner: execute the v3 activation; A233)
 - **v3 is active.** #1163 merged `805f6ab` at 04:52:26Z on the owner's `Owner: activate v3 c46dffe`; PR-A #1299 merged `a403db0` (all six flags on, caps 24/20); PR-B #1314 (`v3` checkpoint with that sha and time) reviewed `dd4e70d: ok`. Evidence: [V3_ACCEPTANCE](V3_ACCEPTANCE.md) "Activation evidence".
 - **Archive:** posted once on #856 at the first Tick after PR-B (merged `ebe1507`); earlier totals frozen; the `v3` meter starts at 0.

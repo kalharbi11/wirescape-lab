@@ -164,6 +164,7 @@ All `standard`. The `tools/lab/tick.py` tasks share paths, so Tick runs them one
 | 301 | FLAKE-2 (filed 2026-12-01) | the third event (A183): name the failed check and section; `test_631` waits on its expected sentinel | lead |
 | 302 | [#1216](https://github.com/kalharbi11/wirescape-lab/issues/1216) FLAKE-4b (filed 2026-12-02) | null-sink edit soak reports a wake-only overrun instead of failing; render overruns and faults still fail (A211). PR #1247 sent back (A213): SR7 grants `host/sidecar/protocol_tests.py`, whose soak smoke still asserts `overruns == 0`. Fix approved at `5dff4d0` (2026-12-02) | architect |
 | 303 | FLAKE-5 (filed 2026-12-02, A213) | Studio `groove-stop-presses.spec.ts` "A146: keyboard Space and Enter each send one edge": second event (A172); find and fix the race | lead |
+| 304 | FLAKE-6 (filed 2026-12-03, Lead; A183 applied) | Windows `abi2_sidecar_audio_recovery_tests` fourth event, now named: `asio-osc-rebind` "OSC graph loads into fake ASIO playback" (PR #1345, run 47103486938). Print the `loadGraph` reply in the check, find the cause from source, fix if found | lead |
 | 299 | FLAKE-3 (filed 2026-12-01) | desktop `scripting-runner.spec.cjs` polls for the stub's args and pid files instead of reading them at `running` (A186); #1095 and #1104 wait on it | lead |
 | 365 | [#1067](https://github.com/kalharbi11/wirescape-lab/issues/1067) WR-13 | Entry pages point at today's workflow (after WR-12) | lead |
 
