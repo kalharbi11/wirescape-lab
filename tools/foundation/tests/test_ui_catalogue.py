@@ -404,11 +404,22 @@ class FolderPresentationTests(unittest.TestCase):
 
     def test_check_ignores_checkout_line_endings_only(self):
         index = self.root / 'apps/studio/public/panels/index.json'
-        index.write_bytes(index.read_bytes().replace(b'\n', b'\r\n'))
+        # Normalise first: on a CRLF checkout a bare replace would make \r\r\n.
+        index.write_bytes(index.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
         result = self.run_tool('--check')
         self.assertEqual(result.returncode, 0, result.stderr)
         index.write_bytes(index.read_bytes().replace(b'"fx.delay",', b''))
         self.assertNotEqual(self.run_tool('--check').returncode, 0)
+
+    def test_generated_outputs_are_pinned_to_lf_for_every_checkout(self):
+        """test_promoted_folder_files_match_pinned_list_and_main_bytes compares generator bytes with the
+        checked-out files; .gitattributes must keep those at LF under a default Windows git."""
+        names = [*GENERATED[:4], *(p.relative_to(ROOT).as_posix()
+                                   for p in sorted((ROOT / 'apps/studio/public/presets').glob('*.json')))]
+        out = subprocess.run(['git', '-C', str(ROOT), 'check-attr', 'eol', '--', *names],
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual(len(out), len(names))
+        self.assertEqual([line for line in out if not line.endswith(': eol: lf')], [])
 
     def test_folder_panel_for_a_stock_panel_is_refused(self):
         self.move_to_folder('essentials.adsr', 'adsr')
