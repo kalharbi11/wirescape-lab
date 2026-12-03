@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~14:30Z (automated, reason `item`; #1346, #1352, #1359)
+- **#1352 OUT-N at `2f712ef`:** the reviewer read stock-cards run 47119447163. Base vs base: 0 of 172 differ. Head vs base: 1 differs, `light/essentials.chaos_lite.png`. This rules out the `base vs base` guess. The `apps/studio` trees in that job differ only by the generated `protocol_v0.ts` (main has had no `apps/studio` commit since the merge-base `e185d64`). The Chaos Lite panel file and catalogue row are unchanged, and the dark card matches, which points to renderer nondeterminism. That is an inference, not a reading of the PNGs. It is not `UNRELATED:` (nothing shows it red on main), and no re-run (SR5). `needs/owner`: compare the base1 and head PNGs in artifact 15730450458. `needs/lead` stays on; the reason is in the 14:18Z entry (now in #1359, which was closed).
+- **#1346 W3d at `4af44cc`:** unchanged. There is still no independent `Reviewed 4af44cc: ok`, so no approval (P10). #1356 (ci.yml export and exact-head checkout) waits for the owner.
+- **#1359:** the earlier Lead docs PR conflicted with #1358 and has no task issue for a fixer. Closed as superseded; this entry replaces it.
+- **Queue:** nothing filed (same reasons as above).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352)
 - **#1346 W3d:** the fixed head `4af44cc` is on the PR, even though the handoff said the push was denied. The Lead re-ran `python -m unittest discover -s tools/lab/tests -b` at that head: 818 tests OK. The W2p hold is lifted. Approval waits for a fresh independent `Reviewed 4af44cc: ok`.
 - **#1352 OUT-N:** unchanged at `2f712ef`. `needs/owner` stays (stock cards: which step, which card IDs).
