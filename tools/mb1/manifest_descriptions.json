@@ -5,7 +5,7 @@
   "modules/clock": "Sample-rate patchable control pulse oscillator",
   "modules/cv_to_notes": "Experimental polyphonic CV pitch and gate to paired note events.",
   "modules/delay": "Stereo delay with clock sync, a tone control and a limiter in the feedback loop, and ping-pong mode.",
-  "modules/function_envelope": "Single-channel gated AR function generator",
+  "modules/function_envelope": "Double held/start/end levels, edge-latched curve and exact expm1 shaping are retained. Gate changes start a rounded sample-count segment from the current level, including falling from a held nonzero level. No note-event or transport semantics are added.",
   "modules/gate_delay": "Experimental 16-lane gate-edge and 1 kHz CV delay, with strum, seeded humanization and repeats.",
   "modules/groove": "Two synchronized 32-step tracks, pitch/gate/notes, two sample-and-hold modulation lanes, and queued transport",
   "modules/ladder": "Four-pole ladder-inspired nonlinear low-pass filter",
