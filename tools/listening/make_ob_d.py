@@ -12,7 +12,8 @@ Runbook (OB0 release a440d7175659402474290e34a1d63b4404dcaa72; docs/RELEASES.md)
 Renders every bundled patch at both roots with bench/golden/render.py (fixtures from the
 after root), maps the WAVs onto tools/listening/manifest_ob_d.json by patch name and calls
 package.build. Writes <out>/differences.md (information for the Architect; never fails the
-run). Exit 2 on a missing root, renderer or render failure. --out must be outside the repo.
+run). Exit 2 on a missing root, renderer or render failure. --out must be outside the repo
+and outside both roots.
 """
 import argparse
 import importlib.util
@@ -103,8 +104,10 @@ def make(before_root, after_root, out, manifest, seed=None):
             raise MakeError(f"{label} root has no built wirescape_render (headless build first): {root}")
         roots[label] = (root, exe)
     out = Path(out).resolve()
-    if out == REPO or REPO in out.parents:
-        raise MakeError(f"--out must be outside the repo tree: {out}")
+    for label, tree in (("repo", REPO), ("before root", roots["before"][0]),
+                        ("after root", roots["after"][0])):
+        if out == tree or tree in out.parents:
+            raise MakeError(f"--out must be outside the {label} tree ({tree}): {out}")
     _, items = package.load_manifest(manifest)
     with tempfile.TemporaryDirectory(prefix="ws-ob-d-") as tmp:
         work = Path(tmp)
@@ -129,7 +132,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--before-root", required=True, help="built checkout of the before (OB0) release")
     ap.add_argument("--after-root", required=True, help="built checkout of the candidate")
-    ap.add_argument("--out", required=True, help="output folder outside the repo")
+    ap.add_argument("--out", required=True, help="output folder outside the repo and both roots")
     ap.add_argument("--seed", type=int, help="X/Y order seed (default random, recorded in key.json)")
     ap.add_argument("--manifest", default=str(HERE / "manifest_ob_d.json"))
     a = ap.parse_args(argv)
