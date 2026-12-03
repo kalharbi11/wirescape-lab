@@ -7,14 +7,17 @@ owner's guide [AUTOMATION](AUTOMATION.md)). **Live state is on the board
 in what order, and what comes next.
 
 ## Rules
+> Rule 4 as written here is effective at Workflow v3 Stage 3; until then the version in `main` applies.
+
+
 1. **A task is an issue with a task block** (0027 §3): `paths`, `read first`, `must pass`, `done when`,
    `effort`, `merge`, `depends`, `release`, `runner`, and optionally `order`, `review`, `inputs`.
 2. **Nobody claims by hand.** Tick releases a task when its `depends` are merged, starts the job and
    writes the claim. One issue, one branch `task/<n>-<slug>`, one PR.
 3. **Order** is the block's `order`, then the issue number. Tick does not start a task whose `paths`
    overlap a task in flight (SR16), so tracks still run side by side and never collide.
-4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Architect or the Codex lead
-   approves that head first (A187). Control paths are always `merge: architect`.
+4. **Merge class.** `merge: lead`: Tick merges the exact green head. `merge: architect`: the Lead or the Architect
+   approves that head first (STANDING "Who decides what"). Control paths are always `merge: architect`.
 5. **Tier** (`effort`): light = Haiku, standard = Sonnet, heavy = Opus. A failed attempt or fixer round
    moves one tier up.
 6. **Design review.** A task whose result a player sees, touches or hears carries `review: design`;

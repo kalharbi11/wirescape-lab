@@ -1,5 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Standing rulings: what the lead decides without asking
+
+> **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
+
+The cutover changes "Who decides what" and the wording of SR11, SR12 and SR21(b).
+
 Accepted by Fable, 2026-11-16 (ET). These rulings apply to every active contract, unless a contract says otherwise.
 The lead acts, records the SR number in the PR and in CURRENT, and does not queue a question.
 
@@ -55,13 +60,12 @@ acceptance report as an exception; no claim may cite it until it is measured. Pr
 M0 acceptance (`ringmod2`).
 **SR11 Contract review.** A reviewer independent of the lead and builder checks the quoted
   invariants and evidence at the exact head. Nothing High means the lead can merge under the
-  existing contract. Routing (amended 2026-12-01, A187): the independent reviewer is the review job, Codex, or
-  a subagent of a cloud session, never the author ([REVIEW](../roles/REVIEW.md)). It posts findings and
-  `Reviewed <sha7>: ok` or `Changes requested:`. The approval is separate: the Architect or the Codex
-  lead posts `Approved for merge <sha7>`, never the author's engine. Tick starts the Architect run
-  (0027 §6) only for Architect-only items; nobody applies a wake label by hand.
-  Builders and the lead keep unrelated work moving.
-**SR12 Staffing (amended 2026-11-28, 0027).** Builders are slots that Tick fills. A task moves to another engine or tier through its claim (expiry, attempts), not by naming another builder: when an attempt gives no PR, Tick starts a second attempt one tier up; after two it sets `status/blocked` and `needs/lead`. The lead (the Codex lead while online, otherwise the Architect) may re-tier or split a stuck task. The branch, PR and round count carry over. Lead changes are the owner's. Precedent: Q15 staffing, CURRENT.
+  existing contract. Routing (amended for Workflow v3): the independent reviewer is anyone who did not write
+  the work ([TECHNICAL_REVIEWER](../roles/TECHNICAL_REVIEWER.md)). It posts findings and
+  `Reviewed <sha7>: ok` or `Changes requested:`. The approval is separate; "Who decides what" below
+  says who gives it. Tick starts the Architect run only for Architect-only items; nobody applies a
+  wake label by hand. Builders and the Lead keep unrelated work moving.
+**SR12 Staffing (amended 2026-11-28, 0027).** Builders are slots that Tick fills. A task moves to another engine or tier through its claim (expiry, attempts), not by naming another builder: when an attempt gives no PR, Tick starts a second attempt one tier up; after two it sets `status/blocked` and `needs/lead`. The Lead (or the Architect when it covers) may re-tier or split a stuck task. The branch, PR and round count carry over. Lead changes are the owner's. Precedent: Q15 staffing, CURRENT.
 **SR13 Doc-only PRs.** CURRENT, LOG, QUESTIONS and `facts/` PRs merge on green under the scope
 rule. A facts PR also gets a neutral-wording review. A required check that hangs on a doc-only PR is
 a CI defect to fix under SR3, never a waiver. Precedent: Q7, CODEX_LEAD step 5.
@@ -107,7 +111,7 @@ merge-ready; intermediate heads are not reviewed. None of this changes a gate, a
 (a) When a task needs a file that another task is still writing in an open PR, the part inside
 its own paths ships on its own. The part that touches the other task's file becomes a
 follow-up task, released when that PR merges. The whole PR never waits for another track.
-(b) The lead (the Codex lead while online, otherwise the Architect) names the split in the task
+(b) The Lead (or the Architect when it covers) names the split in the task
 block or a comment. A split needs no Architect ruling unless it changes a contract gate. (c) Work that
 has not started yet moves to the track whose paths fit it, even when an earlier contract row named another.
 
@@ -133,24 +137,79 @@ evidence workflow (its facts stay) once the milestone that cites it is accepted:
 `osc-gate-snapshot-witness.yml` and `ob-c-a10.yml` with OB-g/OB-c.
 
 ## Who decides what
-A187 (owner, 2026-12-01).
-1. **Owner:** the Fixed constraints; the required-check list and repository settings (SR3);
-   `release: owner`; sound by ear; IDs before release; who runs. Merges `.github/**` and role-file PRs
-   (AGENTS.md, CLAUDE.md, CODEX.md, `docs/roles/**`) after another engine's review.
-2. **Architect:** design authority: proposals, contracts, milestones, STANDING, non-Fixed CONSTRAINTS,
-   milestone acceptance, `release: architect`, control-path code from cloud runs. Does the lead's work
-   whenever Codex is away. Required only when: (a) a result differs from what the task or contract
-   expected (a deviation, a gate, tolerance or golden question, an unexplained sound or number change);
-   (b) a change reaches beyond its task (other tasks, contracts, interfaces, IDs, formats, ABI, protocol,
-   realtime ownership, portability goals); (c) a new design, design question, or new or changed rule;
-   (d) milestone acceptance; (e) approving work Codex wrote.
-3. **Codex lead (while online):** settles and approves everything else: stuck tasks, SR7 grants, SR21
-   splits, in-scope rulings that apply written design, queue filling, and `Approved for merge <sha7>` on
-   green exact heads with nothing High. It edits no proposal, STANDING, CONSTRAINTS or gate.
-   See [LEAD](../roles/LEAD.md).
-4. **Independent reviewer:** findings and prep only; never approves or rules ([REVIEW](../roles/REVIEW.md)).
+Workflow v3 ([0034](../../proposals/0034-workflow-v3.md) §3). It replaces the A187 ladder and keeps
+A187's Architect-only list. This section is the only place where authority is written; role files
+link here.
 
-A question names its rung. SR19 applies: a pending question blocks only its task.
+| Action | Owner | Architect | Lead | Technical reviewer | Design reviewer | Monitor | Builder | Tick |
+|---|---|---|---|---|---|---|---|---|
+| Fixed constraints, repository settings, required checks (SR3), `release: owner`, sound by ear, IDs before release, who runs | **decides** | proposes | — | — | — | flags | — | — |
+| Protected paths | **merges** after an independent review | prepares | prepares | reviews | — | reviews (extra) | — | never merges them |
+| Architect-only items (list below), the design record, `release: architect` | approves changes to roles or setup | **decides** | escalates with a prep | findings | — | flags | — | routes |
+| Approve a `merge: architect` PR that applies written design (exact head green, nothing High) | — | may | **approves** | never | never | never | never | merges |
+| Lab tooling and other docs | — | may | **approves** lab tooling | reviews | — | reviews (extra) | — | merges |
+| Stuck task, SR7 grant, SR21 split, `reset_attempts`, re-tier, `Merge main:`, queue filling, in-scope rulings that apply written design | — | covers when the Lead is off, failed twice, or the pipeline is starved | **decides** | — | — | — | — | applies |
+| Approve a routine validation run (for example a workshop `action_required` T0/T1) | — | may | **may**, if delegated | — | — | — | — | — |
+| Waive a gate, add a tolerance, skip a test | the required-check list (SR3) | a bounded exception only: named rows, platforms, cap and expiry (SR24); never a required check, and never to pass a PR that is failing the gate (0017 §1 rule 2) | never | never | never | never | never | never |
+| Design, UI or musical judgement | follow-up review | — | routes it | — | **prepares** | — | — | dispatches |
+| Ask for a session on the Pi (once the board shows the Pi) | yes | yes | yes | — | — | — | — | **decides** |
+| Open docs-correction PRs | — | yes | yes | — | — | yes | — | — |
+
+**Venues before Stage 6 (A227, owner Q6).** A `runner: cloud`, `local`, `pi` or `windows` task stays
+`status/blocked`, with its venue and a launch command in the body, and is listed under "Needs the owner"
+until the owner starts a session for it. It is never sent to a hosted builder.
+**Filing rule (A227).** Every `must_pass` line runs green at `main` when the task is filed, or it names its
+expected-red rows.
+**Emergency rollback (A227, owner Q5).** The Architect may merge the one-line `lead.enabled: false` at once
+and get it reviewed afterwards. Turning the Lead back on follows the normal path.
+
+Every row keeps these rules: the exact head; no self-review and no self-approval; a pause comes before
+refilling the queue; SR19 (a pending question blocks only its task). A question names the role it is for.
+
+**Architect-only items (A187, owner, 2026-12-01).** The Architect is required when:
+(a) a result differs from what the task or contract expected: a deviation, a test someone thinks is
+wrong, a gate, tolerance or golden question, an unexplained sound or number change;
+(b) a change reaches beyond its task: other tasks' dependencies, contracts, interfaces, IDs, formats,
+ABI, protocol, realtime ownership, or the portability goals;
+(c) a new design, a design question, or a new or changed rule;
+(d) milestone acceptance.
+An item is routed to the Architect when it carries `needs/architect` or its diff touches the design
+record. The Lead judges (a) to (c) on what reaches it and moves the item across.
+
+### Path classes
+A diff that touches more than one class takes the strictest one. "Control paths" in task rules means the
+protected class and lab tooling together: they are always `merge: architect`.
+
+| Class | Paths | Who merges | What the merge needs |
+|---|---|---|---|
+| Protected | `.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | the owner | an independent review at the exact head |
+| Lab tooling | `tools/lab/**`, `.mcp.json` (a hosted job never pushes it; Tick never dispatches it) | Tick | `merge: architect`; an independent `Reviewed <sha7>: ok`; the lab suite green; an approval by the Lead, or by the Architect for an Architect-only item. **A change to `architect_only_paths`** (`tools/lab/config.json` and the gate code `tick.py`, `verdict.py`, `architect_apply.py`, `publish.py`, `block.py`) **needs the Architect**, enforced by Tick; caps and models also need the owner's word (A227, owner Q4) |
+| Design record | `proposals/**`, this file, `docs/context/CONSTRAINTS.md`, `docs/workflow/milestones/**` | Tick | written by the Architect in its run, or approved by the Architect. A Fixed item in CONSTRAINTS needs the owner |
+| Other docs | any other docs-only diff | Tick | an independent `Reviewed <sha7>: ok` and green checks (SR13) |
+| Product | everything else | Tick | the task's merge class (`merge: lead` or `merge: architect`) |
+
+"Tick merges" means the PRs Tick tracks: task PRs and a run's own docs PR. A run's own docs PR
+(`architect/run-*`, `lead/run-*`) is its record: it merges on green without a separate review when every
+file is inside that role's doc paths (`architect_doc_paths`, `lead_doc_paths`); otherwise its strictest
+class applies. The "Other docs" row is for task and session docs PRs. A PR that a session or the
+Monitor opened is merged by the owner, or by an Architect session at the exact head that carries an
+independent review, `Approved for merge <sha7>`, a green `lab/verdict` and every acceptance gate (A212(2)).
+
+### Independence and the merge
+
+- **Independent** means: the reviewing or approving run wrote no commit on that head.
+- **Hosted work:** each role is a separate run with its own op list, and an approval records its role.
+  Tick accepts an approval only from the roles `architect` and `lead`.
+- **Session work** (a cloud or local session, the Monitor, Codex): Tick does not merge it. A session
+  never approves or merges code that another session wrote without an independent review by a hosted
+  run or a different provider. A session may approve hosted work with `Approved for merge <sha7>` and
+  the `architect-approved` label, signed. Protected paths always wait for the owner.
+- **Tick merges only when**, at that moment: the head is the approved head (a verified merge of `main`
+  keeps the approval); where the class or the task asks for an approval, it is from an allowed role or from the owner's login
+  and, for a Lead approval, the item is not Architect-only; the required CI and design verdicts are green at that head; and no file the PR
+  changes is protected.
+- A review from another provider (a GPT Monitor, an owner-started Codex session) is a welcome extra on
+  protected paths. It is never required.
 
 **Merges (A212, owner direction 2026-12-02).** Tick is the default merger. A PR Tick cannot merge (draft,
 session branch, owner-merge path) whose work was discussed and approved may be merged by the Architect at
@@ -163,3 +222,4 @@ until the owner rules otherwise.
 
 Signed: Fable, 2026-11-16
 Amended (A187): Signed: claude-architect, 2026-12-01
+Amended (Workflow v3, 0034): drafted by claude-planner (Fable), 2026-12-02; in force from the owner's merge of the cutover.

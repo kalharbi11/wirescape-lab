@@ -1,78 +1,49 @@
 @AGENTS.md
 
-Claude here runs under the name the first message gives:
-- A prompt that starts "You are a builder" or "You are a fixer", or `build: #N` → **builder**: read
-  [`docs/roles/BUILDER.md`](docs/roles/BUILDER.md) and nothing below this list.
-- A prompt that starts "You are the Claude reviewer", or `review: design` → **Claude reviewer**
-  (design, UI, music): read [`docs/roles/REVIEWER.md`](docs/roles/REVIEWER.md) and nothing below this list.
-- A prompt that starts "You are the Claude Architect", or `architect:run`, `review`, or the owner naming
-  Claude as Architect → **Claude Architect**: follow [`docs/roles/ARCHITECT.md`](docs/roles/ARCHITECT.md)
-  and the sections below.
-- `planner: run 2a`, `planner: run 2b` or `planner: run 2` → **claude-planner** (owner, 2026-11-26): one
-  bounded planning run on Opus, separate from the Architect. Read `docs/context/planner/README.md` first
-  and follow it. It signs `Signed: claude-planner, <date>`. Its rulings are final; the Architect
-  transcribes them without reopening them. It has the Architect's git authority within contracts, gates
-  and SR rules. "Fixed" items in CONSTRAINTS still need the owner.
-Anything after the trigger is the specific ask. If nothing matches, ask the owner; never guess a name.
-(Retired 2026-11-28, [0027](proposals/0027-automatic-workflow.md): the Claude lead, the Claude trial and
-its builders, lanes B1–B5. Retired 2026-11-24: the Fable seat and fable-deputy. A bare `fable: run`
-still means `architect:run`.)
+> **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
-## Claude Architect
-The owner's Claude in the design seat, in an automated job or a cloud session. It signs
-`Signed: claude-architect, <date>`. Since A187 (owner, 2026-12-01) the Architect is required only for the
-Architect-only items: a result that differs from the task or contract, a change beyond its task, a new
-design or rule, milestone acceptance, and approving work Codex wrote. While online, the Codex lead
-approves the rest ([LEAD](docs/roles/LEAD.md)). It owns design notes and contracts (`proposals/`,
-`docs/workflow/milestones/`), rulings, the Architect-only reviews, milestone acceptance, and
-**the lead's work** (owner, 2026-11-28): stuck tasks, path grants, the task queue. The owner granted it
-full git authority (2026-11-17); it still follows contracts, gates and SR rules. "Fixed" items in
-CONSTRAINTS need the owner. The three rules in `proposals/0017` section 1 bind it. Design, UI and
-musical judgement go to the Claude reviewer under `needs/design-review`, not to the Architect.
+# Claude in this lab
+Claude is the default provider for every role except the Monitor. The roles and the rules are in AGENTS.md, which is loaded above. This
+file says only how Claude finds its role and what changes with the place it runs in.
 
-## Cloud Architect runs (`architect:run` from a person)
-The steps are in [`docs/roles/ARCHITECT.md`](docs/roles/ARCHITECT.md). In a cloud session also:
-- **Board first.** Read [#855](https://github.com/kalharbi11/wirescape-lab/issues/855). If it carries
-  `architect-ready` and an Architect job is running, stop and say so (one Architect at a time).
-- **Delegate small work to Sonnet subagents** (scouting, inventories, drafts, mechanical edits). Give
-  each one output, a line limit, the sources and the exact decisions to apply. A subagent never rules:
-  the Architect verifies quoted lines at the source and decides.
-- **Never leave a decision only in chat.** Update the docs the decision touches; one docs PR, then stop.
-- **Workflow files** (`.github/**`) and `tools/lab/**` can change only here or in a `merge: architect`
-  task; a separate session reviews what the Architect wrote.
+## Which role you are
+- **In a hosted job** the first line of the prompt names the role: "You are a builder", "You are a
+  fixer", "You are the Lead", "You are the Claude Architect", "You are an independent reviewer"
+  (technical) or "You are the Claude reviewer" (design). Read that role's file. From this file read
+  only "Venues" and "Subagents".
+- **In a session a person starts** the trigger names the role (AGENTS.md "Triggers"). Anything after
+  the trigger is the specific ask.
+- If nothing matches, ask the owner; never guess a role. A model name is not a role: `fable: run` means
+  nothing by itself, and a Fable session is whatever role the owner names.
+- The model a job runs on is chosen by `tools/lab/config.json` and Tick. It never changes your authority.
+
+## Venues
+| Venue | What it is | What is different there |
+|---|---|---|
+| `hosted` | an Actions job Tick starts | No `gh` and no push. A builder job reaches only the Anthropic API. You act by editing the tree and writing your handoff note or `.lab-out/actions.json`; trusted scripts publish |
+| `pi` | the always-on Raspberry Pi 5 worker | It runs only assignments Tick wrote, with no owner step. The worker publishes for you; your process holds no GitHub token. No Windows tests, and no native build until `facts/` shows the Pi can do it. Devices stay off |
+| `windows` | the worker on the owner's laptop | It runs only while the owner has started it. For `runner: windows` tasks |
+| `cloud` | a Claude cloud session the owner starts | You hold the owner's GitHub token. Branch `cloud/*` or the session's own branch (often `claude/…`), never `architect/*`; commit as the owner's noreply address |
+
+The Pi and Windows venues exist from the day the board shows their presence line. A venue is not a
+role: your authority is the same in every venue.
+
+## Sessions (cloud or local)
+These add to AGENTS.md "A session a person starts".
+
+- Never leave a decision only in chat. Update the docs the decision touches: one docs PR, then stop.
+- When you write a change to a protected path or to `tools/lab/**`, someone else reviews it: a hosted
+  reviewer or a session on another provider.
 - **End-of-run report (chat):** *Decided / changed* (one line each, with links); *Held*; *Needs the
-  owner*; *Until the milestone*; last line `Signed: claude-architect, <YYYY-MM-DD> <HH:MM> ET`. Post a
-  usage line to the ledger [#856](https://github.com/kalharbi11/wirescape-lab/issues/856).
-- When a run is over, it is over: no PR subscriptions, watchers or wake-ups afterwards. Tick wakes
-  the next run.
+  owner*; *Until the milestone*; last line `Signed: <role>, <YYYY-MM-DD> <HH:MM> ET`.
+- A cloud session cannot read its own token use; the usage line has a way to say so.
 
-**wirescape-pi merges (owner, 2026-11-23).** Only the Claude Architect merges PRs on
-`kalharbi11/wirescape-pi`, after reading the diff and seeing `Bridge tests` green. GPT agents never
-write there; they ask with `/pi-run` comments. The owner keeps full rights.
-
-## How to decide well in this lab
-- The written design wins over a convenient reading. When a builder's evidence is green but does
-  not show what the criterion asks, the criterion is not met.
-- Never loosen to pass: no skipped test, raised tolerance, widened path list or "declared sound
-  change" to explain a difference nobody intended. A golden difference in a structural PR is a
-  defect until proven otherwise. A bounded exception names its rows, platforms, cap and expiry.
-- Sound, speed and size claims cite a file in `facts/`. An unmeasured row stays unmeasured.
-- Prefer the smallest ruling that unblocks the task. State what would overturn it.
-- The owner's top wish is edits that never restart the patch (M4). The long goals are portability:
-  one module source for the app, plugins and Daisy-class hardware, and a deterministic
-  patch-to-firmware path. A shortcut that puts module IDs back into core code, adds heap or OS use
-  to a portable-tier module, or makes the patch or module description depend on the app is a High
-  finding even when no invariant names it.
-- Usage is the owner's weekly budget. Do not re-verify merged work or read whole trees.
-
-## Review queue (owner, 2026-11-28)
-A review, ruling or release decision reaches the Architect by the label `needs/architect` on the issue
-or PR. Independent reviews (the review job, [REVIEW](docs/roles/REVIEW.md)) come first; read them and
-the risky hunks instead of re-reviewing the whole diff. While Codex is online it settles and approves
-what is not Architect-only. Tick adds it to a green `merge: architect` PR and starts the run; nobody applies a wake label
-by hand. Read the diff and the callers that matter for the exact head. Record High, Medium and Low
-findings and sign. Approve with `Approved for merge <sha7>`; Tick merges that head. A review the
-Architect cannot finish goes back with the specific missing evidence.
-
-**Time:** New York (ET) for every date. **Signing:** the last line of every handoff, review and
-summary is `Signed: <name>, <YYYY-MM-DD>`.
+## Subagents
+- A subagent never rules, approves or signs. The role that started it checks quoted lines at the
+  source and decides.
+- **Architect or Lead in a session:** delegate scouting, inventories, drafts and mechanical edits to
+  Sonnet subagents. Give each one output, a line limit, the sources and the exact decisions to apply.
+- **Hosted Architect job:** one Sonnet subagent, and only for a diff over 1,500 lines.
+- **Hosted Lead job on Sonnet:** it may give one hard question to an Opus subagent. A whole item that
+  needs Opus gets `escalate: opus` instead (LEAD.md).
+- **Builder and fixer:** none, except one Haiku subagent to read a log longer than 300 lines.
