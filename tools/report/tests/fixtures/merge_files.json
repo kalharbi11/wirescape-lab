@@ -1,0 +1,16 @@
+{
+  "prs": [
+    {"number": 2001, "title": "Fix engine glitch", "body": "Closes #1\n\n**Summary:** Fix the **glitch** in `engine`\nmore", "merged_at": "2026-12-03T09:00:00Z", "updated_at": "2026-12-03T09:05:00Z", "merge_commit_sha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "html_url": "u/2001", "changed_files": 2},
+    {"number": 2002, "title": "Tune workflow", "body": "no handoff line here", "merged_at": "2026-12-03T08:00:00Z", "updated_at": "2026-12-03T08:05:00Z", "merge_commit_sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "html_url": "u/2002", "changed_files": 2},
+    {"number": 2003, "title": "Add facts", "body": null, "merged_at": "2026-12-03T07:00:00Z", "updated_at": "2026-12-03T07:05:00Z", "merge_commit_sha": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "html_url": "u/2003", "changed_files": 1},
+    {"number": 2004, "title": "Update docs", "body": "**Summary:**   \n", "merged_at": "2026-12-03T06:00:00Z", "updated_at": "2026-12-03T06:05:00Z", "merge_commit_sha": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4", "html_url": "u/2004", "changed_files": 3},
+    {"number": 2005, "title": "Huge change", "body": "", "merged_at": "2026-12-03T05:00:00Z", "updated_at": "2026-12-03T05:05:00Z", "merge_commit_sha": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5", "html_url": "u/2005", "changed_files": 3001}
+  ],
+  "files": {
+    "2001": ["src/engine/a.cpp", "docs/guide.md"],
+    "2002": [".github/workflows/ci.yml", "tools/lab/x.py"],
+    "2003": ["facts/a.json"],
+    "2004": ["docs/a.md", "proposals/0001.md", "README.md"],
+    "2005": ["src/a.cpp"]
+  }
+}
