@@ -10,6 +10,16 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Cloud Architect run — 2026-12-03 (owner, `architect:run`; owner decisions on #1270 transcribed)
+- **A227 (v3):** owner Q1–Q7 and the planner's rulings are recorded. Caps are now 40 Architect runs and 40 review runs a day until activation (this PR); PR-A will set 24 and 20. A221 is amended. The pre-approval list and the revised trial (8 slots, evaluate after 12 merges) are in [V3_ACCEPTANCE](V3_ACCEPTANCE.md). The canary run is recorded (G6).
+- **W2p [#1281](https://github.com/kalharbi11/wirescape-lab/issues/1281)** is filed (activation-critical). It holds a non-`done` handoff, keeps config and gate code (`architect_only_paths`) Architect-only, and blocks merges while the two flags differ (D6).
+- **W2o #1258 is parked until leg L3:** PR #1280 is closed and its branch kept at `ebd2d52`. It blocked W2p on `tick.py`.
+- **A228 (Owner Board):** the contract is [OWNER_BOARD](OWNER_BOARD.md) plus [0035](../../proposals/0035-owner-board.md). The labels `owner/urgent`, `owner/setup` and `owner/deferred` are created. Filed: RB-0 #1282 (cloud venue, owner merges), then RB-1 #1283, and RB-2a #1284, RB-3 #1285, RB-4a #1286 and RB-7 #1287 behind it. RB runs in parallel with v3 until the owner sends the wrap-up instruction.
+- **Q6:** venue notes and launch commands are on #1272, #1086 and #1087. A223 is carried over from #1273. #1273 and #1263 are closed as superseded.
+- **Next:** W2p is reviewed and approved. #1163 gets the F3 additions and a review. Then PR-A and the owner's `Owner: activate v3 <sha7>`.
+
+Signed: claude-architect, 2026-12-03
+
 ## Architect run — 2026-12-03 (automated, reason `starved`; W2k-b approved)
 - **#1277 W2k-b (#1236):** approved at `a91e97f` (Lab CI green; 752 lab tests run locally, OK). All four requested items are done: the A225 full-pass archive tests over a stateful fake GitHub, the A222 one-run failed-plus-good-surface row, the A226 tamper row marked not applicable, and the row 2a note. Mutation check: turning off `archive_due` in `load_snapshot` makes the lost-state test fail.
 - **Next:** when #1277 merges, W2o #1258 is the last v3 task. After that comes cutover #1163, which needs the owner's approval (A221).
