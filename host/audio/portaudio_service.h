@@ -120,6 +120,7 @@ std::vector<std::string> device_ids(const std::vector<RawDevice> &devices);
 int resolve_device(const std::vector<Device> &devices, const std::string &selection);
 struct StreamSelection {
     std::string directory, name; // name holds a device id (or a unique legacy name)
+    uint32_t channels = 2;       // requested output channels (2..16); opened count may be lower
 };
 // Unknown probe results must not turn a busy endpoint into an unsupported route.
 struct RateSupport {
@@ -147,6 +148,7 @@ std::vector<Device> devices(const std::string &directory, const DeviceQuery &que
 class Stream {
     struct Impl;
     std::unique_ptr<Impl> impl_;
+    uint32_t output_channels_ = 2;
 
   public:
     Stream(EngineOwner &, const StreamSelection &selection, double rate, uint32_t block,
@@ -164,6 +166,7 @@ class Stream {
     bool stalled() const;
     double cpu_percent() const;
     uint64_t dropouts() const;
+    uint32_t output_channels() const noexcept { return output_channels_; } // opened device channels
     uint32_t buffer_frames() const noexcept; // accepted PortAudio framesPerBuffer
 };
 // Enumeration never starts a stream. Only CLI --confirm-audio calls play().

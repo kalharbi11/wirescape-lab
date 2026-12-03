@@ -23,6 +23,7 @@ struct Options {
     std::string device, settings = "user_data/settings.json", directory;
     std::string capture_null_sink; // empty: no capture (unchanged behaviour)
     uint32_t rate = 48000, block = 256;
+    uint32_t output_channels = 2; // live device channels 2..16; ignored by --null-audio
     uint16_t control_osc_port = 0;
     bool control_osc_lan = false;
 };

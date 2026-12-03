@@ -25,6 +25,8 @@
 #include "null_sink_wait.h"
 #include "runtime_patch.h"
 #include "session.h"
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -704,7 +706,45 @@ void readout_catalogue_bounds() {
     for (const auto &r : bounded) check(r.dump().find("null") == std::string::npos);
 }
 
+// --output-channels and audio.outputChannels (OUT-N).
+void output_channels_options() {
+    const auto dir = std::filesystem::temp_directory_path() / "ws_out_channels_opts";
+    std::filesystem::create_directories(dir);
+    const auto file = (dir / "settings.json").string();
+    auto write = [&](const std::string &text) { std::ofstream(file, std::ios::binary | std::ios::trunc) << text; };
+    auto parse = [&](std::vector<std::string> args) {
+        args.insert(args.begin(), "wirescape-engine");
+        args.push_back("--settings");
+        args.push_back(file);
+        std::vector<char *> argv;
+        for (auto &a : args) argv.push_back(a.data());
+        return parse_options(int(argv.size()), argv.data()).output_channels;
+    };
+    auto refused = [&](std::vector<std::string> args) {
+        try { parse(std::move(args)); } catch (const std::exception &) { return true; }
+        return false;
+    };
+    std::filesystem::remove(file);
+    check(parse({}) == 2);
+    check(parse({"--output-channels", "4"}) == 4);
+    check(parse({"--output-channels", "16"}) == 16);
+    check(refused({"--output-channels", "1"}));
+    check(refused({"--output-channels", "17"}));
+    check(refused({"--output-channels", "x"}));
+    check(refused({"--output-channels", "-4"}));
+    check(refused({"--output-channels"}));
+    write(R"({"audio":{"outputChannels":4}})");
+    check(parse({}) == 4);
+    check(parse({"--output-channels", "6"}) == 6); // the flag wins
+    for (const char *bad : {"1", "17", "\"4\"", "4.5"}) {
+        write(std::string(R"({"audio":{"outputChannels":)") + bad + "}}");
+        check(parse({}) == 2);
+    }
+    std::filesystem::remove_all(dir);
+}
+
 int run_tests() {
+    output_channels_options();
     readout_catalogue_bounds();
     controller_stream_control_port();
     midi_learn_observation();
