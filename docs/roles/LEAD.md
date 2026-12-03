@@ -32,6 +32,9 @@ items, and whether a pause is in force. In a session, read the board first.
      row. Never re-run to green (SR5).
    - **In-scope rulings:** apply written design, rulings and STANDING to a new case (SR20e), and settle
      implementation, test design and merge order. Say which line you applied.
+   - **Held handoffs (W2p; A227, A230):** a PR held because its handoff Status is not `done`. Read what
+     the handoff says is missing. If every `must_pass` line is met at the head, remove `needs/lead`;
+     otherwise `request_changes` with the missing items. Tick only lifts the hold when `needs/lead` goes.
    - Close superseded PRs.
 3. **Reviews and approvals.** For a green `merge: architect` PR with an independent review: read the
    review and the risky hunks, not the whole diff. Post findings as High, Medium and Low with file:line.

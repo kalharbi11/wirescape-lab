@@ -203,6 +203,15 @@ Monitor opened is merged by the owner, or by an Architect session after an indep
 - A review from another provider (a GPT Monitor, an owner-started Codex session) is a welcome extra on
   protected paths. It is never required.
 
+**Merges (A212, owner direction 2026-12-02).** Tick is the default merger. A PR Tick cannot merge (draft,
+session branch, owner-merge path) whose work was discussed and approved may be merged by the Architect at
+the exact head carrying an independent review, `Approved for merge <sha7>`, green `lab/verdict` and every
+acceptance gate. The owner has approved the remaining accepted 0034 merges through activation in advance,
+the cutover #1163 included (no duplicate owner click). Native auto-merge only where branch protection
+enforces all of these. SR3, protected-path rules, B4 and P9 (Tick fails closed on protected paths) are
+unchanged. A new decision needs the owner's approval; a gate-loosening answer needs the owner's own reply
+until the owner rules otherwise.
+
 Signed: Fable, 2026-11-16
 Amended (A187): Signed: claude-architect, 2026-12-01
 Amended (Workflow v3, 0034): drafted by claude-planner (Fable), 2026-12-02; in force from the owner's merge of the cutover.

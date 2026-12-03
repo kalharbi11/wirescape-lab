@@ -41,7 +41,7 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
 | CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) | about a builder's cost per round |
 | CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none |
-| A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and at most `architect_max_runs_per_day` a day (30 until Stage 3, owner on #929; 20 before, A162; the activation config PR sets the Stage 3 value). Codex is off (CODEX.md), so nobody gets a first look. While the Lead is live, lead items and `role:lead` entries do not count here ("Hosted Lead" below) | about 2M |
+| A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and at most `architect_max_runs_per_day` a day (40 until v3 activation, then 24; the activation flags PR, PR-A, sets 24; owner, 2026-12-02, A227). Codex is off (CODEX.md), so nobody gets a first look. While the Lead is live, lead items and `role:lead` entries do not count here ("Hosted Lead" below) | about 2M |
 | A lead decision waits (`needs/lead`, or a `role:lead` entry) | While the Lead is live: one hosted Lead run ("Hosted Lead" below). With `lead.enabled` off or in fallback: the Architect takes it after 45 minutes, as before Stage 3 | Lead run: unmeasured |
 | Tick itself | GitHub schedule (`agent-tick.yml`, every 10 minutes off the :00 marks), merge and label events, and the owner's external cron-job.org call every 15 minutes (owner, 2026-11-30: the schedule alone was missing runs). The watchdog below is the last fallback | 0 |
 | A design review waits (`needs/design-review`) | One Claude reviewer job (two waiting, or one for 30 minutes) | about 2–4M |
@@ -104,9 +104,20 @@ A question about one item stays on that item; the inbox links to it.
 4. **Every tracked PR (W2g, #1232).** The path part of 2 and 3 applies to every PR Tick tracks, whatever its class or branch says: the class is the strictest one of its actual paths (STANDING "Path classes"). A run's own docs PR passes only when every file is inside its role's doc paths. Until #1232 merges, the check runs only for `merge: architect` PRs.
 
 ### Stage 3 switches (activation checklist)
-Each is a one-line config PR, after the acceptance record below. All are off or absent today:
-`surfaces.enabled`, `owner_answers.enabled`, `merge_check.enabled`, `approval_role_marker` (P7: without it `architect_apply` writes no role marker and Tick refuses App approvals), `reviewer_needs_lead` (P17, F11), `lead.enabled`, and the Stage 3 value of `architect_max_runs_per_day`.
+One config PR, PR-A (A227), sets them together after the acceptance record below. All are off or absent today:
+`surfaces.enabled`, `owner_answers.enabled`, `merge_check.enabled`, `approval_role_marker` (P7: without it `architect_apply` writes no role marker and Tick refuses App approvals), `reviewer_needs_lead` (P17, F11) and `lead.enabled` become true; `architect_max_runs_per_day` becomes 24 and `review_max_runs_per_day` 20; `snapshot_shadow.enabled` stays false. `merge_check.enabled` and `approval_role_marker` are always equal: while they differ, Tick merges nothing (W2p, D6). The one-line `lead.enabled: false` rollback (Q5) may merge at once and be reviewed afterwards.
 Evidence before the first switch: the Stage 0 canary run; the W2f–W2k chain (#1231–#1236) merged; `docs/workflow/V3_ACCEPTANCE.md` green at that head; an independent lost-rule check of the cutover PR at its final head. A green suite with the flags off is not activation evidence.
+
+## v3 meter and archive (W2m)
+When `usage_checkpoints` in `tools/lab/config.json` holds a `v3` entry and its start has passed, Tick posts
+**once** to the ledger (#856) one fenced JSON line `{"kind":"archive", "boundary", "checkpoints", "sha"}`:
+the frozen totals of every earlier checkpoint (`ledger.archive_record`), `boundary` the `v3` start, `sha`
+the entry's `sha`. The state key `checkpoint_archive` (`{boundary, comment_id, jobs}`) makes it idempotent;
+if the state is lost, Tick reads the whole ledger and finds the line by its `boundary`, so it never posts
+twice. A failed post is retried next tick. Board #855 then shows `**Archive (before v3):** <link>` under the
+usage lines and the frozen checkpoints leave the live lines. A late completion of a frozen period changes the
+fold's totals only; the board adds `archived totals exclude N late lines`. Raw ledger lines are never edited
+or deleted. With no `v3` entry nothing changes.
 
 ## Owner answers (Stage 2a)
 0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the

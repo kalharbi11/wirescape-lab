@@ -164,3 +164,72 @@ class MergeCheckOn(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def lead_pr(changed, ref=None, appr=None, reviewed=False, labels=()):
+    """A tracked PR of class `lead` (a `merge: lead` task, or a run docs branch), green and mergeable."""
+    p = approved_pr(changed=changed, reviewed=reviewed, labels=labels)
+    p["labels"] = [lb for lb in p["labels"] if lb != "architect-approved"] + list(labels)
+    p["comments"] = [appr] if appr else []
+    if ref:
+        p["head_ref"], p["task_issue"] = ref, None
+    return p
+
+
+def decide_lead(c, p, state=None):
+    snap = snapshot(issues=[issue(1, "status/review", merge="lead", paths="engine/a/**")], prs=[p], state=state)
+    return tick.decide(snap, c, NOW)
+
+
+class MergeCheckEveryClass(unittest.TestCase):
+    """W2g: the path fence runs on every tracked PR by its actual paths, whatever its class."""
+
+    def blocked(self, p, why, state=None):
+        actions, md, new = decide_lead(on_cfg(), p, state)
+        self.assertFalse(ops(actions, "merge"))
+        self.assertIn(why, nxt(md))
+        return actions, md, new
+
+    def merges(self, p, c=None):
+        actions, _, _ = decide_lead(c or on_cfg(), p)
+        self.assertEqual(len(ops(actions, "merge")), 1)
+
+    def test_misclassified_lead_pr_on_protected_path_asks_owner_once(self):
+        p = lead_pr(("AGENTS.md",))
+        actions, _, new = self.blocked(p, "merge check: protected path, the owner merges")
+        self.assertEqual(labels_added(actions, 10), [NO])
+        actions2, _, _ = decide_lead(on_cfg(), json.loads(json.dumps(p)), new)
+        self.assertFalse(ops(actions2, "merge"))
+        self.assertEqual(labels_added(actions2, 10), [])
+
+    def test_lead_pr_touching_tools_lab_needs_review_and_approval(self):
+        self.blocked(lead_pr(("tools/lab/x.py",), reviewed=True), "merge check: no role-marked approval")
+        self.blocked(lead_pr(("tools/lab/x.py",), appr=approval(role="lead")),
+                     "merge check: tools/lab needs an independent review")
+        self.merges(lead_pr(("tools/lab/x.py",), appr=approval(role="lead"), reviewed=True))
+
+    def test_plain_lead_pr_merges(self):
+        self.merges(lead_pr(("engine/a/x.cpp",)))
+
+    def test_unknown_paths_block_every_class(self):
+        self.blocked(lead_pr(None), "merge check: changed paths unknown")
+        self.blocked(lead_pr(None, ref="architect/run-1"), "merge check: changed paths unknown")
+        self.blocked(lead_pr(None, ref="lead/run-1"), "merge check: changed paths unknown")
+
+    def test_run_docs(self):
+        for role in ("architect", "lead"):
+            ref = f"{role}/run-7"
+            for bad in (".github/x.yml", "tools/lab/x.py"):
+                with self.subTest(role=role, path=bad):
+                    self.blocked(lead_pr(("docs/workflow/TASKS.md", bad), ref=ref),
+                                 "merge check: run docs outside doc paths")
+            with self.subTest(role=role, ok=True):
+                self.merges(lead_pr(("docs/workflow/TASKS.md",), ref=ref))
+
+    def test_off_is_unchanged(self):
+        for p in (lead_pr(("AGENTS.md",)), lead_pr(None), lead_pr((".github/x.yml",), ref="lead/run-2")):
+            with self.subTest(paths=p["changed_paths"]):
+                before = decide_lead(off_cfg(drop=True), json.loads(json.dumps(p)))
+                after = decide_lead(off_cfg(), json.loads(json.dumps(p)))
+                self.assertEqual(json.dumps(before, sort_keys=True), json.dumps(after, sort_keys=True))
+                self.assertEqual(len(ops(after[0], "merge")), 1)

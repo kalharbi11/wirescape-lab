@@ -4,6 +4,7 @@ essentials.adsr
 essentials.chaos_lite
 essentials.chord
 essentials.clock
+essentials.clock_divmult
 essentials.cv_to_notes
 essentials.function_envelope
 essentials.gate_delay

@@ -1,0 +1,12 @@
+{
+ "mode": "lead",
+ "role": "lead",
+ "reason": "fixture",
+ "model": "sonnet",
+ "max_turns": 100,
+ "budget_usd": 10,
+ "issue": null,
+ "pr": null,
+ "tier": null,
+ "attempt": 1
+}

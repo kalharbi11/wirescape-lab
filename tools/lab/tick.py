@@ -16,6 +16,7 @@ import gh as ghmod  # noqa: E402
 import doctor_settings  # noqa: E402
 import entries  # noqa: E402
 import ledger  # noqa: E402
+import model_select  # noqa: E402
 import owner_answer  # noqa: E402
 import snapshot as snapmod  # noqa: E402
 import verdict  # noqa: E402
@@ -122,6 +123,8 @@ def tier_up(tier: str, cfg) -> str:
 
 def item_key(item: dict) -> str:
     """Wake key (rule 8): number, head sha or body hash, sorted needs/* labels."""
+    if item.get("entry"):  # an inbox/assessment entry: its id and a hash of its text (a change is a new state)
+        return f"{item['key']}:{hashlib.sha1((item.get('title') or '').encode()).hexdigest()[:12]}"
     ident = item.get("head_sha") or hashlib.sha1((item.get("body") or "").encode()).hexdigest()[:12]
     needs = sorted(lb for lb in item.get("labels", []) if lb.startswith("needs/"))
     return f"{item['number']}:{ident}:{','.join(needs)}"
@@ -181,6 +184,22 @@ def usage_periods(cfg: dict) -> list[tuple[str | None, str]]:
     return cps
 
 
+def v3_entry(cfg: dict) -> dict | None:
+    """The `v3` entry of "usage_checkpoints", or None."""
+    return next((c for c in cfg.get("usage_checkpoints") or []
+                 if isinstance(c, dict) and c.get("name") == "v3" and c.get("t")), None)
+
+
+def archive_due(cfg: dict, st: dict, now: datetime) -> bool:
+    """W2m (0034 §6.7): the `v3` start has passed and the pre-v3 archive's comment is not yet known, so the
+    whole ledger is read once to look for it (a lost state, or a comment not yet seen)."""
+    entry = v3_entry(cfg)
+    if not entry or (ts(entry["t"]) or now + timedelta(days=1)) > now:
+        return False
+    cur = st.get("checkpoint_archive")
+    return not (isinstance(cur, dict) and cur.get("boundary") == entry["t"] and cur.get("comment_id"))
+
+
 def meter_scan_due(rec: dict) -> bool:
     """A saved named checkpoint that still has no meter and has not yet had the whole ledger searched for one."""
     return "meter" in rec and rec["meter"] is None and not rec.get("meter_scanned")
@@ -237,11 +256,14 @@ def reconcile_dispatches(gh, cfg: dict, new_state: dict, results) -> list[str]:
     """Undo what each failed dispatch assumed; returns one board line per failed dispatch."""
     lines = []
     for a, err in results:
-        undo = a.get("undo") if a.get("op") == "dispatch" else None
+        undo = a.get("undo") if a.get("op") in ("dispatch", "comment") else None
         if not err or not undo:
             continue
         for e in undo["state"]:
             restore_state(new_state, e)
+        if a["op"] == "comment":  # W2m: the archive post failed; nothing was recorded, so the next tick posts it
+            lines.append(f"- {undo['what']}: post failed ({safe_title(err)}); will retry next tick")
+            continue
         post = [p["action"] for p in undo["post"]
                 if p.get("when") is None or (p["when"] < len(results) and not results[p["when"]][1])]
         failed = [e for _, e in apply(gh, post, cfg) if e] if post else []
@@ -467,7 +489,8 @@ class _Decider:
             rec = saved.get(name) or {}
             if rec.get("start") != when:
                 rec = {"start": when, "jobs": 0, "tokens": 0, "output": 0, "cache_read": 0,
-                       **({"meter": None} if name else {})}
+                       **({"meter": None} if name else {}),
+                       **({"by_pool": {}, "unattributed": 0} if name == "v3" else {})}
                 fresh.add(name)
             recs[name] = rec
             if name:
@@ -476,6 +499,8 @@ class _Decider:
                 if meter_scan_due(rec):
                     full.add(name)  # read whole by load_snapshot: search it once for the first reading
         best: dict = {}
+        # W2l (0034 §6.7): with a `v3` checkpoint, periods take a line by its run start, earlier ones frozen at it.
+        v3_at = ts(recs["v3"]["start"]) if "v3" in recs else None
         cursor = st.get("ledger_cursor") or 0
         # v2 events fold once: IDs of this ET week live in the week record; `pass_seen` covers this read.
         week_ids = list(week.get("event_ids") or [])
@@ -498,15 +523,23 @@ class _Decider:
             v2_tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
             unreported = 1 if eid and not any(ledger.reported_number(v) is not None for v in v2_tokens.values()) else 0
             t = ts(line.get("t")) or ts(line.get("_created_at")) or self.now
+            started = ts(ledger.run_start(line)) if v3_at else None
             for name, rec in recs.items():
-                if iso(t) < rec["start"]:
-                    continue
-                if name in want:  # earliest reading by event time, then comment id
+                if iso(t) >= rec["start"] and name in want:  # earliest reading by event time, then comment id
                     reading = _seven_day(line)
                     key = (t, line["_comment_id"])
                     if reading is not None and (name not in best or key < best[name][0]):
                         best[name] = (key, reading)
                 if old and name not in fresh:
+                    continue
+                if v3_at:
+                    if started is None:  # no readable start: in no period; the v3 record keeps the count
+                        if name == "v3":
+                            rec["unattributed"] = rec.get("unattributed", 0) + 1
+                        continue
+                    if started < ts(rec["start"]) or (name != "v3" and started >= v3_at):
+                        continue
+                elif iso(t) < rec["start"]:
                     continue
                 tk = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
                 rec["tokens"] += int(sum(_number(v) for v in tk.values()))
@@ -515,6 +548,16 @@ class _Decider:
                 rec["jobs"] += 1
                 if unreported:
                     rec["tokens_unreported"] = rec.get("tokens_unreported", 0) + 1
+                if name == "v3":
+                    pool = line.get("pool") if isinstance(line.get("pool"), str) and line.get("pool") else "unknown"
+                    bp = rec.setdefault("by_pool", {}).setdefault(
+                        pool, {"jobs": 0, "tokens": 0, "output": 0, "cache_read": 0})
+                    bp["tokens"] += int(sum(_number(v) for v in tk.values()))
+                    bp["output"] += int(_number(tk.get("output")))
+                    bp["cache_read"] += int(_number(tk.get("cache_read")))
+                    bp["jobs"] += 1
+                    if unreported:
+                        bp["tokens_unreported"] = bp.get("tokens_unreported", 0) + 1
             if old:
                 continue
             if iso(t) >= ws:
@@ -549,7 +592,17 @@ class _Decider:
                     st.setdefault("architect", {})["missed"] = True
             elif line.get("role") == "probe" and line.get("outcome") == "ok":
                 self.clear_cooldown()
-            if line.get("kind") == "architect":
+            if line.get("kind") == "architect" and line.get("role") == "lead":
+                # W2h (P12/P13): a Lead completion touches Lead state only, never the Architect's lock, seen or
+                # sightings. Monotone in the line's time, so a replay or a different order gives the same state.
+                lead = st.setdefault("lead", {})
+                last, sent = ts(lead.get("last_run_at")), ts(lead.get("dispatched_at"))
+                if not last or t > last:
+                    lead["last_run_at"] = iso(t)
+                    lead["failed_launches"] = 0
+                if not sent or sent <= t:  # a later dispatch keeps its lock
+                    lead["dispatched_at"] = None
+            elif line.get("kind") == "architect":
                 who = line.get("role") if line.get("role") in ("reviewer", "review") else "architect"
                 rec = st.setdefault(who, {})
                 rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
@@ -565,10 +618,53 @@ class _Decider:
         if week_ids:
             week["event_ids"] = week_ids[-EVENT_ID_CAP:]
         st.update(week=week, day=day, ledger_cursor=cursor)
+        self.archive_pre_v3(cps, recs)
         if None in recs:
             st["since"] = recs.pop(None)
         if recs:
             st["checkpoints"] = recs
+
+    archive_view = None  # W2m: {"url", "late", "starts"} once the archive comment is known
+
+    def archive_pre_v3(self, cps: list, recs: dict) -> None:
+        """W2m (0034 §6.7): once the `v3` start has passed, post the frozen pre-v3 totals once on the ledger.
+        Keyed by the boundary: state `checkpoint_archive`, else an `archive` line found in the ledger."""
+        entry = v3_entry(self.cfg)
+        if not entry or "v3" not in recs:
+            return
+        boundary, st = recs["v3"]["start"], self.state
+        start = ts(boundary)
+        if start is None or start > self.now:
+            return
+        frozen = [(n, w) for n, w in cps if n != "v3" and (ts(w) or start) < start]
+        # periods overlap (each runs to the boundary), so the earliest holds every frozen line: count by the largest
+        now_jobs = max([recs[n].get("jobs", 0) for n, _ in frozen] or [0])
+        cur = st.get("checkpoint_archive")
+        if not (isinstance(cur, dict) and cur.get("boundary") == boundary):
+            cur = None
+        if not (cur and cur.get("comment_id")):
+            found = next((ln for ln in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"])
+                          if ln.get("kind") == "archive" and ln.get("boundary") == boundary), None)
+            if found:
+                jobs = max([int(c["totals"].get("jobs") or 0) for c in found.get("checkpoints") or []
+                            if isinstance(c, dict) and isinstance(c.get("totals"), dict)] or [0])
+                cur = {"boundary": boundary, "comment_id": found["_comment_id"],
+                       "jobs": cur["jobs"] if cur and isinstance(cur.get("jobs"), int) else jobs}
+                st["checkpoint_archive"] = cur
+        if cur is None:
+            totals = {w: {k: v for k, v in json.loads(json.dumps(recs[n])).items() if k != "meter_scanned"} for n, w in frozen}
+            record = {"kind": "archive", **ledger.archive_record(frozen, totals, boundary), "sha": entry.get("sha")}
+            body = "```json\n" + json.dumps(record, separators=(",", ":"), ensure_ascii=False) + "\n```"
+            st["checkpoint_archive"] = {"boundary": boundary, "comment_id": None, "jobs": now_jobs}
+            self.act("comment", number=self.cfg["ledger_issue"], body=body,
+                     undo={"what": "pre-v3 archive", "state": [{"path": ["checkpoint_archive"], "absent": True}],
+                           "post": []})
+            return
+        if cur.get("comment_id"):
+            self.archive_view = {
+                "url": f"https://github.com/{self.cfg['repo']}/issues/{self.cfg['ledger_issue']}"
+                       f"#issuecomment-{cur['comment_id']}",
+                "late": max(0, now_jobs - int(cur.get("jobs") or 0)), "starts": {w for _, w in frozen}}
 
     def since_lines(self, st: dict) -> list[str]:
         """One board line per usage checkpoint (named ones, then the unnamed baseline)."""
@@ -578,14 +674,18 @@ class _Decider:
         if base and base not in {c.get("t") for c in self.cfg.get("usage_checkpoints") or [] if isinstance(c, dict)}:
             recs.append((None, st.get("since")))
         out = []
+        view = self.archive_view
         for name, rec in recs:
-            if not rec:
-                continue
+            if not rec or (view and rec.get("start") in view["starts"]):
+                continue  # frozen and archived: not a live usage line
             label = f"{name} ({rec['start']} UTC)" if name else et_label(rec["start"])
             meter = f"{rec['meter']:.2f} (±0.01)" if rec.get("meter") is not None else "not seen"
             out.append(f"**Since {label}:** {rec.get('jobs', 0)} jobs, {rec.get('tokens', 0):,} tokens "
                        f"({rec.get('tokens', 0) - rec.get('cache_read', 0):,} new, {rec.get('cache_read', 0):,} cache read, "
                        f"{rec.get('output', 0):,} output)" + (f"; meter at start: {meter}" if name else ""))
+        if view:
+            out.append(f"**Archive (before v3):** {view['url']}"
+                       + (f"; archived totals exclude {view['late']} late lines" if view["late"] else ""))
         return out
 
     def clear_cooldown(self) -> None:
@@ -736,10 +836,8 @@ class _Decider:
         cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
         return max(cands, key=lambda c: c["created_at"]) if cands else None
 
-    def merge_check(self, pr: dict) -> str | None:
-        """0034 §3.2 (W2d, P7, P9, P10): the missing condition for merging a `merge: architect` PR, or None.
-        P8 (the approved head is the merged head) is `approval()`, checked before this."""
-        paths = pr.get("changed_paths")
+    def approval_missing(self, pr: dict) -> str | None:
+        """The role-marked approval part of the merge check (W2d), or None."""
         c = self.approval_comment(pr)  # trusted only: the owner's login or the App
         if not c:
             return "no role-marked approval"
@@ -749,6 +847,11 @@ class _Decider:
                 return "no role-marked approval"
             if role == "lead" and (NA in self.labels[pr["number"]] or self.design_record_pr(pr)):
                 return "a Lead approval on an Architect-only item"
+        return None
+
+    def paths_missing(self, pr: dict) -> str | None:
+        """The path part of the merge check (0034 §3.1, §3.2, P9, P10), by the actual diff, for any class."""
+        paths = pr.get("changed_paths")
         if paths is None:
             return "changed paths unknown"
         owner_paths = self.cfg.get("owner_merge_paths", [])
@@ -758,6 +861,32 @@ class _Decider:
                 and not self.review_state(pr).startswith("reviewed ok")):
             return "tools/lab needs an independent review"
         return None
+
+    def run_docs_missing(self, pr: dict) -> str | None:
+        """W2g: an `architect/run-*` or `lead/run-*` PR must lie inside its role's doc paths."""
+        ref = pr["head_ref"]
+        role = next((r for r in ("architect", "lead") if ref.startswith(f"{r}/run-")), None)
+        paths = pr.get("changed_paths")
+        if role is None or paths is None:
+            return None
+        allowed = (self.cfg.get("architect_doc_paths", []) if role == "architect"
+                   else self.cfg.get("lead_doc_paths", architect_apply.LEAD_DOC_PATHS))
+        if any(not any(block.glob_match(f, g) for g in allowed) for f in paths):
+            return "run docs outside doc paths"
+        return None
+
+    def merge_check(self, pr: dict, cls: str = "architect") -> str | None:
+        """0034 §3.2 (W2d, W2g, P7, P9, P10): the missing condition for merging a tracked PR, or None.
+        P8 (the approved head is the merged head) is `approval()`, checked before this. Every class gets the
+        path fence by its actual paths; `architect` always needs a role-marked approval, and a `lead` PR whose
+        diff touches `tools/lab/**` is lab tooling and needs one too."""
+        lab = (cls == "lead" and not pr["head_ref"].startswith(("architect/run-", "lead/run-"))
+               and any(block.glob_match(f, "tools/lab/**") for f in pr.get("changed_paths") or []))
+        if cls == "architect" or lab:
+            missing = self.approval_missing(pr)
+            if missing:
+                return missing
+        return self.run_docs_missing(pr) or self.paths_missing(pr) if cls == "lead" else self.paths_missing(pr)
 
     def approval(self, pr: dict) -> tuple[bool, str | None]:
         """(valid, sha7 of the latest approval comment)."""
@@ -866,7 +995,7 @@ class _Decider:
             if pr.get("draft") or labels & set(HOLD_LABELS):
                 self.pr_next[n] = "held (draft or needs label)"
                 continue
-            missing = self.merge_check(pr) if cls == "architect" and merge_check_on(self.cfg) else None
+            missing = self.merge_check(pr, cls) if merge_check_on(self.cfg) else None
             if missing:
                 if missing.startswith("protected path"):
                     asked = st.setdefault("owner_merge_asked", {})
@@ -1193,7 +1322,7 @@ class _Decider:
             for e in entries.role_entries(self.surface.get(key) or entries.new_state(), role):
                 made = e.get("created_at") or self.nowiso
                 out.append({"number": None, "key": f"{prefix}-{e['id']}", "labels": [], "since": made,
-                            "title": e.get("text") or "", "entry": True,
+                            "title": e.get("text") or "", "entry": True, "surface": key,
                             "seen_run": bool(last and ts(made) and last > ts(made))})
         return out
 
@@ -1289,6 +1418,8 @@ class _Decider:
                 p = self.prs[n]
                 out.append({"number": n, "head_sha": p["head_sha"], "body": p.get("body"),
                             "labels": sorted(self.labels[n]), "title": p.get("title", ""), "since": self.nowiso})
+        if self.lead_live():  # open role:lead entries are the Lead's while it is live (P13); a failed scan adds none
+            out += [i for i in self.entry_items("lead") if self.scan.get(i["surface"]) == "ok"]
         return out
 
     def lead_live(self) -> bool:
@@ -1309,6 +1440,86 @@ class _Decider:
         if lead.get("failed_launches"):
             lead["failed_launches"] = 0
 
+    def lead_escalation(self, item: dict, since) -> bool:
+        """A trusted `escalate: opus` comment on the item newer than `since` (the last lead dispatch)."""
+        src = self.issues.get(item["number"]) or self.prs.get(item["number"]) or {}
+        comments = [{"user": {"login": c.get("author")}, "created_at": c.get("created_at"), "body": c.get("body")}
+                    for c in src.get("comments") or [] if isinstance(c, dict)]
+        return model_select.escalation_requested(comments, since, self.is_trusted)
+
+    def pending_since(self, pr: dict) -> str | None:
+        """When the pending verdict began, dated as the Lead pack does (architect_pack.gather_recovery): the
+        `lab/verdict` status `updated_at`, else `created_at`. None when the status is not pending or has no
+        timestamp: that is not stale (explicit fallback)."""
+        cur = pr.get("verdict") or {}
+        return cur.get("since") if cur.get("state") == "pending" else None
+
+    def lead_item_state(self, n: int) -> tuple[str, str] | None:
+        """(class, stamp) of a recovery item, or None. `failed`: the task's latest trusted comment is a failed
+        dispatch (stamp: that comment's time). `stale`: an in-progress claim expired past the grace (stamp: the
+        claim's expiry) or a PR whose lab/verdict has been pending past `verdict_stuck_minutes` (stamp: the
+        status time). Mirrors architect_pack.recovery_items."""
+        pr = self.prs.get(n)
+        if pr and self.pr_verdict.get(n) == "pending":
+            since = self.pending_since(pr)
+            if since is not None and (minutes(self.now, since) or 0) > self.cfg["verdict_stuck_minutes"]:
+                return "stale", since
+        issue = self.issues.get(n)
+        names = self.labels.get(n, ())
+        if not issue or not ({"status/in-progress", "status/ready"} & set(names)):
+            return None
+        cs = sorted(self.comments(issue), key=lambda c: c["created_at"])
+        if cs and cs[-1]["body"].startswith("Released: dispatch failed"):
+            return "failed", cs[-1]["created_at"]
+        if "status/in-progress" in names:
+            claims = [c for c in cs if c["body"].startswith("Claimed:")]
+            m = _CLAIM.match(claims[-1]["body"]) if claims else None
+            expires = ts(m.group(3).strip()) if m else None
+            if expires and (self.now - expires).total_seconds() / 60 > self.cfg.get("claim_grace_minutes", 10):
+                return "stale", m.group(3).strip()
+        return None
+
+    def lead_item_class(self, n: int) -> str | None:
+        got = self.lead_item_state(n)
+        return got[0] if got else None
+
+    def lead_recovery_keys(self) -> list[str]:
+        """Wake keys of the recovery items (`<n>:<class>:<claim or verdict time>`): the same stale state keys
+        the same, so it wakes the Lead once (0034 §6.4 Pace: "one actionable or stale item")."""
+        out = []
+        for n in sorted([*self.issues, *self.prs]):
+            got = self.lead_item_state(n) if n != self.board else None
+            if got:
+                out.append(f"{n}:{got[0]}:{got[1]}")
+        return out
+
+    def lead_pack_numbers(self, items: list[dict]) -> list[int]:
+        """Every item the Lead pack holds: the Lead items plus the recovery list (any in-progress or ready
+        task with an expired claim or a failed dispatch, any PR pending past the stuck limit)."""
+        nums = {i["number"] for i in items if i["number"] is not None}
+        nums |= {n for n in [*self.issues, *self.prs] if n != self.board and self.lead_item_class(n)}
+        return sorted(nums)
+
+    def lead_pack_model(self, items: list[dict], asked: list[dict]) -> str:
+        """The model for a lead run (0034 §6.4): Opus when any item in the pack calls for it, else the base.
+        Fresh keys only decide whether to wake the Lead; the pack holds every current item."""
+        wanted = {i["number"] for i in asked}
+        model = None
+        for n in self.lead_pack_numbers(items):
+            tn = n if n in self.issues else (self.prs.get(n) or {}).get("task_issue")
+            b = self.task(tn) if tn in self.issues else None
+            names = set(self.labels.get(n, ())) | (set(self.labels[tn]) if tn in self.issues else set())
+            rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in names)
+            got = model_select.lead_model(
+                attempts=self.claims(tn)[1] if tn in self.issues else 0, fix_rounds=rounds,
+                effort=b.effort if b else None, escalate=n in wanted,
+                item_class=self.lead_item_class(n) or (self.lead_item_class(tn) if tn in self.issues else None),
+                cfg=self.cfg)
+            if got[1]:
+                return got[0]
+            model = got[0]
+        return model or model_select.lead_model(cfg=self.cfg)[0]
+
     def lead_wake(self, blocked: bool) -> None:
         cfg = self.cfg.get("lead") or {}
         if not cfg.get("enabled"):
@@ -1316,13 +1527,21 @@ class _Decider:
         lead = self.state.setdefault("lead", {})
         items = self.lead_items()
         open_n = set(self.issues) | set(self.prs)
-        seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and k.split(":", 1)[0].isdigit()
-                and int(k.split(":", 1)[0]) in open_n]
+        # Entry keys (`IB-<id>:<hash>`) stay while their entry is open, or while their surface's scan failed.
+        held = {f"{prefix}-" for key, _, prefix in SURFACES if self.scan.get(key) != "ok"} if surfaces_on(self.cfg) \
+            else set()
+        live_keys = {item_key(i) for i in items}
+        seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and (
+            (k.split(":", 1)[0].isdigit() and int(k.split(":", 1)[0]) in open_n)
+            or (k.split(":", 1)[0].split("-")[0] in ("IB", "WA") and (k in live_keys or k[:3] in held)))]
         if seen != lead.get("seen"):
             lead["seen"] = seen
-        keys = sorted({item_key(i) for i in items})
+        keys = sorted({item_key(i) for i in items} | set(self.lead_recovery_keys()))
         fresh = [k for k in keys if k not in seen]
-        if not fresh or not self.lead_live() or self.runs("lead") or blocked or self.in_cooldown():
+        # A trusted `escalate: opus` newer than the last lead dispatch wakes an already-seen item once: the
+        # dispatch moves `dispatched_at` past it, and a failed dispatch restores it (so the retry still sees it).
+        asked = [i for i in items if self.lead_escalation(i, lead.get("dispatched_at"))]
+        if not (fresh or asked) or not self.lead_live() or self.runs("lead") or blocked or self.in_cooldown():
             return
         sent, last = ts(lead.get("dispatched_at")), ts(lead.get("last_run_at"))
         if sent:
@@ -1334,7 +1553,8 @@ class _Decider:
         undo = {"what": "Lead run", "post": [],
                 "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
                           {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
-        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item"}, undo=undo)
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": self.lead_pack_model(items, asked)},
+                      undo=undo)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))
 
@@ -1353,7 +1573,8 @@ class _Decider:
         A, L = self.items(NA), self.items(NL)
         if self.lead_live():  # the Lead's items are not the Architect's while the Lead is live (P13)
             L = [i for i in L if NA in i["labels"]]
-        EA, EL = self.entry_items("architect"), self.entry_items("lead")
+        EA = self.entry_items("architect")
+        EL = [] if self.lead_live() else self.entry_items("lead")  # live: the Lead's wake takes them (P13)
         self.reseen(A, L, [i["key"] for i in EA + EL])
         A, L = A + EA, L + EL
         online = codex_online(self.snap.get("codex_line", ""), self.now, cfg)
@@ -1977,7 +2198,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
             pr["review_evidence"] = _review_evidence(gh, raw["number"], events, sha, pr["head_pushed_at"])
             status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
             cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
-            pr["verdict"] = {"state": cur["state"], "description": cur.get("description")} if cur else None
+            pr["verdict"] = {"state": cur["state"], "description": cur.get("description"),
+                             "since": cur.get("updated_at") or cur.get("created_at")} if cur else None
             appr = [c for c in pr["comments"] if _APPROVAL.match(c["body"])]
             if appr and "architect-approved" in labels:
                 sha7 = _APPROVAL.match(max(appr, key=lambda c: c["created_at"])["body"]).group(1)
@@ -2017,7 +2239,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
     backfill = any((saved.get(name) or {}).get("start") != when
-                   or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg))
+                   or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg)) \
+        or archive_due(cfg, st, now)
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
     return {**extra, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),

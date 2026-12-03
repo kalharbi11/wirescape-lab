@@ -10,6 +10,119 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-03 (automated, reason `starved`; W2p unblocked)
+- **#1281 W2p:** attempt 1 (`7f952d5`) stopped partial. Its (c) mismatch pause breaks `test_tick_merge_check.py`, which is outside its paths. SR7 grants that file for two forced edits (A229): `on_cfg()` sets `approval_role_marker`, and the Lead merge case moves to `tools/lab/snapshot.py`, with Lead/`tick.py` asserted refused. (c) is not narrowed. Attempts reset; `needs/lead` removed; the builder continues on the task branch.
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). RB-1..RB-7 wait on RB-0 #1282 (PR #1289). `queue_exhausted` is not set.
+
+## Cloud Architect run — 2026-12-03 (owner, `architect:run`; owner decisions on #1270 transcribed)
+- **A227 (v3):** owner Q1–Q7 and the planner's rulings are recorded. Caps are now 40 Architect runs and 40 review runs a day until activation (this PR); PR-A will set 24 and 20. A221 is amended. The pre-approval list and the revised trial (8 slots, evaluate after 12 merges) are in [V3_ACCEPTANCE](V3_ACCEPTANCE.md). The canary run is recorded (G6).
+- **W2p [#1281](https://github.com/kalharbi11/wirescape-lab/issues/1281)** is filed (activation-critical). It holds a non-`done` handoff, keeps config and gate code (`architect_only_paths`) Architect-only, and blocks merges while the two flags differ (D6).
+- **W2o #1258 is parked until leg L3:** PR #1280 is closed and its branch kept at `ebd2d52`. It blocked W2p on `tick.py`.
+- **A228 (Owner Board):** the contract is [OWNER_BOARD](OWNER_BOARD.md) plus [0035](../../proposals/0035-owner-board.md). The labels `owner/urgent`, `owner/setup` and `owner/deferred` are created. Filed: RB-0 #1282 (cloud venue, owner merges), then RB-1 #1283, and RB-2a #1284, RB-3 #1285, RB-4a #1286 and RB-7 #1287 behind it. RB runs in parallel with v3 until the owner sends the wrap-up instruction.
+- **Q6:** venue notes and launch commands are on #1272, #1086 and #1087. A223 is carried over from #1273. #1273 and #1263 are closed as superseded.
+- **Next:** W2p is reviewed and approved. #1163 gets the F3 additions and a review. Then PR-A and the owner's `Owner: activate v3 <sha7>`.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-03 (automated, reason `starved`; W2k-b approved)
+- **#1277 W2k-b (#1236):** approved at `a91e97f` (Lab CI green; 752 lab tests run locally, OK). All four requested items are done: the A225 full-pass archive tests over a stateful fake GitHub, the A222 one-run failed-plus-good-surface row, the A226 tamper row marked not applicable, and the row 2a note. Mutation check: turning off `archive_due` in `load_snapshot` makes the lost-state test fail.
+- **Next:** when #1277 merges, W2o #1258 is the last v3 task. After that comes cutover #1163, which needs the owner's approval (A221).
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). `queue_exhausted` is not set.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-03 (automated, reason `manual`; W2k-b sent back)
+- **#1277 W2k-b (#1236):** changes requested at `b283c15`. It needs the two A225 full-pass archive tests and the A222 failed-plus-good-surface W2n row; row 2a gets the note that it is not flags-on evidence. The tamper row is marked not applicable (A226). This follows the independent review of 01:27Z.
+- **Queue:** nothing filed. Product stays held until v3 activation (A221); W2o #1258 waits on paths. `queue_exhausted` is not set.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-03 (automated, reason `starved`; W2m approved)
+- **#1275 W2m (#1250):** approved at `0127c7b` (Lab CI green, 741 lab tests). The fold skips `kind: archive` lines, the post is keyed by `boundary`, a failed post is undone, and nothing changes without a `v3` entry. Lows go to W2k-b #1236 (A225).
+- **Queue:** nothing filed. W2k-b #1236 and W2o #1258 are released when #1275 merges. Product work stays held until v3 activation (A221). `queue_exhausted` is not set, because v3 work is still queued.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-03 (automated, reason `batch`; W2l and PROMO P2 approved)
+- **#1267 W2l:** approved at `95b7cdb` (two independent reviews ok). Unblocks W2m #1250, then W2k-b #1236 and W2o #1258. A224.
+- **#1269 PROMO Clock Div/Mult (#975):** approved at `f56cdbe`; every exact-head workflow green. `owner-reviews` keeps the first touch. With #1122 already merged (S1c), this clears the #1122/#975 activation precondition (A221) once Tick merges.
+- **#1272 S1d:** block fixed (`effort: light`); `needs/lead` removed; stays `status/blocked` for trial T2.
+- **Queue:** nothing filed. Product is held until v3 activation (A221) and every v3 task is filed.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-02 (automated, reason `manual`; W2n and W2k-a approved)
+- **#1264 W2n:** approved at `9c36991` (independent review ok, 703 lab tests). Lows go to W2k-b #1236, including a full Tick pass after a failed-scan completion. A222.
+- **#1265 W2k-a:** approved at `7eedb26` (independent review ok, 715 lab tests). W2k-b rewrites `V3_ACCEPTANCE.md`: row 2a is not flags-on evidence, and the head line is stale. A222.
+- **#1263** (cloud-run docs) approved at `1cd2645`. The review covered `5f108f2`, and the one later commit only sharpens A221. This docs PR repeats #1263's text so the two merge cleanly in either order.
+- **#1124 M7-A3:** `depends: #1129` is removed. #1129 is a merged PR, and Tick's check needs `state_reason: completed`, which a PR never has, so the task kept getting `needs/lead`. It stays `status/blocked` under the owner's hold until v3 activation (A221 step 5).
+- **Queue:** nothing filed. Product work is held (A221), and every v3 task is already filed.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (cloud, #1259; v3 acceleration and queue recovery)
+- **#1261 W2f2:** approved at `5f344c5`. Independent review (cloud subagent) ok, 695 lab tests; Lows accepted, and Low 4 goes into W2k-a.
+- **v3 split (A220):** W2k-a #1262 (merged rows, own file) runs beside the `tick.py` chain. #1236 is now W2k-b. W2n #1255's test paths are narrowed.
+- **Product held until v3 activation (owner, same session):** released, then re-blocked. #1122 and #975 had already started; their PRs wait. Originally released: #1122, #1124, PROMO #975→#1042 (all deps closed), and S5 #1086 and S6 #1087 (Codex).
+- **PRs:** #1151 merged (delegated, exact head `56d2017`). #1156 and #1162 closed as superseded (on main since `f04fa25`). #1163 stays a draft.
+- **Critical path:** #1261 merge → {#1255 ∥ #1262} → #1244 → #1250 → #1236 → #1163 re-review and merge. #1258 is not a gate.
+- **Activation and usage reset (A221):** after the owner approves, the Architect merges #1163 and then adds the `v3` checkpoint by hand. #1122 and #975 must finish first. No product work until then.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, W2j approved, #1036 and #1088 closed)
+- **#1254 W2j:** approved at `8213c70` (two independent reviews ok; Lows accepted). A219.
+- **#1236 W2k:** `depends:` gains W2n #1255 and the W2n rows (fallback apply, entry-only delivery, failed-scan retry; cite W2n's tampered-manifest test). `needs/architect` removed.
+- **#1036 → A217:** M4 item 4 deferred by the owner to the next Pi session; blocks nothing. Issue closed; item 4 tracked in M4.md.
+- **#1088 → A218:** owner direction recorded (replenish automatically, v3 first, split within the plan without asking). Issue closed.
+- **W2o filed (A219):** one review-marker parser for wake, `review_state` and the review pack, behind #1250 and #1255.
+- **Product queue:** 0 of 8 slots can start. The next batch and the blocked product tasks (#1122, #1124, PROMO chain) need network reads: one cloud Architect run asked (`needs/cloud-architect`).
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, owner answer #1245, W2j sent back)
+- **#1245 → A215:** the owner answered with their own login: "no, my own reply". A relayed approval is direction, not an answer to a gate question. 0034 §6.2 and the stage 2a tests stay as they are. #1245 closed.
+- **#1254 W2j → A216:** sent back for findings 1 and 2 from the independent review: the off-path check must compare every byte with a fixture made from the pre-change code, and `_full_text` must parse the comment the way `entries.parse` does. Both were checked against the code.
+- **Finding 3 → W2n (filed):** apply still re-derives the items without the board state (`architect_apply.py:598`), and the entry keys delivered to the Lead are lost at completion. This is outside #1235's paths, so it is a new task with its contract in A216. #1236 W2k gets W2n in its `depends:` next run, and Stage 3 waits for it.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, W2i and FLAKE-4b approved)
+- **#1247 FLAKE-4b:** approved at `5dff4d0`. The A213 items are met (the soak smoke accepts only a wake-only overrun that carries its one diagnostic; no retry; red-first evidence quoted). The review job said ok.
+- **#1252 W2i:** approved at `aaf38cf`. Lows accepted as designed: entry keys are pruned from `lead.seen` while the Lead is not live (one extra wake when it recovers), and the live path has no age gate.
+- **#1236 W2k:** `depends:` now includes W2m #1250, and `needs/architect` is removed. It releases when #1233, #1235, #1239, #1244 and #1250 have merged.
+- **Queue:** the v3 chain (#1235, #1239 → #1244 → #1250 → #1236) is filed in full. Product tasks wait on the owner (#1088), so no new filing.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`, W2h approved)
+- **#1248 W2h:** approved at `217e68c` (review job ok; High/Medium none). Low: `LeadLedgerFoldTest` sits after `__main__` in `test_tick_lead_wake.py`; it moves when that file is next touched.
+- **#1247 FLAKE-4b → A213:** sent back. `host/sidecar/protocol_tests.py:1919` still asserts `overruns == 0`, so a wake-only overrun still fails CI. SR7 grants that file (#1216 block amended). The Studio failure is `groove-stop-presses` A146 (second event): fact row, FLAKE-5 filed; no rerun.
+- **#1236 W2k → A214:** body amended with the owner's #1243 rows; depends #1233, #1235, #1239, #1244. W2m filed behind #1244. `needs/architect` stays only for adding W2m's number next run.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (automated, reason `batch`)
+- **#1241 W2g:** approved again at `85dd5c7` by the bot, and `needs/architect` removed. The cloud approval was valid, but the label kept the PR in Tick's `HOLD_LABELS`.
+- **#1205 FLAKE-4:** the owner answered with their own login ("no report it", "yes"). A211: in the null-sink soak, a wake-only overrun is now a diagnostic. #1205 is closed and FLAKE-4b #1216 releases.
+- **#1243 delegated merges:** A212 is recorded in STANDING "Merges". W2l is filed behind #1239 (the `v3` fold by run start). W2m (archive record) is drafted in 04_W2_TASKS. #1236 is held with `needs/architect` until the next run adds both to its `depends:`. #1163 stays draft until those pass. The relayed-approval conflict with 0034 §6.2 is a separate owner question.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (cloud, owner: path to activation)
+- **#1241 W2g (#1232):** approved at `85dd5c7` (verdict green). The independent review is a Sonnet subagent of this session (A207 precedent, because the task is `review: none`). High/Medium none. Low 1: test helpers are defined after `__main__` in `test_tick_merge_check.py`; it goes to the next task that edits that file. `merge_check.enabled` stays off.
+- **Path to activation (0034 §8.1):** S-A #1182 and S-B #1198 are merged. Left: W2h #1233 → W2i #1234 → (W2j #1235 ∥ W2f2 #1239) → W2k #1236 (V3_ACCEPTANCE). All of them except W2j and W2k edit `tick.py`, so they run one at a time. Then a config PR turns on `surfaces`, `owner_answers`, `merge_check` and `lead`, and the owner merges the cutover #1163 at a re-reviewed exact head.
+
+Signed: claude-architect, 2026-12-02
+
+## Architect run — 2026-12-02 (cloud, owner: unblock #1237 and #1238)
+- **#1237 W2f (P15):** approved at `0b2a0fc` once the verdict is green (A209). The independent review's last Medium (verdict-timestamp parity with the pack) and the stale-only wake gap go to **W2f2 #1239** (depends #1231, #1234). W2k #1236 now depends on #1239. `lead.enabled` stays off.
+- **#1238:** closed unmerged (A210). GitHub's list has shown #1233/#1235/#1236 again since 19:34Z. If the omission happens again: a fail-closed task, not the recovery state machine.
+- The W2 chain #1232 → #1236 is unchanged apart from #1236's new dependency.
+- **Tick fallback cron (owner):** cron-job.org dispatches `agent-tick.yml` every 10 min (from 14:50 ET), because GitHub's `schedule` trigger stopped firing (none since 15:00Z on 2026-12-02). `tick (workflow_dispatch run)` by the owner's login is this cron.
+
+Signed: claude-architect, 2026-12-02
+
 ## Architect run — 2026-12-02 (automated, reason `starved`, W2d approved)
 - **Approved:** #1229 W2d at `9d5a7eb` (review job ok; High/Medium none). `merge_check` gates P7 role-marked approval, P9 protected/unknown paths, P10 `tools/lab/**` review; off path byte-identical (tested); `merge_check.enabled` stays off. Lows not filed: owner recognised by login only (relies on `is_trusted`); `owner_merge_asked` written only with the flag on.
 - **Queue:** the W2 chain is done. Nothing new filed: product work stays paused (#1088 with the owner); #1216 waits for #1205. `queue_exhausted` not set: the plan still holds paused product rows.
