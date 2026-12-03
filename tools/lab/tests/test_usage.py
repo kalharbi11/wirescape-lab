@@ -93,6 +93,31 @@ class UsageTest(unittest.TestCase):
         self.assertNotIn("secret", u["rate_limit_events"][0])
         self.assertTrue(u["result_missing"])
 
+    def test_cache_write_tier_counts_each_message_once(self):
+        def msg(mid, five, hour, **kw):
+            ev = assistant("x", usage_={"cache_creation": {"ephemeral_5m_input_tokens": five,
+                                                           "ephemeral_1h_input_tokens": hour}}, **kw)
+            ev["message"]["id"] = mid
+            return ev
+        # one message streamed as two events (same id), then a subagent message and a message without cache_creation
+        events = [msg("m1", 10, 100), msg("m1", 10, 100), msg("m2", 1, 2, parent="toolu_1"),
+                  assistant("y", usage_={"input_tokens": 3}), result()]
+        u, _ = usage.summarise(events, {}, NOW)
+        self.assertEqual(u["cache_write_tier"], {"5m": 11, "1h": 102})
+
+    def test_cache_write_tier_null_without_cache_creation(self):
+        u, _ = usage.summarise([assistant("x", usage_={"cache_creation_input_tokens": 7}), result()], {}, NOW)
+        self.assertIsNone(u["cache_write_tier"])
+        self.assertIsNone(usage.summarise([], {}, NOW)[0]["cache_write_tier"])
+
+    def test_rate_limit_last_is_the_last_event(self):
+        evs = [{"type": "rate_limit_event", "rate_limit_info": {"utilization": i}} for i in range(7)]
+        evs.insert(3, {"type": "system", "subtype": "api_retry", "error": "rate_limit", "attempt": 1})
+        u, _ = usage.summarise(evs + [result()], {}, NOW)
+        self.assertEqual(len(u["rate_limit_events"]), 5)
+        self.assertEqual(u["rate_limit_last"], {"type": "rate_limit_event", "rate_limit_info": {"utilization": 6}})
+        self.assertIsNone(usage.summarise([result()], {}, NOW)[0]["rate_limit_last"])
+
     def test_missing_result(self):
         u, text = usage.summarise([assistant("working")], {"model": "haiku"}, NOW)
         self.assertTrue(u["result_missing"])

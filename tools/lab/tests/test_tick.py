@@ -756,7 +756,8 @@ class CooldownTest(Base):
         st = {"ledger_cursor": 5}
         snap = snapshot(issues=[issue(1)], state=st, ledger=[old, new_line])
         _, md, new = self.decide(snap, usage_baseline=t(60))
-        self.assertEqual(new["since"], {"start": t(60), "jobs": 1, "tokens": 35, "output": 5, "cache_read": 20})
+        self.assertEqual(new["since"], {"start": t(60), "jobs": 1, "tokens": 35, "output": 5, "cache_read": 20,
+                                    "cost_unknown": 1, "cost_type_unknown": 1})
         self.assertIn("**Since", md)
 
     def ck_lines(self):
@@ -824,6 +825,49 @@ class CooldownTest(Base):
         _, md, _ = self.decide(snap, usage_baseline=None, usage_checkpoints=[{"name": "a", "t": t(100)}])
         self.assertIn("**Since a (", md)
         self.assertIn("meter at start: not seen", md)
+
+    # A rate_limit_events entry in the shape the CLI writes (the #856 ledger): the top level is the window that
+    # fired (five_hour); the weekly figure sits under unifiedWindows.
+    REAL = {"type": "rate_limit_event", "rate_limit_info": {
+        "status": "allowed", "resetsAt": 1764360000, "rateLimitType": "five_hour", "utilization": 0.31,
+        "unifiedWindows": {"five_hour": {"status": "allowed", "utilization": 0.31, "resets_at": 1764360000},
+                           "seven_day": {"status": "allowed", "utilization": 0.57, "resets_at": 1764900000}}}}
+
+    def test_meter_reads_unified_windows(self):
+        line = {"rate_limit_events": [self.REAL]}
+        self.assertEqual((tick._meter(line, "seven_day"), tick._meter(line, "five_hour")), (0.57, 0.31))
+        self.assertEqual(tick._seven_day(line), 0.57)
+
+    def test_meter_old_top_level_shape_still_reads(self):
+        line = {"rate_limit_events": [
+            {"type": "rate_limit_event", "rate_limit_info": {"rateLimitType": "five_hour", "utilization": 0.9}},
+            {"rateLimitType": "seven_day", "utilization": 0.4}]}
+        self.assertEqual((tick._meter(line, "seven_day"), tick._meter(line, "five_hour")), (0.4, 0.9))
+
+    def test_meter_not_seen(self):
+        for line in ({}, {"rate_limit_events": []}, {"rate_limit_events": "x"},
+                     {"rate_limit_events": [{"rate_limit_info": {"rateLimitType": "five_hour"}}, "x"]}):
+            self.assertIsNone(tick._meter(line, "seven_day"))
+
+    def test_board_shows_both_meters_and_cost(self):
+        job = {"_comment_id": 3, "t": t(30), "kind": "job", "role": "builder", "issue": 3, "cost_usd": 1.5,
+               "tokens": {"input": 10, "output": 5}, "rate_limit_events": [self.REAL],
+               "by_model": {"claude-sonnet-5": {"input": 1_000_000, "output": 100_000, "cache_write": 0,
+                                                "cache_read": 0, "cost_usd": 1.5}}}
+        _, md, new = self.decide(snapshot(issues=[issue(1)], ledger=[job]), usage_baseline=None,
+                                 usage_checkpoints=[{"name": "a", "t": t(100)}])
+        self.assertEqual((new["checkpoints"]["a"]["meter"], new["checkpoints"]["a"]["meter_5h"]), (0.57, 0.31))
+        self.assertIn("meter at start: 0.57 (±0.01); five-hour 0.31 (±0.01)", md)
+        self.assertIn("API-equivalent $1.50 (cost share: input 67%, output 33%, cache write 0%, cache read 0%)", md)
+
+    def test_board_cost_unknown_is_not_zero(self):
+        job = {"_comment_id": 3, "t": t(30), "kind": "job", "role": "builder", "issue": 3, "cost_usd": None,
+               "tokens": {"input": 10}}
+        _, md, new = self.decide(snapshot(issues=[issue(1)], ledger=[job]), usage_baseline=None,
+                                 usage_checkpoints=[{"name": "a", "t": t(100)}])
+        self.assertEqual(new["checkpoints"]["a"]["cost_unknown"], 1)
+        self.assertNotIn("cost_usd", new["checkpoints"]["a"])
+        self.assertIn("API-equivalent $: unknown; meter at start", md)
 
     def test_week_reset_leaves_checkpoints(self):
         snap = snapshot(issues=[issue(1)], ledger=self.ck_lines())
@@ -2238,8 +2282,18 @@ class V2FoldTest(Base):
         cks = [{"name": "a", "t": t(100)}]
         _, _, new = self.decide(snapshot(issues=[issue(1)], ledger=lines), usage_baseline=None, usage_checkpoints=cks)
         self.assertEqual(new["week"], {"start": new["week"]["start"], "jobs": 4, "tokens": 179, "output": 19,
-                                       "cache_read": 40, "cost_usd": 3.0})
+                                       "cache_read": 40, "cost_usd": 3.0, "cost_unknown": 1, "cost_type_unknown": 4})
         self.assertEqual(new["day"]["jobs"], 4)
         self.assertEqual(new["checkpoints"]["a"], {"start": t(100), "jobs": 3, "tokens": 70, "output": 10,
-                                                   "cache_read": 40, "meter": None})
+                                                   "cache_read": 40, "meter": None, "cost_usd": 2.5,
+                                                   "cost_unknown": 1, "cost_type_unknown": 3})
         self.assertEqual(new["ledger_cursor"], 6)
+
+
+class CostShareCacheTierTest(unittest.TestCase):
+    def test_type_costs_match_ledger_cost_at_1h_cache_write_price(self):
+        # A real #856 by_model line; the main session writes only the 1-hour cache tier (facts F2).
+        line = {"by_model": {"claude-opus-5-5": {"input": 18, "output": 3640, "cache_write": 33879,
+                                                 "cache_read": 328592, "cost_usd": 0.40962240000000005}}}
+        total = sum(tick._type_costs(line).values())
+        self.assertAlmostEqual(total / 0.4096224, 1.0, delta=0.02)
