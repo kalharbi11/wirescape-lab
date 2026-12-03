@@ -45,7 +45,8 @@ forced by the contracted change and mechanical: removing or renaming uses of a s
 deletes, an include, a CMake list entry, a test expectation that names that symbol. No new
 behaviour, no new feature test, no edit to `module2.h`, protocol spec meaning, `proposals/`,
 CONSTRAINTS or a contract. Not when the file is another open task's single-writer area (order the
-tasks instead). List files and reason in the PR and CURRENT. Precedent: Q15.
+tasks instead). List files and reason in the PR and CURRENT. Precedent: Q15. The grant is an
+`update_issue` edit of the block's `paths` (A239): the script enforces the block, never a comment.
 **SR8 Test wiring.** A task's own tests with no CI hook get a new workflow file, modelled on
 `continuity.yml`: pull requests touching the test directory or the workflow, plus manual runs; one
 job; no `continue-on-error`; not a required check. `ci.yml` is edited only by its single writer.
@@ -219,6 +220,11 @@ the cutover #1163 included (no duplicate owner click). Native auto-merge only wh
 enforces all of these. SR3, protected-path rules, B4 and P9 (Tick fails closed on protected paths) are
 unchanged. A new decision needs the owner's approval; a gate-loosening answer needs the owner's own reply
 until the owner rules otherwise.
+
+**Break-glass for the control path (A239, owner 2026-12-03).** A PR that repairs Tick's own merge, wake
+or verdict logic, which that logic stops Tick from merging, is never gated by the code it repairs. It
+merges after one independent `Reviewed <sha7>: ok` at the exact head and a green Lab CI: by the owner's
+click, or by an Architect session under A212(2). Nobody waits for a cloud session to be started for it.
 
 Signed: Fable, 2026-11-16
 Amended (A187): Signed: claude-architect, 2026-12-01
