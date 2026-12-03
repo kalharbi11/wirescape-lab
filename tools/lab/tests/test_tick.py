@@ -6,7 +6,7 @@ import urllib.parse
 from unittest import mock
 
 from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
-                     labels_added, ops, pr, run, snapshot, t)
+                     labels_added, pre_v3_cfg, ops, pr, run, snapshot, t)
 import tick
 
 CODEX_ON = f"codex: state=online; last_seen={t(2)}"
@@ -19,7 +19,7 @@ def claim(n, attempt=1, engine="claude", minutes_ago=30, expires_in=90):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.cfg = cfg()
+        self.cfg = pre_v3_cfg()  # PR-A: pre-v3 baseline, flags explicitly off
 
     def decide(self, snap, **cfg_over):
         c = dict(self.cfg, **cfg_over)
@@ -939,7 +939,7 @@ class WakeTest(Base):
         """Owner, 2026-11-30 (A162): two items waiting and more than 30 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
                 "lead_wait_minutes", "max_fix_rounds", "slots")
-        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 30, 18, 45, 2, 8])
+        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 24, 18, 45, 2, 8])  # cap 24 from v3 activation (A227, PR-A)
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(31)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
@@ -970,9 +970,9 @@ class WakeTest(Base):
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(29)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 30
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 29}}
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 23}}
         self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
-        st["day"]["architect_runs"] = 30  # architect_max_runs_per_day is 30 (owner, 2026-12-02, until v3 Stage 3)
+        st["day"]["architect_runs"] = 24  # architect_max_runs_per_day is 24 from v3 activation (owner, A227, PR-A)
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_codex_online_gets_the_first_look(self):
@@ -2053,16 +2053,19 @@ class PendingAgeTest(Base):
 
 
 class UsageCheckpointConfigTest(unittest.TestCase):
-    """The shipped config lists the named usage checkpoints in time order (0032 Stage 2)."""
+    """The shipped config lists the named usage checkpoints in time order (0032 Stage 2; v3 entry, A221)."""
 
-    def test_checkpoints_in_time_order_with_plan_0032_last(self):
+    def test_checkpoints_in_time_order_with_v3_last(self):
         import json
         import os
         path = os.path.join(os.path.dirname(__file__), "..", "config.json")
         with open(path, encoding="utf-8") as f:
             cks = json.load(f)["usage_checkpoints"]
-        self.assertEqual([c["name"] for c in cks], ["post-879", "plan-0028", "plan-0032"])
-        self.assertEqual(cks[-1], {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"})
+        self.assertEqual([c["name"] for c in cks], ["post-879", "plan-0028", "plan-0032", "v3"])
+        self.assertEqual(cks[-2], {"name": "plan-0032", "t": "2026-12-02T05:08:18Z"})
+        # A221 step 4: the v3 boundary is #1163's merge time and sha.
+        self.assertEqual(cks[-1], {"name": "v3", "t": "2026-12-03T04:52:26Z",
+                                   "sha": "805f6ab2503afb32c1336ca380d3f18aa3de8c17"})
         times = [c["t"] for c in cks]
         self.assertEqual(times, sorted(times))
 

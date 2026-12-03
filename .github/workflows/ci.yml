@@ -53,6 +53,9 @@ jobs:
       # The workflow scripts' own suite. It runs on every head, because `tools/lab/**` skips the product jobs.
       - name: Lab workflow scripts suite
         run: python -m unittest discover -s tools/lab/tests -b
+      # Owner Board reporting (RB-0 #1282, A228): read-only reporting code, never dispatch.
+      - name: Owner Board reporting suite
+        run: python -m unittest discover -s tools/report/tests -t . -b
 
   native:
     needs: scope

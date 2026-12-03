@@ -351,6 +351,22 @@ def merge_check_on(cfg: dict) -> bool:
     return bool((cfg.get("merge_check") or {}).get("enabled"))
 
 
+ARCHITECT_ONLY_PATHS = ("tools/lab/config.json", "tools/lab/tick.py", "tools/lab/verdict.py",
+                        "tools/lab/architect_apply.py", "tools/lab/publish.py", "tools/lab/block.py")
+
+
+def architect_only_paths(cfg: dict) -> tuple:
+    """A27: exact paths only the Architect may approve. A missing, empty or malformed key means the default."""
+    got = cfg.get("architect_only_paths")
+    if isinstance(got, list) and got and all(isinstance(p, str) for p in got):
+        return tuple(got)
+    return ARCHITECT_ONLY_PATHS
+
+
+def approval_marker_on(cfg: dict) -> bool:
+    return bool(cfg.get("approval_role_marker", False))
+
+
 def surfaces_on(cfg: dict) -> bool:
     return bool((cfg.get("surfaces") or {}).get("enabled"))
 
@@ -867,9 +883,15 @@ class _Decider:
             role = architect_apply.approval_role(c["body"])
             if role not in ("architect", "lead"):
                 return "no role-marked approval"
-            if role == "lead" and (NA in self.labels[pr["number"]] or self.design_record_pr(pr)):
+            if role == "lead" and (NA in self.labels[pr["number"]] or self.design_record_pr(pr)
+                                   or self.architect_only_pr(pr)):
                 return "a Lead approval on an Architect-only item"
         return None
+
+    def architect_only_pr(self, pr: dict) -> bool:
+        """The PR changes a path in architect_only_paths (config, gate and approval code): never the Lead's."""
+        only = architect_only_paths(self.cfg)
+        return any(f in only for f in pr.get("changed_paths") or [])
 
     def paths_missing(self, pr: dict) -> str | None:
         """The path part of the merge check (0034 §3.1, §3.2, P9, P10), by the actual diff, for any class."""
@@ -1001,7 +1023,8 @@ class _Decider:
             if review != "none" and ND not in labels and "design-reviewed" not in labels:
                 self.add(n, ND)
             if cls == "architect" and not valid:
-                if NA not in labels and self.lead_live() and not self.design_record_pr(pr):
+                if (NA not in labels and self.lead_live() and not self.design_record_pr(pr)
+                        and not self.architect_only_pr(pr)):
                     # 0034 §6.3, P14: the live Lead approves it; Tick never removes needs/architect.
                     if not any(lb.startswith("needs/") for lb in labels):
                         self.lead_prs.append(n)
@@ -1024,6 +1047,8 @@ class _Decider:
                     if asked.get(str(n)) != head:  # once per head: the owner may remove the label
                         self.add(n, NO, "Protected path: the owner merges.")
                         asked[str(n)] = head
+                if missing == "a Lead approval on an Architect-only item":
+                    self.add(n, NA, "A Lead approval does not count here: the Architect decides.")
                 self.pr_next[n] = f"merge check: {missing}"
                 continue
             if failures.get(str(n), 0) >= 3:
@@ -1039,12 +1064,18 @@ class _Decider:
                     self.pr_next[n] = "branch update"
                 else:
                     self.pr_next[n] = "waits for another branch update"
+            elif state in MERGEABLE and not merged and self.flags_differ():
+                self.pr_next[n] = "merge paused: merge_check and approval_role_marker differ"
             elif state in MERGEABLE and not merged:
                 self.act("merge", pr=n, sha=head, title=f"{pr['title']} (#{n})")
                 merged = True
                 self.pr_next[n] = "merge"
             else:
                 self.pr_next[n] = f"mergeable state {state}"
+
+    def flags_differ(self) -> bool:
+        """D6: merge_check.enabled and approval_role_marker must be on or off together."""
+        return merge_check_on(self.cfg) != approval_marker_on(self.cfg)
 
     def reset_after(self, issue: int, sent_at: str | None) -> bool:
         """True when a trusted `Released: reset` on the issue is strictly newer than the PR's last fixer dispatch."""
@@ -1931,7 +1962,10 @@ class _Decider:
         else:
             status = "running"
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
-        out = ["## Agents board", f"**Status:** {status}", "### Needs the owner"]
+        out = ["## Agents board", f"**Status:** {status}"]
+        if self.flags_differ():
+            out.append("**Merges paused:** merge_check.enabled and approval_role_marker differ; set both or neither.")
+        out.append("### Needs the owner")
         owner = [n for n in sorted(self.issues) + sorted(self.prs) if NO in self.labels[n]]
         out += [f"- #{n} {t(n)}: {self.owner_reason(n)}" for n in owner[:5]]
         out += self.owner_entry_lines()

@@ -7,7 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from helpers import APP, BOARD, NOW, OWNER, cfg, comment, issue, labels_added, snapshot, t
+from helpers import APP, BOARD, NOW, OWNER, cfg, comment, issue, labels_added, pre_v3_cfg, snapshot, t
 import tick
 
 QUESTION = "Owner question: keep the old cap or raise it?"
@@ -63,7 +63,7 @@ class OwnerAnswers(unittest.TestCase):
     def test_disabled_changes_nothing(self):
         off, absent = answers_cfg(False), cfg()
         absent.pop("owner_answers", None)
-        self.assertFalse(cfg()["owner_answers"]["enabled"])  # the shipped default
+        self.assertIsInstance(cfg()["owner_answers"]["enabled"], bool)  # PR-A: type, not value (A227)
         for c in (owner_comment("ok", app="claude"), owner_comment(SIGNED), owner_comment(ON_BEHALF)):
             item = gate_item(c, question=False)
             self.assertTrue(answered(item, off))  # the login alone, as before

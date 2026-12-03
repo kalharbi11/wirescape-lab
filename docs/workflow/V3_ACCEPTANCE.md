@@ -73,3 +73,27 @@ Filled by the activation run. Empty until then.
 | #1163 merge time | |
 | Archive comment link | |
 | First `v3` meter reading | |
+| Stage 0 canary (G6; recorded 2026-12-03, A227) | `agent-canary.yml` [run 47008547171](https://github.com/kalharbi11/wirescape-lab/actions/runs/47008547171), push to `main` `ae026b3`, success, 2026-12-03 01:05Z |
+| W2p #1281 merged | `4ed75bd` (PR #1291, 2026-12-03 03:36Z), approved at `3e52752` after an independent review at that head |
+| PR-A (activation flags) number, reviewed head, merge sha | #1299, `Reviewed 91349a8: ok` (778 lab tests OK); merge sha after activation |
+| PR-B (`v3` checkpoint) number, merge sha | |
+
+## Before the owner's approval (A227; planner #1270 §8)
+1. W2k-b #1236 merged (`1e87380`, PR #1277). **Done.**
+2. W2p #1281 merged after an independent review and the Architect's approval. **Done** (`4ed75bd`, PR #1291; A230).
+3. #1163 carries the F3 additions (one Status vocabulary `done`/`partial`/`blocked` in both handoff templates; the optional `**Summary:**` line; STANDING rows for config and gate-code approval (Q4), the venue rule (Q6) and the `must_pass` filing rule), and an independent review at that head dated after step 2. **Done** (`Reviewed c46dffe: ok`, after W2p; the f8c4333 findings fixed).
+4. PR-A is a draft on `main` after steps 1–2: `surfaces.enabled`, `owner_answers.enabled`, `merge_check.enabled`, `lead.enabled`, `approval_role_marker`, `reviewer_needs_lead` true; `architect_max_runs_per_day` 24; `review_max_runs_per_day` 20; `snapshot_shadow.enabled` false. Pinned asserts are inverted or replaced, never deleted; a new assert `merge_check.enabled == approval_role_marker`; tests check the type, not the value, of `lead.enabled`, `surfaces.enabled`, `owner_answers.enabled`. Lab CI green and an independent review ok at its head. Freeze: no other `tools/lab/**` merge after that review, or update and repeat. **Done:** draft #1299, `Reviewed 91349a8: ok`, 778 tests OK. Freeze in force from that review.
+5. The Architect's docs PR: this file, TASKS, CURRENT, RULINGS; no open PR carries `architect-approved`. **Done** with the cloud run of 2026-12-03 (A230, A231).
+6. Owner Board work wrapped up on the owner's explicit instruction (A228), and no job in flight.
+7. The owner types `Owner: activate v3 <head sha7>` on #1163 (Q2). Then A221 as amended: merge #1163, mark PR-A ready and approve it, PR-B, Tick's archive, this table.
+
+## First release (owner Q7, revised trial; A227)
+Purpose: run the whole workflow under real concurrent load and measure it.
+- **Slots:** 8 active task slots across eligible work. Runner, dependency, SR16 path, review and resource gates still apply. Refill as tasks merge, close, block or park; a task blocked on a far dependency is parked and replaced. Extra slots only to close a trial task or its replacement, with the reason recorded below.
+- **Legs kept:** L1 #976 (approval carries `Lab role: lead`, or `architect` with the reason; Tick merges exactly that head; #856 shows builder, review and Lead runs under `v3`; no `merge check:` text left on the board); L2 #1124 (`merge: lead`) merges only with a `done` handoff, otherwise held with `needs/lead`; L3 W2o #1258 (reopen PR #1280, merge `main`): no merge without an independent review ok and a role-marked approval at its head. Independent work is not serialized behind them.
+- **Stop admitting new trial work after 12 merged tasks** (blocked, parked or closed-unmerged tasks do not count), then report: merged throughput and elapsed time; overlaps; blocked, parked and replaced tasks; review and merge outcomes; Lead and Architect run counts; usage by pool; cap use and limit hits (Architect 24/day, review 20/day); stalls and failed dispatches. The owner gets a short assessment before the next release is scaled.
+- **Stop rules:** a wrong merge, a wrong-venue dispatch, or a stall with no label for more than two Ticks: pause the affected lanes (`lead.enabled: false` by Q5 when the Lead is at fault), fix, validate through the normal gates, resume without asking the owner. Unaffected lanes may continue. A self-reported `done` is not proof that `must_pass` passed (planner D3 stays open).
+
+| # | Task | Started | Merged / disposition | Notes |
+|---|---|---|---|---|
+| | | | | |

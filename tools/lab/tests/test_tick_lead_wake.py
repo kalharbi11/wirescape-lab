@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from helpers import BOARD, comment, NOW, cfg, flight, issue, ops, snapshot, t
+from helpers import BOARD, comment, NOW, cfg, flight, issue, ops, pre_v3_cfg, snapshot, t
 import tick
 
 NL, NA = "needs/lead", "needs/architect"
@@ -79,7 +79,7 @@ class LeadStaleWakeTest(unittest.TestCase):
         self.assertFalse(any(k.startswith("70:stale:") for k in new["lead"].get("seen") or []))
 
     def test_disabled_ignores_stale(self):
-        actions, _, new = run(cfg(), [stale_task()])
+        actions, _, new = run(pre_v3_cfg(), [stale_task()])
         self.assertEqual(lead_dispatches(actions), [])
         self.assertNotIn("seen", new.get("lead") or {})
 
@@ -93,9 +93,9 @@ class LeadWakeTest(unittest.TestCase):
             ([lead_item()], None, [flight("lead item", tick.ARCH_WF)]),
         ]
         for issues, state, fl in cases:
-            off = cfg()
+            off = pre_v3_cfg()
             self.assertIs(off["lead"]["enabled"], False)
-            without = cfg()
+            without = pre_v3_cfg()
             without.pop("lead")
             a = run(off, issues, state, fl)
             b = run(without, issues, state, fl)
@@ -193,7 +193,7 @@ class LeadWakeTest(unittest.TestCase):
 
     def test_architect_ignores_lead_items_while_lead_live(self):
         items = [lead_item(minutes_ago=600)]
-        off_actions, _, _ = run(cfg(), items)
+        off_actions, _, _ = run(pre_v3_cfg(), items)
         self.assertEqual([a["inputs"]["reason"] for a in arch_dispatches(off_actions)], ["lead"])
         actions, md, st = run(on_cfg(), items)
         self.assertEqual(arch_dispatches(actions), [])
@@ -236,7 +236,7 @@ class LeadLedgerFoldTest(unittest.TestCase):
 
     @staticmethod
     def fold(lines, state=None, c=None):
-        return tick.decide(snapshot(state=state or {}, ledger=list(lines)), c or cfg(), NOW)[2]
+        return tick.decide(snapshot(state=state or {}, ledger=list(lines)), c or pre_v3_cfg(), NOW)[2]
 
     def test_lead_line_leaves_architect_state_alone(self):
         arch = {"last_run_at": t(300), "dispatched_at": t(2), "seen": ["1:x:"], "missed": True}
@@ -335,7 +335,7 @@ class LeadEntryWakeTest(unittest.TestCase):
 
     def test_flag_off_unchanged(self):
         from test_tick_surfaces import raw, surf, with_surfaces
-        c = cfg()
+        c = pre_v3_cfg()
         c["surfaces"] = {"enabled": True, "inbox_issue": 265, "assessment_issue": 1195}
         snap = with_surfaces(snapshot(state={"architect": {"last_run_at": t(60)}}),
                              surf([raw(10, "New: handoff role:lead\nplease", 50)]))

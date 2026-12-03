@@ -19,6 +19,17 @@ def cfg() -> dict:
     return block.load_config()
 
 
+def pre_v3_cfg() -> dict:
+    """The shipped config with every v3 flag explicitly off (the pre-v3 baseline)."""
+    import copy
+    c = copy.deepcopy(cfg())
+    for k in ("surfaces", "lead", "owner_answers", "merge_check"):
+        c.setdefault(k, {})["enabled"] = False
+    c["approval_role_marker"] = False
+    c["reviewer_needs_lead"] = False
+    return c
+
+
 def t(minutes_ago: float) -> str:
     return tick.iso(NOW - timedelta(minutes=minutes_ago))
 

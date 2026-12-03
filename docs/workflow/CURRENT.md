@@ -10,6 +10,42 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Cloud Architect run — 2026-12-02 23:00 ET (owner `architect:run`: beta_03 and install guide)
+- **beta_03 = `b84c824`** ([betas](../releases/betas.md)): newest `main` commit with every native (Windows, Linux x64/arm64), sanitizer and desktop CI job green. `84334a8` (RB-2b) changes only `tools/lab/**` and was still in CI. The failed `model` check on `b84c824` is the owner's Architect dispatch, not product CI.
+- **INSTALL:** a "Quick install of the current beta (for a local agent)" section; examples use `beta_03` and pin `b84c824` instead of `origin/main`.
+- **Throughput:** no cap binds. Architect runs are capped at 40 per ET day (config `architect_max_runs_per_day`; 26 used on 12-02), 8 builder slots. The work is held by the owner's hold until v3 activation (`Owner: activate v3 <sha7>` on #1163), not by slots.
+
+## Cloud Architect run — 2026-12-03 (owner `architect:run`: finish the open PRs)
+- **Merged:** RB-0 #1289 (`8e730ca`; protected path, delegated by the owner); #1288 (`430e022`; A227, A228, caps 40/40, Owner Board contract, after a main merge and a fresh review); W2p #1291 (`4ed75bd`; Tick, after two fix rounds, A230); RB-1 #1292 (Tick).
+- **A230:** W2p's non-`done` hold fails closed (label before push; a new PR is a draft until labelled and commented, then marked ready). **A231:** Owner Board section-to-source link and merge categories.
+- **PR-A [#1299](https://github.com/kalharbi11/wirescape-lab/pull/1299)** (draft): all six flags on, caps 24/20, `Reviewed 91349a8: ok`. **Freeze:** no other `tools/lab/**` merge, or PR-A is updated and reviewed again.
+- **#1163:** main merged; the review after W2p asked for fixes at `f8c4333`, now `Reviewed c46dffe: ok`. It stays a draft.
+- **Owner Board:** RB-2a #1295, RB-3 #1297, RB-4a #1298, RB-7 #1296 open (Tick merges on green); RB-2b #1293 and RB-4b #1294 queued behind them.
+- **Next:** the owner types `Owner: activate v3 <sha7>` on #1163, and wraps up the RB work when ready (A228). Then A221 as amended: merge #1163, mark PR-A ready and merge it, then PR-B.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-03 (automated, reason `starved`; W2p unblocked)
+- **#1281 W2p:** attempt 1 (`7f952d5`) stopped partial. Its (c) mismatch pause breaks `test_tick_merge_check.py`, which is outside its paths. SR7 grants that file for two forced edits (A229): `on_cfg()` sets `approval_role_marker`, and the Lead merge case moves to `tools/lab/snapshot.py`, with Lead/`tick.py` asserted refused. (c) is not narrowed. Attempts reset; `needs/lead` removed; the builder continues on the task branch.
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). RB-1..RB-7 wait on RB-0 #1282 (PR #1289). `queue_exhausted` is not set.
+
+## Cloud Architect run — 2026-12-03 (owner, `architect:run`; owner decisions on #1270 transcribed)
+- **A227 (v3):** owner Q1–Q7 and the planner's rulings are recorded. Caps are now 40 Architect runs and 40 review runs a day until activation (this PR); PR-A will set 24 and 20. A221 is amended. The pre-approval list and the revised trial (8 slots, evaluate after 12 merges) are in [V3_ACCEPTANCE](V3_ACCEPTANCE.md). The canary run is recorded (G6).
+- **W2p [#1281](https://github.com/kalharbi11/wirescape-lab/issues/1281)** is filed (activation-critical). It holds a non-`done` handoff, keeps config and gate code (`architect_only_paths`) Architect-only, and blocks merges while the two flags differ (D6).
+- **W2o #1258 is parked until leg L3:** PR #1280 is closed and its branch kept at `ebd2d52`. It blocked W2p on `tick.py`.
+- **A228 (Owner Board):** the contract is [OWNER_BOARD](OWNER_BOARD.md) plus [0035](../../proposals/0035-owner-board.md). The labels `owner/urgent`, `owner/setup` and `owner/deferred` are created. Filed: RB-0 #1282 (cloud venue, owner merges), then RB-1 #1283, and RB-2a #1284, RB-3 #1285, RB-4a #1286 and RB-7 #1287 behind it. RB runs in parallel with v3 until the owner sends the wrap-up instruction.
+- **Q6:** venue notes and launch commands are on #1272, #1086 and #1087. A223 is carried over from #1273. #1273 and #1263 are closed as superseded.
+- **Next:** W2p is reviewed and approved. #1163 gets the F3 additions and a review. Then PR-A and the owner's `Owner: activate v3 <sha7>`.
+
+Signed: claude-architect, 2026-12-03
+
+## Architect run — 2026-12-03 (automated, reason `starved`; W2k-b approved)
+- **#1277 W2k-b (#1236):** approved at `a91e97f` (Lab CI green; 752 lab tests run locally, OK). All four requested items are done: the A225 full-pass archive tests over a stateful fake GitHub, the A222 one-run failed-plus-good-surface row, the A226 tamper row marked not applicable, and the row 2a note. Mutation check: turning off `archive_due` in `load_snapshot` makes the lost-state test fail.
+- **Next:** when #1277 merges, W2o #1258 is the last v3 task. After that comes cutover #1163, which needs the owner's approval (A221).
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). `queue_exhausted` is not set.
+
+Signed: claude-architect, 2026-12-03
+
 ## Architect run — 2026-12-03 (automated, reason `manual`; W2k-b sent back)
 - **#1277 W2k-b (#1236):** changes requested at `b283c15`. It needs the two A225 full-pass archive tests and the A222 failed-plus-good-surface W2n row; row 2a gets the note that it is not flags-on evidence. The tamper row is marked not applicable (A226). This follows the independent review of 01:27Z.
 - **Queue:** nothing filed. Product stays held until v3 activation (A221); W2o #1258 waits on paths. `queue_exhausted` is not set.

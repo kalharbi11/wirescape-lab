@@ -5,7 +5,7 @@ is byte-identical to today."""
 import json
 import unittest
 
-from helpers import APP, HEAD, NOW, OWNER, cfg, comment, issue, labels_added, ops, pr, run, snapshot, t
+from helpers import APP, HEAD, NOW, OWNER, cfg, comment, issue, labels_added, ops, pre_v3_cfg, pr, run, snapshot, t
 import tick
 
 NA, NO = "needs/architect", "needs/owner"
@@ -14,11 +14,12 @@ NA, NO = "needs/architect", "needs/owner"
 def on_cfg() -> dict:
     c = cfg()
     c["merge_check"] = {"enabled": True}
+    c["approval_role_marker"] = True
     return c
 
 
 def off_cfg(drop=False) -> dict:
-    c = cfg()
+    c = pre_v3_cfg()
     if drop:  # the config as it was before W2d: no key at all
         c.pop("merge_check", None)
         c.pop("owner_merge_paths", None)
@@ -81,7 +82,8 @@ class MergeCheckOff(unittest.TestCase):
 
     def test_shipped_config_keeps_it_off(self):
         c = cfg()
-        self.assertIs(c["merge_check"]["enabled"], False)
+        self.assertIs(c["merge_check"]["enabled"], True)  # PR-A: the shipped config turns it on (A227)
+        self.assertEqual(c["merge_check"]["enabled"], c["approval_role_marker"])
         self.assertEqual(c["owner_merge_paths"], [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md",
                                                   "CLAUDE.md", "CODEX.md"])
 
@@ -145,13 +147,18 @@ class MergeCheckOn(unittest.TestCase):
 
     def test_all_conditions_met_merges(self):
         for role in ("architect", "lead"):
-            for changed, reviewed in ((("engine/a/x.cpp",), False), (("tools/lab/tick.py",), True)):
+            tooling = "tools/lab/tick.py" if role == "architect" else "tools/lab/snapshot.py"
+            for changed, reviewed in ((("engine/a/x.cpp",), False), ((tooling,), True)):
                 with self.subTest(role=role, changed=changed):
                     actions, md, _ = decide(on_cfg(), approved_pr(appr=approval(role=role), changed=changed,
                                                                   reviewed=reviewed))
                     self.assertEqual(ops(actions, "merge"), [{"op": "merge", "pr": 10, "sha": HEAD,
                                                                "title": "PR 10 (#10)"}])
                     self.assertNotIn("merge check", md)
+        # A227: a reviewed Lead-marked approval on gate code does not merge
+        actions, _, _ = decide(on_cfg(), approved_pr(appr=approval(role="lead"),
+                                                     changed=("tools/lab/tick.py",), reviewed=True))
+        self.assertFalse(ops(actions, "merge"))
 
     def test_approved_head_is_merged_head(self):
         """P8 stays: a stale approval does not merge; a verified merge of main carries it."""

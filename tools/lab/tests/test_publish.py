@@ -120,7 +120,7 @@ class ExecuteTest(unittest.TestCase):
     def test_pr_opened(self):
         gets = {"/repos/{repo}/pulls": [], "/repos/{repo}/issues/12": {"labels": [{"name": "status/in-progress"}]}}
         gh, outcome, pr, push = self.run_exec(BUILD, {"outcome": "pr_opened", "push": True, "bad_files": []}, gets,
-                                              "Fixes #9")
+                                              "**Status:** done\nFixes #9")
         self.assertEqual((outcome, pr), ("pr_opened", 41))
         push.assert_called_once()
         create = next(b for m, p, b in gh.calls if p == "/repos/{repo}/pulls" and m == "POST")
