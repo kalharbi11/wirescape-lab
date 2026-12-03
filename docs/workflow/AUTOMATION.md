@@ -272,3 +272,16 @@ reads only the first block in a comment, so post one line per comment. A value y
 ````
 
 `limits` holds what the CLI's status shows, when it shows it.
+
+## Stuck list
+`tools/lab/stuck.py` (W3c, #1336) runs after every Tick (`--mode run`, only when the file exists) and reads live state only.
+It lists open `task/*` PRs and `status/ready` tasks with no build or Architect job, no CI run in progress and no change
+(head push, label, comment, check completion) for `stuck.minutes` (45), with the board's `next:` reason, in one comment on #855
+starting `<!-- lab-stuck -->`, edited in place. With `stuck.label` on it adds `needs/lead` once per item and head, never to an
+item with a `needs/*` label, and lists a green `owner-reviews` item as "waits for the owner". It never fails the Tick job.
+
+## Must-pass job
+`tools/lab/mustpass.py` (W3d, #1337) runs in the non-required `must-pass` job of `ci.yml`, only when the file exists in `main`.
+For a `task/<n>-*` PR it reads issue n and trusts the block only from a trusted author with a `status/*` label, then runs each
+`must_pass` line with `bash -c` on the PR head (20 min per line, `GH_TOKEN` removed). Only lines naming `/opt/inputs` are
+`skipped`. It writes a table to the step summary, exits 1 on a failed line, exits 2 (nothing run) when `OWNER_LOGIN`/`APP_SLUG` are unset, and writes nothing to GitHub.

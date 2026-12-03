@@ -80,3 +80,14 @@ jobs:
           else
             python tools/lab/tick.py --mode "$MODE"
           fi
+      # A239 (#1333 A2/G1): the stuck list after every Tick, also when Tick failed. The logic lives in
+      # tools/lab/stuck.py (task W3c #1336) on main; until that file exists this step does nothing.
+      # stuck.py never fails the job: it reports and exits 0.
+      - name: Stuck list
+        if: ${{ always() && steps.app.outcome == 'success' && hashFiles('tools/lab/stuck.py') != '' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'run' }}
+        run: python tools/lab/stuck.py --mode "$MODE"

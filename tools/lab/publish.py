@@ -110,6 +110,8 @@ def sanitise_usage(raw):
     tools = raw.get("tools") if isinstance(raw.get("tools"), dict) else {}
     events = raw.get("rate_limit_events") if isinstance(raw.get("rate_limit_events"), list) else []
     events = [e for e in events[:5] if isinstance(e, dict) and len(json.dumps(e)) <= 1000]
+    tier = raw.get("cache_write_tier") if isinstance(raw.get("cache_write_tier"), dict) else None
+    last = raw.get("rate_limit_last") if isinstance(raw.get("rate_limit_last"), dict) else None
     return {
         "model": _str(raw.get("model"), 80),
         "num_turns": _num(raw.get("num_turns")),
@@ -126,6 +128,8 @@ def sanitise_usage(raw):
         if isinstance(raw.get("bash_top"), list) else [],
         "subagents": _num(raw.get("subagents")) or 0,
         "rate_limit_events": events,
+        "rate_limit_last": last if last is not None and len(json.dumps(last)) <= 1000 else None,
+        "cache_write_tier": {k: _num(tier.get(k)) or 0 for k in ("5m", "1h")} if tier is not None else None,
         "limit": {"hit": lim.get("hit") is True, "text": _str(lim.get("text"), 200),
                   "resets_at": _str(lim.get("resets_at"), 40),
                   "kind": lim.get("kind") if lim.get("kind") in ("session", "weekly", "other") else None},

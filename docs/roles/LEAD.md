@@ -25,7 +25,8 @@ items, and whether a pause is in force. In a session, read the board first.
    an item without a comment.
    - **Stuck tasks** (two failed attempts, an out-of-path stop, a stuck verdict, a dependency closed as
      not planned): fix the block, re-tier by editing `effort`, reorder, or `reset_attempts`.
-   - **SR7 path grants and SR21 splits.**
+   - **SR7 path grants and SR21 splits.** A grant is an `update_issue` edit of the task block's `paths`;
+     a comment alone never reaches the script that enforces the block (A239).
    - **Releases:** `Released: reset` or `Released: <reason>` for `release: auto|lead` tasks.
    - **A branch behind `main`:** comment `Merge main:`; Tick updates the branch.
    - **`UNRELATED:` failures:** check that the test fails on `main` too, cite the run and add the fact

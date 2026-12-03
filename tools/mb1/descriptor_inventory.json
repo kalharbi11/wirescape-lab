@@ -159,7 +159,10 @@
    },
    "parameters": {
     "curve": 2,
+    "delay": 5,
     "fall": 1,
+    "hold": 4,
+    "mode": 3,
     "rise": 0
    },
    "version": 2

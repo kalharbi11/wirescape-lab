@@ -49,7 +49,7 @@ class MatrixTests(unittest.TestCase):
         self.root = Path(self.temp.name) / 'lab'
         self.demos = self.root / 'modules/fixture/demos'
         self.demos.mkdir(parents=True)
-        self.render = Path(self.temp.name) / 'fake_render'
+        self.render = Path(self.temp.name) / 'fake_render.py'
         self.render.write_text(FAKE, encoding='utf-8')
         self.render.chmod(self.render.stat().st_mode | stat.S_IXUSR)
         self.limit('ok')
@@ -64,6 +64,19 @@ class MatrixTests(unittest.TestCase):
 
     def sweep(self):
         return matrix.sweep(self.root, 'fixture', self.render)
+
+    def test_resolver_finds_exe_on_windows_style_paths(self):
+        exe = Path(self.temp.name) / 'wirescape_render.exe'
+        exe.write_bytes(b'MZ')
+        bare = Path(self.temp.name) / 'wirescape_render'
+        self.assertEqual(matrix.resolve_renderer(bare, windows=True), exe)
+        self.assertEqual(matrix.resolve_renderer(exe, windows=True), exe)
+        self.assertEqual(matrix.resolve_renderer(bare, windows=False), bare)
+        self.assertEqual(matrix.resolve_renderer(self.render, windows=True), self.render)
+        self.assertEqual(matrix.renderer_command(exe), [str(exe)])
+
+    def test_python_stand_in_runs_under_this_interpreter(self):
+        self.assertEqual(matrix.renderer_command(self.render), [sys.executable, str(self.render)])
 
     def test_every_rate_and_block_passes(self):
         self.demo('ok')

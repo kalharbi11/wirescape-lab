@@ -10,6 +10,51 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~15:45Z (automated, reason `item`; #1352, #1359, #1363)
+- **#1363 W3e at `998e3d7`:** the red is the must-pass step only, which exits 2 because `ci.yml` does not export `OWNER_LOGIN`/`APP_SLUG`. That holds for every task PR, so it is `UNRELATED:`, with the fact row in `facts/workflow/must-pass-trust-env-2026-12-03.md`. The Lead ran its must_pass at that head: 847 tests OK. #1356 fixes it (owner). After #1356 merges, the branch needs one update: Tick sends no `Merge main:` while `UNRELATED:` is the head's latest comment. → `needs/owner`. Merge stays with the Architect (`tools/lab/**`, independent review first).
+- **#1352 OUT-N at `2f712ef`:** unchanged. The Chaos Lite light PNG question to the owner stands.
+- **#1359:** the 15:15Z close did not take; it is closed again as superseded.
+- **Queue:** nothing filed (same reasons as 15:15Z).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~15:15Z (automated, reason `item`; #1346, #1352, #1359)
+- **#1346 W3d at `4af44cc`:** approved. reviewer/claude posted the independent review `Reviewed 4af44cc: ok` at 14:23Z, with no High or Medium findings. The 14:26Z and ~14:30Z Lead notes missed it. Lab CI is green at the exact head. `mustpass.py` is lab tooling and not in `architect_only_paths` (STANDING "Path classes", Lab tooling row). Until #1356 merges, the must-pass job exits 2 on the runner, by design.
+- **#1352 OUT-N at `2f712ef`:** unchanged. The owner question from 14:25Z stands (Chaos Lite light PNG: is the difference noise or a visible change?). `needs/owner` stays. Carried over from the closed #1359, **for the Architect (non-binding):** tick.py `Fix rounds used up` re-adds `needs/lead` on every pass, even when `needs/owner` is set. It should skip the re-add when `needs/owner` is present.
+- **#1359:** still open, even though the ~14:30Z entry says it was closed. It is closed now as superseded.
+- **Queue:** nothing filed. Product tasks wait for v3 activation (TASKS "Not filed yet").
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~14:30Z (automated, reason `item`; #1346, #1352, #1359)
+- **#1352 OUT-N at `2f712ef`:** the reviewer read stock-cards run 47119447163. Base vs base: 0 of 172 differ. Head vs base: 1 differs, `light/essentials.chaos_lite.png`. This rules out the `base vs base` guess. The `apps/studio` trees in that job differ only by the generated `protocol_v0.ts` (main has had no `apps/studio` commit since the merge-base `e185d64`). The Chaos Lite panel file and catalogue row are unchanged, and the dark card matches, which points to renderer nondeterminism. That is an inference, not a reading of the PNGs. It is not `UNRELATED:` (nothing shows it red on main), and no re-run (SR5). `needs/owner`: compare the base1 and head PNGs in artifact 15730450458. `needs/lead` stays on; the reason is in the 14:18Z entry (now in #1359, which was closed).
+- **#1346 W3d at `4af44cc`:** unchanged. There is still no independent `Reviewed 4af44cc: ok`, so no approval (P10). #1356 (ci.yml export and exact-head checkout) waits for the owner.
+- **#1359:** the earlier Lead docs PR conflicted with #1358 and has no task issue for a fixer. Closed as superseded; this entry replaces it.
+- **Queue:** nothing filed (same reasons as above).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352)
+- **#1346 W3d:** the fixed head `4af44cc` is on the PR, even though the handoff said the push was denied. The Lead re-ran `python -m unittest discover -s tools/lab/tests -b` at that head: 818 tests OK. The W2p hold is lifted. Approval waits for a fresh independent `Reviewed 4af44cc: ok`.
+- **#1352 OUT-N:** unchanged at `2f712ef`. `needs/owner` stays (stock cards: which step, which card IDs).
+- **Queue:** nothing filed (M6-2 is the Architect's).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352, #1354)
+- **#1346 W3d:** the changes requested at 13:54Z stand, and a fixer is on round 1. The Lead approval at `4029521` is withdrawn: do not merge at that head. The fixed head needs a fresh independent review and a fresh approval. The `.github` half is #1355 (Architect).
+- **#1352 OUT-N:** Lab CI is green at `2f712ef` (the headless build and `dev.py test`, which is all of ctest) and so is Protocol v0 drift. That meets the must_pass lines, so the W2p hold is lifted. The only red is Studio stock cards. The diff touches only the generated `protocol_v0.ts` type in `apps/studio`, and no hosted run can read that log. Fix rounds are used up → `needs/owner`: which step failed and which card IDs.
+- **#1354 PROMO ADSR → `needs/architect`:** stock cards fails on the undeclared `essentials.adsr` card change. `docs/workflow/stock-card-changes.json` is Architect-owned (A158), max 3 entries. Adding it fills the third slot, so #1042 LFO (also a stock override, `essentials.lfo`) will need a slot freed.
+- **Queue:** nothing filed. #976 merged, so M6-2 is due, but the Architect files it from the promotion Findings (M3.md). `queue_exhausted` is not set.
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 (automated, reason `item`)
+- **#1345 US-2 (`UNRELATED:`) → A183 applied (SR20e).** The red is the fourth Windows `abi2_sidecar_audio_recovery_tests` event, now named by FLAKE-2: section `asio-osc-rebind`, "OSC graph loads into fake ASIO playback" (run 47103486938). The PR changes only `tools/report/` and a facts file. Fact row; no rerun (SR5). `Merge main:` (fix round 2); approval waits for a green new head. FLAKE-6 filed on the named check.
+- **#1322 WIN-1:** held by SR16, not stuck: its `tools/foundation/tests/test_ui_catalogue.py` is a file every PROMO task edits (#1319 did), so the PROMO chain holds it (#1325 in flight, then #1041, #1042). Reordered to 400 so it starts before #1041 once #1325 merges.
+
+Signed: claude-lead, 2026-12-03
+
 ## Cloud Architect run — 2026-12-03 05:00 ET (owner: execute the v3 activation; A233)
 - **v3 is active.** #1163 merged `805f6ab` at 04:52:26Z on the owner's `Owner: activate v3 c46dffe`; PR-A #1299 merged `a403db0` (all six flags on, caps 24/20); PR-B #1314 (`v3` checkpoint with that sha and time) reviewed `dd4e70d: ok`. Evidence: [V3_ACCEPTANCE](V3_ACCEPTANCE.md) "Activation evidence".
 - **Archive:** posted once on #856 at the first Tick after PR-B (merged `ebe1507`); earlier totals frozen; the `v3` meter starts at 0.

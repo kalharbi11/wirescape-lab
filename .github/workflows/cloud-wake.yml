@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Cloud wake (A239). When an issue or PR gains `needs/cloud-architect`, start one cloud Architect session
+# through a Claude Code scheduled task ("routine") with an API trigger. No model runs here, no checkout,
+# no repository code. Until the owner adds the two secrets below, the job prints a note and does nothing.
+#   CLOUD_ROUTINE_FIRE_URL  https://api.anthropic.com/v1/claude_code/routines/<trig_id>/fire
+#   CLOUD_ROUTINE_TOKEN     the routine's API token (claude.ai/code/routines -> the routine -> Trigger -> API)
+# The cloud session removes the label when the ask is met, so each label add fires once.
+name: Cloud wake
+run-name: cloud wake (#${{ github.event.issue.number || github.event.pull_request.number }})
+
+on:
+  issues:
+    types: [labeled]
+  pull_request_target:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: cloud-wake-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  fire:
+    if: ${{ github.event.label.name == 'needs/cloud-architect' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Start the cloud Architect routine
+        env:
+          FIRE_URL: ${{ secrets.CLOUD_ROUTINE_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLOUD_ROUTINE_TOKEN }}
+          ITEM: ${{ github.event.issue.number || github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "Cloud wake is not set up (no CLOUD_ROUTINE_FIRE_URL / CLOUD_ROUTINE_TOKEN); nothing fired."
+            exit 0
+          fi
+          case "$FIRE_URL" in
+            https://api.anthropic.com/v1/claude_code/routines/*/fire) ;;
+            *) echo "CLOUD_ROUTINE_FIRE_URL has an unexpected shape; nothing fired."; exit 1 ;;
+          esac
+          text="cloud-wake: ${REPO}#${ITEM} gained needs/cloud-architect (label added by ${SENDER}). Do the ask in the newest comment on that item that starts with 'Cloud ask'."
+          body=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1]}))' "$text")
+          code=$(curl -sS -o resp.json -w '%{http_code}' -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer ${FIRE_TOKEN}" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "content-type: application/json" \
+            --data "$body")
+          echo "HTTP $code"
+          python3 -c 'import json; d=json.load(open("resp.json")); print(d.get("type"), d.get("claude_code_session_url"))' || true
+          test "$code" = "200"

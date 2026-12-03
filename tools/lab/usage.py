@@ -138,13 +138,24 @@ def summarise(events, task=None, now=None):
     result = next((ev for ev in reversed(events) if ev.get("type") == "result"), None)
     tools, bash, rate_events = Counter(), Counter(), []
     peak, last_text = 0, None
+    tier, tier_seen, rate_last = None, set(), None
     for ev in events:
         if _is_rate_event(ev):
             rate_events.append({k: ev[k] for k in RATE_KEYS if k in ev})
+            if ev.get("type") == "rate_limit_event":
+                rate_last = rate_events[-1]
         if ev.get("type") != "assistant":
             continue
         msg = ev.get("message") if isinstance(ev.get("message"), dict) else {}
         usage = msg.get("usage") if isinstance(msg.get("usage"), dict) else {}
+        cc = usage.get("cache_creation")
+        mid = msg.get("id")
+        if isinstance(cc, dict) and not (isinstance(mid, str) and mid in tier_seen):
+            if isinstance(mid, str):
+                tier_seen.add(mid)
+            tier = tier or {"5m": 0, "1h": 0}
+            tier["5m"] += _int(cc.get("ephemeral_5m_input_tokens"))
+            tier["1h"] += _int(cc.get("ephemeral_1h_input_tokens"))
         if ev.get("parent_tool_use_id") is None and usage:
             peak = max(peak, _int(usage.get("input_tokens")) + _int(usage.get("cache_read_input_tokens"))
                        + _int(usage.get("cache_creation_input_tokens")))
@@ -199,6 +210,8 @@ def summarise(events, task=None, now=None):
         "bash_top": [w for w, _ in bash.most_common(8)],
         "subagents": tools["Agent"] + tools["Task"],
         "rate_limit_events": rate_events[:5],
+        "rate_limit_last": rate_last,
+        "cache_write_tier": tier,
         "limit": detect_limit(rate_events, texts, now),
         "result_missing": result is None,
     }

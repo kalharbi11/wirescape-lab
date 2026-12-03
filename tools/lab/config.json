@@ -9,6 +9,7 @@
   "owner_answers": {"enabled": true, "close_window_seconds": 120},
   "snapshot_shadow": {"enabled": false, "every_n_ticks": 6},
   "merge_check": {"enabled": true},
+  "stuck": {"minutes": 45, "label": true},
   "approval_role_marker": true,
   "reviewer_needs_lead": true,
   "architect_only_paths": [

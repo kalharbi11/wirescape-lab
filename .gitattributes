@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Byte-compared fixtures and generated outputs keep LF bytes in every checkout, including a
+# default Windows git (core.autocrlf=true). Tests compare these with generator or harness output.
+tools/lab/tests/fixtures/offpath_pack/** text eol=lf
+apps/studio/public/wirescape_modules.json text eol=lf
+apps/studio/public/panels/*.json text eol=lf
+apps/studio/public/presets/*.json text eol=lf
+tools/foundation/fixtures/known_module_ids.txt text eol=lf
+tools/mb1/descriptor_inventory.json text eol=lf

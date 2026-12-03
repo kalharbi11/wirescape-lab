@@ -88,19 +88,9 @@ Filled by the activation run of 2026-12-03 (A233).
 7. The owner types `Owner: activate v3 <head sha7>` on #1163 (Q2). Then A221 as amended: merge #1163, mark PR-A ready and approve it, PR-B, Tick's archive, this table.
 
 ## First release (owner Q7, revised trial; A227)
-Purpose: run the whole workflow under real concurrent load and measure it.
-- **Slots:** 8 active task slots across eligible work. Runner, dependency, SR16 path, review and resource gates still apply. Refill as tasks merge, close, block or park; a task blocked on a far dependency is parked and replaced. Extra slots only to close a trial task or its replacement, with the reason recorded below.
-- **Legs kept:** L1 #976 (approval carries `Lab role: lead`, or `architect` with the reason; Tick merges exactly that head; #856 shows builder, review and Lead runs under `v3`; no `merge check:` text left on the board); L2 #1124 (`merge: lead`) merges only with a `done` handoff, otherwise held with `needs/lead`; L3 W2o #1258 (reopen PR #1280, merge `main`): no merge without an independent review ok and a role-marked approval at its head. Independent work is not serialized behind them.
-- **Stop admitting new trial work after 12 merged tasks** (blocked, parked or closed-unmerged tasks do not count), then report: merged throughput and elapsed time; overlaps; blocked, parked and replaced tasks; review and merge outcomes; Lead and Architect run counts; usage by pool; cap use and limit hits (Architect 24/day, review 20/day); stalls and failed dispatches. The owner gets a short assessment before the next release is scaled.
-- **Stop rules:** a wrong merge, a wrong-venue dispatch, or a stall with no label for more than two Ticks: pause the affected lanes (`lead.enabled: false` by Q5 when the Lead is at fault), fix, validate through the normal gates, resume without asking the owner. Unaffected lanes may continue. A self-reported `done` is not proof that `must_pass` passed (planner D3 stays open).
-
-Gate: [#1309](https://github.com/kalharbi11/wirescape-lab/issues/1309), closed by the Architect at the 12th merge; it releases the usage-study tasks US-2 #1313 and US-3 #1312 ([0036](../../proposals/0036-usage-study.md)). The report adds the 0036 usage facts to the metrics above. Slot use at release: four ready plus L3 in review; the PROMO chain waits behind #976. The pool has no more designed work (A233); that is a finding, not an exception.
-
-| # | Task | Started | Merged / disposition | Notes |
-|---|---|---|---|---|
-| 1 | #976 PROMO Rhythm Lanes (L1) | released 2026-12-03 | | |
-| 2 | #1124 M7-A3 (L2) | released 2026-12-03 | | |
-| 3 | #1311 RB-10a `modules` section | released 2026-12-03 | | |
-| 4 | #1310 US-1 usage_study.py | released 2026-12-03 | | |
-| 5 | #1258 W2o (L3) | PR #1280 reopened 2026-12-03 with `main` merged (`576c318`, 794 tests OK); no new builder (A227); fixer merged `main` again, head `95e4a25`, Lab CI green | | review and Architect approval at the exact head. Architect run 2026-12-03: held at `95e4a25`, no independent review there yet; Architect read of the risky hunks found nothing High or Medium. `Reviewed 95e4a25: ok` (05:33Z) and `Approved for merge 95e4a25` (06:53Z) then landed, but **L3 finding (A236):** `main`'s `review_state` needs the marker at the comment's start, so Tick cannot merge the PR that fixes it; merge by a cloud Architect at `95e4a25` under A212(2) |
-| 6–8 | #1040 → #1041 → #1042 PROMO chain | behind #976, one at a time | | #1040 PR #1325: M1 paired (+4.7 to +14.1 % on its own rows) and stock cards cannot pass for an override; held for the declared-change gate task M1-D/CARD-2 (A237), then `main` merged and re-run |
+**Trial cancelled by the owner, 2026-12-03 (A239).** Gate #1309 is closed; v3 stays the workflow with 8
+slots. The 12-merge count, its report and the hand-kept table are dropped. Merged task PRs since
+activation: [search](https://github.com/kalharbi11/wirescape-lab/pulls?q=is%3Apr+is%3Amerged+head%3Atask%2F+merged%3A%3E%3D2026-12-03).
+The stop rules stay: a wrong merge, a wrong-venue dispatch, or a stall with no label for more than two
+Ticks pauses the affected lanes (the stuck list W3c #1336 makes the last one visible). The #1333 report's
+problems and plan are the record of the trial's first night.

@@ -76,19 +76,103 @@ def _number(value) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
 
 
-def _seven_day(line: dict):
-    """The first seven_day utilization among a ledger line's rate_limit_events, or None.
-    Reads the nested shape (`rate_limit_info`) and, defensively, an event that carries the fields itself."""
+def _plain(u):
+    return round(float(u), 2) if isinstance(u, (int, float)) and not isinstance(u, bool) else None
+
+
+def _meter(line: dict, window: str):
+    """The first `window` ("seven_day" or "five_hour") utilization among a ledger line's rate_limit_events, or None.
+    The CLI carries every window under `rate_limit_info.unifiedWindows.<window>.utilization` (the top-level
+    `rateLimitType` is only the window that fired), so that is read first; the top-level reading, nested or on
+    an event that carries the fields itself, is the fallback."""
     events = line.get("rate_limit_events") if isinstance(line.get("rate_limit_events"), list) else []
+    infos = []
     for ev in events:
         info = ev.get("rate_limit_info") if isinstance(ev, dict) else None
         if info is None and isinstance(ev, dict) and "rateLimitType" in ev:
             info = ev
-        if isinstance(info, dict) and info.get("rateLimitType") == "seven_day":
-            u = info.get("utilization")
-            if isinstance(u, (int, float)) and not isinstance(u, bool):
-                return round(float(u), 2)
+        if isinstance(info, dict):
+            infos.append(info)
+    for info in infos:
+        uw = info.get("unifiedWindows")
+        w = uw.get(window) if isinstance(uw, dict) else None
+        reading = _plain(w.get("utilization")) if isinstance(w, dict) else None
+        if reading is not None:
+            return reading
+    for info in infos:
+        if info.get("rateLimitType") == window and _plain(info.get("utilization")) is not None:
+            return _plain(info.get("utilization"))
     return None
+
+
+def _seven_day(line: dict):
+    return _meter(line, "seven_day")
+
+
+# USD per million tokens, the facts file's section 2 (as tools/report/usage_study.py PRICES; cache writes at
+# the 1-hour price (facts F2: the main session writes only the 1h tier)). Only for the board's cost share by token
+# type; the sum shown is the ledger's cost_usd.
+COST_TYPES = ("input", "output", "cache_write", "cache_read")
+PRICE_PER_MTOK = {
+    "fable": (8.0, 40.0, 16.0, 0.20), "opus": (4.0, 20.0, 8.0, 0.20),
+    "sonnet": (2.0, 10.0, 4.0, 0.10), "haiku": (0.10, 0.50, 0.20, 0.01)}
+
+
+def _type_costs(line: dict):
+    """A ledger line's cost per token type from its `by_model` at the facts-file prices, or None when the line has
+    no by_model or a model or figure is unknown."""
+    bm = line.get("by_model") if isinstance(line.get("by_model"), dict) else {}
+    if not bm:
+        return None
+    out = dict.fromkeys(COST_TYPES, 0.0)
+    for model, row in bm.items():
+        fam = next((f for f in PRICE_PER_MTOK if f in str(model).lower()), None)
+        if fam is None or not isinstance(row, dict):
+            return None
+        for k, price in zip(COST_TYPES, PRICE_PER_MTOK[fam]):
+            v = row.get(k)
+            if not isinstance(v, (int, float)) or isinstance(v, bool):
+                return None
+            out[k] += v * price / 1e6
+    return out
+
+
+def add_cost(rec: dict, line: dict) -> None:
+    """Fold a line's cost into a period record: the sum of the numeric `cost_usd`, a count of lines without one
+    (unknown is never 0), and the cost by token type with a count of lines that have none."""
+    c = line.get("cost_usd")
+    if isinstance(c, (int, float)) and not isinstance(c, bool):
+        rec["cost_usd"] = round(rec.get("cost_usd", 0.0) + float(c), 4)
+    else:
+        rec["cost_unknown"] = rec.get("cost_unknown", 0) + 1
+    by_type = _type_costs(line)
+    if by_type is None:
+        rec["cost_type_unknown"] = rec.get("cost_type_unknown", 0) + 1
+    else:
+        acc = rec.setdefault("cost_by_type", dict.fromkeys(COST_TYPES, 0.0))
+        for k in COST_TYPES:
+            acc[k] = round(acc.get(k, 0.0) + by_type[k], 6)
+
+
+def cost_text(rec: dict) -> str:
+    """`; API-equivalent $1.50 (output 60%, ...)`, with the lines that carry no cost counted as unknown."""
+    if "cost_usd" not in rec and not rec.get("cost_unknown"):
+        return "; API-equivalent $0.00" if not rec.get("jobs") else "; API-equivalent $: unknown"
+    text = f"; API-equivalent ${rec.get('cost_usd', 0.0):,.2f}" if "cost_usd" in rec else "; API-equivalent $: unknown"
+    if rec.get("cost_unknown") and "cost_usd" in rec:
+        text += f" (+{rec['cost_unknown']} jobs unknown)"
+    by_type = rec.get("cost_by_type") if isinstance(rec.get("cost_by_type"), dict) else None
+    total = sum(by_type.values()) if by_type else 0
+    if total > 0:
+        text += " (cost share: " + ", ".join(f"{k.replace('_', ' ')} {by_type.get(k, 0) / total:.0%}"
+                                             for k in COST_TYPES) + (
+            f"; {rec['cost_type_unknown']} jobs without by_model" if rec.get("cost_type_unknown") else "") + ")"
+    return text
+
+
+def meters_text(rec: dict) -> str:
+    seen = lambda v: f"{v:.2f} (±0.01)" if v is not None else "not seen"
+    return f"{seen(rec.get('meter'))}; five-hour {seen(rec.get('meter_5h'))}"
 
 
 def et_label(value) -> str:
@@ -537,6 +621,7 @@ class _Decider:
                 if meter_scan_due(rec):
                     full.add(name)  # read whole by load_snapshot: search it once for the first reading
         best: dict = {}
+        best5: dict = {}
         # W2l (0034 §6.7): with a `v3` checkpoint, periods take a line by its run start, earlier ones frozen at it.
         v3_at = ts(recs["v3"]["start"]) if "v3" in recs else None
         cursor = st.get("ledger_cursor") or 0
@@ -564,10 +649,11 @@ class _Decider:
             started = ts(ledger.run_start(line)) if v3_at else None
             for name, rec in recs.items():
                 if iso(t) >= rec["start"] and name in want:  # earliest reading by event time, then comment id
-                    reading = _seven_day(line)
                     key = (t, line["_comment_id"])
-                    if reading is not None and (name not in best or key < best[name][0]):
-                        best[name] = (key, reading)
+                    for window, bests in (("seven_day", best), ("five_hour", best5)):
+                        reading = _meter(line, window)
+                        if reading is not None and (name not in bests or key < bests[name][0]):
+                            bests[name] = (key, reading)
                 if old and name not in fresh:
                     continue
                 if v3_at:
@@ -584,6 +670,7 @@ class _Decider:
                 rec["output"] += int(_number(tk.get("output")))
                 rec["cache_read"] += int(_number(tk.get("cache_read")))
                 rec["jobs"] += 1
+                add_cost(rec, line)
                 if unreported:
                     rec["tokens_unreported"] = rec.get("tokens_unreported", 0) + 1
                 if name == "v3":
@@ -600,7 +687,7 @@ class _Decider:
                 continue
             if iso(t) >= ws:
                 # Hand-posted lines (a cloud Architect's usage line) may carry text where numbers go.
-                week["cost_usd"] = round(week["cost_usd"] + _number(line.get("cost_usd")), 4)
+                add_cost(week, line)
                 tokens = line.get("tokens") if isinstance(line.get("tokens"), dict) else {}
                 week["tokens"] += int(sum(_number(v) for v in tokens.values()))
                 week["output"] = week.get("output", 0) + int(_number(tokens.get("output")))
@@ -651,6 +738,9 @@ class _Decider:
                     rec["missed"] = False
         for name, (_, reading) in best.items():
             recs[name]["meter"] = reading
+        for name, (_, reading) in best5.items():
+            if recs[name].get("meter_5h") is None:
+                recs[name]["meter_5h"] = reading
         for name in full - fresh:  # a fresh record is read whole anyway; its flag is set on the next pass
             recs[name]["meter_scanned"] = True
         if week_ids:
@@ -717,10 +807,10 @@ class _Decider:
             if not rec or (view and rec.get("start") in view["starts"]):
                 continue  # frozen and archived: not a live usage line
             label = f"{name} ({rec['start']} UTC)" if name else et_label(rec["start"])
-            meter = f"{rec['meter']:.2f} (±0.01)" if rec.get("meter") is not None else "not seen"
             out.append(f"**Since {label}:** {rec.get('jobs', 0)} jobs, {rec.get('tokens', 0):,} tokens "
                        f"({rec.get('tokens', 0) - rec.get('cache_read', 0):,} new, {rec.get('cache_read', 0):,} cache read, "
-                       f"{rec.get('output', 0):,} output)" + (f"; meter at start: {meter}" if name else ""))
+                       f"{rec.get('output', 0):,} output)" + cost_text(rec)
+                       + (f"; meter at start: {meters_text(rec)}" if name else ""))
         if view:
             out.append(f"**Archive (before v3):** {view['url']}"
                        + (f"; archived totals exclude {view['late']} late lines" if view["late"] else ""))
@@ -2016,7 +2106,7 @@ class _Decider:
         out += [f"**Codex:** {'online' if online else 'offline'}",
                 f"**This ET week:** {week.get('jobs', 0)} jobs, {week.get('tokens', 0):,} tokens "
                 f"({week.get('tokens', 0) - week.get('cache_read', 0):,} new, {week.get('cache_read', 0):,} cache read, "
-                f"{week.get('output', 0):,} output)",
+                f"{week.get('output', 0):,} output)" + cost_text(week),
                 *self.since_lines(st),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}",
                 *self.lead_line()]
