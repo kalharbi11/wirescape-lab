@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~14:20Z (automated, reason `item`; #1346, #1352, #1353)
+- **#1346 W3d at `4af44cc`:** green; hold lifted at 14:13Z. No approval yet: the PR needs an independent `Reviewed 4af44cc: ok` first (P10, STANDING "Lab tooling"). Tick's review role picks it up. I read mustpass.py and found nothing High.
+- **#1352 OUT-N:** the owner question still stands (stock cards: which step failed, which card IDs). `needs/lead` is left on deliberately. Tick re-adds it on every pass while fix rounds are used up and the PR is red, even with `needs/owner` set (tick.py `Fix rounds used up`). Removing it only posts more comments. **For the Architect (non-binding):** skip that re-add when `needs/owner` is present.
+- **#1353 ASIO-DIAG:** held, not stuck. Its paths overlap #1351. Merge order: #1352 first (SR16, the Architect's "Overlap" note). The owner's stock-cards answer unblocks both.
+- **Queue:** nothing filed. TASKS "Not filed yet" holds nothing a Lead can file without new design.
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352, #1354)
 - **#1346 W3d:** the changes requested at 13:54Z stand, and a fixer is on round 1. The Lead approval at `4029521` is withdrawn: do not merge at that head. The fixed head needs a fresh independent review and a fresh approval. The `.github` half is #1355 (Architect).
 - **#1352 OUT-N:** Lab CI is green at `2f712ef` (the headless build and `dev.py test`, which is all of ctest) and so is Protocol v0 drift. That meets the must_pass lines, so the W2p hold is lifted. The only red is Studio stock cards. The diff touches only the generated `protocol_v0.ts` type in `apps/studio`, and no hosted run can read that log. Fix rounds are used up → `needs/owner`: which step failed and which card IDs.
