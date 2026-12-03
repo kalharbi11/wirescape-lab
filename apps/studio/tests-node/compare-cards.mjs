@@ -3,8 +3,10 @@
 // A136: a file present only in the second (head) directory is allowed when its card belongs to a module ID that
 // is in head's catalogue-ids.txt and not in base's (a newly promoted module). Everything else stays strict:
 // a base-only file, a head-only file of an existing ID, any byte difference, a missing manifest.
-// A158: a differing common file is accepted only for an ID listed in docs/workflow/stock-card-changes.json
-// (max 3, unexpired, ET date) whose public/panels/<id>.json hash differs between the two panel-hashes.txt files.
+// A158, widened by A237 (CARD-2): a differing common file is accepted only for an ID listed in
+// docs/workflow/stock-card-changes.json (max 3, unexpired, ET date) whose hash differs between the two
+// panel-hashes.txt files. That hash covers the module's panel file bytes (or `none`) and its catalogue row as
+// rendered (stock-cards.spec.mjs), so an override that changes only the catalogue row is declarable too.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
