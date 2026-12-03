@@ -2,7 +2,9 @@
 """PR-A (A227): the shipped config turns the v3 flags on; snapshot_shadow stays off."""
 import unittest
 
-from helpers import cfg, pre_v3_cfg
+from helpers import NOW, cfg, pre_v3_cfg, snapshot
+import tick
+from test_v3_acceptance import v3_cfg
 
 
 class ShippedV3Flags(unittest.TestCase):
@@ -26,6 +28,15 @@ class ShippedV3Flags(unittest.TestCase):
         self.assertIs(c["reviewer_needs_lead"], False)
         c["lead"]["enabled"] = "x"
         self.assertIsInstance(cfg()["lead"]["enabled"], bool)
+
+    def test_shipped_config_equals_the_v3_fixture_and_runs_a_tick(self):
+        """The acceptance suite's v3_cfg() is the shipped config, and Tick decides with it."""
+        self.assertEqual(v3_cfg(), cfg())
+        actions, body, state = tick.decide(snapshot(), cfg(), NOW)
+        self.assertIsInstance(actions, list)
+        self.assertIsInstance(state, dict)
+        self.assertIn("**Lead:** on", body)
+        self.assertNotIn("Merges paused", body)  # D6: the two flags agree
 
 
 if __name__ == "__main__":
