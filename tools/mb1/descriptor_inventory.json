@@ -14,6 +14,7 @@
    "parameters": {
     "attack": 0,
     "decay": 1,
+    "delay": 6,
     "hold": 5,
     "mode": 4,
     "release": 3,
