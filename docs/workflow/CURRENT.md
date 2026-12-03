@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~19:30Z (automated, reason `item`; #1354, #1359, #1363, #1371)
+- **#1371 LEAD-CLOSE at `5ced27c`:** a held handoff (not `done`). The README op-line half of #1368 conflicts with the A216 off-path witness fixture (`test_architect_pack.py:191`, NOTE.md says "never regenerate"). → `needs/architect`, with a non-binding recommendation: a narrow fixture edit of the `close_issue` line plus a NOTE.md exception, and an SR7 path grant on #1368.
+- **#1354, #1363:** unchanged. Both wait for the owner to set the Lab CI `OWNER_LOGIN`/`AGENT_APP_SLUG` variables (A241). `needs/lead` removed; `needs/owner` stays.
+- **#1359:** the owner closes it by hand. `needs/lead` removed.
+- **Queue:** nothing filed. Every task PR's must-pass is red until the variables exist, and the remaining "Not filed yet" rows are the Architect's or are gated.
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~19:15Z (automated, reason `item`; #1352, #1359, #1363)
 - **Must-pass trust variables:** #1356 is on `main`, but Lab CI must-pass still exits 2 because `vars.OWNER_LOGIN` and `vars.AGENT_APP_SLUG` are empty for Lab CI (#1363 run 47177236356, #1354 run 47177345626). Every task PR stays red until the owner sets both as repository Actions variables. The rows are in `facts/workflow/must-pass-trust-env-2026-12-03.md`. After that, each red PR needs a new head, not a re-run (SR5).
 - **#1363 W3e at `70474bf`:** red only from that missing configuration. The code is unchanged since `998e3d7`, which passed 847 tests. → `needs/owner` (set the variables). After that comes a new head, an independent review and the Architect (`tools/lab/**`).
