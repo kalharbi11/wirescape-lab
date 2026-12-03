@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-03 (automated, reason `starved`; W2k-b approved)
+- **#1277 W2k-b (#1236):** approved at `a91e97f` (Lab CI green; 752 lab tests run locally, OK). All four requested items are done: the A225 full-pass archive tests over a stateful fake GitHub, the A222 one-run failed-plus-good-surface row, the A226 tamper row marked not applicable, and the row 2a note. Mutation check: turning off `archive_due` in `load_snapshot` makes the lost-state test fail.
+- **Next:** when #1277 merges, W2o #1258 is the last v3 task. After that comes cutover #1163, which needs the owner's approval (A221).
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). `queue_exhausted` is not set.
+
+Signed: claude-architect, 2026-12-03
+
 ## Architect run — 2026-12-03 (automated, reason `manual`; W2k-b sent back)
 - **#1277 W2k-b (#1236):** changes requested at `b283c15`. It needs the two A225 full-pass archive tests and the A222 failed-plus-good-surface W2n row; row 2a gets the note that it is not flags-on evidence. The tamper row is marked not applicable (A226). This follows the independent review of 01:27Z.
 - **Queue:** nothing filed. Product stays held until v3 activation (A221); W2o #1258 waits on paths. `queue_exhausted` is not set.
