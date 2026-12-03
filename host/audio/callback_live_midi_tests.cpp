@@ -137,7 +137,8 @@ App four_bus_graph(const float (&value)[4]) {
     for (uint32_t k = 0; k < 4; ++k) {
         CHECK(app_engine_add_node(app.get(), 11 + k, "essentials.output") == WS2_OK);
         CHECK(app_engine_connect(app.get(), 1, k, 11 + k, 0) == WS2_OK);
-        CHECK(app_engine_native(app.get()).output(11 + k, 0, k));
+        // Engine::output appends a bus route; app_engine_prepare below adds node 11 -> bus 0.
+        if (k) CHECK(app_engine_native(app.get()).output(11 + k, 0, k));
     }
     CHECK(app_engine_prepare(app.get(), 11, 0) == WS2_OK);
     for (uint32_t k = 0; k < 4; ++k)
