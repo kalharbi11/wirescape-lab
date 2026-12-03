@@ -83,6 +83,13 @@ file states numbers and sources; it never says what should be done.
 the task it names. Every other ready task proceeds. An acceptance report is filed when a
 milestone's tasks are merged; the next milestone's tasks start on their own "Depends on" cells.
 
+**SR26 Architect merges safe PRs (owner, 2026-12-02 23:15 ET, A232).** The owner authorized the Architect
+to merge any PR that needs no owner decision: docs, release notes and install guides, rulings, facts, and
+reviewed green PRs within their contract. A cloud Architect session merges its own such PR once required
+checks pass; it never leaves it for the owner. The owner is asked only for big workflow changes (v3
+activation, caps, required checks, new automation), "Fixed" CONSTRAINTS items, `release: owner`, and sound
+by ear. Overturned only by the owner.
+
 **SR20 Fewer stops (amended 2026-11-28, 0027; Architect, 2026-11-24, run 29, A57; owner: "move forward without many stops
 until merge-ready").** (a) **Self-release:** Tick releases the next task when every `depends:` issue is closed
 (`release: auto`); if the issue does not exist the Architect files it quoting the contract row.
