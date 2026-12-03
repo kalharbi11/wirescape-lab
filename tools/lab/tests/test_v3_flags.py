@@ -13,6 +13,8 @@ class ShippedV3Flags(unittest.TestCase):
         self.assertIs(c["reviewer_needs_lead"], True)
         self.assertEqual(c["merge_check"]["enabled"], c["approval_role_marker"])
         self.assertIs(c["snapshot_shadow"]["enabled"], False)
+        # caps from activation (owner Q3, A227): Architect 24, review 20; ceilings, not targets
+        self.assertEqual((c["architect_max_runs_per_day"], c["review_max_runs_per_day"]), (24, 20))
         for key in ("lead", "surfaces", "owner_answers"):
             self.assertIsInstance(c[key]["enabled"], bool, key)
 
