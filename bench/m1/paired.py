@@ -7,11 +7,11 @@ import argparse
 import json
 import math
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import re
 import sys
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -30,6 +30,28 @@ FIELDS = ("schema", "machine", "architecture", "valgrind_version", "method",
 
 def _number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _nth_sunday(year, month, n):
+    first = datetime(year, month, 1, tzinfo=timezone.utc)
+    return first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))
+
+
+def _today_new_york(now=None):
+    """Today's date in America/New_York. A Windows runner without the tzdata package has no
+    zone data (same precedent as tools/lab/codex_worker.py), so fall back to the US rule:
+    EDT (UTC-4) from the 2nd Sunday of March 07:00Z to the 1st Sunday of November 06:00Z,
+    EST (UTC-5) otherwise."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        return now.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    except ZoneInfoNotFoundError:
+        pass
+    utc = now.astimezone(timezone.utc)
+    start = _nth_sunday(utc.year, 3, 2) + timedelta(hours=7)
+    end = _nth_sunday(utc.year, 11, 1) + timedelta(hours=6)
+    offset = 4 if start <= utc < end else 5
+    return (utc - timedelta(hours=offset)).strftime("%Y-%m-%d")
 
 
 def load_declared():
@@ -60,7 +82,7 @@ def load_declared():
             return [], [f"declared list: bad entry {json.dumps(c)}"]
     if len(entries) > MAX_DECLARED:
         return [], [f"declared list: too many entries {len(entries)} (max {MAX_DECLARED})"]
-    today = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    today = _today_new_york()
     expired = [c for c in entries if today > c["expires"]]
     if expired:
         return [], [f"declared list: expired {c['id']} (#{c['task']}, expired {c['expires']})"

@@ -5,10 +5,11 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest import mock
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from bench.m1 import paired
 from bench.m1.paired import CHORD, FIELDS, REASON, compare_pair
 from bench.gate.compare import expected_ids
 
@@ -160,7 +161,8 @@ class StrictPairedTests(unittest.TestCase):
 
 
 def day(n):
-    return (datetime.now(ZoneInfo("America/New_York")) + timedelta(days=n)).strftime("%Y-%m-%d")
+    today = datetime.strptime(paired._today_new_york(), "%Y-%m-%d")
+    return (today + timedelta(days=n)).strftime("%Y-%m-%d")
 
 
 def entry(id="essentials.adsr", expires=None, max_percent=16):
@@ -235,6 +237,33 @@ class DeclaredChangeTests(StrictPairedTests):
 
 for _name in [n for n in dir(StrictPairedTests) if n.startswith("test_")]:
     setattr(DeclaredChangeTests, _name, None)  # do not repeat the strict suite
+
+
+class TodayNewYorkTests(unittest.TestCase):
+    """SR20e: a Windows runner without tzdata falls back to the US DST rule."""
+    CASES = [("2026-12-03T04:30", "2026-12-02"), ("2026-03-08T06:59", "2026-03-08"),
+             ("2026-03-08T07:00", "2026-03-08"), ("2026-11-01T05:30", "2026-11-01"),
+             ("2026-07-01T03:59", "2026-06-30")]
+
+    @staticmethod
+    def utc(text):
+        return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+
+    def test_fallback_without_tzdata(self):
+        with mock.patch.object(paired, "ZoneInfo", side_effect=ZoneInfoNotFoundError("no tzdata")):
+            for now, want in self.CASES:
+                with self.subTest(now=now):
+                    self.assertEqual(paired._today_new_york(self.utc(now)), want)
+
+    def test_matches_zoneinfo_when_present(self):
+        try:
+            zone = ZoneInfo("America/New_York")
+        except ZoneInfoNotFoundError:
+            self.skipTest("no tzdata on this runner")
+        for now, _ in self.CASES:
+            with self.subTest(now=now):
+                self.assertEqual(paired._today_new_york(self.utc(now)),
+                                 self.utc(now).astimezone(zone).strftime("%Y-%m-%d"))
 
 
 if __name__ == "__main__":
