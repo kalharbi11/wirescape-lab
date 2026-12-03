@@ -353,6 +353,25 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.quad_pan",
+   "inputs": {
+    "audio": "signal"
+   },
+   "name": "Quad Pan",
+   "outputs": {
+    "fl": "signal",
+    "fr": "signal",
+    "rl": "signal",
+    "rr": "signal"
+   },
+   "parameters": {
+    "x": 0,
+    "y": 1
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.quad_vca",
    "inputs": {
     "cv1": "signal",

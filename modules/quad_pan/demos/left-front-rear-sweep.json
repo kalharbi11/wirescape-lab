@@ -1,0 +1,133 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Quad Pan left side, LFO sweeps y: Front L on left, Rear L on right",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7,
+      "feedback_block": 16
+    },
+    "name": "Quad Pan left side, LFO sweeps y: Front L on left, Rear L on right",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.noise",
+        "version": 2,
+        "parameters": {
+          "level": 0.5
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.quad_pan",
+        "version": 1,
+        "parameters": {
+          "x": -1,
+          "y": 0
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 4,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 5,
+        "module": "essentials.lfo",
+        "version": 2,
+        "parameters": {
+          "rate": 0.5
+        }
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 2,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "fl"
+        },
+        "to": {
+          "module": 3,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "rl"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "modulation",
+        "from": {
+          "module": 5,
+          "port": "control"
+        },
+        "to": {
+          "module": 2,
+          "port": "y"
+        },
+        "amount": 0.5
+      }
+    ],
+    "outputs": [
+      {
+        "module": 3,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 4,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 4800,
+      "end": 187200,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 4800,
+      "end": 187200,
+      "channel": 1
+    }
+  ],
+  "frequencies": [],
+  "stereo": "independent"
+}

@@ -1,0 +1,161 @@
+{
+ "format": "wirescape.native.patch",
+ "version": 2,
+ "name": "Quad sensor test",
+ "settings": {
+  "seed": 7
+ },
+ "modules": [
+  {
+   "id": 1,
+   "module": "essentials.noise",
+   "parameters": {
+    "level": 0.5
+   }
+  },
+  {
+   "id": 2,
+   "module": "essentials.quad_pan",
+   "parameters": {
+    "x": 0,
+    "y": -1
+   }
+  },
+  {
+   "id": 3,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 4,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 5,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 6,
+   "module": "essentials.output",
+   "parameters": {}
+  },
+  {
+   "id": 7,
+   "module": "osc.in",
+   "parameters": {},
+   "config": {
+    "version": 1,
+    "port": 9000,
+    "lan": false,
+    "rows": [
+     {
+      "pattern": "/sensor/proximity",
+      "kind": "cv",
+      "enabled": true,
+      "argument": 0,
+      "input_min": 0,
+      "input_max": 1,
+      "output_min": 0,
+      "output_max": 1,
+      "smoothing_ms": 50,
+      "timeout_ms": 0,
+      "stale": "hold"
+     }
+    ]
+   }
+  }
+ ],
+ "connections": [
+  {
+   "kind": "signal",
+   "from": {
+    "module": 1,
+    "port": "audio"
+   },
+   "to": {
+    "module": 2,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "fl"
+   },
+   "to": {
+    "module": 3,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "fr"
+   },
+   "to": {
+    "module": 4,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "rl"
+   },
+   "to": {
+    "module": 5,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "rr"
+   },
+   "to": {
+    "module": 6,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "modulation",
+   "from": {
+    "module": 7,
+    "port": "row1"
+   },
+   "to": {
+    "module": 2,
+    "port": "y"
+   },
+   "amount": 1.0
+  }
+ ],
+ "outputs": [
+  {
+   "module": 3,
+   "port": "audio",
+   "bus_channel": 0
+  },
+  {
+   "module": 4,
+   "port": "audio",
+   "bus_channel": 1
+  },
+  {
+   "module": 5,
+   "port": "audio",
+   "bus_channel": 2
+  },
+  {
+   "module": 6,
+   "port": "audio",
+   "bus_channel": 3
+  }
+ ]
+}

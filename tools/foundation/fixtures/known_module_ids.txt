@@ -17,6 +17,7 @@ essentials.notes_to_cv
 essentials.output
 essentials.poly_merge
 essentials.poly_split
+essentials.quad_pan
 essentials.quad_vca
 essentials.quantizer
 essentials.random

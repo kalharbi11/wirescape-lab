@@ -6762,6 +6762,89 @@
    }
   },
   {
+   "id": "essentials.quad_pan",
+   "name": "Quad Pan",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "audio",
+     "name": "Audio",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "audio",
+     "poly": "poly",
+     "stereo_pair": null
+    },
+    {
+     "id": "fl",
+     "name": "Front L",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "audio",
+     "poly": "poly",
+     "stereo_pair": null
+    },
+    {
+     "id": "fr",
+     "name": "Front R",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "audio",
+     "poly": "poly",
+     "stereo_pair": null
+    },
+    {
+     "id": "rl",
+     "name": "Rear L",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "audio",
+     "poly": "poly",
+     "stereo_pair": null
+    },
+    {
+     "id": "rr",
+     "name": "Rear R",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "audio",
+     "poly": "poly",
+     "stereo_pair": null
+    }
+   ],
+   "parameters": [
+    {
+     "id": "x",
+     "name": "Left/Right",
+     "minimum": -1,
+     "maximum": 1,
+     "default": 0,
+     "unit": "",
+     "taper": "linear",
+     "step": 0,
+     "decimals": 3,
+     "modulatable": true
+    },
+    {
+     "id": "y",
+     "name": "Front/Back",
+     "minimum": -1,
+     "maximum": 1,
+     "default": 0,
+     "unit": "",
+     "taper": "linear",
+     "step": 0,
+     "decimals": 3,
+     "modulatable": true
+    }
+   ],
+   "version": 1,
+   "legacy_parameters": {
+    "x": 0,
+    "y": 1
+   }
+  },
+  {
    "id": "essentials.random",
    "name": "Random",
    "category": "Random / control",
