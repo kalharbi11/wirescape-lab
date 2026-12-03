@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 (automated, reason `item`; #1346, #1352, #1354)
+- **#1346 W3d:** the changes requested at 13:54Z stand, and a fixer is on round 1. The Lead approval at `4029521` is withdrawn: do not merge at that head. The fixed head needs a fresh independent review and a fresh approval. The `.github` half is #1355 (Architect).
+- **#1352 OUT-N:** Lab CI is green at `2f712ef` (the headless build and `dev.py test`, which is all of ctest) and so is Protocol v0 drift. That meets the must_pass lines, so the W2p hold is lifted. The only red is Studio stock cards. The diff touches only the generated `protocol_v0.ts` type in `apps/studio`, and no hosted run can read that log. Fix rounds are used up → `needs/owner`: which step failed and which card IDs.
+- **#1354 PROMO ADSR → `needs/architect`:** stock cards fails on the undeclared `essentials.adsr` card change. `docs/workflow/stock-card-changes.json` is Architect-owned (A158), max 3 entries. Adding it fills the third slot, so #1042 LFO (also a stock override, `essentials.lfo`) will need a slot freed.
+- **Queue:** nothing filed. #976 merged, so M6-2 is due, but the Architect files it from the promotion Findings (M3.md). `queue_exhausted` is not set.
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 (automated, reason `item`)
 - **#1345 US-2 (`UNRELATED:`) → A183 applied (SR20e).** The red is the fourth Windows `abi2_sidecar_audio_recovery_tests` event, now named by FLAKE-2: section `asio-osc-rebind`, "OSC graph loads into fake ASIO playback" (run 47103486938). The PR changes only `tools/report/` and a facts file. Fact row; no rerun (SR5). `Merge main:` (fix round 2); approval waits for a green new head. FLAKE-6 filed on the named check.
 - **#1322 WIN-1:** held by SR16, not stuck: its `tools/foundation/tests/test_ui_catalogue.py` is a file every PROMO task edits (#1319 did), so the PROMO chain holds it (#1325 in flight, then #1041, #1042). Reordered to 400 so it starts before #1041 once #1325 merges.
