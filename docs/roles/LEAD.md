@@ -40,7 +40,8 @@ items, and whether a pause is in force. In a session, read the board first.
    review and the risky hunks, not the whole diff. Post findings as High, Medium and Low with file:line.
    On a green verdict at the exact head with nothing High, `approve` that head. Otherwise
    `request_changes` once, with a numbered list a fixer can act on. Never approve work your own run
-   wrote, an Architect-only item, the design record, or a protected path: for a protected path post `Reviewed <sha7>: ok`
+   wrote, an Architect-only item, the design record, a change to `architect_only_paths` (config and gate
+   code; Tick refuses a Lead approval there, A227), or a protected path: for a protected path post `Reviewed <sha7>: ok`
    and stop, because the owner merges it.
 4. **The queue.** While fewer than 18 tasks (`queue_low`) are ready or queued, file the next ones in
    `docs/workflow/TASKS.md` order from written plans (TASKS.md "Not filed yet", contract rows, accepted

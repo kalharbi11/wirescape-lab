@@ -176,7 +176,7 @@ protected class and lab tooling together: they are always `merge: architect`.
 | Class | Paths | Who merges | What the merge needs |
 |---|---|---|---|
 | Protected | `.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | the owner | an independent review at the exact head |
-| Lab tooling | `tools/lab/**` | Tick | `merge: architect`; an independent `Reviewed <sha7>: ok`; the lab suite green; an approval by the Lead, or by the Architect for an Architect-only item. **A change to `architect_only_paths`** (`tools/lab/config.json` and the gate code `tick.py`, `verdict.py`, `architect_apply.py`, `publish.py`, `block.py`) **needs the Architect**, enforced by Tick; caps and models also need the owner's word (A227, owner Q4) |
+| Lab tooling | `tools/lab/**`, `.mcp.json` (a hosted job never pushes it; Tick never dispatches it) | Tick | `merge: architect`; an independent `Reviewed <sha7>: ok`; the lab suite green; an approval by the Lead, or by the Architect for an Architect-only item. **A change to `architect_only_paths`** (`tools/lab/config.json` and the gate code `tick.py`, `verdict.py`, `architect_apply.py`, `publish.py`, `block.py`) **needs the Architect**, enforced by Tick; caps and models also need the owner's word (A227, owner Q4) |
 | Design record | `proposals/**`, this file, `docs/context/CONSTRAINTS.md`, `docs/workflow/milestones/**` | Tick | written by the Architect in its run, or approved by the Architect. A Fixed item in CONSTRAINTS needs the owner |
 | Other docs | any other docs-only diff | Tick | an independent `Reviewed <sha7>: ok` and green checks (SR13) |
 | Product | everything else | Tick | the task's merge class (`merge: lead` or `merge: architect`) |
@@ -185,7 +185,8 @@ protected class and lab tooling together: they are always `merge: architect`.
 (`architect/run-*`, `lead/run-*`) is its record: it merges on green without a separate review when every
 file is inside that role's doc paths (`architect_doc_paths`, `lead_doc_paths`); otherwise its strictest
 class applies. The "Other docs" row is for task and session docs PRs. A PR that a session or the
-Monitor opened is merged by the owner, or by an Architect session after an independent review.
+Monitor opened is merged by the owner, or by an Architect session at the exact head that carries an
+independent review, `Approved for merge <sha7>`, a green `lab/verdict` and every acceptance gate (A212(2)).
 
 ### Independence and the merge
 

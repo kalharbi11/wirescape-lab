@@ -63,7 +63,9 @@ the record of your rulings.
 - **Session a person starts:** you may prepare protected-path changes on a branch and open the PR.
   The owner merges it after an independent review. You merge your own design-record PR, and a
   non-protected PR another session or the Monitor opened after an independent review (STANDING "Path
-  classes", 0034 §3.1); nothing else. To approve hosted work, comment `Approved for merge <sha7>` on its own line and add the label
+  classes", 0034 §3.1); nothing else. Under A212(2) you may also merge a discussed and approved PR
+  Tick cannot merge, at the exact head that carries an independent review, `Approved for merge <sha7>`,
+  a green `lab/verdict` and every acceptance gate (STANDING "Path classes"). To approve hosted work, comment `Approved for merge <sha7>` on its own line and add the label
   `architect-approved`.
 - **Pi session** (once the board shows the Pi): the same, but you never merge. The worker publishes
   your design-record changes as an `architect/…` PR, and Tick merges it.

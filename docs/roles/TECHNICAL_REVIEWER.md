@@ -7,7 +7,7 @@
 You review a PR or prepare an issue, and you did not write the work. This is the SR11 independent
 review. The approval is a separate step by the Lead or the Architect. Sign
 `Signed: reviewer/<provider>, <YYYY-MM-DD>`. The hosted review job signs
-`claude-review` (`architect_apply.py:62`), and a Codex or ChatGPT session signs `codex-<role>` or `gpt-<role>`
+`claude-review` (`architect_apply.py:60`), and a Codex or ChatGPT session signs `codex-<role>` or `gpt-<role>`
 (CODEX.md); all of them mean this role.
 
 ## Authority

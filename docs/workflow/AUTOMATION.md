@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # The automatic workflow: owner's guide
 
-> **Effective at Workflow v3 Stage 3:** the section "Usage line" and the two Codex rows under
-> "Start, stop, check". The wiring tasks of `proposals/0034` §8.2 update the other sections as each
-> mechanism is switched on.
+> **Effective at Workflow v3 Stage 3:** the section "Usage line", the two Codex rows under
+> "Start, stop, check", the Architect and Lead rows of "What runs when", and every part that names a
+> v3 flag (`surfaces`, `owner_answers`, `merge_check`, `approval_role_marker`, `reviewer_needs_lead`, `lead`),
+> which applies once PR-A turns it on. Until then the previous version in `main` applies.
 
 
 Design: [`proposals/0027`](../../proposals/0027-automatic-workflow.md). Scripts:
@@ -78,8 +79,7 @@ A question about one item stays on that item; the inbox links to it.
 - **Wakes:** an open `role:architect` entry counts as one `needs/architect` item, a `role:lead` entry as
   one lead item: while the Lead is live it wakes the Lead and is delivered in the Lead's pack; off or in
   fallback the Architect takes it after 45 minutes. An entry counts as seen once a run of the role it
-  woke was dispatched after it was posted. Until W2i (#1234) and W2j (#1235) merge, Tick routes `role:lead`
-  entries only to the Architect and the packs do not carry entry text; Stage 3 waits for both. `urgent` changes nothing yet.
+  woke was dispatched after it was posted. `urgent` changes nothing yet.
 - **Flag:** `surfaces.enabled` in `tools/lab/config.json`, **off** by default. Off, Tick reads and writes
   nothing for these issues and the board is unchanged.
 
@@ -96,12 +96,15 @@ A question about one item stays on that item; the inbox links to it.
 - **Board.** `**Lead:** on|fallback (n failed launches); last run <ET>` under the Architect line, only with the flag on.
 
 ## Merge-time check (W2d)
-0034 §3.2, §3.1, P7–P10. Flag: `merge_check.enabled` in `tools/lab/config.json`, **off** by default; off, Tick merges as before. On, Tick merges a green `merge: architect` PR only when all four hold; otherwise the board's `next:` names the missing one (`merge check: …`):
-1. **Role-marked approval (P7).** The latest valid `Approved for merge <sha7>` is by the App with the last line `Lab role: architect` or `Lab role: lead`, or by the owner's login. A `lead` approval does not count on a PR with `needs/architect` or one that touches the design record.
+0034 §3.2, §3.1, P7–P10. Flag: `merge_check.enabled` in `tools/lab/config.json`, **off** by default; off, Tick merges as before. On, Tick merges a green PR only when all of these hold; otherwise the board's `next:` names the missing one (`merge check: …`):
+1. **Role-marked approval (P7).** The latest valid `Approved for merge <sha7>` is by the App with the last line `Lab role: architect` or `Lab role: lead`, or by the owner's login. A `lead` approval does not count on a PR with `needs/architect`, one that touches the design record, or one that touches `architect_only_paths` (config and gate code; W2p, A227); Tick then adds `needs/architect`.
 2. **No protected path (P9).** No changed path matches `owner_merge_paths` (`.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`). Such a PR gets `needs/owner` with `Protected path: the owner merges.`, once per head; the owner merges it. Unknown changed paths also block.
 3. **Lab tooling reviewed (P10).** A PR touching `tools/lab/**` (alone or mixed with other paths) also needs an independent `Reviewed <sha7>: ok` at its head.
 4. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
-4. **Every tracked PR (W2g, #1232).** The path part of 2 and 3 applies to every PR Tick tracks, whatever its class or branch says: the class is the strictest one of its actual paths (STANDING "Path classes"). A run's own docs PR passes only when every file is inside its role's doc paths. Until #1232 merges, the check runs only for `merge: architect` PRs.
+5. **Every tracked PR (W2g, #1232).** The path part of 2 and 3 applies to every PR Tick tracks, whatever its class or branch says: the class is the strictest one of its actual paths (STANDING "Path classes"). A run's own docs PR passes only when every file is inside its role's doc paths.
+6. **Flags agree (W2p, D6).** While `merge_check.enabled` and `approval_role_marker` differ, Tick merges nothing and the board says `**Merges paused:**`.
+
+**Non-`done` handoffs (W2p, A227, A230).** Independent of the flag: when a builder's or fixer's handoff Status is not `done`, the publish step holds the PR with `needs/lead`. An existing PR is labelled before the push; a new PR opens as a draft, is labelled and commented, then is marked ready last, so any failure leaves a held draft. The hold lifts only when the Lead removes `needs/lead`.
 
 ### Stage 3 switches (activation checklist)
 One config PR, PR-A (A227), sets them together after the acceptance record below. All are off or absent today:
