@@ -11,6 +11,10 @@
   "merge_check": {"enabled": true},
   "approval_role_marker": true,
   "reviewer_needs_lead": true,
+  "architect_only_paths": [
+    "tools/lab/config.json", "tools/lab/tick.py", "tools/lab/verdict.py",
+    "tools/lab/architect_apply.py", "tools/lab/publish.py", "tools/lab/block.py"
+  ],
   "owner_merge_paths": [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md", "CLAUDE.md", "CODEX.md"],
   "usage_baseline": "2026-11-29T09:06:44Z",
   "usage_checkpoints": [
