@@ -6,7 +6,7 @@ import urllib.parse
 from unittest import mock
 
 from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
-                     labels_added, ops, pr, run, snapshot, t)
+                     labels_added, pre_v3_cfg, ops, pr, run, snapshot, t)
 import tick
 
 CODEX_ON = f"codex: state=online; last_seen={t(2)}"
@@ -19,7 +19,7 @@ def claim(n, attempt=1, engine="claude", minutes_ago=30, expires_in=90):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.cfg = cfg()
+        self.cfg = pre_v3_cfg()  # PR-A: pre-v3 baseline, flags explicitly off
 
     def decide(self, snap, **cfg_over):
         c = dict(self.cfg, **cfg_over)

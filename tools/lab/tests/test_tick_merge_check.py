@@ -5,7 +5,7 @@ is byte-identical to today."""
 import json
 import unittest
 
-from helpers import APP, HEAD, NOW, OWNER, cfg, comment, issue, labels_added, ops, pr, run, snapshot, t
+from helpers import APP, HEAD, NOW, OWNER, cfg, comment, issue, labels_added, ops, pre_v3_cfg, pr, run, snapshot, t
 import tick
 
 NA, NO = "needs/architect", "needs/owner"
@@ -18,7 +18,7 @@ def on_cfg() -> dict:
 
 
 def off_cfg(drop=False) -> dict:
-    c = cfg()
+    c = pre_v3_cfg()
     if drop:  # the config as it was before W2d: no key at all
         c.pop("merge_check", None)
         c.pop("owner_merge_paths", None)
@@ -81,7 +81,8 @@ class MergeCheckOff(unittest.TestCase):
 
     def test_shipped_config_keeps_it_off(self):
         c = cfg()
-        self.assertIs(c["merge_check"]["enabled"], False)
+        self.assertIs(c["merge_check"]["enabled"], True)  # PR-A: the shipped config turns it on (A227)
+        self.assertEqual(c["merge_check"]["enabled"], c["approval_role_marker"])
         self.assertEqual(c["owner_merge_paths"], [".github/**", ".claude/**", "docs/roles/**", "AGENTS.md",
                                                   "CLAUDE.md", "CODEX.md"])
 
