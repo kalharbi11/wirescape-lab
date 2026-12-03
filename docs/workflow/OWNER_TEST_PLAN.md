@@ -1,61 +1,55 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# Owner test plan (consolidated, directive §10)
+# Owner test plan: the one list (Windows and Pi)
 
-Architect run 82, 2026-11-30. This page replaces scattered requests with one ordered plan. Rules, the
-local-agent limits and the report template stay in [OWNER_LOCAL_TESTS](OWNER_LOCAL_TESTS.md). Nothing
-here blocks lab work. A test not yet run is **pending owner validation**, never passed. A failure the
-owner reports becomes a regression task first in its workstream ([0028](../../proposals/0028-owner-directive-plan.md) Q-5).
+Architect, 2026-12-03 (A234). Replaces the run-82 plan. **This is the only list of tests the owner
+does.** Everything not listed here is either covered by CI or dropped (see "Removed"). Rules for a local
+agent and the report template stay in [OWNER_LOCAL_TESTS](OWNER_LOCAL_TESTS.md). Nothing here blocks lab
+work. A test not yet run is **pending owner validation**, never passed.
 
-**Candidate (every lab row below):** repository `kalharbi11/wirescape-lab`, commit
-`3f9efb99740b2f85a88df8b3aa46b34a8b17af70` (`main` at writing). One build serves every session; build it
-once per machine. Do not move to a newer `main` mid-day: 6a and 6b must use the same SHA, patch and day.
-Report each session as one comment on [#590](https://github.com/kalharbi11/wirescape-lab/issues/590)
-with the template in OWNER_LOCAL_TESTS, naming the row IDs below.
+Kinds: **CLI** = a local agent or you run commands, no devices, you can walk away. **Hands** = you at the
+machine with audio or MIDI on. Report each sitting as one comment on
+[#590](https://github.com/kalharbi11/wirescape-lab/issues/590) naming the row IDs.
 
-## Order
-Start the unattended rows (U) first, then do the short interactive sessions (I1, then I2), then listening
-(L). The soaks (U4, U5) run while you do something else.
+**SHA.** Use one SHA per machine per day and write it in the report. Windows rows: `main` head on the
+day. Pi rows: the OB1 candidate SHA, which an Architect run writes here when you plan the Pi day
+(until then: `main` head, recorded). Do not move to a newer `main` mid-day.
 
-## U — Unattended; a local agent can run these alone (devices off)
-| ID | Machine | Commands (from the checkout root, at the candidate) | Pass when | Record if it fails | Satisfies |
+## Total hands-on time
+Windows: **about 20 min** (W3 listening). Pi: **one sitting of about 40 min** (P2). Everything else is CLI.
+
+## Windows (laptop)
+| ID | Kind | What | Commands (checkout root) | Pass when | Needed for |
 |---|---|---|---|---|---|
-| U1 | Pi 5 | `sh tools/pi/update-and-build.sh 3f9efb99740b2f85a88df8b3aa46b34a8b17af70`, then `python3 tools/owner_record.py --tier standard --app-smoke` | exit 0; no failed step in the record | the zip and the failed step's log | Pi build for I1; MM-f Pi rows; H-f1/H-f2 |
-| U2 | Windows | `py -3.12 tools\owner_record.py --tier standard` | exit 0 | the zip | L3: owner-hardware CPU numbers |
-| U3 | either | `python tools/dev.py build --headless`, `npm ci --prefix apps/studio`, then `python tools/patch_roundtrip.py --renderer build/native/wirescape_render --dir <folder of copies of your real patches>` (copies, never the originals) | zero document or render-hash differences not explained by an entry in `facts/sound/ob_d_patches.md` | the report under `bench/results/`; file names only, no patch contents | OB acceptance 3 (OB-a2); unparks M3 V1 later |
-| U4 | Pi 5 | GUTTR Pi benchmark, runbook P5 as fixed by P-01 #872 (command **to verify** in the runbook at the candidate) | exit 0; the `guttur_benchmark` row written | the output file | facts index (GUTTR Pi row) |
-| U5 | Pi 5 | overnight: `python3 tools/owner_record.py --tier long` | exit 0; max temperature and throttle flags reported | the zip | OB "overnight run" (recorded, not required) |
+| W1 | CLI (you supply a folder) | OB-a2 folder check | Copy your real patches into a new folder (copies, never the originals). Then `python tools/dev.py build --headless`, `npm ci --prefix apps/studio`, `python tools/patch_roundtrip.py --renderer build\native\Release\wirescape_render.exe --dir <that folder>` (Linux: `build/native/wirescape_render`) | zero document or render-hash differences not explained by `facts/sound/ob_d_patches.md` | **OB1 acceptance 3** (required for the tag) |
+| W2 | CLI | Build the listening package | After [#1321](https://github.com/kalharbi11/wirescape-lab/issues/1321) (LP-2) merges: two worktrees, before = OB0 `a440d7175659402474290e34a1d63b4404dcaa72`, after = the day's SHA; headless build in each; `python tools/listening/make_ob_d.py --before-root <before> --after-root <after> --out <folder outside the repo>`. The exact runbook is in the script's docstring | package and `differences.md` written; paste `differences.md` into the report | input to W3 |
+| W3 | **Hands** (headphones, ~20 min) | OB-d / M7 blind listening | Open the package folder; for each numbered pair play X and Y and answer its cue in `cues.md`. Do not open `key.json` until you are done; attach it with your answers | you report a preference or "no difference" per item; any change you dislike becomes a revert task | **OB1 tag**; M7 owner's ear |
+| W4 | CLI, optional (~45 min unattended) | Owner-hardware CPU record | `py -3.12 tools\owner_record.py --tier standard`; upload the zip | exit 0 | advisory facts for OB-f / M7 (L3) |
 
-## I1 — Pi interactive session (about 60 min; you at the Pi)
-Needs: Pi 5 after U1, USB audio interface, USB MIDI keyboard, your usual buffer size. The local agent may
-run step 2 only after you say go.
-| Step | What you do | Pass when | Record if not | Satisfies |
-|---|---|---|---|---|
-| 1 | Launch Studio on the Pi screen; play `bench/owner_eval/windows/01-midi-mono.json` and `04-combined.json` (same folder) for 10 min | sound, no crackle, UI responsive, no stuck note | the minute and what you heard | P2 |
-| 2 | Agent: `python3 tools/pi/acceptance_session.py --dry-run --buffer <your buffer>` first, then `python3 tools/pi/acceptance_session.py --buffer <your buffer> --device <audio device name> --confirm-audio` | 0 xruns; both CN cost rows in the report | the report file | OB acceptance 4, item 6a |
-| 3 | Same patch, same day: at least 100 hand edits while it plays (turn knobs, move modules, add and remove cables). Listen at each edit | no stutter, no xrun shown in Studio, no click on a structural edit | "stutter yes/no", xrun count, which edit clicked | OB item 6b; **M4 item 4** (your listening) |
-| 4 | Change the buffer size twice while a note holds | at most one restart click per change (A83) | count of clicks | M4 A83 bounded row |
-| 5 | Hold a key, change the buffer size, release the key during the short gap | the note stops | did it stay held? | M4 E7 L1 (stuck note) |
-| 6 | Groove: press Play; press STOP once (stop waits for the bar), and twice within 400 ms (stops now); map STOP to a MIDI CC and repeat | as described; armed blink on the beat | which case misbehaved | G-1, G-2, G-3; #771 re-test |
-| 7 | GUTTR patch: play 10 min, use several of its presets | no dropout or crackle; CPU readout stays stable | the minute and patch | GUTTR performance |
-| 8 | A patch with a Macro page: move each macro, then map one to a MIDI CC and one to OSC if you use it | each control moves what it names; no lag you notice | which control, how it felt | Macro feel; MM evidence |
+## Raspberry Pi 5 (at the OB1 candidate)
+| ID | Kind | What | Commands / steps | Pass when | Needed for |
+|---|---|---|---|---|---|
+| P1 | CLI | Build and device-off record | `sh tools/pi/update-and-build.sh <sha>`, then from the desktop session `python3 tools/owner_record.py --tier standard --app-smoke`; upload the zip | exit 0; no failed step | build for P2; MM-f Pi rows; H-f1/H-f2 |
+| P2 | **Hands** (~40 min, one sitting, same SHA, patch and day) | Acceptance session | **a.** Agent, after you say go: `python3 tools/pi/acceptance_session.py --dry-run --buffer <your buffer>`, then the same with `--device <audio device> --confirm-audio` (100 scripted edits). **b.** Launch Studio, load `bench/owner_eval/windows/04-combined.json`, play it from the USB MIDI keyboard and make at least 100 hand edits (knobs, module moves, add and remove cables), listening at each. **c.** Hold a note, change the buffer size twice, and release the key during the second change | a: 0 xruns, both CN cost rows in the report. b: no stutter, no xrun shown in Studio, no click on a structural edit. c: at most one click per change and the note stops | **OB1 acceptance 4** (6a, 6b); **M4 item 4**; M4 A83 and E7 L1 |
+| P3 | CLI, optional | GUTTR Pi benchmark | the runbook P5 command as fixed by P-01 #872 (verify the command at the SHA) | `guttur_benchmark` row written | facts index only |
+| P4 | CLI, optional (overnight) | Long record | `python3 tools/owner_record.py --tier long`; upload the zip | exit 0; max temperature and throttle flags reported | recorded, not required |
 
-## I2 — Windows interactive session (about 40 min)
-Needs: the laptop, its audio interface (WASAPI 48 kHz / 256), MIDI controller. Setup: WINDOWS_EVAL "Owner steps".
-| Step | What you do | Pass when | Satisfies |
-|---|---|---|---|
-| 1 | WINDOWS_EVAL rows T2–T7 (MIDI mono and poly, OSC In, combined, save and load) | each row's "Pass when" | L1 |
-| 2 | Play `04-combined` 20 min at 256, then 10 min at 128 | no crackle, stuck note or UI freeze | L2 |
-| 3 | Steps 6 and 8 of I1 on Windows | as in I1 | Groove and Macro on Windows |
+Optional in P2, only if you have 5 spare minutes: Groove STOP (press once: stops at the bar; twice within
+400 ms: stops now) and move each macro on a Macro page. A misbehaviour is reported as a regression row; not
+doing it fails nothing.
 
-## L — Listening (headphones; any time)
-| ID | What | State |
-|---|---|---|
-| L-M7 | The M7 / OB-d before-and-after pairs: the 15 changed bundled patches plus the event examples, loudness-matched, blind X/Y, one listening cue each | **pending the package** (task LP-1 in 0028). Until it exists, nothing to do here |
-| L-M4 | M4 continuity clips with the edit moment time-stamped, from the same package | pending LP-1; I1 steps 3–5 already give the live result |
+## Done when
+W1 and W3 are reported (OB1 acceptance 3 and the OB-d ear), and P2 is reported at the OB1 candidate
+(acceptance 4, M4 item 4). P1 is the build P2 needs. W2 is mechanical. The optional rows only add facts.
 
-## Not in this plan yet
-- **Headless Player tests** (Player v1 gates, Pi soaks OB-g4, acceptance item 7, H-f3): they wait for a
-  headless candidate SHA and the `PI_BRIDGE_TOKEN` setup (#369). A cloud run adds them here with exact SHAs.
-- **#873 P-02 and #775** run on the laptop by Codex, not by the owner.
+## Removed (and why)
+| Item | Why it is off your list |
+|---|---|
+| Native ctest, foundation, lab, report, Studio Playwright, Desktop, typecheck, golden renders, setup smoke, OSC loopback, device dry-run, edit soak | Hosted CI runs them on Windows, Linux and ARM on every change. Your laptop run at `b84c824` found four checkout problems, not product defects; they go to [#1322](https://github.com/kalharbi11/wirescape-lab/issues/1322) (WIN-1), fixed in the repo, not in your git config |
+| Full `owner_record --tier standard` on Windows as required | Advisory only; kept as optional W4 |
+| WINDOWS_EVAL T2–T7, L2 (30 min playback), Groove and Macro on Windows (old I2), L4, L5 | Not milestone gates. T1 and T5 are already good (`c6ae30a`). P2 covers real MIDI, edits and long play on the target device. Repeat one on Windows only if P2 shows a problem |
+| OB-f1 smoothness recheck | It runs on the hosted `ob-f1-ui-facts.yml` workflow at the candidate (OB r2.10), not on your machine |
+| Old I1 step 1 (10 min play), step 7 (GUTTR 10 min play) | Folded into P2b; GUTTR numbers come from P3 |
+| Pi soaks via the bridge (OB-g4, acceptance 7, H-f3), `PI_BRIDGE_TOKEN` setup | Recorded, not required (OB r2.4a). Set the token only if you want bridge-run rows |
+| Rendering before/after WAVs by hand | W2 does it with one command |
 
-Signed: claude-architect, 2026-11-30
+Signed: claude-architect, 2026-12-03

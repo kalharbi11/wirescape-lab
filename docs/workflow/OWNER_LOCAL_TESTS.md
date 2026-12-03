@@ -6,7 +6,7 @@ work. A lane waits on a result only when the Architect names that lane in CURREN
 2026-11-20 no CI runner stays on the laptop (wirescape-pi PR #18), so laptop checks run only
 from this page and only when the owner chooses.
 
-**Consolidated order for a test day:** [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md) (run 82; candidate `3f9efb9`).
+**The one list of tests the owner does:** [OWNER_TEST_PLAN](OWNER_TEST_PLAN.md) (A234, 2026-12-03). Where this page and the plan differ, the plan wins; the L and P tables below are kept for their history and IDs.
 
 ## Open owner items (0026 R1.4; Architect run 63, 2026-11-28)
 The one list of everything that waits for the owner. Trackers and contracts link here instead of
@@ -18,7 +18,7 @@ repeating it. None of these gates lab work (0026 R1). Contracts accept with thes
 | OB-d listening | Listen to the bundled patches whose sound changed after M7 batch 2 | `facts/sound/ob_d_patches.md`; [OB](milestones/OB.md) OB-d | OB1 tag `owner-build-1`; M7 acceptance |
 | OB-a2 folder check | Run `tools/patch_roundtrip.py --dir` over the real patch folder: zero differences not explained by OB-d | OB acceptance 3 | OB1 tag |
 | Pi 6a/6b | The Pi rows of the OB1 candidate (P1, P2 below) | [ROADMAP](ROADMAP.md) OB1 row | OB1 tag |
-| OB-f1 smoothness | Studio smoothness recheck on the owner's machine | [#578](https://github.com/kalharbi11/wirescape-lab/issues/578) | OB1 tag |
+| OB-f1 smoothness | Not an owner item (A234): the hosted `ob-f1-ui-facts.yml` recheck at the OB1 candidate (OB r2.10) | [#578](https://github.com/kalharbi11/wirescape-lab/issues/578) | OB1 tag |
 | M4 item 4 | The owner part of M4 acceptance | [M4](milestones/M4.md) | M4 acceptance |
 | MM-f Pi rows | Pi numbers for 64 vs 128 nodes with idle mapping nodes (`owner_record.py`, P1) | [MM](milestones/MM.md) MM-f r2 | MM acceptance (hosted rows suffice) |
 | H-f1, H-f2 | Owner-hardware facts rows | 0025 §6.3 | facts index ("unmeasured (owner)") |
