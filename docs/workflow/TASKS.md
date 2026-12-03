@@ -206,7 +206,7 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 |---|---|---|---|
 | [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) | PROMO Rhythm Lanes (P3) | L1 | queued |
 | [#1124](https://github.com/kalharbi11/wirescape-lab/issues/1124) | M7-A3 after-numbers summary | L2 | queued |
-| [#1258](https://github.com/kalharbi11/wirescape-lab/issues/1258) | W2o review-marker parser (reopen PR #1280, merge `main`) | L3 | queued behind #976 |
+| [#1258](https://github.com/kalharbi11/wirescape-lab/issues/1258) | W2o review-marker parser | L3 | PR #1280 reopened, `main` merged at `576c318` (794 tests OK); in review |
 | [#1040](https://github.com/kalharbi11/wirescape-lab/issues/1040) → [#1041](https://github.com/kalharbi11/wirescape-lab/issues/1041) → [#1042](https://github.com/kalharbi11/wirescape-lab/issues/1042) | PROMO Function Envelope, ADSR, LFO | product | queued, chained behind #976 |
 | [#1311](https://github.com/kalharbi11/wirescape-lab/issues/1311) | RB-10a `modules` section | Owner Board | queued |
 | [#1310](https://github.com/kalharbi11/wirescape-lab/issues/1310) | US-1 usage_study.py (0036) | usage study | queued |

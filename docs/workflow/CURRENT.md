@@ -12,7 +12,8 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 ## Cloud Architect run — 2026-12-03 05:00 ET (owner: execute the v3 activation; A233)
 - **v3 is active.** #1163 merged `805f6ab` at 04:52:26Z on the owner's `Owner: activate v3 c46dffe`; PR-A #1299 merged `a403db0` (all six flags on, caps 24/20); PR-B #1314 (`v3` checkpoint with that sha and time) reviewed `dd4e70d: ok`. Evidence: [V3_ACCEPTANCE](V3_ACCEPTANCE.md) "Activation evidence".
-- **First release (trial):** #976 (L1), #1124 (L2), RB-10a #1311 and US-1 #1310 released; #1258 (L3) and the PROMO chain #1040→#1042 wait behind #976. Gate #1309 closes at the 12th merge. RB-8/9a/9b/10b held for D2 design rows.
+- **Archive:** posted once on #856 at the first Tick after PR-B (merged `ebe1507`); earlier totals frozen; the `v3` meter starts at 0.
+- **First release (trial):** #976 (L1), #1124 (L2), RB-10a #1311 and US-1 #1310 released; L3: PR #1280 reopened with `main` merged (`576c318`); the PROMO chain #1040→#1042 waits behind #976. Gate #1309 closes at the 12th merge. RB-8/9a/9b/10b held for D2 design rows.
 - **Usage study [0036](../../proposals/0036-usage-study.md):** the ledger already carries the subscription meter (`unifiedWindows`) beside API-equivalent cost; no tooling change before or during the trial. After the gate: US-2 #1313 (meter fit, facts), US-3 #1312 (board meter bug, cost on board, cache tier). Then US-4 controlled runs and the Architect's report (US-5).
 - **Next:** the Architect records each trial merge in V3_ACCEPTANCE, closes #1309 at 12, then writes the report after US-2.
 
