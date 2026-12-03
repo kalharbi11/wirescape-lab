@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-03 (automated, reason `manual`; W2k-b sent back)
+- **#1277 W2k-b (#1236):** changes requested at `b283c15`. It needs the two A225 full-pass archive tests and the A222 failed-plus-good-surface W2n row; row 2a gets the note that it is not flags-on evidence. The tamper row is marked not applicable (A226). This follows the independent review of 01:27Z.
+- **Queue:** nothing filed. Product stays held until v3 activation (A221); W2o #1258 waits on paths. `queue_exhausted` is not set.
+
+Signed: claude-architect, 2026-12-03
+
 ## Architect run — 2026-12-03 (automated, reason `starved`; W2m approved)
 - **#1275 W2m (#1250):** approved at `0127c7b` (Lab CI green, 741 lab tests). The fold skips `kind: archive` lines, the post is keyed by `boundary`, a failed post is undone, and nothing changes without a `v3` entry. Lows go to W2k-b #1236 (A225).
 - **Queue:** nothing filed. W2k-b #1236 and W2o #1258 are released when #1275 merges. Product work stays held until v3 activation (A221). `queue_exhausted` is not set, because v3 work is still queued.
