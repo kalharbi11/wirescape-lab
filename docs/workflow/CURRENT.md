@@ -10,6 +10,15 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Cloud Architect run — 2026-12-03 05:00 ET (owner: execute the v3 activation; A233)
+- **v3 is active.** #1163 merged `805f6ab` at 04:52:26Z on the owner's `Owner: activate v3 c46dffe`; PR-A #1299 merged `a403db0` (all six flags on, caps 24/20); PR-B #1314 (`v3` checkpoint with that sha and time) reviewed `dd4e70d: ok`. Evidence: [V3_ACCEPTANCE](V3_ACCEPTANCE.md) "Activation evidence".
+- **Archive:** posted once on #856 at the first Tick after PR-B (merged `ebe1507`); earlier totals frozen; the `v3` meter starts at 0.
+- **First release (trial):** #976 (L1), #1124 (L2), RB-10a #1311 and US-1 #1310 released; L3: PR #1280 reopened with `main` merged (`576c318`); the PROMO chain #1040→#1042 waits behind #976. Gate #1309 closes at the 12th merge. RB-8/9a/9b/10b held for D2 design rows.
+- **Usage study [0036](../../proposals/0036-usage-study.md):** the ledger already carries the subscription meter (`unifiedWindows`) beside API-equivalent cost; no tooling change before or during the trial. After the gate: US-2 #1313 (meter fit, facts), US-3 #1312 (board meter bug, cost on board, cache tier). Then US-4 controlled runs and the Architect's report (US-5).
+- **Next:** the Architect records each trial merge in V3_ACCEPTANCE, closes #1309 at 12, then writes the report after US-2.
+
+Signed: claude-architect, 2026-12-03
+
 ## Cloud Architect run — 2026-12-02 23:00 ET (owner `architect:run`: beta_03 and install guide)
 - **beta_03 = `b84c824`** ([betas](../releases/betas.md)): newest `main` commit with every native (Windows, Linux x64/arm64), sanitizer and desktop CI job green. `84334a8` (RB-2b) changes only `tools/lab/**` and was still in CI. The failed `model` check on `b84c824` is the owner's Architect dispatch, not product CI.
 - **INSTALL:** a "Quick install of the current beta (for a local agent)" section; examples use `beta_03` and pin `b84c824` instead of `origin/main`.

@@ -194,10 +194,26 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 | 272 | [#1236](https://github.com/kalharbi11/wirescape-lab/issues/1236) W2k-b | v3 acceptance suite, checkpoint and W2n rows (0034 §8.1) | merged `1e87380` (PR #1277, 2026-12-03) |
 | 273 | [#1258](https://github.com/kalharbi11/wirescape-lab/issues/1258) W2o (filed 2026-12-02, A219) | one trusted exact-head review-marker parser for the wake, `review_state` and the review pack; no repeat review of a reviewed head | **parked until first-release leg L3 (A227):** PR #1280 closed unmerged, branch kept at `ebd2d52`; `status/blocked`, depends #976 |
 | 274 | [#1281](https://github.com/kalharbi11/wirescape-lab/issues/1281) W2p (filed 2026-12-03, A227) | hold a non-`done` handoff with `needs/lead`; `architect_only_paths` (config and gate code) never go to the Lead; no merge while `merge_check` and `approval_role_marker` differ | merged `4ed75bd` (PR #1291, 2026-12-03; A229, A230) |
-| 275 | PR-A (A227) | activation flags and caps 24/20; draft by the Architect after W2p | draft [#1299](https://github.com/kalharbi11/wirescape-lab/pull/1299), `Reviewed 91349a8: ok`; merges after #1163 on the owner's activation (A221) |
-| — | cutover [#1163](https://github.com/kalharbi11/wirescape-lab/pull/1163) | v3 docs cutover and activation | **W2k-a/b, W2l, W2m, W2p merged; F3 additions in; main merged (2026-12-03).** Lost-rule and parity review after W2p: changes requested at `f8c4333`, fixed; `Reviewed c46dffe: ok`. Waits only for the owner's `Owner: activate v3 <sha7>`. **Activation (A221):** owner approves; #1122 and #975 closed and no job in flight; Architect merges #1163, then adds the `v3` usage checkpoint (merge sha and time) to `config.json`; Tick posts the archive and starts the `v3` meter at zero |
+| 275 | PR-A (A227) | activation flags and caps 24/20 | merged `a403db0` ([#1299](https://github.com/kalharbi11/wirescape-lab/pull/1299), 2026-12-03 05:02Z) |
+| — | cutover [#1163](https://github.com/kalharbi11/wirescape-lab/pull/1163) | v3 docs cutover and activation | **merged `805f6ab` (2026-12-03 04:52:26Z) on the owner's `Owner: activate v3 c46dffe`; the `v3` boundary.** PR-B [#1314](https://github.com/kalharbi11/wirescape-lab/pull/1314) adds the checkpoint |
 | — | S-B [#1198](https://github.com/kalharbi11/wirescape-lab/pull/1198) | `lead` role in the workflow | approved at `1b71002` (A205); the owner or a cloud session merges |
 | — | model input (cloud-run issue, 2026-12-02) | `model` dispatch input for the Lead (P15) | owner or cloud run; before `lead.enabled` |
+
+## v3 first release (trial; V3_ACCEPTANCE "First release"; A227, A233)
+8 slots, refilled; new trial work stops after 12 merged tasks; gate [#1309](https://github.com/kalharbi11/wirescape-lab/issues/1309) closes then and releases US-2 and US-3. Released 2026-12-03 after the `v3` archive.
+
+| Issue | Task | Lane | State |
+|---|---|---|---|
+| [#976](https://github.com/kalharbi11/wirescape-lab/issues/976) | PROMO Rhythm Lanes (P3) | L1 | queued |
+| [#1124](https://github.com/kalharbi11/wirescape-lab/issues/1124) | M7-A3 after-numbers summary | L2 | queued |
+| [#1258](https://github.com/kalharbi11/wirescape-lab/issues/1258) | W2o review-marker parser | L3 | PR #1280 reopened, `main` merged at `576c318` (794 tests OK); in review |
+| [#1040](https://github.com/kalharbi11/wirescape-lab/issues/1040) → [#1041](https://github.com/kalharbi11/wirescape-lab/issues/1041) → [#1042](https://github.com/kalharbi11/wirescape-lab/issues/1042) | PROMO Function Envelope, ADSR, LFO | product | queued, chained behind #976 |
+| [#1311](https://github.com/kalharbi11/wirescape-lab/issues/1311) | RB-10a `modules` section | Owner Board | queued |
+| [#1310](https://github.com/kalharbi11/wirescape-lab/issues/1310) | US-1 usage_study.py (0036) | usage study | queued |
+| [#1313](https://github.com/kalharbi11/wirescape-lab/issues/1313) US-2, [#1312](https://github.com/kalharbi11/wirescape-lab/issues/1312) US-3 | meter fit and facts; monitoring fixes | after the trial | queued behind #1309 (not trial tasks) |
+
+Held (A233): RB-8, RB-9a, RB-9b, RB-10b need D2 design rows (changelog location, `registry.json` schema and drift targets, `milestones` item fields, a Headless section name) before filing. M6-2 is filed when #976 merges. Runner `cloud`/`local`/`windows` tasks (#1272, #1086, #1087) stay blocked (Q6).
+
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
