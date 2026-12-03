@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-03 (automated, reason `starved`; W2p unblocked)
+- **#1281 W2p:** attempt 1 (`7f952d5`) stopped partial. Its (c) mismatch pause breaks `test_tick_merge_check.py`, which is outside its paths. SR7 grants that file for two forced edits (A229): `on_cfg()` sets `approval_role_marker`, and the Lead merge case moves to `tools/lab/snapshot.py`, with Lead/`tick.py` asserted refused. (c) is not narrowed. Attempts reset; `needs/lead` removed; the builder continues on the task branch.
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). RB-1..RB-7 wait on RB-0 #1282 (PR #1289). `queue_exhausted` is not set.
+
+Signed: claude-architect, 2026-12-03
+
 ## Architect run — 2026-12-03 (automated, reason `starved`; W2k-b approved)
 - **#1277 W2k-b (#1236):** approved at `a91e97f` (Lab CI green; 752 lab tests run locally, OK). All four requested items are done: the A225 full-pass archive tests over a stateful fake GitHub, the A222 one-run failed-plus-good-surface row, the A226 tamper row marked not applicable, and the row 2a note. Mutation check: turning off `archive_due` in `load_snapshot` makes the lost-state test fail.
 - **Next:** when #1277 merges, W2o #1258 is the last v3 task. After that comes cutover #1163, which needs the owner's approval (A221).
