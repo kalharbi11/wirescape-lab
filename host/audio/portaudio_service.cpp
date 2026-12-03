@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "portaudio_service.h"
+#include <cstdlib>
 #include "../third_party/portaudio/portaudio.h"
 #include "callback_render.h"
 #include "engine_slot.h"
@@ -121,7 +122,17 @@ struct Backend {
      throw std::runtime_error(bounded_audio_error(message));
  }
 };
+// LOCAL HACK (quad): WIRESCAPE_OUTPUT_CHANNELS=2..16 asks for that many device outputs; default 2.
+uint32_t requested_output_channels(int device_max) {
+    uint32_t n = 2;
+    if (const char *v = std::getenv("WIRESCAPE_OUTPUT_CHANNELS")) {
+        const long parsed = std::strtol(v, nullptr, 10);
+        if (parsed >= 2 && parsed <= 16) n = uint32_t(parsed);
+    }
+    return (std::min)(n, uint32_t((std::max)(device_max, 2)));
+}
 struct Context {
+    uint32_t channels = 2;
     std::function<void()> stop_producers;
     ~Context() {
         if (stop_producers) stop_producers();
@@ -137,16 +148,17 @@ struct Context {
     // writes after the stream starts, adopting exchanged engines at block starts.
     EngineSlot slot;
     AppEngine *live = nullptr;
-    Context(EngineOwner e, uint32_t block) : engine(std::move(e)), scratch(size_t{block} * 2), live(engine.get()) {}
+    Context(EngineOwner e, uint32_t block, uint32_t ch = 2)
+        : channels(ch), engine(std::move(e)), scratch(size_t{block} * ch), live(engine.get()) {}
 };
 int callback(const void *, void *output, unsigned long frames, const PaStreamCallbackTimeInfo *,
              PaStreamCallbackFlags flags, void *data) {
     auto &c = *static_cast<Context *>(data);
     auto *out = static_cast<float *>(output);
-    const auto size = uint32_t(c.scratch.size() / 2);
+    const auto size = uint32_t(c.scratch.size() / c.channels);
     c.live = c.slot.adopt(c.live);
     const auto now = app_engine_clock_ns();
-    const bool ok = render_callback_block(c.live, c.scratch.data(), size, out, frames, now, c.faults);
+    const bool ok = render_callback_block(c.live, c.scratch.data(), size, out, frames, now, c.faults, c.channels);
     const auto end = app_engine_clock_ns();
     c.metrics.publish(end >= now ? end - now : 0, frames, c.rate, (flags & paOutputUnderflow) != 0);
     if (ok && frames != 0) {
@@ -238,11 +250,13 @@ struct Stream::Impl {
         if (!info) throw std::runtime_error("No matching audio output device");
         if (info->maxOutputChannels < 2)
             throw std::runtime_error(info->maxOutputChannels == 0 ? "no-output" : "mono-output");
-        PaStreamParameters output{device, 2, paFloat32, info->defaultLowOutputLatency, nullptr};
+        const uint32_t channels = requested_output_channels(info->maxOutputChannels);
+        std::cerr << "output channels=" << channels << " (device max " << info->maxOutputChannels << ")\n";
+        PaStreamParameters output{device, int(channels), paFloat32, info->defaultLowOutputLatency, nullptr};
         const auto *api = b.host_api(info->hostApi);
         const bool is_asio = api && api->name && std::string(api->name) == "ASIO";
         b.check(b.format_supported(nullptr, &output, rate), is_asio);
-        context = std::make_unique<Context>(EngineOwner(nullptr, app_engine_destroy), block);
+        context = std::make_unique<Context>(EngineOwner(nullptr, app_engine_destroy), block, channels);
         context->rate = rate;
         context->stop_producers = std::move(producers);
         context->engine = std::move(engine);
@@ -341,7 +355,9 @@ void play(EngineOwner engine,const std::string&directory,const std::string&name,
          device = found < 0 ? paNoDevice : list[size_t(found)].index;
  }}
  const auto*info=device>=0?b.info(device):nullptr;if(!info||info->maxOutputChannels<2)throw std::runtime_error("No matching stereo output device");
- PaStreamParameters output{device,2,paFloat32,info->defaultLowOutputLatency,nullptr};PaStream*stream=nullptr;
+ const uint32_t channels=requested_output_channels(info->maxOutputChannels);context->channels=channels;context->scratch.assign(size_t(block)*channels,0.f);
+ std::cerr<<"output channels="<<channels<<'\n';
+ PaStreamParameters output{device,int(channels),paFloat32,info->defaultLowOutputLatency,nullptr};PaStream*stream=nullptr;
  b.check(b.open(&stream,nullptr,&output,rate,block,paNoFlag,callback,context.get()));
  PaError start=b.start(stream),run_status=paNoError;
  if(start>=0){while(!quit.load(std::memory_order_relaxed)){

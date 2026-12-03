@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace {
 using wirescape::audio::render_callback_block;
@@ -123,7 +124,53 @@ void live_notes(uint32_t offset) {
     CHECK(faults.load() == 2);
 }
 } // namespace
+// LOCAL (quad): four VCOs at different pitches on bus 0..3. The 4-channel callback path must
+// interleave exactly what a direct 4-row render gives, times WS_OUTPUT_GAIN and clamped.
+App four_bus_graph() {
+    wirescape::engine2::Config cfg{};
+    cfg.sample_rate = rate;
+    cfg.max_block = block;
+    cfg.max_nodes = 16;
+    App app(app_engine_create(&cfg), app_engine_destroy);
+    CHECK(app);
+    const float pitch[4]{220, 277, 330, 440};
+    for (uint32_t k = 0; k < 4; ++k) {
+        CHECK(app_engine_add_node(app.get(), 1 + k, "essentials.vco") == WS2_OK);
+        CHECK(app_engine_add_node(app.get(), 11 + k, "essentials.output") == WS2_OK);
+        CHECK(app_engine_connect(app.get(), 1 + k, 0, 11 + k, 0) == WS2_OK);
+        CHECK(app_engine_native(app.get()).output(11 + k, 0, k));
+    }
+    CHECK(app_engine_prepare(app.get(), 11, 0) == WS2_OK);
+    for (uint32_t k = 0; k < 4; ++k) CHECK(app_engine_initialize_parameter(app.get(), 1 + k, "frequency", pitch[k]) == WS2_OK);
+    return app;
+}
+void four_channels() {
+    auto direct = four_bus_graph(), live = four_bus_graph();
+    std::vector<float> rows_data(size_t(block) * 4), scratch(size_t(block) * 4), out(size_t(block) * 4, 9.f);
+    float *rows[4];
+    for (uint32_t c = 0; c < 4; ++c) rows[c] = rows_data.data() + size_t(c) * block;
+    std::atomic<uint64_t> faults{0};
+    for (int n = 0; n < 8; ++n) {
+        CHECK(app_engine_render_live(direct.get(), rows, 4, block, epoch) == WS2_OK);
+        CHECK(render_callback_block(live.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+        for (uint32_t i = 0; i < block; ++i)
+            for (uint32_t c = 0; c < 4; ++c)
+                CHECK(out[size_t(i) * 4 + c] == std::clamp(rows[c][i] * WS_OUTPUT_GAIN, -1.f, 1.f));
+    }
+    float energy[4]{};
+    for (uint32_t i = 0; i < block; ++i)
+        for (uint32_t c = 0; c < 4; ++c) energy[c] += out[size_t(i) * 4 + c] * out[size_t(i) * 4 + c];
+    for (float e : energy) CHECK(e > 0.f); // every channel carries its own VCO
+    CHECK(faults.load() == 0);
+    std::vector<float> oversized(size_t(block + 1) * 4 + 1, 9.f);
+    CHECK(!render_callback_block(live.get(), scratch.data(), block, oversized.data(), block + 1, epoch, faults, 4));
+    CHECK(std::all_of(oversized.begin(), oversized.end() - 1, [](float v) { return v == 0.f; })); // zeroes frames*4
+    CHECK(oversized.back() == 9.f);
+    CHECK(!render_callback_block(live.get(), scratch.data(), block, out.data(), 4, epoch, faults, 17));
+    CHECK(faults.load() == 2);
+}
 int main(int argc, char **argv) {
+    if (argc == 1) four_channels();
     if (argc == 2 && std::strcmp(argv[1], "--telemetry-bench") == 0) {
         auto plain = graph(true, false), tapped = graph(true, true);
         std::array<float, 512> scratch{}, out{};
