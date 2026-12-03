@@ -2,6 +2,7 @@
 """architect_pack: the lead pack, recovery list, v3 role-file names and settings (0034 V3-14)."""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -203,6 +204,18 @@ class OffPathTest(unittest.TestCase):
             self.assertEqual(sorted(actual), sorted(expected), role)
             for rel in sorted(actual):
                 self.assertEqual(actual[rel], expected[rel], f"{role}/{rel}")
+
+    def test_fixture_bytes_are_pinned_to_lf_for_every_checkout(self):
+        """The test above compares bytes; a default Windows checkout (autocrlf=true) would turn the
+        fixture into CRLF. .gitattributes must say eol=lf for every file under offpath_pack."""
+        fixtures = os.path.join(os.path.dirname(__file__), "fixtures", "offpath_pack")
+        repo = os.path.abspath(os.path.join(fixtures, "..", "..", "..", "..", ".."))
+        paths = sorted(os.path.join(root, name) for root, _, names in os.walk(fixtures) for name in names)
+        self.assertTrue(paths)
+        out = subprocess.run(["git", "-C", repo, "check-attr", "eol", "--", *paths],
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual(len(out), len(paths))
+        self.assertEqual([line for line in out if not line.endswith(": eol: lf")], [])
 
     def test_surfaces_on_writes_entries_file(self):
         files = self.run_pack("lead", surfaces={"enabled": True, "inbox_issue": 265, "assessment_issue": 1195})
