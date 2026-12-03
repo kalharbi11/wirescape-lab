@@ -100,6 +100,17 @@ class TextTest(unittest.TestCase):
         self.assertFalse(u["result_missing"])
         self.assertTrue(publish.sanitise_usage(None)["result_missing"])
 
+    def test_sanitise_usage_new_fields(self):
+        last = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"seven_day": {"utilization": 0.5}}}}
+        u = publish.sanitise_usage({"cache_write_tier": {"5m": 3, "1h": 4, "x": 9}, "rate_limit_last": last})
+        self.assertEqual((u["cache_write_tier"], u["rate_limit_last"]), ({"5m": 3, "1h": 4}, last))
+        line = publish.ledger_line({"mode": "build", "issue": 3}, u, "ok", None, None)
+        self.assertEqual((line["cache_write_tier"], line["rate_limit_last"]), ({"5m": 3, "1h": 4}, last))
+        for raw in ({}, {"cache_write_tier": None, "rate_limit_last": None}, None, {"cache_write_tier": "x"}):
+            u = publish.sanitise_usage(raw)
+            self.assertEqual((u["cache_write_tier"], u["rate_limit_last"]), (None, None))
+        self.assertIsNone(publish.sanitise_usage({"rate_limit_last": {"x": "y" * 2000}})["rate_limit_last"])
+
     def test_run_name(self):
         self.assertEqual(publish.run_name({"mode": "fix", "issue": 3, "pr": 4, "attempt": 2, "reason": "conflict"})
                          ["reason"], "conflict")
