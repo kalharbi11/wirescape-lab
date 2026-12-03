@@ -37,6 +37,99 @@ def run(task, handoff):
     return held, held_comments
 
 
+class OrderedGH(FakeGitHub):
+    """Records every call in order; `fail` is a substring of a POST path that raises."""
+    def __init__(self, gets=None, fail=None, order=None):
+        super().__init__(gets)
+        self.fail, self.order = fail, order if order is not None else []
+
+    def post(self, path, body=None):
+        self.order.append(("post", path, body))
+        if self.fail and self.fail in path:
+            raise RuntimeError("boom")
+        return super().post(path, body)
+
+
+def labelled(order):
+    return [i for i, (k, p, b) in enumerate(order) if k == "post" and p.endswith("/labels") and b == {"labels": ["needs/lead"]}]
+
+
+def gate(task, handoff, existing=False, fail=None):
+    """Run execute with a recording gh and push_head; returns (order, raised)."""
+    order = []
+    outcome = "pr_opened" if task["mode"] == "build" else "fix_pushed"
+    gets = {"/repos/{repo}/pulls": [{"number": 41}] if existing else []}
+    gh = OrderedGH(gets, fail, order)
+
+    def push(*a, **k):
+        order.append(("push", None, None))
+        return "ok"
+    raised = None
+    with mock.patch.object(publish, "push_head", side_effect=push):
+        try:
+            publish.execute(gh, task, USAGE, {"outcome": outcome, "push": True, "bad_files": []}, handoff, "/w", "T",
+                            "b" * 40)
+        except RuntimeError as exc:
+            raised = exc
+    return order, raised
+
+
+class HoldBeforePushTest(unittest.TestCase):
+    PARTIAL = "**Status:** partial\n**Done:** x"
+
+    def cases(self):
+        return ((FIX, False), (BUILD, True))
+
+    def test_label_before_push_on_an_existing_pr(self):
+        for task, existing in self.cases():
+            with self.subTest(mode=task["mode"]):
+                order, raised = gate(task, self.PARTIAL, existing=existing)
+                self.assertIsNone(raised)
+                push = [i for i, o in enumerate(order) if o[0] == "push"][0]
+                self.assertLess(labelled(order)[0], push)
+
+    def test_label_failure_stops_the_push(self):
+        for task, existing in self.cases():
+            with self.subTest(mode=task["mode"]):
+                order, raised = gate(task, self.PARTIAL, existing=existing, fail="/labels")
+                self.assertIsNotNone(raised)
+                self.assertFalse([o for o in order if o[0] == "push"])
+
+    def test_new_pr_is_a_draft_labelled_before_comments(self):
+        order, raised = gate(BUILD, self.PARTIAL)
+        self.assertIsNone(raised)
+        create = [o for o in order if o[1] and o[1].endswith("/pulls")][0]
+        self.assertTrue(create[2]["draft"])
+        comments = [i for i, o in enumerate(order) if o[1] and o[1].endswith("/comments")]
+        self.assertLess(labelled(order)[0], comments[0])
+        held = [o for o in order if o[1] and o[1].endswith("/comments") and o[2]["body"].startswith("Held for")]
+        self.assertEqual(len(held), 1)
+        self.assertEqual(len(comments), 2)
+
+    def test_new_pr_stays_draft_and_labelled_when_a_comment_fails(self):
+        order, raised = gate(BUILD, self.PARTIAL, fail="/comments")
+        self.assertIsNotNone(raised)
+        self.assertTrue([o for o in order if o[1] and o[1].endswith("/pulls")][0][2]["draft"])
+        self.assertEqual(len(labelled(order)), 1)
+
+    def test_new_pr_is_a_draft_when_the_label_fails(self):
+        order, raised = gate(BUILD, self.PARTIAL, fail="/labels")
+        self.assertIsNotNone(raised)
+        self.assertTrue([o for o in order if o[1] and o[1].endswith("/pulls")][0][2]["draft"])
+
+    def test_done_is_unchanged(self):
+        for task, existing in ((FIX, False), (BUILD, False), (BUILD, True)):
+            with self.subTest(mode=task["mode"], existing=existing):
+                order, raised = gate(task, "**Status:** done\n", existing=existing)
+                self.assertIsNone(raised)
+                self.assertEqual(labelled(order), [])
+                creates = [o for o in order if o[1] and o[1].endswith("/pulls")]
+                self.assertTrue(all(o[2]["draft"] is False for o in creates))
+                self.assertEqual(len(creates), 0 if existing or task["mode"] == "fix" else 1)
+                kinds = [o[1].rsplit("/", 1)[-1] for o in order if o[0] == "post"]
+                self.assertEqual(kinds[-1 if task["mode"] == "fix" else -2], "comments")
+
+
 class StatusGateTest(unittest.TestCase):
     def test_modes(self):
         for task in (BUILD, FIX):

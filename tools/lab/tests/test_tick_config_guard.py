@@ -79,6 +79,13 @@ class MergeTimeTest(unittest.TestCase):
                 p = approved_pr(appr=approval(role="architect"), changed=(path,), reviewed=True)
                 self.assertEqual(len(ops(decide(on_cfg(), p)[0], "merge")), 1)
 
+    def test_refused_lead_approval_is_routed_to_the_architect(self):
+        p = approved_pr(appr=approval(role="lead"), changed=("tools/lab/tick.py",), reviewed=True)
+        actions, md, _ = decide(on_cfg(), p)
+        self.assertFalse(ops(actions, "merge"))
+        self.assertEqual(labels_added(actions, 10).count(NA), 1)
+        self.assertIn("a Lead approval on an Architect-only item", nxt(md))
+
     def test_lead_approval_on_other_lab_file_counts(self):
         p = approved_pr(appr=approval(role="lead"), changed=("tools/lab/snapshot.py",), reviewed=True)
         self.assertEqual(len(ops(decide(on_cfg(), p)[0], "merge")), 1)

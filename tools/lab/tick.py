@@ -1025,6 +1025,8 @@ class _Decider:
                     if asked.get(str(n)) != head:  # once per head: the owner may remove the label
                         self.add(n, NO, "Protected path: the owner merges.")
                         asked[str(n)] = head
+                if missing == "a Lead approval on an Architect-only item":
+                    self.add(n, NA, "A Lead approval does not count here: the Architect decides.")
                 self.pr_next[n] = f"merge check: {missing}"
                 continue
             if failures.get(str(n), 0) >= 3:

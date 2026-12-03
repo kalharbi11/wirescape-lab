@@ -222,6 +222,13 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
         add_labels(gh, issue, ["needs/lead"])
         return outcome, pr
 
+    # N5: a non-done handoff holds the PR. An existing PR is labelled before anything is pushed.
+    word = status_word(handoff) if outcome in ("pr_opened", "fix_pushed") else "done"
+    held = word != "done"
+    existing = find_open_pr(gh, task["branch"]) if outcome == "pr_opened" and mode == "build" else None
+    if held and (existing or mode == "fix"):
+        add_labels(gh, existing["number"] if existing else pr, ["needs/lead"])
+
     if decision["push"]:
         if push_head(work, task["branch"], token, gh.repo, os.environ.get("GITHUB_SERVER_URL", "https://github.com")) \
                 == "rejected":
@@ -259,19 +266,20 @@ def execute(gh, task, usage, decision, handoff, work, token, head):
         add_labels(gh, pr, ["needs/lead"])
         return outcome, pr
     if outcome == "pr_opened":
-        existing = find_open_pr(gh, task["branch"])
         if existing:
             pr = existing["number"]
         else:
             body = f"Closes #{issue}\n\n" + pr_body_text(handoff.strip() or "(no handoff note)")
             pr = gh.post("/repos/{repo}/pulls", {"title": task["title"], "head": task["branch"], "base": "main",
-                                                 "body": body[:60000], "draft": False})["number"]
+                                                 "body": body[:60000], "draft": held})["number"]
+            if held:
+                add_labels(gh, pr, ["needs/lead"])
         comment(gh, pr, full_note)
-        hold_unless_done(gh, pr, handoff)
+        held_comment(gh, pr, word)
         swap_status(gh, issue, "status/review")
         return outcome, pr
     comment(gh, pr, full_note)  # fix_pushed
-    hold_unless_done(gh, pr, handoff)
+    held_comment(gh, pr, word)
     return outcome, pr
 
 
@@ -284,15 +292,12 @@ def status_word(handoff):
     return re.sub(r"[^\w]", "", words[0]).lower() if words else ""
 
 
-def hold_unless_done(gh, pr, handoff):
-    """N5: a PR whose handoff Status is not `done` (or has none) gets needs/lead and one comment. Tick holds it."""
-    word = status_word(handoff)
+def held_comment(gh, pr, word):
+    """N5: the one "Held for the lead" comment, posted after needs/lead is on the PR. Nothing when `done`."""
     if word == "done":
-        return False
+        return
     what = f"Status `{neutralise(word)}`" if word else "no Status field"
     comment(gh, pr, f"Held for the lead: the handoff has {what}, not `done`. The verdict is unchanged.")
-    add_labels(gh, pr, ["needs/lead"])
-    return True
 
 
 def handoff_field(handoff, name):
