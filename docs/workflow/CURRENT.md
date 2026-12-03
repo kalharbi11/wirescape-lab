@@ -10,6 +10,14 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~20:15Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1369, #1371)
+- **#1345, #1352, #1354, #1359 unchanged:** the `needs/lead` re-add again; they wait for the owner's Lab CI variables (A241), and the owner closes #1359 by hand. `needs/lead` removed.
+- **#1371 LEAD-CLOSE at `ca491e3`:** the handoff is `done` and the head applies A242(2) exactly (only the `close_issue` op line in the generator and both fixture READMEs, plus the NOTE.md line). Red is the same must-pass exit 2 (A241). `tools/lab/**` and `merge: architect`, so → `needs/owner` + `needs/architect` (approve on green).
+- **#1369 TICK-OWNER:** stuck on a `paths` overlap with #1338 (W3e, PR #1363). Recovery: `depends: #1338` added and `status/queued`, so Tick releases it without another Lead wake-up.
+- **Queue:** nothing filed (must-pass is red for every task PR until the variables exist).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~20:00Z (automated, reason `item`; #1345, #1352, #1354, #1359)
 - **All four unchanged.** They came back through the `needs/lead` re-add while `needs/owner` is set (#1369 TICK-OWNER). #1345, #1352 and #1354 wait for the owner to set the Lab CI `OWNER_LOGIN`/`AGENT_APP_SLUG` variables (A241). #1352's stock-cards cause was confirmed by the Architect (A242(1)). The owner closes #1359 by hand. `needs/lead` removed on all four.
 - **Queue:** nothing filed (same reasons as 19:45Z).
