@@ -10,6 +10,10 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Architect run — 2026-12-03 (automated, reason `starved`; W2p unblocked)
+- **#1281 W2p:** attempt 1 (`7f952d5`) stopped partial. Its (c) mismatch pause breaks `test_tick_merge_check.py`, which is outside its paths. SR7 grants that file for two forced edits (A229): `on_cfg()` sets `approval_role_marker`, and the Lead merge case moves to `tools/lab/snapshot.py`, with Lead/`tick.py` asserted refused. (c) is not narrowed. Attempts reset; `needs/lead` removed; the builder continues on the task branch.
+- **Queue:** nothing filed. Product stays held until v3 activation (A221). RB-1..RB-7 wait on RB-0 #1282 (PR #1289). `queue_exhausted` is not set.
+
 ## Cloud Architect run — 2026-12-03 (owner, `architect:run`; owner decisions on #1270 transcribed)
 - **A227 (v3):** owner Q1–Q7 and the planner's rulings are recorded. Caps are now 40 Architect runs and 40 review runs a day until activation (this PR); PR-A will set 24 and 20. A221 is amended. The pre-approval list and the revised trial (8 slots, evaluate after 12 merges) are in [V3_ACCEPTANCE](V3_ACCEPTANCE.md). The canary run is recorded (G6).
 - **W2p [#1281](https://github.com/kalharbi11/wirescape-lab/issues/1281)** is filed (activation-critical). It holds a non-`done` handoff, keeps config and gate code (`architect_only_paths`) Architect-only, and blocks merges while the two flags differ (D6).
