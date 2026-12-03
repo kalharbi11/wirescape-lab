@@ -272,3 +272,10 @@ reads only the first block in a comment, so post one line per comment. A value y
 ````
 
 `limits` holds what the CLI's status shows, when it shows it.
+
+## Stuck list
+`tools/lab/stuck.py` (W3c, #1336) runs after every Tick (`--mode run`, only when the file exists) and reads live state only.
+It lists open `task/*` PRs and `status/ready` tasks with no build or Architect job, no CI run in progress and no change
+(head push, label, comment, check completion) for `stuck.minutes` (45), with the board's `next:` reason, in one comment on #855
+starting `<!-- lab-stuck -->`, edited in place. With `stuck.label` on it adds `needs/lead` once per item and head, never to an
+item with a `needs/*` label, and lists a green `owner-reviews` item as "waits for the owner". It never fails the Tick job.
