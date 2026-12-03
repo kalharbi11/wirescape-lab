@@ -10,6 +10,11 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Cloud Architect run — 2026-12-03 (owner `architect:run`: beta_03 and install guide)
+- **beta_03 = `b84c824`** ([betas](../releases/betas.md)): newest `main` commit with every native (Windows, Linux x64/arm64), sanitizer and desktop CI job green. `84334a8` (RB-2b) changes only `tools/lab/**` and was still in CI. The failed `model` check on `b84c824` is the owner's Architect dispatch, not product CI.
+- **INSTALL:** a "Quick install of the current beta (for a local agent)" section; examples use `beta_03` and pin `b84c824` instead of `origin/main`.
+- **Throughput:** no cap binds. Architect runs are capped at 40 per ET day (config `architect_max_runs_per_day`; 26 used on 12-02), 8 builder slots. The work is held by the owner's hold until v3 activation (`Owner: activate v3 <sha7>` on #1163), not by slots.
+
 ## Cloud Architect run — 2026-12-03 (owner `architect:run`: finish the open PRs)
 - **Merged:** RB-0 #1289 (`8e730ca`; protected path, delegated by the owner); #1288 (`430e022`; A227, A228, caps 40/40, Owner Board contract, after a main merge and a fresh review); W2p #1291 (`4ed75bd`; Tick, after two fix rounds, A230); RB-1 #1292 (Tick).
 - **A230:** W2p's non-`done` hold fails closed (label before push; a new PR is a draft until labelled and commented, then marked ready). **A231:** Owner Board section-to-source link and merge categories.

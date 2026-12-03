@@ -4,10 +4,11 @@
 Wirescape 1.0 is the Electron app (Studio patch editor plus the native
 `wirescape-engine`). There is no installer yet; you build one exact commit from
 source. Until the owner accepts a build as **v1.0**, each test build is a beta (`beta_01`,
-`beta_02`, …) listed with its commit in [releases/betas.md](releases/betas.md). The old Qt app is retired, so don't use its shortcuts, packages or
+`beta_02`, `beta_03`, …) listed with its commit in [releases/betas.md](releases/betas.md). The old Qt app is retired, so don't use its shortcuts, packages or
 `--qt-prefix` launches. What's in 1.0 and how to report a test:
 [releases/v1.0.md](releases/v1.0.md).
 
+- [Quick install of the current beta (for a local agent)](#quick-install-of-the-current-beta-for-a-local-agent)
 - [Where things live](#where-things-live)
 - [Windows 10/11 x64](#windows-1011-x64)
 - [Raspberry Pi 5](#raspberry-pi-5)
@@ -15,6 +16,27 @@ source. Until the owner accepts a build as **v1.0**, each test build is a beta (
 - [Update to a later version](#update-to-a-later-version)
 - [Remove a version](#remove-a-version)
 - [Troubleshooting](#troubleshooting)
+
+## Quick install of the current beta (for a local agent)
+
+**Current beta: `beta_03`, commit `b84c824`** ([releases/betas.md](releases/betas.md)). A local
+agent (for example a Claude Code CLI on the owner's machine) follows these steps exactly and stops
+at the first failure, reporting the failing step and the last 40 lines of its output.
+
+1. **Tools.** Check the "Install once" table of your platform below. Install only what is missing;
+   never upgrade or remove a tool that already meets the minimum.
+2. **New folder.** Never reuse or delete an older beta folder. Windows: `C:\wirescape\beta_03`;
+   Pi: `~/wirescape/beta_03`. If the folder already exists, stop and ask the owner.
+3. **Clone and pin.** `git clone https://github.com/kalharbi11/wirescape-lab.git <folder>`, then in
+   the folder `git switch --detach b84c824`. `git rev-parse --short HEAD` must print `b84c824`.
+4. **Build, devices off.** Windows: in the x64 developer shell (below), run
+   `.\tools\windows\setup.ps1 -CheckOnly`, then `.\tools\windows\setup.ps1 -Ref (git rev-parse HEAD).Trim()`.
+   Success: `status=windows-device-off-smoke-passed` in `build_reports\windows-setup\summary.txt`.
+   Pi: run section [2](#2-get-the-version-and-build-devices-stay-off) with `Ref=$(git rev-parse HEAD)`.
+5. **Do not** launch with sound or MIDI, run `--confirm-audio`/`--confirm-midi` scripts, run
+   `npm audit fix`, or edit files in the checkout. The owner launches: Windows
+   `.\tools\windows\Wirescape.cmd`; Pi `python3 tools/dev.py launch --confirm-audio --confirm-midi`.
+6. **Report** to the owner: the folder, `b84c824`, the summary status line, and the launch command.
 
 ## Where things live
 
@@ -99,17 +121,17 @@ An elevated shell produces a warning; use a normal user shell when possible.
 ### 2. Get a clean checkout of the version
 
 Use a **new folder** for each beta, named after it, inside one `C:\wirescape` folder
-(for example `C:\wirescape\beta_02`). Your old folder, patches and settings
+(for example `C:\wirescape\beta_03`). Your old folder, patches and settings
 stay untouched, and stale Qt build caches can't leak in.
 Any folder works, including paths with spaces. You don't need to uninstall an
 earlier beta; just close it before launching 1.0 so they don't share audio and
 MIDI devices.
 
 ```powershell
-git clone https://github.com/kalharbi11/wirescape-lab.git C:\wirescape\beta_02
-cd C:\wirescape\beta_02
-# Use the commit listed for this beta in docs/releases/betas.md, or current main:
-$Ref = (git rev-parse origin/main).Trim()
+git clone https://github.com/kalharbi11/wirescape-lab.git C:\wirescape\beta_03
+cd C:\wirescape\beta_03
+# The commit listed for this beta in docs/releases/betas.md (beta_03 = b84c824):
+$Ref = (git rev-parse b84c824).Trim()
 git switch --detach $Ref
 ```
 
@@ -209,9 +231,9 @@ another newer version passes with a `WARN` line.
 
 ```sh
 mkdir -p ~/wirescape
-git clone https://github.com/kalharbi11/wirescape-lab.git ~/wirescape/beta_02
-cd ~/wirescape/beta_02                    # one new folder per beta, named after it
-Ref=$(git rev-parse origin/main)          # or the commit listed for this beta in docs/releases/betas.md
+git clone https://github.com/kalharbi11/wirescape-lab.git ~/wirescape/beta_03
+cd ~/wirescape/beta_03                    # one new folder per beta, named after it
+Ref=$(git rev-parse b84c824)             # beta_03; the commit for each beta is in docs/releases/betas.md
 git switch --detach "$Ref"
 python3 tools/pi/preflight.py --check-only   # read-only; lists anything missing
 sh tools/pi/update-and-build.sh "$Ref"       # ~30-60 min the first time; add --jobs 1 if low on memory
@@ -330,7 +352,7 @@ changed is rebuilt (usually a few minutes). Close Wirescape first.
 **Windows** (VS x64 Developer PowerShell, in your existing folder):
 
 ```powershell
-cd C:\wirescape\beta_02                    # your existing checkout
+cd C:\wirescape\beta_03                    # your existing checkout
 git status --short                          # must print nothing; commit or move local edits first
 git fetch --prune origin
 $Ref = (git rev-parse origin/main).Trim()   # or the commit named in the release notes
@@ -371,15 +393,15 @@ On the Pi, repeat [Pi step 2](#2-get-the-version-and-build-devices-stay-off) in 
 
 ## Remove a version
 
-**Windows:** close Wirescape and delete the version folder (for example `C:\wirescape\beta_02`).
+**Windows:** close Wirescape and delete the version folder (for example `C:\wirescape\beta_03`).
 Nothing outside it points at it.
 
 **Raspberry Pi 5:** close Wirescape. Remove the commands and menu entries that run this folder (the
 script touches nothing that points at another version, and never deletes the folder), then delete it:
 
 ```sh
-sh ~/wirescape/beta_02/tools/pi/uninstall.sh
-rm -rf ~/wirescape/beta_02
+sh ~/wirescape/beta_03/tools/pi/uninstall.sh
+rm -rf ~/wirescape/beta_03
 ```
 
 If the plain `wirescape` command pointed at this folder, rerun `install-desktop-entry.sh --default`
