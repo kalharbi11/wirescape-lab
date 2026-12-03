@@ -4,7 +4,7 @@ design record and PRs with unknown changed paths go to the Architect. Off, Tick 
 import json
 import unittest
 
-from helpers import NOW, cfg, flight, issue, labels_added, ops, pr, snapshot, t
+from helpers import NOW, cfg, flight, issue, labels_added, ops, pr, pre_v3_cfg, snapshot, t
 import tick
 
 NA, NL = "needs/architect", "needs/lead"
@@ -53,9 +53,9 @@ class RoutingTest(unittest.TestCase):
         cases = [[green_pr()], [green_pr(changed=None)], [green_pr(changed=("proposals/0034-x.md",))],
                  [green_pr(labels=(NA,))], [green_pr(labels=(NL,))]]
         for prs in cases:
-            off = cfg()
+            off = pre_v3_cfg()
             self.assertIs(off["lead"]["enabled"], False)
-            without = cfg()
+            without = pre_v3_cfg()
             without.pop("lead")
             a = run(off, json.loads(json.dumps(prs)))
             b = run(without, json.loads(json.dumps(prs)))
@@ -68,7 +68,7 @@ class RoutingTest(unittest.TestCase):
             self.assertNotIn("Lead approval", a[1])
         # a live-looking lead state changes nothing while the flag is off
         st = {"lead": {"failed_launches": 0, "seen": []}}
-        off = cfg()
+        off = pre_v3_cfg()
         a = run(off, [green_pr()], st)
         self.assertIn(NA, labels_added(a[0], 10))
         self.assertEqual(a[2]["lead"], st["lead"])

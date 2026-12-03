@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 import architect_pack as ap  # noqa: E402
 import offpath_harness  # noqa: E402
-from helpers import NOW, cfg, t  # noqa: E402
+from helpers import NOW, cfg, pre_v3_cfg, t  # noqa: E402
 
 
 def raw(n, *labels, pr=False):
@@ -37,7 +37,7 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(nums(ap.select_items(self.ISSUES, conf(), "lead")), [1])
 
     def test_architect_selection_unchanged_when_lead_disabled(self):
-        self.assertEqual(nums(ap.select_items(self.ISSUES, conf(), "architect")), [1, 2, 3])
+        self.assertEqual(nums(ap.select_items(self.ISSUES, dict(pre_v3_cfg()), "architect")), [1, 2, 3])
         self.assertEqual(nums(ap.select_items(self.ISSUES, conf(lead={"enabled": False}), "architect")), [1, 2, 3])
 
     def test_packs_disjoint_when_lead_enabled(self):

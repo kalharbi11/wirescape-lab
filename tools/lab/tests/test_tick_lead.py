@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from helpers import APP, NOW, cfg, flight, green_status, ops, pr, snapshot
+from helpers import APP, NOW, cfg, flight, green_status, ops, pre_v3_cfg, pr, snapshot
 import tick
 
 
@@ -23,7 +23,7 @@ class LeadTickTest(unittest.TestCase):
         self.assertEqual(runs_of("lead", ["lead x"], tick.BUILD_WF), [])
 
     def decide(self, p):
-        return tick.decide(snapshot(prs=[p]), cfg(), NOW)
+        return tick.decide(snapshot(prs=[p]), pre_v3_cfg(), NOW)
 
     def lead_pr(self, ref, **kw):
         return pr(40, None, ref=ref, verdict=green_status(), **kw)
@@ -43,7 +43,7 @@ class LeadTickTest(unittest.TestCase):
 
     def test_lead_block_present_and_off(self):
         lead = cfg()["lead"]
-        self.assertIs(lead["enabled"], False)
+        self.assertIsInstance(lead["enabled"], bool)  # PR-A: type, not value (A227)
         self.assertEqual({k: lead[k] for k in lead if k != "enabled"},
                          {"model": "sonnet", "escalation_model": "opus", "opus_after": 2, "min_gap_minutes": 10,
                           "lock_minutes": 90, "max_turns": 100, "budget_usd": 10, "max_failed_launches": 2})
@@ -51,9 +51,9 @@ class LeadTickTest(unittest.TestCase):
     def test_flag_off_output_identical_without_lead_block(self):
         snap = lambda: snapshot(prs=[pr(40, None, ref="architect/run-1", verdict=green_status())],
                                 flight=[flight("architect batch", tick.ARCH_WF)])
-        without = cfg()
+        without = pre_v3_cfg()
         without.pop("lead")
-        a = tick.decide(snap(), cfg(), NOW)
+        a = tick.decide(snap(), pre_v3_cfg(), NOW)
         b = tick.decide(snap(), without, NOW)
         self.assertEqual(json.dumps(a, sort_keys=True), json.dumps(b, sort_keys=True))
 

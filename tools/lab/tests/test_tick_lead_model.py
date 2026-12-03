@@ -2,7 +2,7 @@
 """P15 (0034 §6.4): Tick passes the model chosen by model_select to the hosted Lead dispatch."""
 import unittest
 
-from helpers import NOW, cfg, comment, issue, pr, run as ci_run, snapshot, t
+from helpers import NOW, cfg, comment, issue, pre_v3_cfg, pr, run as ci_run, snapshot, t
 from test_tick_lead_wake import NL, fail, lead_dispatches, on_cfg, run
 import tick
 
@@ -135,7 +135,7 @@ class LeadModelTest(unittest.TestCase):
         self.assertEqual(model_of(actions), "opus")
 
     def test_off_path_and_other_roles_have_no_model(self):
-        a, _, _ = run(cfg(), [item(effort="heavy")])
+        a, _, _ = run(pre_v3_cfg(), [item(effort="heavy")])
         self.assertEqual(lead_dispatches(a), [])
         for x in a:
             if x["op"] == "dispatch":

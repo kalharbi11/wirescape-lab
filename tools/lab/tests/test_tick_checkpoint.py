@@ -5,7 +5,7 @@ import hashlib
 import json
 import unittest
 
-from helpers import NOW, issue, snapshot, t
+from helpers import NOW, issue, pre_v3_cfg, snapshot, t
 import tick
 
 V3 = t(100)  # the cutover merge
@@ -30,7 +30,7 @@ def cks(v3=True):
 
 
 def fold(lines, state=None, checkpoints=None):
-    cfg = dict(tick.block.load_config(), usage_baseline=None,
+    cfg = dict(pre_v3_cfg(), usage_baseline=None,
                usage_checkpoints=cks() if checkpoints is None else checkpoints)
     snap = snapshot(issues=[issue(1)], state=state, ledger=lines)
     return tick.decide(snap, cfg, NOW)

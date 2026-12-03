@@ -6,7 +6,7 @@ import urllib.parse
 from unittest import mock
 
 from helpers import (APP, BOARD, HEAD, NOW, OWNER, apply_to_snapshot, cfg, comment, flight, green_status, issue,
-                     labels_added, ops, pr, run, snapshot, t)
+                     labels_added, pre_v3_cfg, ops, pr, run, snapshot, t)
 import tick
 
 CODEX_ON = f"codex: state=online; last_seen={t(2)}"
@@ -19,7 +19,7 @@ def claim(n, attempt=1, engine="claude", minutes_ago=30, expires_in=90):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.cfg = cfg()
+        self.cfg = pre_v3_cfg()  # PR-A: pre-v3 baseline, flags explicitly off
 
     def decide(self, snap, **cfg_over):
         c = dict(self.cfg, **cfg_over)
@@ -939,7 +939,7 @@ class WakeTest(Base):
         """Owner, 2026-11-30 (A162): two items waiting and more than 30 minutes since the last run start a run."""
         keys = ("architect_min_gap_minutes", "architect_wait_minutes", "architect_max_runs_per_day", "queue_low",
                 "lead_wait_minutes", "max_fix_rounds", "slots")
-        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 40, 18, 45, 2, 8])  # cap 40 until v3 activation (A227)
+        self.assertEqual([self.cfg[k] for k in keys], [30, 45, 24, 18, 45, 2, 8])  # cap 24 from v3 activation (A227, PR-A)
         items = [issue(1, None, labels=["needs/architect"]), issue(2, None, labels=["needs/architect"])]
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(31)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [{"role": "architect", "reason": "batch"}])
@@ -970,9 +970,9 @@ class WakeTest(Base):
         self.assertEqual(self.wake(self.decide(snap)[0]), [])
         snap = snapshot(issues=items, flight=self.busy, state={"architect": {"last_run_at": t(29)}})
         self.assertEqual(self.wake(self.decide(snap)[0]), [])  # architect_min_gap_minutes is 30
-        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 39}}
+        st = {"architect": {"last_run_at": t(300)}, "day": {"date": tick.et_date(NOW), "architect_runs": 23}}
         self.assertEqual(len(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0])), 1)
-        st["day"]["architect_runs"] = 40  # architect_max_runs_per_day is 40 before v3 activation (owner, 2026-12-02, A227)
+        st["day"]["architect_runs"] = 24  # architect_max_runs_per_day is 24 from v3 activation (owner, A227, PR-A)
         self.assertEqual(self.wake(self.decide(snapshot(issues=items, flight=self.busy, state=st))[0]), [])
 
     def test_codex_online_gets_the_first_look(self):

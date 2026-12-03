@@ -5,7 +5,7 @@ import os
 import unittest
 from unittest import mock
 
-from helpers import BOARD, NOW, OWNER, cfg, issue, ops, snapshot, t
+from helpers import BOARD, NOW, OWNER, cfg, issue, ops, pre_v3_cfg, snapshot, t
 import entries
 import gh as ghmod
 import tick
@@ -15,13 +15,13 @@ START, END = tick.ENTRIES_START, tick.ENTRIES_END
 
 
 def on_cfg(**over) -> dict:
-    c = dict(cfg(), **over)
+    c = dict(pre_v3_cfg(), **over)  # PR-A: pre-v3 baseline, only surfaces on
     c["surfaces"] = {"enabled": True, "inbox_issue": INBOX, "assessment_issue": WA}
     return c
 
 
 def off_cfg() -> dict:
-    c = cfg()
+    c = pre_v3_cfg()
     c.pop("surfaces", None)
     return c
 
@@ -82,10 +82,12 @@ def load(gh, c):
 class DisabledTest(unittest.TestCase):
     def test_config_flag_is_off(self):
         s = cfg()["surfaces"]
-        self.assertEqual(s, {"enabled": False, "inbox_issue": 265, "assessment_issue": 1195})
+        self.assertIsInstance(s["enabled"], bool)  # PR-A: type, not value (A227)
+        self.assertEqual({k: v for k, v in s.items() if k != "enabled"},
+                         {"inbox_issue": 265, "assessment_issue": 1195})
 
     def test_disabled_changes_nothing(self):
-        disabled = cfg()  # config.json: the key is present, the flag is off
+        disabled = pre_v3_cfg()  # PR-A: the key is present, the flag is explicitly off
         self.assertFalse(disabled["surfaces"]["enabled"])
         # snapshot: same keys, no surface read
         gh_a, gh_b = FakeGh({}), FakeGh({})

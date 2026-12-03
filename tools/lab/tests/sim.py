@@ -46,7 +46,7 @@ def _key(a: dict) -> str:
 
 class Sim:
     def __init__(self, cfg_over: dict | None = None, state: dict | None = None, architect_ago: float = 120):
-        self.cfg = {**H.cfg(), **(cfg_over or {})}
+        self.cfg = {**H.pre_v3_cfg(), **(cfg_over or {})}
         self.now = H.NOW
         self.snap = H.snapshot(state=state or {"architect": {"last_run_at": tick.iso(H.NOW - timedelta(minutes=architect_ago))}})
         self.snap["board"]["labels"] = []
