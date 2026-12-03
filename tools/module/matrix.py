@@ -56,12 +56,31 @@ def load_case(path):
     return case
 
 
+def resolve_renderer(path, windows=None):
+    """The renderer as an executable file. On Windows a path given without `.exe` (as the other tools'
+    callers write it) resolves to `<path>.exe`; the path itself wins when it is a file with a suffix."""
+    path = Path(path)
+    windows = sys.platform == "win32" if windows is None else windows
+    if windows and path.suffix.lower() not in (".exe", ".py"):
+        exe = path.with_name(path.name + ".exe")
+        if exe.is_file():
+            return exe
+    return path
+
+
+def renderer_command(path):
+    """argv prefix for the renderer: a `.py` stand-in runs under this interpreter (Windows cannot
+    execute a script directly: WinError 193); anything else runs as itself."""
+    path = Path(path)
+    return [sys.executable, str(path)] if path.suffix.lower() == ".py" else [str(path)]
+
+
 def render(renderer, case, out, rate, block):
     out.mkdir(parents=True, exist_ok=True)
     (out / "patch.json").write_text(json.dumps(case["patch"]), encoding="utf-8")
     (out / "events.json").write_text(json.dumps(case["events"]), encoding="utf-8")
     wav = out / "audio.wav"
-    result = subprocess.run([str(renderer), "--patch", str(out / "patch.json"),
+    result = subprocess.run([*renderer_command(renderer), "--patch", str(out / "patch.json"),
                              "--script", str(out / "events.json"), "--out", str(wav),
                              "--rate", str(rate), "--block", str(block), "--seconds", str(case["seconds"]),
                              "--seed", str(case["seed"])], capture_output=True, text=True, timeout=600)
@@ -130,10 +149,11 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--json", type=Path, help="also write the rows as JSON to this file")
     args = parser.parse_args(argv)
-    if not args.render.is_file():
+    renderer = resolve_renderer(args.render)
+    if not renderer.is_file():
         parser.exit(2, f"renderer not found: {args.render}\n")
     try:
-        rows = sweep(args.root, args.module, args.render.resolve())
+        rows = sweep(args.root, args.module, renderer.resolve())
     except ValueError as error:
         parser.exit(2, f"{error}\n")
     for row in rows:

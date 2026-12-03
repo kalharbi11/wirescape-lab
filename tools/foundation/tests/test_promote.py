@@ -95,7 +95,10 @@ class PromoteTests(unittest.TestCase):
 
     def test_symlink_is_refused(self):
         link = self.test / 'modules/fixture/link'
-        link.symlink_to('dsp.h')
+        try:
+            link.symlink_to('dsp.h')
+        except OSError as error:  # Windows without the symlink privilege cannot create the fixture
+            self.skipTest(f'cannot create a symlink here: {error}')
         sha = commit(self.test, {})
         with self.assertRaisesRegex(promote.Refused, 'not a regular file'):
             promote.copy_module(self.lab, self.test, sha, 'fixture')
