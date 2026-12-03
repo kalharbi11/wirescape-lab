@@ -4,6 +4,6 @@
   "format": 1,
   "changes": [
     { "id": "guttr", "task": 931, "expires": "2026-12-07", "why": "LR-4: teal panel accent on header strip, code badge and hero knobs" },
-    { "id": "essentials.function_envelope", "task": 1040, "expires": "2026-12-12", "why": "PROMO Function Envelope override (A125): card gains mode, hold and delay; accepted once CARD-2 (A237) hashes the catalogue row" }
+    { "id": "essentials.adsr", "task": 1041, "expires": "2026-12-12", "why": "PROMO ADSR override (A125, A240): card gains delay; catalogue row changes (category Envelope to Native, delay param)" }
   ]
 }
