@@ -2726,7 +2726,10 @@ int main() {
                                             {"rows", Json::array({{{"pattern", "/reconnect"}, {"kind", "cv"}}})}}}}})},
                 {"connections", Json::array()}};
             auto loaded = s.reply({{{"v", 0}, {"id", "osc-rebind"}, {"type", "loadGraph"}, {"patch", patch}}, {}, {}});
-            check(loaded["ok"] == true, "OSC graph loads into fake ASIO playback");
+            // FLAKE-6: a failed load must say why (its error), not just that it failed.
+            check(loaded["ok"] == true,
+                  "OSC graph loads into fake ASIO playback; loadGraph reply: " + loaded.dump() +
+                      "; OSC port " + std::to_string(port));
             const auto routes_at_bind = s.status()["status"]["osc"]["routes"];
             if (routes_at_bind.size() != 1 || routes_at_bind[0].value("port", 0) != port ||
                 routes_at_bind[0].value("state", std::string{}) != "listening")
