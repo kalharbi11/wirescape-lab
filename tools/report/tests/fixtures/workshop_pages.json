@@ -1,0 +1,20 @@
+{
+  "pages": [[
+    {"number": 42, "title": "Add rotary module", "html_url": "https://github.com/kalharbi11/wirescape-test/pull/42", "state": "open", "draft": false, "merged_at": null, "updated_at": "2026-12-02T10:00:00Z"},
+    {"number": 41, "title": "Draft: encoder tweaks", "html_url": "https://github.com/kalharbi11/wirescape-test/pull/41", "state": "open", "draft": true, "merged_at": null, "updated_at": "2026-12-01T10:00:00Z"},
+    {"number": 40, "title": "Shared module fixes", "html_url": "https://github.com/kalharbi11/wirescape-test/pull/40", "state": "closed", "draft": false, "merged_at": "2026-11-28T10:00:00Z", "updated_at": "2026-11-28T10:00:00Z"},
+    {"number": 39, "title": "Docs only", "html_url": "https://github.com/kalharbi11/wirescape-test/pull/39", "state": "open", "draft": false, "merged_at": null, "updated_at": "2026-11-27T10:00:00Z"},
+    {"number": 38, "title": "Closed unmerged", "html_url": "https://github.com/kalharbi11/wirescape-test/pull/38", "state": "closed", "draft": false, "merged_at": null, "updated_at": "2026-11-26T10:00:00Z"},
+    {"number": 30, "title": "Old merged module", "html_url": "https://github.com/kalharbi11/wirescape-test/pull/30", "state": "closed", "draft": false, "merged_at": "2026-10-01T10:00:00Z", "updated_at": "2026-10-01T10:00:00Z"},
+    {"number": 37, "title": null, "html_url": null, "state": "open", "draft": false, "merged_at": null, "updated_at": "2026-11-25T10:00:00Z"}
+  ]],
+  "files": {
+    "42": ["modules/rotary/main.py", "modules/rotary/README.md"],
+    "41": ["modules/encoder/a.py"],
+    "40": ["modules/rotary/b.py", "modules/encoder/c.py"],
+    "39": ["docs/readme.md"],
+    "38": ["modules/rotary/x.py"],
+    "30": ["modules/rotary/old.py"],
+    "37": [{"filename": "modules/knob/k.py"}]
+  }
+}
