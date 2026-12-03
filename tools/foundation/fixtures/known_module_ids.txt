@@ -40,5 +40,6 @@ osc.in
 osc.out
 ports.macro_oscillator
 sequencing.groove
+sequencing.rhythm_lanes
 sound.blend
 sound.spectral

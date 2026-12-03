@@ -942,6 +942,58 @@
   },
   {
    "abi_version": 2,
+   "id": "sequencing.rhythm_lanes",
+   "inputs": {
+    "clock": "signal",
+    "reset": "signal"
+   },
+   "name": "Rhythm Lanes",
+   "outputs": {
+    "lane1": "signal",
+    "lane2": "signal",
+    "lane3": "signal",
+    "lane4": "signal"
+   },
+   "parameters": {
+    "clock_ppq": 32,
+    "division_1": 0,
+    "division_2": 8,
+    "division_3": 16,
+    "division_4": 24,
+    "fill_1": 6,
+    "fill_2": 14,
+    "fill_3": 22,
+    "fill_4": 30,
+    "phase_1": 3,
+    "phase_2": 11,
+    "phase_3": 19,
+    "phase_4": 27,
+    "probability_1": 4,
+    "probability_2": 12,
+    "probability_3": 20,
+    "probability_4": 28,
+    "rotate_1": 7,
+    "rotate_2": 15,
+    "rotate_3": 23,
+    "rotate_4": 31,
+    "seed": 33,
+    "shape_1": 1,
+    "shape_2": 9,
+    "shape_3": 17,
+    "shape_4": 25,
+    "steps_1": 5,
+    "steps_2": 13,
+    "steps_3": 21,
+    "steps_4": 29,
+    "width_1": 2,
+    "width_2": 10,
+    "width_3": 18,
+    "width_4": 26
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "sound.blend",
    "inputs": {
     "a": "signal",

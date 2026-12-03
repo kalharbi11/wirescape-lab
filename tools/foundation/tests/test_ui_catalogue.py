@@ -204,7 +204,7 @@ FROZEN_STOCK_IDS = (
 )
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
-PROMOTED_PRESENTATION = ['clock_divmult', 'guttr', 'macro', 'random']
+PROMOTED_PRESENTATION = ['clock_divmult', 'guttr', 'macro', 'random', 'rhythm_lanes']
 PROMOTED_PANELS = ['guttr']
 PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
 PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
@@ -314,8 +314,10 @@ class FolderPresentationTests(unittest.TestCase):
         self.move_to_folder('monitor', 'monitor')
         modules = json.loads(generator.generate(self.root))['modules']
         ids = [m['id'] for m in modules]
-        self.assertEqual(ids, [i for i in before if i not in ('osc.out', 'monitor')] + ['monitor', 'osc.out'])
-        generated = modules[-1]
+        # Folder entries trail the stock ones, sorted by ID; promoted folders (rhythm_lanes) already sit there.
+        folder_ids = ('osc.out', 'monitor', 'sequencing.rhythm_lanes')
+        self.assertEqual(ids, [i for i in before if i not in folder_ids] + sorted(folder_ids))
+        generated = next(m for m in modules if m['id'] == 'osc.out')
         self.assertNotIn('SPDX-License-Identifier', generated)
         self.assertEqual(generated['category'], osc['category'])
         self.assertEqual([p['id'] for p in generated['ports']], [p['id'] for p in osc['ports']])
