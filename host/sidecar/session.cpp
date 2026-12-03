@@ -479,8 +479,9 @@ void Session::start_audio(std::chrono::steady_clock::time_point now, StoppedGrap
             }
             need(!device_.empty(), "unavailable", "No selected audio output");
             try {
-                stream_ = std::make_unique<audio::Stream>(engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
-                                                          options_.rate, options_.block, [this] { stop_midi(); });
+                stream_ = std::make_unique<audio::Stream>(
+                    engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
+                    options_.rate, options_.block, [this] { stop_midi(); });
             } catch (const audio::PreferredBufferSize &driver) {
                 open_at_driver_block(driver.frames(), rollback, fresh); // exactly one retry; throws on refusal
             }
@@ -660,8 +661,8 @@ void Session::open_at_driver_block(int64_t frames, StoppedGraph *rollback, Json 
     // A driver-selected block within the prepared capacity needs no graph change.
     if (block <= config_.max_block) {
         stream_ = std::make_unique<audio::Stream>(
-            engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels}, options_.rate, block,
-            [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
+            engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
+            options_.rate, block, [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
         if (!requested_block_) requested_block_ = options_.block;
         options_.block = block;
         return;
@@ -700,8 +701,8 @@ void Session::open_at_driver_block(int64_t frames, StoppedGraph *rollback, Json 
     swap_stopped_graph(previous);
     try {
         stream_ = std::make_unique<audio::Stream>(
-            engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels}, options_.rate, block,
-            [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
+            engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
+            options_.rate, block, [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
     } catch (...) {
         swap_stopped_graph(previous);
         throw;
