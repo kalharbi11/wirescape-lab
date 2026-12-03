@@ -184,6 +184,22 @@ def usage_periods(cfg: dict) -> list[tuple[str | None, str]]:
     return cps
 
 
+def v3_entry(cfg: dict) -> dict | None:
+    """The `v3` entry of "usage_checkpoints", or None."""
+    return next((c for c in cfg.get("usage_checkpoints") or []
+                 if isinstance(c, dict) and c.get("name") == "v3" and c.get("t")), None)
+
+
+def archive_due(cfg: dict, st: dict, now: datetime) -> bool:
+    """W2m (0034 §6.7): the `v3` start has passed and the pre-v3 archive's comment is not yet known, so the
+    whole ledger is read once to look for it (a lost state, or a comment not yet seen)."""
+    entry = v3_entry(cfg)
+    if not entry or (ts(entry["t"]) or now + timedelta(days=1)) > now:
+        return False
+    cur = st.get("checkpoint_archive")
+    return not (isinstance(cur, dict) and cur.get("boundary") == entry["t"] and cur.get("comment_id"))
+
+
 def meter_scan_due(rec: dict) -> bool:
     """A saved named checkpoint that still has no meter and has not yet had the whole ledger searched for one."""
     return "meter" in rec and rec["meter"] is None and not rec.get("meter_scanned")
@@ -240,11 +256,14 @@ def reconcile_dispatches(gh, cfg: dict, new_state: dict, results) -> list[str]:
     """Undo what each failed dispatch assumed; returns one board line per failed dispatch."""
     lines = []
     for a, err in results:
-        undo = a.get("undo") if a.get("op") == "dispatch" else None
+        undo = a.get("undo") if a.get("op") in ("dispatch", "comment") else None
         if not err or not undo:
             continue
         for e in undo["state"]:
             restore_state(new_state, e)
+        if a["op"] == "comment":  # W2m: the archive post failed; nothing was recorded, so the next tick posts it
+            lines.append(f"- {undo['what']}: post failed ({safe_title(err)}); will retry next tick")
+            continue
         post = [p["action"] for p in undo["post"]
                 if p.get("when") is None or (p["when"] < len(results) and not results[p["when"]][1])]
         failed = [e for _, e in apply(gh, post, cfg) if e] if post else []
@@ -599,10 +618,53 @@ class _Decider:
         if week_ids:
             week["event_ids"] = week_ids[-EVENT_ID_CAP:]
         st.update(week=week, day=day, ledger_cursor=cursor)
+        self.archive_pre_v3(cps, recs)
         if None in recs:
             st["since"] = recs.pop(None)
         if recs:
             st["checkpoints"] = recs
+
+    archive_view = None  # W2m: {"url", "late", "starts"} once the archive comment is known
+
+    def archive_pre_v3(self, cps: list, recs: dict) -> None:
+        """W2m (0034 §6.7): once the `v3` start has passed, post the frozen pre-v3 totals once on the ledger.
+        Keyed by the boundary: state `checkpoint_archive`, else an `archive` line found in the ledger."""
+        entry = v3_entry(self.cfg)
+        if not entry or "v3" not in recs:
+            return
+        boundary, st = recs["v3"]["start"], self.state
+        start = ts(boundary)
+        if start is None or start > self.now:
+            return
+        frozen = [(n, w) for n, w in cps if n != "v3" and (ts(w) or start) < start]
+        # periods overlap (each runs to the boundary), so the earliest holds every frozen line: count by the largest
+        now_jobs = max([recs[n].get("jobs", 0) for n, _ in frozen] or [0])
+        cur = st.get("checkpoint_archive")
+        if not (isinstance(cur, dict) and cur.get("boundary") == boundary):
+            cur = None
+        if not (cur and cur.get("comment_id")):
+            found = next((ln for ln in sorted(self.snap.get("ledger", []), key=lambda ln: ln["_comment_id"])
+                          if ln.get("kind") == "archive" and ln.get("boundary") == boundary), None)
+            if found:
+                jobs = max([int(c["totals"].get("jobs") or 0) for c in found.get("checkpoints") or []
+                            if isinstance(c, dict) and isinstance(c.get("totals"), dict)] or [0])
+                cur = {"boundary": boundary, "comment_id": found["_comment_id"],
+                       "jobs": cur["jobs"] if cur and isinstance(cur.get("jobs"), int) else jobs}
+                st["checkpoint_archive"] = cur
+        if cur is None:
+            totals = {w: {k: v for k, v in json.loads(json.dumps(recs[n])).items() if k != "meter_scanned"} for n, w in frozen}
+            record = {"kind": "archive", **ledger.archive_record(frozen, totals, boundary), "sha": entry.get("sha")}
+            body = "```json\n" + json.dumps(record, separators=(",", ":"), ensure_ascii=False) + "\n```"
+            st["checkpoint_archive"] = {"boundary": boundary, "comment_id": None, "jobs": now_jobs}
+            self.act("comment", number=self.cfg["ledger_issue"], body=body,
+                     undo={"what": "pre-v3 archive", "state": [{"path": ["checkpoint_archive"], "absent": True}],
+                           "post": []})
+            return
+        if cur.get("comment_id"):
+            self.archive_view = {
+                "url": f"https://github.com/{self.cfg['repo']}/issues/{self.cfg['ledger_issue']}"
+                       f"#issuecomment-{cur['comment_id']}",
+                "late": max(0, now_jobs - int(cur.get("jobs") or 0)), "starts": {w for _, w in frozen}}
 
     def since_lines(self, st: dict) -> list[str]:
         """One board line per usage checkpoint (named ones, then the unnamed baseline)."""
@@ -612,14 +674,18 @@ class _Decider:
         if base and base not in {c.get("t") for c in self.cfg.get("usage_checkpoints") or [] if isinstance(c, dict)}:
             recs.append((None, st.get("since")))
         out = []
+        view = self.archive_view
         for name, rec in recs:
-            if not rec:
-                continue
+            if not rec or (view and rec.get("start") in view["starts"]):
+                continue  # frozen and archived: not a live usage line
             label = f"{name} ({rec['start']} UTC)" if name else et_label(rec["start"])
             meter = f"{rec['meter']:.2f} (±0.01)" if rec.get("meter") is not None else "not seen"
             out.append(f"**Since {label}:** {rec.get('jobs', 0)} jobs, {rec.get('tokens', 0):,} tokens "
                        f"({rec.get('tokens', 0) - rec.get('cache_read', 0):,} new, {rec.get('cache_read', 0):,} cache read, "
                        f"{rec.get('output', 0):,} output)" + (f"; meter at start: {meter}" if name else ""))
+        if view:
+            out.append(f"**Archive (before v3):** {view['url']}"
+                       + (f"; archived totals exclude {view['late']} late lines" if view["late"] else ""))
         return out
 
     def clear_cooldown(self) -> None:
@@ -2173,7 +2239,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     # A usage period not yet backfilled needs the whole ledger once (same periods as fold_ledger).
     saved = {**(st.get("checkpoints") or {}), None: st.get("since") or {}}
     backfill = any((saved.get(name) or {}).get("start") != when
-                   or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg))
+                   or (name and meter_scan_due(saved[name])) for name, when in usage_periods(cfg)) \
+        or archive_due(cfg, st, now)
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
     return {**extra, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),

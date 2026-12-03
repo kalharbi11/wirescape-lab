@@ -93,6 +93,17 @@ and flags that have no item of their own: the inbox (#265, `IB-<id>`) and the wo
 3. **Lab tooling reviewed (P10).** A PR touching `tools/lab/**` (alone or mixed with other paths) also needs an independent `Reviewed <sha7>: ok` at its head.
 4. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
 
+## v3 meter and archive (W2m)
+When `usage_checkpoints` in `tools/lab/config.json` holds a `v3` entry and its start has passed, Tick posts
+**once** to the ledger (#856) one fenced JSON line `{"kind":"archive", "boundary", "checkpoints", "sha"}`:
+the frozen totals of every earlier checkpoint (`ledger.archive_record`), `boundary` the `v3` start, `sha`
+the entry's `sha`. The state key `checkpoint_archive` (`{boundary, comment_id, jobs}`) makes it idempotent;
+if the state is lost, Tick reads the whole ledger and finds the line by its `boundary`, so it never posts
+twice. A failed post is retried next tick. Board #855 then shows `**Archive (before v3):** <link>` under the
+usage lines and the frozen checkpoints leave the live lines. A late completion of a frozen period changes the
+fold's totals only; the board adds `archived totals exclude N late lines`. Raw ledger lines are never edited
+or deleted. With no `v3` entry nothing changes.
+
 ## Owner answers (Stage 2a)
 0034 §6.2. An owner answer moves a `needs/owner` item to `needs/architect` and clears the
 queue-exhausted flag. With `owner_answers.enabled` (`tools/lab/config.json`, **off** by default), Tick
