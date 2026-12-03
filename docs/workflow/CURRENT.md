@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-03 ~20:00Z (automated, reason `item`; #1345, #1352, #1354, #1359)
+- **All four unchanged.** They came back through the `needs/lead` re-add while `needs/owner` is set (#1369 TICK-OWNER). #1345, #1352 and #1354 wait for the owner to set the Lab CI `OWNER_LOGIN`/`AGENT_APP_SLUG` variables (A241). #1352's stock-cards cause was confirmed by the Architect (A242(1)). The owner closes #1359 by hand. `needs/lead` removed on all four.
+- **Queue:** nothing filed (same reasons as 19:45Z).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~19:45Z (automated, reason `item`; #1345, #1354, #1359)
 - **#1345 US-2 at `f00dcc4`:** this head is the reviewed `7890e80` plus a `main` merge only. Must-pass exits 2 before any test runs (run 47179787013), the same signature as the empty Lab CI variables (A241). No re-run (SR5). → `needs/owner`. The Lead approves on green (`merge: lead`; the review's Lows do not block).
 - **#1354, #1359:** unchanged; `needs/lead` removed again, `needs/owner` stays. The re-adds are the loop that #1369 (TICK-OWNER) fixes.
