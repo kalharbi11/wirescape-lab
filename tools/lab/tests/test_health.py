@@ -3,9 +3,13 @@
 
 The replays feed a Tick snapshot fixture (fixtures/health/) to `tick.decide` pass after pass, apply Tick's own
 actions between passes, and read the `health` record Tick keeps in lab-state and its one board line."""
+import contextlib
 import copy
+import io
 import json
 import os
+import re
+import subprocess
 import unittest
 from datetime import timedelta
 from typing import ClassVar
@@ -563,6 +567,206 @@ class OutputTest(unittest.TestCase):
         self.assertIn("first seen 2026-12-03T21:20:00Z", lines[1])
         self.assertTrue(lines[2].startswith("- weak idle (not counted yet): no build or fix job for 70 min"))
         self.assertEqual([i["key"] for i in health.incidents(self.H, counted_only=True)], ["shared-red:ab"])
+
+
+# ---------- WH6 (#1387, 0037 §4): agent-health.yml's urgent check, a path that does not depend on Tick ----------
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+WORKFLOWS = os.path.join(ROOT, ".github", "workflows")
+ISSUE_PATH = "/repos/{repo}/issues/1381"
+RUNS_PATH = "/repos/{repo}/actions/workflows/agent-architect.yml/runs"
+DISPATCH = ("/repos/{repo}/actions/workflows/agent-architect.yml/dispatches",
+            {"ref": "main", "inputs": {"role": "architect", "reason": "urgent"}})
+
+
+def arch_run(title: str, status: str = "completed", minutes_ago: float = 90, run_id: int = 1) -> dict:
+    return {"id": run_id, "display_title": title, "status": status, "created_at": H.t(minutes_ago),
+            "conclusion": "success" if status == "completed" else None}
+
+
+class UrgentGH:
+    """A fake gh: the health issue's labels and agent-architect.yml's runs. It records every call."""
+    repo = "o/r"
+
+    def __init__(self, labels=("health/critical", "urgent-architect"), runs=(), fail=None, issue=1381):
+        self.labels, self.runs, self.fail, self.issue = list(labels), list(runs), fail, issue
+        self.calls, self.posts = [], []
+
+    def get(self, path, **kw):
+        self.calls.append(path)
+        if self.fail and self.fail == path:
+            raise health.ghmod.GitHubError(502, "bad gateway", "GET", path)
+        if path == f"/repos/{{repo}}/issues/{self.issue}":
+            return {"number": self.issue, "labels": [{"name": n} for n in self.labels]}
+        if path == RUNS_PATH:
+            return {"total_count": len(self.runs), "workflow_runs": self.runs}
+        raise AssertionError(path)
+
+    def post(self, path, body=None):
+        self.calls.append(path)
+        if self.fail and self.fail == path:
+            raise health.ghmod.GitHubError(422, "no", "POST", path)
+        self.posts.append((path, body))
+
+
+class CheckUrgentTest(unittest.TestCase):
+    """`health.py --check-urgent` dispatches the Architect (role architect, reason urgent) only when all three hold:
+    `urgent-architect` is on #1381; no Architect run is queued or in progress; none was created in 15 min.
+    It also stops once Tick's urgent attempts ran out (`needs/owner` on #1381)."""
+
+    def check(self, gh, cfg=None):
+        return health.check_urgent(gh, cfg or H.cfg(), H.NOW)
+
+    def test_label_absent_dispatches_nothing(self):
+        gh = UrgentGH(labels=("health/degraded",))
+        fired, why = self.check(gh)
+        self.assertFalse(fired)
+        self.assertIn("no urgent-architect on #1381", why)
+        self.assertEqual((gh.calls, gh.posts), ([ISSUE_PATH], []))  # the runs are not even read
+
+    def test_architect_queued_or_running_dispatches_nothing(self):
+        for status in ("queued", "in_progress", "waiting", "pending", "requested"):
+            with self.subTest(status=status):
+                gh = UrgentGH(runs=[arch_run("architect wake", status, minutes_ago=50, run_id=7)])
+                fired, why = self.check(gh)
+                self.assertFalse(fired)
+                self.assertIn(f"an Architect run is {status} (run 7)", why)
+                self.assertEqual(gh.posts, [])
+
+    def test_other_roles_in_flight_do_not_count(self):
+        runs = [arch_run(f"{role} dispatch", "in_progress", minutes_ago=3, run_id=k)
+                for k, role in enumerate(("lead", "review", "reviewer", "workflow"))]
+        gh = UrgentGH(runs=runs)
+        fired, _ = self.check(gh)
+        self.assertTrue(fired)
+        self.assertEqual(gh.posts, [DISPATCH])
+
+    def test_architect_created_in_the_last_fifteen_minutes_dispatches_nothing(self):
+        for ago, want in ((1, False), (14, False), (15.5, True), (40, True)):
+            with self.subTest(minutes_ago=ago):
+                gh = UrgentGH(runs=[arch_run("architect urgent", "completed", minutes_ago=ago, run_id=9)])
+                fired, why = self.check(gh)
+                self.assertEqual(fired, want, why)
+                self.assertEqual(gh.posts, [DISPATCH] if want else [])
+                if not want:
+                    self.assertIn("an Architect run was created", why)
+
+    def test_dispatch_call(self):
+        gh = UrgentGH(runs=[arch_run("architect wake", minutes_ago=120)])
+        fired, why = self.check(gh)
+        self.assertTrue(fired)
+        self.assertEqual(gh.calls, [ISSUE_PATH, RUNS_PATH, DISPATCH[0]])
+        self.assertEqual(gh.posts, [DISPATCH])
+        self.assertIn("urgent-architect on #1381", why)
+
+    def test_reason_passes_the_architect_workflows_input_check(self):
+        with open(os.path.join(WORKFLOWS, "agent-architect.yml"), encoding="utf-8") as f:
+            wf = f.read()
+        line = next(ln.strip() for ln in wf.splitlines() if "REASON" in ln and "=~" in ln)
+        reason = DISPATCH[1]["inputs"]["reason"]
+        for value, ok in ((reason, True), ("Urgent now", False)):
+            r = subprocess.run(["bash", "-c", line + "; echo pass"], capture_output=True, text=True, check=False,
+                               env={"REASON": value, "PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+            self.assertEqual("pass" in r.stdout, ok, value)
+        self.assertIn("options: [architect,", wf)  # the role it dispatches is a choice of the workflow
+
+    def test_owner_stop_dispatches_nothing(self):
+        """After Tick's third unacknowledged attempt, needs/owner on #1381 stops this path too (0037 §4)."""
+        gh = UrgentGH(labels=("health/critical", "urgent-architect", "needs/owner"))
+        fired, why = self.check(gh)
+        self.assertFalse(fired)
+        self.assertIn("needs/owner", why)
+        self.assertEqual(gh.posts, [])
+
+    def test_config_names_the_health_issue(self):
+        cfg = H.cfg()
+        cfg["health"] = dict(cfg["health"], issue=77)
+        gh = UrgentGH(issue=77)
+        fired, _ = self.check(gh, cfg)
+        self.assertTrue(fired)
+        self.assertEqual(gh.calls[0], "/repos/{repo}/issues/77")
+
+    def run_main(self, gh):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = health.main(["--check-urgent"], gh=gh, now=H.NOW)
+        return rc, out.getvalue()
+
+    def test_main_prints_why_and_exits_zero(self):
+        running = [arch_run("architect wake", "in_progress")]
+        for gh, want in ((UrgentGH(labels=()), "no urgent-architect on #1381"),
+                         (UrgentGH(runs=running), "an Architect run is in_progress"),
+                         (UrgentGH(), "dispatched agent-architect.yml")):
+            rc, out = self.run_main(gh)
+            self.assertEqual(rc, 0)
+            self.assertIn(want, out)
+
+    def test_failed_read_fails_closed_without_retry(self):
+        for fail in (ISSUE_PATH, RUNS_PATH, DISPATCH[0]):
+            with self.subTest(fail=fail):
+                gh = UrgentGH(fail=fail)
+                rc, out = self.run_main(gh)
+                self.assertNotEqual(rc, 0)
+                self.assertIn("HTTP", out)
+                self.assertEqual(gh.posts, [])
+                self.assertEqual(gh.calls.count(fail), 1)  # the script itself never retries
+
+    def test_malformed_answers_fail_closed(self):
+        class Odd(UrgentGH):
+            def __init__(self, what):
+                super().__init__()
+                self.what = what
+
+            def get(self, path, **kw):
+                got = super().get(path, **kw)
+                return {} if path == self.what else got
+        for what in (ISSUE_PATH, RUNS_PATH):
+            with self.subTest(what=what):
+                gh = Odd(what)
+                rc, _ = self.run_main(gh)
+                self.assertNotEqual(rc, 0)
+                self.assertEqual(gh.posts, [])
+
+    def test_run_without_a_creation_time_counts_as_recent(self):
+        run = arch_run("architect wake")
+        run["created_at"] = None
+        gh = UrgentGH(runs=[run])
+        fired, _ = self.check(gh)
+        self.assertFalse(fired)
+        self.assertEqual(gh.posts, [])
+
+
+class AgentHealthWorkflowTest(unittest.TestCase):
+    """agent-health.yml only calls the script (A239(5)), with GITHUB_TOKEN and no secret, every 30 minutes."""
+
+    def setUp(self):
+        with open(os.path.join(WORKFLOWS, "agent-health.yml"), encoding="utf-8") as f:
+            self.text = f.read()
+
+    def test_triggers_and_concurrency(self):
+        crons = re.findall(r'- cron: "([^"]+)"', self.text)
+        self.assertEqual(len(crons), 1)
+        minute = crons[0].split()[0].split(",")
+        self.assertEqual(len(minute), 2)  # twice an hour
+        self.assertEqual(int(minute[1]) - int(minute[0]), 30)
+        self.assertEqual(crons[0].split()[1:], ["*", "*", "*", "*"])
+        self.assertIn("\n  workflow_dispatch:\n", self.text)
+        self.assertIn("\nconcurrency:\n  group: agent-health\n  cancel-in-progress: false\n", self.text)
+
+    def test_permissions_and_token(self):
+        self.assertIn("\npermissions: {}\n", self.text)
+        perms = re.findall(r"^      (\w[\w-]*): (read|write)\b", self.text, re.MULTILINE)
+        self.assertEqual(sorted(perms), [("actions", "write"), ("contents", "read"), ("issues", "read")])
+        self.assertNotIn("secrets.", self.text)
+        self.assertNotIn("environment:", self.text)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.text)
+        self.assertIn("persist-credentials: false", self.text)
+        self.assertIn("ref: main", self.text)
+
+    def test_it_only_runs_the_script(self):
+        runs = re.findall(r"^\s+run: (.*)$", self.text, re.MULTILINE)
+        self.assertEqual(runs, ["python tools/lab/health.py --check-urgent"])
+        self.assertNotIn("claude", self.text.split("\non:", 1)[1].lower())  # no model call
 
 
 if __name__ == "__main__":
