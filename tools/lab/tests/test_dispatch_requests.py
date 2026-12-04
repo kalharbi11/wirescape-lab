@@ -406,3 +406,24 @@ class BoardStateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewTargetTest(unittest.TestCase):
+    """#1409: the served review dispatch records its item; one request gives one run."""
+
+    def test_target_recorded_and_cleared_after_one_run(self):
+        item = issue(70, status=None, labels=[])
+        for role in ("review", "reviewer"):
+            actions, _, after = decide([item], requests=[req(role, 70)])
+            self.assertEqual(after[role]["requested"], [70], role)
+            # The run is queued: the entry stays. Apply nulls dispatched_at: the next pass clears it.
+            _, _, queued_ = decide([item], state=after)
+            self.assertEqual(queued_[role].get("requested"), [70], role)
+            done = {**after, role: {**after[role], "dispatched_at": None, "last_run_at": t(1)}}
+            _, _, later = decide([item], state=done)
+            self.assertNotIn("requested", later.get(role, {}), role)
+
+    def test_entry_dropped_when_the_item_closes(self):
+        st = {"review": {"requested": [70], "dispatched_at": t(1)}}
+        _, _, after = decide([], state=st, flight_=[flight("review x", tick.ARCH_WF)])
+        self.assertNotIn("requested", after.get("review", {}))

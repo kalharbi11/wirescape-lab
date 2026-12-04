@@ -535,6 +535,9 @@ def workflow_model(cfg: dict, label) -> str:
     return s["escalation_model"] if label in ("critical", "recovering") else s["model"]
 
 
+REVIEW_REQUEST_ROLES = ("review", "reviewer")  # a dispatch for these names its item in `<role>.requested`
+
+
 def request_ok(r) -> bool:
     """A well-formed `dispatch_requests` entry; anything else is dropped without a comment."""
     n = r.get("number") if isinstance(r, dict) else None
@@ -1622,6 +1625,16 @@ class _Decider:
                 self.state["dispatch_over_cap"] = over
             else:
                 self.state.pop("dispatch_over_cap")
+        for role in REVIEW_REQUEST_ROLES:  # a requested target that closed, or whose run ended, is forgotten
+            rec = self.state.get(role)
+            if isinstance(rec, dict) and isinstance(rec.get("requested"), list):
+                over = not self.runs(role) and age(self.now, rec.get("dispatched_at"), 1e9) >= (
+                    0 if not rec.get("dispatched_at") else self.cfg["architect_lock_minutes"])  # apply nulls it
+                left = [] if over else [n for n in rec["requested"] if n in self.issues or n in self.prs]
+                if left:
+                    rec["requested"] = left
+                else:
+                    rec.pop("requested")
         pending = self.state.pop("dispatch_requests", None)
         keep, limit = [], self.claude_limit()
         for r in pending if isinstance(pending, list) else []:
@@ -1823,8 +1836,12 @@ class _Decider:
         day = self.state["day"]
         undo = {"what": f"{name} run (dispatch request)", "post": [],
                 "state": [self.was(role, "dispatched_at"), self.was("day", f"{role}_runs"), self.request_back(r)]}
+        if role in REVIEW_REQUEST_ROLES:  # the pack reviews the named item; apply clears the entry (#1409)
+            undo["state"].append(self.was(role, "requested"))
         self.dispatch(ARCH_WF, {"role": role, "reason": "dispatch"}, undo=undo)
         rec["dispatched_at"] = self.nowiso
+        if role in REVIEW_REQUEST_ROLES:
+            rec["requested"] = sorted(set(rec.get("requested") or []) | {r["number"]})
         day[f"{role}_runs"] = day.get(f"{role}_runs", 0) + 1
         return None
 

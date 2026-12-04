@@ -1009,5 +1009,80 @@ class AckUrgentApplyTest(unittest.TestCase):
         self.assertIn("only in an urgent run", board_report(gh.calls))
 
 
+
+class RequestedBoardGitHub(FakeGitHub):
+    """The board (#855) holds `state`; #50 is an open, unlabelled PR by the owner with no task block."""
+
+    def __init__(self, state):
+        super().__init__()
+        self.state = state
+
+    def get_all(self, path, **params):
+        return []
+
+    def get(self, path, **params):
+        if path.endswith("/issues/855"):
+            return {"body": aa.render_body("Board", self.state)}
+        if path.endswith("/pulls/50"):
+            return {"number": 50, "head": {"sha": HEAD}, "user": {"login": "owner"}}
+        if path.endswith("/issues/50"):
+            return {"number": 50, "title": "Design record", "body": "", "labels": [], "state": "open",
+                    "user": {"login": "owner"}, "pull_request": {}}
+        return {"labels": []}
+
+
+class RequestedReviewApplyTest(unittest.TestCase):
+    """#1409, A250: apply accepts a review of the requested item, read from the board state only."""
+
+    REVIEW = {"op": "review", "pr": 50, "body": f"Looks right.\n\nReviewed {HEAD[:7]}: ok"}
+
+    def run_main(self, state, items=({"number": 50, "key": "50:k"},), role="review"):
+        gh = RequestedBoardGitHub(state)
+        applied = []
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "pack"))
+            with open(os.path.join(d, "pack", "items.json"), "w") as f:
+                json.dump(list(items), f)
+            with open(os.path.join(d, "actions.json"), "w") as f:
+                json.dump([self.REVIEW], f)
+            cfg = {**aa.block.load_config(), "board_issue": 855, "ledger_issue": 856, "codex_issue": 857}
+            with mock.patch.object(aa.ghmod, "GitHub", return_value=gh), \
+                    mock.patch.object(aa.ghmod, "is_trusted", lambda login: login == "owner"), \
+                    mock.patch.object(aa.block, "load_config", return_value=cfg), \
+                    mock.patch.object(aa, "build_ctx", return_value={"special": {855, 856, 857},
+                                                                     "info": {50: info(50, True)}}), \
+                    mock.patch.object(aa, "duplicate_review", return_value=None), \
+                    mock.patch.object(aa, "apply_action", lambda gh_, a, *r, **k: applied.append(a)), \
+                    mock.patch.object(aa, "docs_pr", return_value="no doc edits"), \
+                    mock.patch.object(aa, "update_board"), mock.patch.object(aa.ledger, "append"), \
+                    mock.patch.object(aa, "summary"), mock.patch.dict(os.environ, ENV):
+                aa.main(["--role", role, "--pack", d, "--lab-out", d, "--work", d,
+                         "--usage", os.path.join(d, "usage.json")])
+        return [a["pr"] for a in applied], board_report(gh.calls)
+
+    def pending(self, role):
+        return {"id": "r1", "role": role, "number": 50, "reason": "review this", "at": "2026-12-04T21:06:00Z"}
+
+    def test_a_requested_item_on_the_board_is_accepted(self):
+        self.assertEqual(self.run_main({"review": {"requested": [50]}})[0], [50])
+
+    def test_without_a_request_it_is_rejected(self):
+        applied, report = self.run_main({})
+        self.assertEqual(applied, [])
+        self.assertIn("#50 is not an item of this run", report)
+
+    def test_a_request_only_in_items_json_is_rejected(self):
+        rows = [{"number": 50, "key": "50:k"}, {"pack": True, "requested": [50], "entries": []},
+                {"review": {"requested": [50]}}]
+        self.assertEqual(self.run_main({}, items=rows)[0], [])
+
+    def test_a_pending_dispatch_request_alone_is_accepted(self):
+        self.assertEqual(self.run_main({"dispatch_requests": [self.pending("review")]})[0], [50])
+
+    def test_a_dispatch_request_for_another_role_is_rejected(self):
+        self.assertEqual(self.run_main({"dispatch_requests": [self.pending("fixer")],
+                                        "reviewer": {"requested": [50]}})[0], [])
+
+
 if __name__ == "__main__":
     unittest.main()
