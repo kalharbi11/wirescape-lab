@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Urgent Architect, the second path (0037 §4, A243; WH6 #1387). No model and no App key: 0 tokens.
+# It does not depend on Tick's decisions. Every 30 minutes it runs `tools/lab/health.py --check-urgent` from
+# main: when `urgent-architect` is on the health issue #1381, no Architect run is queued or running and none
+# was created in the last 15 minutes, the script dispatches agent-architect.yml (role architect, reason urgent).
+# The hook only calls the script (A239(5)): later changes go to tools/lab/health.py and need no cloud session.
+# It cannot help while GitHub Actions is down; the owner's outside Monitor covers that.
+name: Agent health
+run-name: health (${{ github.event_name }})
+
+on:
+  schedule:
+    # Off the :00/:10 marks, off Tick's minutes (4, 14, ... 54) and off the watchdog's (37).
+    - cron: "19,49 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: agent-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read   # the checkout of main
+      issues: read     # the labels on the health issue
+      actions: write   # agent-architect.yml: list its runs and dispatch it; nothing else
+    steps:
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Urgent Architect check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/lab/health.py --check-urgent
