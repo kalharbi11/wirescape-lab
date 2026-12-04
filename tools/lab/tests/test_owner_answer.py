@@ -44,6 +44,17 @@ class OwnerAnswerTest(unittest.TestCase):
         for p in oa.GENERATED_PREFIXES + ("claimed: x", "Lead claim: y"):
             self.assertEqual(oa.classify(c(p + " text"), OWNER), "generated", p)
 
+    def test_dispatch_and_workflow_report_comments_are_not_the_owners_answer(self):
+        # WH5's control comments (architect_apply.CONTROL_PREFIXES "dispatch request", "workflow report"), as posted.
+        for body in ("Dispatch requested: builder for #12. Tick serves it ahead of its queue, or says here why it "
+                     "cannot start.\n\nReason: go",
+                     "Dispatch request dropped (builder, requested 12-04 10:00 ET): no free builder slot.",
+                     "Workflow report (lead): five PRs red on the same must-pass line",
+                     "workflow report acknowledged: in the assessment"):
+            self.assertEqual(oa.classify(c(body), OWNER), "generated", body)
+            self.assertFalse(oa.answers_owner_question(c(body, at="2026-12-02T10:05:00Z"),
+                                                       [c("Owner question: a or b?", login=BOT)], OWNER, {BOT}))
+
     def test_other_login_is_not(self):
         self.assertEqual(oa.classify(c("hello", login=BOT), OWNER), "other_author")
 

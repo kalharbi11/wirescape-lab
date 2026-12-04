@@ -13,7 +13,8 @@ QUESTION_PREFIX = "Owner question:"
 # Copied as literals (not imported) from tick.PR_PREFIXES and architect_apply.CONTROL_PREFIXES.
 # Control prefixes are matched case-insensitively, as architect_apply does; the rest exactly.
 _CONTROL_LOWER = ("approved for merge", "changes requested:", "infra:", "unrelated:",
-                  "claimed:", "released:", "lead claim:", "handoff:", "**handoff")
+                  "claimed:", "released:", "lead claim:", "handoff:", "**handoff",
+                  "dispatch request", "workflow report")  # WH5: Dispatch requested/dropped, Workflow report (...)
 GENERATED_PREFIXES = ("Approved for merge", "Changes requested:", "INFRA:", "UNRELATED:",
                       "Review prep:", "Reviewed ", "Owner question:", "Merge main:", "New:",
                       "Update IB-", "Update WA-", "Claim:")

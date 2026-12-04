@@ -21,7 +21,8 @@ import ledger  # noqa: E402
 import verdict  # noqa: E402
 from paths_check import check as paths_outside  # noqa: E402
 from prepare import first_closes  # noqa: E402
-from publish import HEALTH_ISSUE, health_issue, neutralise, pr_body_text, report_attention, sanitise_usage  # noqa: E402
+from publish import (ATTENTION_LABEL, HEALTH_ISSUE, health_issue, neutralise, pr_body_text,  # noqa: E402
+                     report_attention, sanitise_usage)
 from safeio import (add_labels, changed_files, comment, et_date, history_files, now_iso, push_head,  # noqa: E402
                     read_capped, read_json_capped, remove_label, summary, swap_status)
 from state import human_part, read_state, render_body  # noqa: E402
@@ -32,15 +33,24 @@ MAX_BODY, MAX_ACTIONS, MAX_TITLE = 20_000, 100, 200
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 # Comments Tick or the scripts read as commands; only the matching action may write them.
 CONTROL_PREFIXES = ("approved for merge", "claimed:", "released:", "infra:", "unrelated:", "changes requested:",
-                    "lead claim:", "handoff:", "**handoff", "dispatch request", "workflow report")
+                    "lead claim:", "handoff:", "**handoff", "dispatch request", "workflow report",
+                    "urgent acknowledged")
 ARCHITECT_OPS = {"approve", "request_changes", "comment", "set_labels", "create_issue", "update_issue",
                  "close_issue", "reset_attempts", "set_flag", "report_attention"}
 LEAD_OPS = ARCHITECT_OPS
-# The Architect's own ops (0037 §2): a request Tick serves first on its next pass.
-ARCHITECT_ONLY_OPS = {"dispatch"}
+# The Architect's own ops (0037 §2, §4): a request Tick serves first on its next pass; in an urgent run, taking
+# responsibility for the incident (WH3).
+ARCHITECT_ONLY_OPS = {"dispatch", "ack_urgent"}
+URGENT_LABEL = "urgent-architect"
+RECOVERING = "health/recovering"
+MAX_INCIDENT = 200
 DISPATCH_ROLES = ("builder", "fixer", "lead", "reviewer", "review", "workflow", "architect")
 MAX_DISPATCH, MAX_REASON, MAX_PENDING = 10, 500, 20
 REVIEWER_OPS = {"comment", "set_labels", "create_issue", "request_changes", "report_attention"}
+# The Workflow Reviewer (0037 §3, WH4): one assessment and the state label on the health issue, and report acks.
+WORKFLOW_OPS = {"comment", "set_labels", "ack_attention"}
+HEALTH_LABELS = ("health/stable", "health/degraded", "health/critical", "health/recovering")
+ACK_PREFIX = "Workflow report acknowledged"  # a control prefix ("workflow report"): only ack_attention writes it
 REVIEWER_ADD = {"needs/owner", "needs/architect", "design-reviewed"}
 REVIEWER_REMOVE = {"needs/design-review"}
 REVIEWER_CREATE_LABELS = {"owner-reviews", "owner-decides", "needs/owner", "design-proposal"}
@@ -63,7 +73,7 @@ MARKER_TEXT = re.compile(r"(?im)^\s*lab[ -]?role\s*:")
 ROLE_LINE = re.compile(r"^Lab role: ([a-z]+)$")
 TASK_HEADING = re.compile(r"(?im)^\s*##\s*task block\s*$")
 SIGNERS = {"architect": "claude-architect", "lead": "claude-lead", "reviewer": "claude-reviewer",
-           "review": "claude-review"}
+           "review": "claude-review", "workflow": "claude-workflow-reviewer"}
 REVIEW_OPS = {"review", "prep", "report_attention"}
 REVIEWED_LINE = re.compile(r"^Reviewed ([0-9a-f]{7}): ok$")
 NUMBERED_LIST = re.compile(r"\A[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*1[.)][ \t]+\S")
@@ -147,10 +157,10 @@ def check_action(a, role, pack, ctx, done):
         return None, "not an object with an op"
     op = a["op"]
     allowed = {"architect": ARCHITECT_OPS | ARCHITECT_ONLY_OPS, "lead": LEAD_OPS, "reviewer": REVIEWER_OPS,
-               "review": REVIEW_OPS}.get(role, set())  # an unknown role gets nothing (F15)
+               "review": REVIEW_OPS, "workflow": WORKFLOW_OPS}.get(role, set())  # an unknown role gets nothing (F15)
     if op not in allowed:
         return None, f"op {op[:30]!r} is not allowed for the {str(role)[:30]}"
-    for key in ("body", "note", "comment", "reason", "evidence"):
+    for key in ("body", "note", "comment", "reason", "evidence", "plan", "incident"):
         if isinstance(a.get(key), str) and MARKER_TEXT.search(a[key]):
             return None, f"{op}: model-written text may not hold a `{ROLE_MARKER.strip()}` line"
     special = ctx["special"]
@@ -172,8 +182,12 @@ def check_action(a, role, pack, ctx, done):
             return None, f"{op}: #{n} is not an item of this run"
         return info, None
 
+    if role == "workflow":
+        return check_workflow_reviewer(a, op, target, ctx, done)
     if op in ("dispatch", "report_attention"):
         return check_workflow_op(a, op, role, target, ctx, done)
+    if op == "ack_urgent":
+        return check_ack(a, ctx, done)
     if role == "review":
         return check_review(a, op, target, done)
     if op == "approve":
@@ -366,6 +380,74 @@ def check_workflow_op(a, op, role, target, ctx, done):
     return {"op": op, "role": kind, "number": n, "reason": reason}, None
 
 
+def check_workflow_reviewer(a, op, target, ctx, done):
+    """The Workflow Reviewer's ops (0037 §3, WH4): `comment` and `set_labels` on the health issue only, and
+    `ack_attention` on an open item that carries `workflow/attention`. One assessment comment a run; the
+    `health/*` labels with exactly one kept, and `urgent-architect` added, never removed; one ack per item."""
+    health = ctx.get("health_issue", HEALTH_ISSUE)
+    if op == "ack_attention":
+        info, err = target("number")
+        if err:
+            return None, err
+        n, note = info["number"], _body(a.get("note"))
+        if note is None or _control(note):
+            return None, "ack_attention: bad note (empty, too long, or a control prefix)"
+        if info["state"] != "open":
+            return None, f"ack_attention: #{n} is not open"
+        if ATTENTION_LABEL not in info["labels"]:
+            return None, f"ack_attention: #{n} does not carry `{ATTENTION_LABEL}`"
+        if ("ack", n) in done:
+            return None, f"ack_attention: #{n} is already acknowledged in this run"
+        done.add(("ack", n))
+        return {"op": op, "number": n, "note": note}, None
+    if _int(a.get("number")) != health:
+        return None, f"{op}: the Workflow Reviewer acts only on the health issue #{health}"
+    info, err = target("number")
+    if err:
+        return None, err
+    if op == "comment":
+        body = _body(a.get("body"))
+        if body is None or _control(body) or body.lstrip().lower().startswith("merge main:"):
+            return None, "comment: bad body (empty, too long, or a control prefix)"
+        if ("assessment",) in done:
+            return None, "comment: one assessment per run"
+        done.add(("assessment",))
+        return {"op": op, "number": info["number"], "body": body}, None
+    add, remove = _labels(a.get("add")), _labels(a.get("remove"))
+    if add is None or remove is None or not (add or remove):
+        return None, "set_labels: bad add/remove lists"
+    if not set(add) <= set(HEALTH_LABELS) | {URGENT_LABEL} or not set(remove) <= set(HEALTH_LABELS):
+        return None, "set_labels: label not allowed for the Workflow Reviewer (`health/*`, adding `urgent-architect`)"
+    if set(add) & set(remove):
+        return None, "set_labels: a label both added and removed"
+    kept = [x for x in HEALTH_LABELS if x in (set(info["labels"]) | set(add)) - set(remove)]
+    if len(kept) != 1:
+        return None, f"set_labels: exactly one `health/*` label must remain on #{health} (this leaves {len(kept)})"
+    return {"op": op, "number": info["number"], "add": add, "remove": remove, "labels": info["labels"]}, None
+
+def check_ack(a, ctx, done):
+    """`ack_urgent` {incident, plan} (WH3, 0037 §4): only in a run Tick started in mode `urgent`, while
+    `urgent-architect` is on the health issue; once per run."""
+    if ctx.get("mode") != "urgent":
+        return None, "ack_urgent: only in an urgent run (Tick's mode `urgent`)"
+    incident, plan = a.get("incident"), _body(a.get("plan"))
+    if not isinstance(incident, str) or not incident.strip() or "\n" in incident or len(incident) > MAX_INCIDENT:
+        return None, f"ack_urgent: bad incident (one line, at most {MAX_INCIDENT} characters)"
+    if plan is None:
+        return None, "ack_urgent: bad plan (empty or too long)"
+    n = ctx.get("health_issue", HEALTH_ISSUE)
+    info = ctx["info"].get(n)
+    if not info:
+        return None, f"ack_urgent: the health issue #{n} not found"
+    if URGENT_LABEL not in info["labels"]:
+        return None, f"ack_urgent: `{URGENT_LABEL}` is not on #{n}"
+    if ("ack",) in done:
+        return None, "ack_urgent: already acknowledged in this run"
+    done.add(("ack",))
+    return {"op": "ack_urgent", "number": n, "incident": incident.strip(), "plan": plan,
+            "labels": list(info["labels"])}, None
+
+
 def check_review(a, op, target, done):
     """The independent review role: `review` on a PR, `prep` on an issue; nothing else."""
     body = _body(a.get("body"))
@@ -493,7 +575,8 @@ def approval_role(body):
 
 
 def report_text(role, reason, report, counts, skipped, docs, run_url):
-    name = {"architect": "Architect", "lead": "Lead", "review": "Review"}.get(role, "Reviewer")
+    name = {"architect": "Architect", "lead": "Lead", "review": "Review",
+            "workflow": "Workflow Reviewer"}.get(role, "Reviewer")
     head = [f"**{name} run** ({reason}; {run_url})", ""]
     body = (report or "(no report.md)").strip().splitlines()[:45]
     tail = ["", "Actions applied: " + (", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "none")]
@@ -589,6 +672,8 @@ def build_ctx(gh, cfg, actions, now, role=None):
                 n = _int(a.get(key))
                 if n and n not in special:
                     numbers.add(n)
+            if a.get("op") == "ack_urgent":  # the label it removes is on the health issue
+                numbers.add(health_issue(cfg))
     return {"special": special,
             "info": {n: item_info(gh, cfg, n, now, role=role) for n in sorted(numbers)},
             "owner_merge_paths": cfg.get("owner_merge_paths", OWNER_MERGE_PATHS),
@@ -647,6 +732,20 @@ def apply_action(gh, a, role, created, cfg=None):
                 f"\n\nSigned: {sig}, {et_date()}")
     elif op == "report_attention":
         return report_attention(gh, a["number"], role, a["evidence"], sig, cfg)
+    elif op == "ack_attention":  # the note first: if it fails, the report stays open
+        comment(gh, a["number"], f"{ACK_PREFIX}: {neutralise(a['note'].strip())}\n\nSigned: {sig}, {et_date()}")
+        remove_label(gh, a["number"], ATTENTION_LABEL)
+
+    elif op == "ack_urgent":
+        # The run takes responsibility: the comment, then exactly one health/* label, `health/recovering`.
+        n = a["number"]
+        comment(gh, n, f"Urgent acknowledged: {neutralise(a['incident'])}\n\nPlan: {neutralise(a['plan'].strip())}"
+                f"\n\nSigned: {sig}, {et_date()}")
+        remove_label(gh, n, URGENT_LABEL)
+        for x in a["labels"]:
+            if x.startswith("health/") and x != RECOVERING:
+                remove_label(gh, n, x)
+        add_labels(gh, n, [RECOVERING])
     return None
 
 
@@ -738,7 +837,8 @@ def main(argv=None):
                 actions = []
                 if os.path.lexists(path):
                     skipped.append((None, "actions.json unreadable (not a regular file, too large, or not a list)"))
-            ctx = build_ctx(gh, cfg, actions, now, role=role)
+            # The run's mode is its reason (WH3): `ack_urgent` is accepted only in an urgent run.
+            ctx = {**build_ctx(gh, cfg, actions, now, role=role), "mode": architect_pack.run_mode(reason)}
             valid, bad = validate(actions, role, pack, ctx)
             skipped += bad
             created, touched, expected = [], set(), {}
