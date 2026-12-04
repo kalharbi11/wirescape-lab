@@ -66,7 +66,7 @@ class LeadRoleTest(unittest.TestCase):
 
     def test_lead_is_a_dispatchable_role_with_the_canary(self):
         text = workflow("agent-architect.yml")
-        self.assertIn("options: [architect, lead, reviewer, review]", text)
+        self.assertIn("options: [architect, lead, reviewer, review, workflow]", text)
         self.assertEqual(canary.JOBS["lead"], ("agent-architect.yml", "lead"))
         self.assertIn("job: [build, fix, probe, architect, lead, reviewer, review]", workflow("agent-canary.yml"))
 

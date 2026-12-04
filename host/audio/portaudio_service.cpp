@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "portaudio_service.h"
+#include "asio_diagnose.h"
 #include "../third_party/portaudio/portaudio.h"
 #include "callback_render.h"
 #include "engine_slot.h"
@@ -8,6 +9,7 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <mutex>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -73,6 +75,11 @@ struct Backend {
  }
  explicit Backend(const std::string&directory){
 #ifdef _WIN32
+  // #1353: one stderr line, the first time a Backend exists (the audio thread's COM apartment).
+  static std::once_flag apartment_logged;
+  std::call_once(apartment_logged,[]{std::cerr<<"audio thread apartment="<<current_apartment_name()<<'\n';});
+#endif
+#ifdef _WIN32
   for(const char*name:{"libportaudio64bit.dll","portaudio.dll"}){auto path=std::filesystem::path(directory)/name;library=LoadLibraryW(path.wstring().c_str());if(library)break;}
 #else
   auto path=std::filesystem::path(directory)/"libportaudio.so.2";library=dlopen(path.c_str(),RTLD_NOW|RTLD_LOCAL);if(!library)library=dlopen("libportaudio.so.2",RTLD_NOW|RTLD_LOCAL);
@@ -130,6 +137,7 @@ struct Context {
     CallbackMetrics metrics;
     EngineOwner engine;
     std::vector<float> scratch;
+    uint32_t channels = 2;
     std::atomic<uint64_t> faults{0};
     static_assert(std::atomic<uint64_t>::is_always_lock_free);
     std::atomic<uint64_t> rendered_blocks{0}, last_completed_ns{0};
@@ -137,16 +145,17 @@ struct Context {
     // writes after the stream starts, adopting exchanged engines at block starts.
     EngineSlot slot;
     AppEngine *live = nullptr;
-    Context(EngineOwner e, uint32_t block) : engine(std::move(e)), scratch(size_t{block} * 2), live(engine.get()) {}
+    Context(EngineOwner e, uint32_t block, uint32_t ch = 2)
+        : engine(std::move(e)), scratch(size_t{block} * ch), channels(ch), live(engine.get()) {}
 };
 int callback(const void *, void *output, unsigned long frames, const PaStreamCallbackTimeInfo *,
              PaStreamCallbackFlags flags, void *data) {
     auto &c = *static_cast<Context *>(data);
     auto *out = static_cast<float *>(output);
-    const auto size = uint32_t(c.scratch.size() / 2);
+    const auto size = uint32_t(c.scratch.size() / c.channels);
     c.live = c.slot.adopt(c.live);
     const auto now = app_engine_clock_ns();
-    const bool ok = render_callback_block(c.live, c.scratch.data(), size, out, frames, now, c.faults);
+    const bool ok = render_callback_block(c.live, c.scratch.data(), size, out, frames, now, c.faults, c.channels);
     const auto end = app_engine_clock_ns();
     c.metrics.publish(end >= now ? end - now : 0, frames, c.rate, (flags & paOutputUnderflow) != 0);
     if (ok && frames != 0) {
@@ -222,7 +231,7 @@ struct Stream::Impl {
     PaStream *stream = nullptr;
     uint64_t retired_dropouts = 0;
     uint64_t retired_blocks = 0, started_ns = 0;
-    uint32_t frames = 0;
+    uint32_t frames = 0, opened_channels = 2;
     Impl(EngineOwner &engine, const StreamSelection &selection, double rate, uint32_t block,
          std::function<void()> producers, bool allow_preferred_retry)
         : backend(std::make_unique<Backend>(selection.directory)), frames(block) {
@@ -238,11 +247,13 @@ struct Stream::Impl {
         if (!info) throw std::runtime_error("No matching audio output device");
         if (info->maxOutputChannels < 2)
             throw std::runtime_error(info->maxOutputChannels == 0 ? "no-output" : "mono-output");
-        PaStreamParameters output{device, 2, paFloat32, info->defaultLowOutputLatency, nullptr};
+        const uint32_t channels = (std::min)(selection.channels, uint32_t(info->maxOutputChannels));
+        PaStreamParameters output{device, int(channels), paFloat32, info->defaultLowOutputLatency, nullptr};
         const auto *api = b.host_api(info->hostApi);
         const bool is_asio = api && api->name && std::string(api->name) == "ASIO";
         b.check(b.format_supported(nullptr, &output, rate), is_asio);
-        context = std::make_unique<Context>(EngineOwner(nullptr, app_engine_destroy), block);
+        context = std::make_unique<Context>(EngineOwner(nullptr, app_engine_destroy), block, channels);
+        opened_channels = channels;
         context->rate = rate;
         context->stop_producers = std::move(producers);
         context->engine = std::move(engine);
@@ -300,7 +311,9 @@ struct Stream::Impl {
 };
 Stream::Stream(EngineOwner &e, const StreamSelection &selection, double rate, uint32_t block,
                std::function<void()> producers, bool allow_preferred_retry)
-    : impl_(std::make_unique<Impl>(e, selection, rate, block, std::move(producers), allow_preferred_retry)) {}
+    : impl_(std::make_unique<Impl>(e, selection, rate, block, std::move(producers), allow_preferred_retry)) {
+    output_channels_ = impl_->opened_channels;
+}
 Stream::~Stream() = default;
 EngineOwner Stream::stop() { return impl_->retire(); }
 bool Stream::exchange(EngineOwner &next, std::chrono::steady_clock::time_point deadline) {

@@ -227,7 +227,7 @@ Json catalogue(AppEngine *engine) {
 Options parse_options(int argc, char **argv) {
     Options o;
     o.directory = std::filesystem::absolute(argv[0]).parent_path().string();
-    bool cli_rate = false, cli_block = false, cli_settings = false;
+    bool cli_rate = false, cli_block = false, cli_channels = false, cli_settings = false;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--confirm-audio") o.audio = true;
@@ -244,7 +244,17 @@ Options parse_options(int argc, char **argv) {
                  "invalid", "Control OSC port outside 1024..65535");
             o.control_osc_port = port;
         }
+        else if (arg == "--output-channels") {
+            need(++i < argc);
+            const std::string v = argv[i];
+            need(!v.empty() && v.size() <= 3 && v.find_first_not_of("0123456789") == std::string::npos);
+            const auto n = std::stoul(v);
+            need(n >= 2 && n <= 16);
+            o.output_channels = uint32_t(n);
+            cli_channels = true;
+        }
         else if (arg == "--null-audio") o.null_audio = true;
+        else if (arg == "--asio-diagnose") o.asio_diagnose = true;
         else if (arg == "--scripted-midi") o.scripted_midi = true;
         else if (arg == "--test-readout-module") o.test_readout_module = true;
         else if (arg == "--bench-summary") o.bench_summary = true;
@@ -279,7 +289,7 @@ Options parse_options(int argc, char **argv) {
 #endif
     // Explicit CLI rate/block always win for this invocation; persisted choices
     // apply only when their corresponding command-line option is absent.
-    if (!cli_rate || !cli_block) {
+    if (!cli_rate || !cli_block || !cli_channels) {
         try {
             std::ifstream in(o.settings, std::ios::binary);
             if (in) {
@@ -292,6 +302,11 @@ Options parse_options(int argc, char **argv) {
                     if (!cli_rate && audio.contains("sampleRate") && audio["sampleRate"].is_number_integer()) {
                         const auto value = audio["sampleRate"].get<int64_t>();
                         if (value == 44100 || value == 48000 || value == 96000) o.rate = uint32_t(value);
+                    }
+                    if (!cli_channels && audio.contains("outputChannels") &&
+                        audio["outputChannels"].is_number_integer()) {
+                        const auto value = audio["outputChannels"].get<int64_t>();
+                        if (value >= 2 && value <= 16) o.output_channels = uint32_t(value);
                     }
                     if (!cli_block && audio.contains("bufferFrames") && audio["bufferFrames"].is_number_integer()) {
                         const auto value = audio["bufferFrames"].get<int64_t>();
@@ -309,6 +324,8 @@ Options parse_options(int argc, char **argv) {
          "--scripted-midi requires --null-audio and an explicit --settings path");
     need(o.capture_null_sink.empty() || o.null_audio, "invalid", "--capture-null-sink requires --null-audio");
     need(!o.test_readout_module || o.null_audio, "invalid", "--test-readout-module requires --null-audio");
+    need(!o.asio_diagnose || (o.audio && !o.null_audio), "invalid",
+         "--asio-diagnose requires --confirm-audio and refuses --null-audio");
     if (o.null_audio) o.audio = o.midi = false;
     return o;
 }
@@ -465,8 +482,9 @@ void Session::start_audio(std::chrono::steady_clock::time_point now, StoppedGrap
             }
             need(!device_.empty(), "unavailable", "No selected audio output");
             try {
-                stream_ = std::make_unique<audio::Stream>(engine_, audio::StreamSelection{options_.directory, device_},
-                                                          options_.rate, options_.block, [this] { stop_midi(); });
+                stream_ = std::make_unique<audio::Stream>(
+                    engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
+                    options_.rate, options_.block, [this] { stop_midi(); });
             } catch (const audio::PreferredBufferSize &driver) {
                 open_at_driver_block(driver.frames(), rollback, fresh); // exactly one retry; throws on refusal
             }
@@ -646,8 +664,8 @@ void Session::open_at_driver_block(int64_t frames, StoppedGraph *rollback, Json 
     // A driver-selected block within the prepared capacity needs no graph change.
     if (block <= config_.max_block) {
         stream_ = std::make_unique<audio::Stream>(
-            engine_, audio::StreamSelection{options_.directory, device_}, options_.rate, block,
-            [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
+            engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
+            options_.rate, block, [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
         if (!requested_block_) requested_block_ = options_.block;
         options_.block = block;
         return;
@@ -686,8 +704,8 @@ void Session::open_at_driver_block(int64_t frames, StoppedGraph *rollback, Json 
     swap_stopped_graph(previous);
     try {
         stream_ = std::make_unique<audio::Stream>(
-            engine_, audio::StreamSelection{options_.directory, device_}, options_.rate, block,
-            [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
+            engine_, audio::StreamSelection{options_.directory, device_, options_.output_channels},
+            options_.rate, block, [this] { stop_midi(); }, /*allow_preferred_retry=*/false);
     } catch (...) {
         swap_stopped_graph(previous);
         throw;
@@ -2008,6 +2026,7 @@ Json Session::audio_status() const {
     if (client_render_liveness_)
         result["renderedBlocks"] = rendered_blocks_.load(std::memory_order_relaxed) +
             (stream_ ? stream_->rendered_blocks() : 0);
+    if (selected) result["outputChannels"] = stream_->output_channels();
     if (!audio_reason_.empty()) result["reason"] = audio_reason_;
     if (!audio_error_.empty()) result["error"] = audio_error_;
     // The ASIO driver forced bufferFrames; the user's saved size is unchanged.

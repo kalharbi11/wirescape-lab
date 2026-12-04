@@ -24,25 +24,26 @@ struct CallbackMetrics {
     }
     double read() const noexcept { return percent.load(std::memory_order_relaxed); }
 };
-// Internal callback seam: scratch has two preallocated capacity-frame rows.
+// Internal callback seam: scratch has `channels` preallocated capacity-frame rows.
 // now_ns is the same steady-clock domain as MIDI SystemMonotonic timestamps.
 inline bool render_callback_block(AppEngine *engine, float *scratch, uint32_t capacity, float *out,
-                                  unsigned long frames, uint64_t now_ns, std::atomic<uint64_t> &faults) noexcept {
-    if (!out || frames > capacity) {
+                                  unsigned long frames, uint64_t now_ns, std::atomic<uint64_t> &faults,
+                                  uint32_t channels = 2) noexcept {
+    if (!out || frames > capacity || channels == 0 || channels > 16) {
         faults.fetch_add(1, std::memory_order_relaxed);
-        if (out) std::fill_n(out, frames * 2, 0.f);
+        if (out) std::fill_n(out, frames * (channels >= 1 && channels <= 16 ? channels : 2u), 0.f);
         return false;
     }
-    float *rows[]{scratch, scratch + capacity};
-    if (app_engine_render_live(engine, rows, 2, uint32_t(frames), now_ns) != WS2_OK) {
-        std::fill_n(out, frames * 2, 0.f);
+    float *rows[16];
+    for (uint32_t c = 0; c < channels; ++c) rows[c] = scratch + size_t{c} * capacity;
+    if (app_engine_render_live(engine, rows, channels, uint32_t(frames), now_ns) != WS2_OK) {
+        std::fill_n(out, frames * channels, 0.f);
         faults.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
-    for (unsigned long i = 0; i < frames; ++i) {
-        out[2 * i] = std::clamp(rows[0][i] * WS_OUTPUT_GAIN, -1.f, 1.f);
-        out[2 * i + 1] = std::clamp(rows[1][i] * WS_OUTPUT_GAIN, -1.f, 1.f);
-    }
+    for (unsigned long i = 0; i < frames; ++i)
+        for (uint32_t c = 0; c < channels; ++c)
+            out[i * channels + c] = std::clamp(rows[c][i] * WS_OUTPUT_GAIN, -1.f, 1.f);
     return true;
 }
 } // namespace wirescape::audio

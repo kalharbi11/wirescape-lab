@@ -180,6 +180,14 @@ Ableton but absent here is not proof it is uninstalled. ASIO buffer size and
 sample rate often require a matching setting in the driver panel. Close Ableton
 or any other app holding the ASIO driver, then reopen Settings to enumerate.
 If the ASIO SDK download fails, rerun setup with `-NoAsio`.
+
+**ASIO driver fails to load (diagnostic):** with Settings closed and no other app
+holding ASIO, run `build\native\...\wirescape-engine.exe --confirm-audio --asio-diagnose`.
+It loads each registered driver, opens no stream, prints one JSON report (registry
+entry, threading model, `CoCreateInstance` result and `ASIOInit` result with the
+driver's message, on the engine's thread and on a fresh STA thread, and PortAudio's
+ASIO list both ways) and exits. Paste that JSON into your report. FlexASIO logs its
+own init if an empty `%USERPROFILE%\FlexASIO.log` exists; include that file too.
 Settings live in `user_data\settings.json` in this checkout. Patch files you saved
 earlier stay where you saved them: open them with **Load**.
 

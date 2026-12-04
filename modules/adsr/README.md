@@ -20,3 +20,23 @@ ctest --test-dir /tmp/adsr-ob-g5 --output-on-failure
 ```
 
 The module-local tests include an independent copy of the old Gate calculation and compare sample bits; they also check explicit Trigger attack/retrigger, zero/positive timed hold, release timing, NOTE_OFF immunity, and matching CHOKE/reset. This is a test recipe, **not a claim of a completed execution**.
+
+## Delay (wirescape-test MOD-2, lab 0024 §4.1)
+
+| # | ID | Range | Default | Flags |
+|---|---|---|---|---|
+| 6 | `delay` | 0–30 s | 0 | as `attack`: `MODULATABLE\|PER_VOICE\|AUTOMATABLE` |
+
+Appended after `hold`; IDs 0–5 and the ports (`gate`, `notes` in; `envelope` out) are unchanged.
+- **Gate or NOTE_ON:** wait `delay` (latched at the edge), then Attack. Until then the previous segment
+  (a release tail, say) carries on.
+- **Gate off or a matching NOTE_OFF during the wait** cancels it and releases from the current level,
+  as any gate fall does. A note that ends inside its wait never sounds.
+- **Trigger mode:** delay → Attack → Decay → `hold` → Release; a falling edge never cuts it. A new rising
+  edge or NOTE_ON during the wait restarts the wait.
+- **CHOKE** and reset clear a wait.
+- **`delay` 0** keeps the output bit-identical to the pin (`wstest identical`, and the frozen Gate copy
+  in `tests.cpp`).
+- **State version 2** adds the wait counters; version 1 still loads, with no wait.
+
+Demo: `demos/delayed-notes.json`. Tests: `python tools/wstest.py t0 adsr` (`adsr_ob_g5_tests`).

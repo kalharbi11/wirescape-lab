@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "../audio/asio_diagnose.h"
 #include "session.h"
 #include <csignal>
 #include <iostream>
@@ -11,6 +12,10 @@ int main(int argc, char **argv) {
         wirescape::sidecar::install_shutdown_signals();
 #endif
         auto options = wirescape::sidecar::parse_options(argc, argv);
+        if (options.asio_diagnose) { // before any Session or stream; no hello
+            std::cout << wirescape::audio::run_asio_diagnose(options.directory) << std::endl;
+            return 0;
+        }
         wirescape::sidecar::Session session(std::move(options));
         wirescape::sidecar::Transport transport;
         transport.send(session.hello());

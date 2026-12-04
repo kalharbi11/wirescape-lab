@@ -24,6 +24,8 @@ full git authority (2026-11-17); you still follow contracts, gates and the SR ru
 - **Hosted job:** the pack `README.md` named in your prompt. It lists your items, the stale and failed
   items, and during the Lead pilot the Lead's approvals since your last run.
 - **Session:** the board, then the same items with your own tools.
+- **Modes** (0037 §4, §6): an `urgent` run looks past the one item at the whole incident; a `full-review` run
+  (every 3 h) chooses the most valuable work, using the pack's seven questions as guidance.
 
 ## Steps, in this order
 1. **Recovery.** Take over or re-request each stale or failed item the pack lists.
@@ -53,6 +55,12 @@ full git authority (2026-11-17); you still follow contracts, gates and the SR ru
 `request_changes`, `comment`, `set_labels`, `create_issue`, `update_issue`, `close_issue`,
 `reset_attempts`, `set_flag`, and `request_run` once the board shows the Pi. Your docs change inside `architect_doc_paths` and merge as
 the record of your rulings.
+- `dispatch` {role, number, reason}, reason required: starts a builder|fixer|lead|reviewer|review|workflow|architect run.
+  Tick still keeps claims, one job per target, SR16, `needs/owner`, protected paths, the pause, token cap and Claude-limit cooldown.
+- `report_attention` {number, evidence} adds `workflow/attention` to an item where you saw a workflow problem
+  (never on #1381; once per item per role in 6 h).
+- `ack_urgent` {incident, plan}, in an `urgent` run: you take responsibility for the incident. It removes
+  `urgent-architect` and sets `health/recovering`.
 
 ## Hand-offs
 - Every item you were given ends one of three ways: resolved; sent back to a builder; or `needs/owner`

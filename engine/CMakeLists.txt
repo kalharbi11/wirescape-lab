@@ -321,8 +321,9 @@ set_tests_properties(abi2_module_cpu_probe_notes_unknown PROPERTIES WILL_FAIL TR
 add_test(NAME abi2_module_cpu_probe_unit COMMAND ${Python3_EXECUTABLE}
   ${PROJECT_SOURCE_DIR}/../tools/foundation/tests/test_module_cpu_probe.py)
 
-add_library(wirescape_audio_service STATIC ../host/audio/portaudio_service.cpp ../host/audio/device_identity.cpp)
-target_link_libraries(wirescape_audio_service PUBLIC wirescape_app_engine PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+add_library(wirescape_audio_service STATIC ../host/audio/portaudio_service.cpp ../host/audio/asio_diagnose.cpp ../host/audio/device_identity.cpp)
+target_link_libraries(wirescape_audio_service PUBLIC wirescape_app_engine PRIVATE ${CMAKE_DL_LIBS} Threads::Threads
+  $<$<PLATFORM_ID:Windows>:ole32>)
 
 # Production Stream lifecycle through a fake dynamic PortAudio library (devices stay off).
 add_library(qt_free_fake_portaudio SHARED ../host/audio/fake_portaudio_stream_tests.cpp)

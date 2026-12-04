@@ -69,6 +69,8 @@ items, and whether a pause is in force. In a session, read the board first.
 `update_issue`, `close_issue`, `reset_attempts`, `set_flag`, and `request_run` once the board shows the
 Pi. You delegate build work by
 filing a task; you do not build in a hosted run.
+`report_attention` {number, evidence} adds `workflow/attention` to an item where you saw a workflow problem
+(never on #1381; once per item per role in 6 h). It is a signal, not a fix.
 
 ## Hand-offs
 - **To the Architect:** an Architect-only item. Swap `needs/lead` for `needs/architect` and add a short

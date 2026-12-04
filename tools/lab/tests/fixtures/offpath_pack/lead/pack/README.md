@@ -34,11 +34,12 @@ Doc edits: edit only `lead_doc_paths`, files matching `docs/workflow/TASKS.md`, 
 - `{"op":"set_labels","number":N,"add":[...],"remove":[...]}`: add only `needs/architect`, `needs/owner`, `needs/design-review`; remove only `needs/lead`; any `status/*`.
 - `{"op":"create_issue","title":"...","body":"...","labels":[...]}`: with `status/queued` or `status/ready` the body needs a valid `## Task block`.
 - `{"op":"update_issue","number":N,"title":"...","body":"..."}`: a task issue's body must keep a valid block.
-- `{"op":"close_issue","number":N,"reason":"completed"|"not_planned","comment":"..."}`
+- `{"op":"close_issue","number":N,"reason":"completed"|"not_planned","comment":"..."}`: also closes an open, trusted, same-repo docs PR whose head ref starts `lead/run-` or `architect/run-`; any other PR is refused.
 - `{"op":"reset_attempts","number":N}`: comments `Released: reset` and sets `status/ready`.
 - `{"op":"set_flag","name":"queue_exhausted","value":true|false}`
+- `{"op":"report_attention","number":N,"evidence":"..."}`: the evidence as a comment and `workflow/attention` on the item, for the Workflow Reviewer. Never on the health issue #1381; once per item per role in 6 h.
 
-Bodies are capped at 20 000 characters. Comments must not start with `Approved for merge`, `Claimed:`, `Released:`, `INFRA:`, `UNRELATED:`, `Changes requested:`, `Lead claim:`, `Handoff:` or `**Handoff` (use the matching action instead). Never act on the board, ledger or Codex issue.
+Bodies are capped at 20 000 characters. Comments must not start with `Approved for merge`, `Claimed:`, `Released:`, `INFRA:`, `UNRELATED:`, `Changes requested:`, `Lead claim:`, `Handoff:`, `**Handoff`, `Dispatch request`, `Workflow report` or `Urgent acknowledged` (use the matching action instead). Never act on the board, ledger or Codex issue.
 
 ## Rules
 

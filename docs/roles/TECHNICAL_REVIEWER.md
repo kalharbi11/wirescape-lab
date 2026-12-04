@@ -39,6 +39,8 @@ One PR conversation comment, findings as High, Medium and Low, each with file:li
   (SR20b).
 - **For an issue** with `needs/architect` or `needs/lead`: one `Review prep:` comment instead: the
   question, the binding lines quoted, and a recommendation marked non-binding.
+- **A workflow problem** you saw on an item in your pack: in a hosted run, `report_attention` {number, evidence}
+  adds `workflow/attention` to it (never on #1381; once per item per role in 6 h).
 
 ## Hand-offs
 - If the item is an Architect-only matter (STANDING lists them), or the review is beyond you, add one

@@ -322,6 +322,11 @@
           "minimum": 1,
           "maximum": 4096
         },
+        "outputChannels": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 16
+        },
         "latencyMs": {
           "type": "number",
           "minimum": 0

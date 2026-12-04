@@ -27,7 +27,10 @@ CTX = {"special": {855, 856, 857},
        "info": {40: info(40, True, labels=["needs/architect"]), 41: info(41, True, green=False),
                 42: info(42, True, trusted=False), 43: info(43, True, review="design-gate"),
                 44: info(44, True, review="design-gate", labels=["design-changes"]),
-                12: info(12, labels=["status/queued"]), 13: info(13, trusted=False), 14: info(14, state="closed")}}
+                12: info(12, labels=["status/queued"]), 13: info(13, trusted=False), 14: info(14, state="closed"),
+                45: info(45, True, head_ref="lead/run-2026-12-02"), 46: info(46, True, head_ref="architect/run-7"),
+                47: info(47, True, head_ref="feature/x"), 48: info(48, True, head_ref="lead/run-3", trusted=False),
+                49: info(49, True, head_ref="lead/run-4", state="closed")}}
 PACK = {40: "40:k", 41: "41:k", 42: "42:k", 43: "43:k", 44: "44:k", 12: "12:k"}
 
 
@@ -106,6 +109,11 @@ class ValidateTest(unittest.TestCase):
         self.ok({"op": "close_issue", "number": 12, "reason": "not_planned"})
         self.bad({"op": "close_issue", "number": 14, "reason": "completed"}, text="not open")
         self.bad({"op": "close_issue", "number": 12, "reason": "duplicate"}, text="bad reason")
+        self.ok({"op": "close_issue", "number": 45, "reason": "not_planned", "comment": "superseded by #50"})
+        self.ok({"op": "close_issue", "number": 46, "reason": "not_planned"})
+        self.bad({"op": "close_issue", "number": 47, "reason": "not_planned"}, text="is a pull request")
+        self.bad({"op": "close_issue", "number": 48, "reason": "not_planned"}, text="is a pull request")
+        self.bad({"op": "close_issue", "number": 49, "reason": "not_planned"}, text="not open")
         self.ok({"op": "reset_attempts", "number": 12})
         self.ok({"op": "set_flag", "name": "queue_exhausted", "value": True})
         self.bad({"op": "set_flag", "name": "paused", "value": True}, text="only queue_exhausted")
@@ -216,6 +224,20 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(gh.calls[-1], ("PATCH", "/repos/{repo}/issues/12", {"state": "closed",
                                                                             "state_reason": "completed"}))
 
+    def test_close_superseded_docs_pr_comments_then_closes(self):
+        gh = FakeGitHub()
+        with mock.patch.object(aa, "et_date", return_value="2026-12-03"):
+            aa.apply_action(gh, {"op": "close_issue", "number": 45, "reason": "not_planned",
+                                 "comment": "superseded by #50"}, "architect", [])
+        self.assertEqual(gh.calls[0][:2], ("POST", "/repos/{repo}/issues/45/comments"))
+        self.assertEqual(gh.calls[-1], ("PATCH", "/repos/{repo}/issues/45", {"state": "closed",
+                                                                            "state_reason": "not_planned"}))
+
+    def test_item_info_carries_pr_head_ref(self):
+        now = aa.datetime.now(aa.timezone.utc)
+        self.assertEqual(aa.item_info(PRRefGitHub("lead/run-x"), aa.block.load_config(), 61, now)["head_ref"],
+                         "lead/run-x")
+
 
     def test_block_text_round_trips(self):
         body = ("## Task block\n```\npaths: engine/**, docs/x.md\nread first: docs/a.md, docs/b.md\n"
@@ -294,6 +316,26 @@ class FilesGitHub(FakeGitHub):
             if isinstance(self.files, Exception):
                 raise self.files
             return self.files
+        return []
+
+
+class PRRefGitHub(FakeGitHub):
+    """Enough of GitHub for item_info on one open, trusted, same-repo PR whose head branch is `ref`."""
+
+    def __init__(self, ref):
+        super().__init__()
+        self.ref = ref
+
+    def get(self, path, **params):
+        if path.endswith("/pulls/61"):
+            return {"head": {"sha": HEAD, "ref": self.ref, "repo": {"full_name": "o/r"}}, "body": "", "changed_files": 1}
+        if path.endswith("/issues/61"):
+            return {"number": 61, "pull_request": {}, "state": "open", "user": {"login": "lab-agent[bot]"}, "labels": []}
+        if "/commits/" in path:
+            return {"commit": {"committer": {"date": "2026-12-01T00:00:00Z"}}}
+        return {"labels": []}
+
+    def get_all(self, path, max_items=None, **params):
         return []
 
 
@@ -655,6 +697,316 @@ class LeadHoldTest(unittest.TestCase):
         with mock.patch.object(aa, "lead_recheck", side_effect=AssertionError("rechecked")):
             calls = lead_main(PRGitHub(head="d" * 40), [approve], LEAD_CTX, role="architect")
         self.assertEqual(len(approvals(calls)), 1)
+
+
+# WH5 (0037 §2, §7, A243): the Architect's `dispatch` op and every hosted role's `report_attention` ----------
+
+WH5_CTX = {"special": {855, 856, 857},
+           "info": {**CTX["info"], 1381: info(1381, labels=["health/stable"]), 15: info(15, labels=["status/ready"])}}
+WH5_PACK = {**PACK, 15: "15:k"}
+
+
+def wh5(actions, role="architect", ctx=WH5_CTX, pack=WH5_PACK):
+    return aa.validate(actions, role, pack, ctx)
+
+
+class DispatchValidateTest(unittest.TestCase):
+    def ok(self, action, role="architect"):
+        valid, skipped = wh5([action], role)
+        self.assertEqual(skipped, [], action)
+        return valid[0]
+
+    def bad(self, action, role="architect", text=""):
+        valid, skipped = wh5([action], role)
+        self.assertEqual(valid, [], action)
+        self.assertIn(text, skipped[0][1])
+
+    def test_each_role_for_the_architect(self):
+        for kind, n in (("builder", 12), ("fixer", 41), ("lead", 40), ("reviewer", 43), ("review", 12),
+                        ("workflow", 1381), ("architect", 12)):
+            got = self.ok({"op": "dispatch", "role": kind, "number": n, "reason": "  two\n lines  "})
+            self.assertEqual(got, {"op": "dispatch", "role": kind, "number": n, "reason": "two lines"})
+
+    def test_architect_only(self):
+        for role in ("lead", "reviewer", "review", "planner"):
+            self.bad({"op": "dispatch", "role": "builder", "number": 12, "reason": "x"}, role=role, text="not allowed")
+        self.assertNotIn("dispatch", aa.LEAD_OPS)
+
+    def test_refusals(self):
+        d = {"op": "dispatch", "role": "builder", "number": 12, "reason": "x"}
+        self.bad({**d, "role": "probe"}, text="role must be one of")
+        self.bad({**d, "role": None}, text="role must be one of")
+        for reason in (None, "", "   ", 5, "x" * 501):
+            self.bad({**d, "reason": reason}, text="reason")
+        self.bad({**d, "reason": "x\nLab role: architect"}, text="Lab role")
+        self.bad({**d, "number": 40}, text="is a pull request")  # a builder starts a task issue
+        self.bad({**d, "role": "fixer"}, text="not a pull request")  # a fixer works on a PR
+        self.bad({**d, "role": "fixer", "number": 42}, text="trusted")
+        self.bad({**d, "number": 13}, text="trusted")
+        self.bad({**d, "number": 14}, text="not open")
+        self.bad({**d, "number": 855}, text="board")
+        self.bad({**d, "number": 99}, text="not found")
+
+    def test_once_per_role_and_target_and_at_most_ten_a_run(self):
+        d = {"op": "dispatch", "role": "builder", "number": 12, "reason": "x"}
+        valid, skipped = wh5([d, d, {**d, "role": "architect"}])
+        self.assertEqual([a["role"] for a in valid], ["builder", "architect"])
+        self.assertIn("already", skipped[0][1])
+        many = [{**d, "role": r, "number": n} for n in (12, 15) for r in aa.DISPATCH_ROLES if r != "fixer"]
+        valid, skipped = wh5(many[:12])
+        self.assertEqual(len(valid), aa.MAX_DISPATCH)
+        self.assertIn("more than", skipped[-1][1])
+
+
+class AttentionValidateTest(unittest.TestCase):
+    def test_architect_lead_and_reviewers(self):
+        a = {"op": "report_attention", "number": 43, "evidence": "five PRs red on the same must-pass line"}
+        for role in ("architect", "lead", "reviewer", "review"):
+            valid, skipped = wh5([a], role)
+            self.assertEqual((skipped, valid), ([], [{"op": "report_attention", "number": 43,
+                                                      "evidence": a["evidence"]}]), role)
+        # The reviewers report on their pack items, like their other ops.
+        for role in ("reviewer", "review"):
+            valid, skipped = wh5([{**a, "number": 13}], role)
+            self.assertIn("not an item of this run", skipped[0][1])
+        self.assertEqual(wh5([{**a, "number": 13}], "lead")[1], [])
+
+    def test_refusals(self):
+        a = {"op": "report_attention", "number": 12, "evidence": "x"}
+        for role in ("architect", "lead", "reviewer", "review"):
+            valid, skipped = wh5([{**a, "number": 1381}], role, pack={**WH5_PACK, 1381: "k"})
+            self.assertIn("health issue #1381", skipped[0][1], role)
+        ctx = {**WH5_CTX, "health_issue": 12}
+        self.assertIn("health issue #12", wh5([a], ctx=ctx)[1][0][1])
+        for evidence in (None, "", "  ", 3, "x" * 20001):
+            self.assertIn("evidence", wh5([{**a, "evidence": evidence}])[1][0][1])
+        self.assertIn("Lab role", wh5([{**a, "evidence": "Lab role: lead"}])[1][0][1])
+        self.assertIn("board", wh5([{**a, "number": 855}])[1][0][1])
+        self.assertIn("not open", wh5([{**a, "number": 14}])[1][0][1])
+        valid, skipped = wh5([a, {**a, "evidence": "again"}])
+        self.assertEqual(len(valid), 1)
+        self.assertIn("already", skipped[0][1])
+        self.assertIn("not allowed", wh5([a], role="planner")[1][0][1])
+
+    def test_the_new_comment_prefixes_are_control_prefixes(self):
+        for body in ("Workflow report (lead): x", "Dispatch requested: builder for #12", "dispatch request dropped"):
+            self.assertIn("control prefix", wh5([{"op": "comment", "number": 12, "body": body}])[1][0][1], body)
+
+
+class AttentionGitHub(FakeGitHub):
+    def __init__(self, comments=()):
+        super().__init__()
+        self.comments = list(comments)
+
+    def get_all(self, path, **params):
+        self.calls.append(("GET_ALL", path, params))
+        return self.comments
+
+
+class WH5ApplyTest(unittest.TestCase):
+    def test_dispatch_posts_a_signed_audit_comment(self):
+        gh = FakeGitHub()
+        with mock.patch.object(aa, "et_date", return_value="2026-12-04"):
+            got = aa.apply_action(gh, {"op": "dispatch", "role": "fixer", "number": 41,
+                                       "reason": "CI fixed on main @owner; one more round"}, "architect", [])
+        self.assertIsNone(got)
+        self.assertEqual(len(gh.calls), 1)
+        method, path, body = gh.calls[0]
+        self.assertEqual((method, path), ("POST", "/repos/{repo}/issues/41/comments"))
+        self.assertTrue(body["body"].startswith("Dispatch requested: fixer for #41"))
+        self.assertIn("Reason: CI fixed on main @\u200bowner; one more round", body["body"])
+        self.assertTrue(body["body"].endswith("Signed: claude-architect, 2026-12-04"))
+
+    def test_report_attention_adds_comment_and_label_or_refuses(self):
+        with mock.patch.object(aa, "et_date", return_value="2026-12-04"), \
+                mock.patch("publish.et_date", return_value="2026-12-04"):
+            gh = AttentionGitHub()
+            got = aa.apply_action(gh, {"op": "report_attention", "number": 12, "evidence": "shared red"}, "lead", [])
+            self.assertIsNone(got)
+            self.assertEqual([c[:2] for c in gh.calls if c[0] == "POST"],
+                             [("POST", "/repos/{repo}/issues/12/comments"), ("POST", "/repos/{repo}/issues/12/labels")])
+            self.assertEqual(gh.calls[1][2]["body"],
+                             "Workflow report (lead): shared red\n\nSigned: claude-lead, 2026-12-04")
+            self.assertEqual(gh.calls[2][2], {"labels": ["workflow/attention"]})
+            recent = {"body": "Workflow report (lead): earlier", "user": {"login": "lab-agent[bot]"},
+                      "created_at": aa.now_iso()}
+            gh = AttentionGitHub([recent])
+            with mock.patch.dict(os.environ, ENV):
+                got = aa.apply_action(gh, {"op": "report_attention", "number": 12, "evidence": "x"}, "lead", [])
+            self.assertIn("in the last 6 h", got)
+            self.assertEqual([c for c in gh.calls if c[0] == "POST"], [])
+
+    def test_update_board_appends_dispatch_requests(self):
+        class GH:
+            def __init__(self, state):
+                self.body = aa.render_body("board", state)
+
+            def get(self, path, **kw):
+                return {"body": self.body}
+
+            def patch(self, path, data):
+                self.body = data["body"]
+        old = {"dispatch_requests": [{"id": "1-1", "role": "lead", "number": 50, "reason": "r", "at": "t"}]}
+        new = {"id": "2-1", "role": "builder", "number": 12, "reason": "go", "at": "t2", "run": "2"}
+        gh = GH(old)
+        with mock.patch.object(aa, "now_iso", return_value="2026-12-04T15:00:00Z"):
+            aa.update_board(gh, {"board_issue": 855}, "architect", [], {}, True, requests=[new])
+        self.assertEqual(aa.read_state(gh.body)["dispatch_requests"], old["dispatch_requests"] + [new])
+        gh = GH({})
+        aa.update_board(gh, {"board_issue": 855}, "architect", [], {}, True)
+        self.assertNotIn("dispatch_requests", aa.read_state(gh.body))
+        many = [dict(new, id=f"3-{i}") for i in range(30)]
+        gh = GH(old)
+        aa.update_board(gh, {"board_issue": 855}, "architect", [], {}, True, requests=many)
+        self.assertEqual(aa.read_state(gh.body)["dispatch_requests"], many[-aa.MAX_PENDING:])
+
+    def run_main(self, gh, actions, ctx=WH5_CTX):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "actions.json"), "w") as f:
+                json.dump(actions, f)
+            cfg = {**aa.block.load_config(), "board_issue": 855, "ledger_issue": 856, "codex_issue": 857}
+            with mock.patch.object(aa.ghmod, "GitHub", return_value=gh), \
+                    mock.patch.object(aa.block, "load_config", return_value=cfg), \
+                    mock.patch.object(aa.architect_pack, "load_items", return_value=[{"number": 43, "kind": "pr"}]), \
+                    mock.patch.object(aa, "pack_items_from", return_value={43: "43:k"}), \
+                    mock.patch.object(aa, "build_ctx", return_value=ctx), \
+                    mock.patch.object(aa, "docs_pr", return_value="no doc edits"), \
+                    mock.patch.object(aa, "update_board") as board, mock.patch.object(aa.ledger, "append"), \
+                    mock.patch.object(aa, "now_iso", return_value="2026-12-04T15:00:00Z"), \
+                    mock.patch.object(aa, "summary"), mock.patch.dict(os.environ, {**ENV, "GITHUB_RUN_ID": "321"}):
+                aa.main(["--role", "architect", "--pack", d, "--lab-out", d, "--work", d,
+                         "--usage", os.path.join(d, "usage.json")])
+        return board.call_args
+
+    def test_main_records_each_audited_request_in_the_board_state(self):
+        gh = AttentionGitHub()
+        actions = [{"op": "dispatch", "role": "builder", "number": 12, "reason": "#11 does not bind"},
+                   {"op": "dispatch", "role": "lead", "number": 40, "reason": "stuck"},
+                   {"op": "dispatch", "role": "lead", "number": 99, "reason": "not found"}]
+        call = self.run_main(gh, actions)
+        self.assertEqual(call.kwargs["requests"], [
+            {"id": "321-1", "role": "builder", "number": 12, "reason": "#11 does not bind",
+             "at": "2026-12-04T15:00:00Z", "run": "321"},
+            {"id": "321-2", "role": "lead", "number": 40, "reason": "stuck", "at": "2026-12-04T15:00:00Z",
+             "run": "321"}])
+        audits = [p for m, p, b in gh.calls if m == "POST" and b["body"].startswith("Dispatch requested:")]
+        self.assertEqual(audits, ["/repos/{repo}/issues/12/comments", "/repos/{repo}/issues/40/comments"])
+
+    def test_main_does_not_record_a_request_whose_audit_comment_failed(self):
+        class Failing(AttentionGitHub):
+            def post(self, path, body=None):
+                if path.endswith("/issues/12/comments"):
+                    raise aa.ghmod.GitHubError(502, "x")
+                return super().post(path, body)
+        call = self.run_main(Failing(), [{"op": "dispatch", "role": "builder", "number": 12, "reason": "go"}])
+        self.assertEqual(call.kwargs["requests"], [])
+
+    def test_main_reports_a_rate_limited_report_as_skipped(self):
+        recent = {"body": "Workflow report (architect): earlier", "user": {"login": "lab-agent[bot]"},
+                  "created_at": aa.now_iso()}
+        gh = AttentionGitHub([recent])
+        self.run_main(gh, [{"op": "report_attention", "number": 43, "evidence": "again"}])
+        self.assertEqual([c for c in gh.calls if c[0] == "POST" and "/labels" in c[1]], [])
+        report = board_report(gh.calls)
+        self.assertIn("in the last 6 h", report)
+        self.assertIn("Actions applied: none", report)
+
+
+
+# WH3 (#1384; 0037 §4, A243): `ack_urgent` takes responsibility for an urgent incident ---------------------------
+
+URGENT_CTX = {**WH5_CTX, "mode": "urgent",
+              "info": {**WH5_CTX["info"], 1381: info(1381, labels=["urgent-architect", "health/degraded"])}}
+ACK = {"op": "ack_urgent", "incident": "shared-red:ab12", "plan": "Set the two Lab CI variables; rerun the five PRs."}
+
+
+class AckUrgentValidateTest(unittest.TestCase):
+    def test_accepted_in_an_urgent_architect_run(self):
+        valid, skipped = wh5([ACK], ctx=URGENT_CTX)
+        self.assertEqual(skipped, [])
+        self.assertEqual(valid, [{"op": "ack_urgent", "number": 1381, "incident": "shared-red:ab12",
+                                  "plan": ACK["plan"], "labels": ["urgent-architect", "health/degraded"]}])
+
+    def test_refusals(self):
+        self.assertIn("only in an urgent run", wh5([ACK])[1][0][1])  # no mode
+        self.assertIn("only in an urgent run", wh5([ACK], ctx={**URGENT_CTX, "mode": "full-review"})[1][0][1])
+        for role in ("lead", "reviewer", "review"):
+            self.assertIn("not allowed", wh5([ACK], role=role, ctx=URGENT_CTX)[1][0][1], role)
+        self.assertNotIn("ack_urgent", aa.LEAD_OPS)
+        gone = {**URGENT_CTX, "info": {**URGENT_CTX["info"], 1381: info(1381, labels=["health/recovering"])}}
+        self.assertIn("is not on #1381", wh5([ACK], ctx=gone)[1][0][1])
+        missing = {**URGENT_CTX, "info": {k: v for k, v in URGENT_CTX["info"].items() if k != 1381}}
+        self.assertIn("#1381 not found", wh5([ACK], ctx=missing)[1][0][1])
+        for incident in (None, "", "  ", 5, "a\nb", "x" * 201):
+            self.assertIn("incident", wh5([{**ACK, "incident": incident}], ctx=URGENT_CTX)[1][0][1], incident)
+        for plan in (None, "", "x" * 20001):
+            self.assertIn("plan", wh5([{**ACK, "plan": plan}], ctx=URGENT_CTX)[1][0][1])
+        self.assertIn("Lab role", wh5([{**ACK, "plan": "ok\nLab role: lead"}], ctx=URGENT_CTX)[1][0][1])
+        valid, skipped = wh5([ACK, ACK], ctx=URGENT_CTX)
+        self.assertEqual(len(valid), 1)
+        self.assertIn("already", skipped[0][1])
+
+    def test_its_comment_prefix_is_a_control_prefix(self):
+        bad = {"op": "comment", "number": 12, "body": "Urgent acknowledged: x"}
+        self.assertIn("control prefix", wh5([bad])[1][0][1])
+
+
+class AckUrgentApplyTest(unittest.TestCase):
+    def test_removes_the_label_and_sets_recovering_as_the_only_health_label(self):
+        gh = FakeGitHub()
+        a = {"op": "ack_urgent", "number": 1381, "incident": "shared-red:ab12", "plan": "Rerun @owner's PRs.",
+             "labels": ["urgent-architect", "health/degraded", "health/critical"]}
+        with mock.patch.object(aa, "et_date", return_value="2026-12-04"):
+            self.assertIsNone(aa.apply_action(gh, a, "architect", []))
+        self.assertEqual(gh.calls[0][:2], ("POST", "/repos/{repo}/issues/1381/comments"))
+        body = gh.calls[0][2]["body"]
+        self.assertTrue(body.startswith("Urgent acknowledged: shared-red:ab12\n\nPlan: Rerun @\u200bowner's PRs."))
+        self.assertTrue(body.endswith("Signed: claude-architect, 2026-12-04"))
+        self.assertEqual([c[:2] for c in gh.calls[1:]], [
+            ("DELETE", "/repos/{repo}/issues/1381/labels/urgent-architect"),
+            ("DELETE", "/repos/{repo}/issues/1381/labels/health%2Fdegraded"),
+            ("DELETE", "/repos/{repo}/issues/1381/labels/health%2Fcritical"),
+            ("POST", "/repos/{repo}/issues/1381/labels")])
+        self.assertEqual(gh.calls[-1][2], {"labels": ["health/recovering"]})
+
+    def test_build_ctx_reads_the_health_issue_for_an_ack(self):
+        class GH(FakeGitHub):
+            def get(self, path, **params):
+                self.calls.append(("GET", path, None))
+                return {"labels": [{"name": "urgent-architect"}], "state": "open", "user": {"login": "owner"}}
+        gh = GH()
+        cfg = {"board_issue": 855, "ledger_issue": 856, "codex_issue": 857, "health": {"issue": 1381}}
+        with mock.patch.dict(os.environ, ENV):
+            ctx = aa.build_ctx(gh, cfg, [ACK], aa.datetime.now(aa.timezone.utc))
+        self.assertEqual(ctx["info"][1381]["labels"], ["urgent-architect"])
+        ctx = aa.build_ctx(GH(), cfg, [{"op": "comment", "number": 12, "body": "x"}], aa.datetime.now(aa.timezone.utc))
+        self.assertNotIn(1381, ctx["info"])
+
+    def run_main(self, reason, ctx):
+        gh = AttentionGitHub()
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "actions.json"), "w") as f:
+                json.dump([ACK], f)
+            cfg = {**aa.block.load_config(), "board_issue": 855, "ledger_issue": 856, "codex_issue": 857}
+            with mock.patch.object(aa.ghmod, "GitHub", return_value=gh), \
+                    mock.patch.object(aa.block, "load_config", return_value=cfg), \
+                    mock.patch.object(aa.architect_pack, "load_items", return_value=[]), \
+                    mock.patch.object(aa, "build_ctx", return_value=ctx), \
+                    mock.patch.object(aa, "docs_pr", return_value="no doc edits"), \
+                    mock.patch.object(aa, "update_board"), mock.patch.object(aa.ledger, "append"), \
+                    mock.patch.object(aa, "summary"), mock.patch.dict(os.environ, {**ENV, "GITHUB_RUN_ID": "321"}):
+                aa.main(["--role", "architect", "--reason", reason, "--pack", d, "--lab-out", d, "--work", d,
+                         "--usage", os.path.join(d, "usage.json")])
+        return gh
+
+    def test_main_takes_the_mode_from_the_run_reason(self):
+        ctx = {k: v for k, v in URGENT_CTX.items() if k != "mode"}
+        gh = self.run_main("urgent", ctx)
+        self.assertIn(("DELETE", "/repos/{repo}/issues/1381/labels/urgent-architect", None), gh.calls)
+        self.assertNotIn("mode", ctx)  # the shared context is not changed
+        gh = self.run_main("batch", ctx)
+        self.assertNotIn(("DELETE", "/repos/{repo}/issues/1381/labels/urgent-architect", None), gh.calls)
+        self.assertIn("only in an urgent run", board_report(gh.calls))
 
 
 if __name__ == "__main__":

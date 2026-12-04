@@ -15,6 +15,7 @@ import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import doctor_settings  # noqa: E402
 import entries  # noqa: E402
+import health  # noqa: E402
 import ledger  # noqa: E402
 import model_select  # noqa: E402
 import owner_answer  # noqa: E402
@@ -26,6 +27,7 @@ from state import human_part, read_state, render_body  # noqa: E402
 ET = ZoneInfo("America/New_York")
 STATUSES = ("status/queued", "status/ready", "status/in-progress", "status/review", "status/blocked")
 NA, NL, NO, ND = "needs/architect", "needs/lead", "needs/owner", "needs/design-review"
+ATTENTION = "workflow/attention"  # a local workflow report (0037 §2, WH5); the Workflow Reviewer acknowledges it
 HOLD_LABELS = (NA, NL, NO)  # a PR carrying one of these waits for a person: never merged or updated
 IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
 BUILD_WF, ARCH_WF = "agent-build.yml", "agent-architect.yml"
@@ -478,6 +480,88 @@ def _md_text(text) -> str:
             .replace(">", "&gt;").replace("[", "(").replace("]", ")"))
 
 
+# ---------- Architect dispatch requests (0037 §7, WH5) ----------
+# architect_apply.py writes the Architect's `dispatch` op to lab-state `dispatch_requests`:
+# {"id", "role", "number", "reason", "at", "run"} (+ "tries" after a failed dispatch). Tick serves them first.
+
+REQUEST_ROLES = ("builder", "fixer", "lead", "reviewer", "review", "workflow", "architect")
+FOLLOW_UP_MINUTES = 30  # an `architect` request is one follow-up run at least this long after it was made
+REQUEST_TRIES = 2  # a request whose dispatch failed this often is dropped
+_WAIT = object()  # serve_request: keep the request for a later pass
+
+
+def workflow_reviewer_on(cfg: dict) -> bool:
+    return bool((cfg.get("workflow_reviewer") or {}).get("enabled"))
+
+
+# ---------- the Workflow Reviewer's wake (0037 §3, WH4) ----------
+# The state is the one `health/<state>` label on the health issue (#1381; config `health.issue`). Tick dispatches the
+# reviewer by that state's cadence, and earlier on a new `workflow/attention` report or when health.py's suggested
+# state is worse than the label on two passes in a row. Board state `workflow`: dispatched_at (the lock, cleared by the
+# run's ledger line), last_dispatch_at, last_run_at, reports (the report numbers a dispatched run covered) and worse
+# ({key "<suggested>><label>", since, passes, fired}).
+
+HEALTH_STATES = ("critical", "recovering", "degraded", "stable")  # worst first: the label of the worst one present
+HEALTH_RANK = {"stable": 0, "degraded": 1, "recovering": 1, "unknown": 1, "critical": 2}
+WORSE_PASSES = 2
+WORKFLOW_DEFAULTS = {"enabled": False, "model": "haiku", "escalation_model": "sonnet", "max_turns": 40, "budget_usd": 2,
+                     "every_minutes": {"stable": 120, "degraded": 60, "critical": 30, "recovering": 30},
+                     "min_gap_minutes": 20, "max_per_day": 30}
+
+
+def workflow_settings(cfg: dict) -> dict:
+    got = cfg.get("workflow_reviewer") if isinstance(cfg.get("workflow_reviewer"), dict) else {}
+    every = got.get("every_minutes") if isinstance(got.get("every_minutes"), dict) else {}
+    return {**WORKFLOW_DEFAULTS, **got, "every_minutes": {**WORKFLOW_DEFAULTS["every_minutes"], **every}}
+
+
+def health_label(labels) -> str | None:
+    """The state the health issue's labels say: the worst `health/<state>` label on it, or None for none."""
+    names = set(labels or ())
+    return next((st for st in HEALTH_STATES if f"health/{st}" in names), None)
+
+
+def health_worse(suggested, label) -> bool:
+    """health.py's suggested state is worse than the label (no label counts as stable). Recovering ranks with
+    degraded, so only a critical suggestion is worse than it; unknown is worse than stable only."""
+    if not isinstance(suggested, str) or suggested not in HEALTH_RANK:
+        return False
+    return HEALTH_RANK[suggested] > HEALTH_RANK[label or "stable"]
+
+
+def workflow_model(cfg: dict, label) -> str:
+    """Haiku by default; Sonnet while the label is critical or recovering (A243)."""
+    s = workflow_settings(cfg)
+    return s["escalation_model"] if label in ("critical", "recovering") else s["model"]
+
+
+def request_ok(r) -> bool:
+    """A well-formed `dispatch_requests` entry; anything else is dropped without a comment."""
+    n = r.get("number") if isinstance(r, dict) else None
+    return (isinstance(r, dict) and isinstance(r.get("id"), str) and r.get("role") in REQUEST_ROLES
+            and isinstance(n, int) and not isinstance(n, bool) and n > 0 and isinstance(r.get("reason"), str)
+            and ts(r.get("at")) is not None)
+
+
+# ---------- urgent and full-review Architect runs (0037 §4, §6, WH3) ----------
+# Two entitlements the ordinary wake cannot suppress. The mode is the run's reason (`architect urgent`,
+# `architect full-review`) and lab-state `architect.mode` while the run is queued or running.
+
+URGENT_LABEL = "urgent-architect"
+HEALTH_LABELS = ("health/stable", "health/degraded", "health/critical", "health/recovering")
+URGENT_DEFAULTS = {"max_per_day": 6, "retry_minutes": 15, "max_attempts": 3}
+FULL_REVIEW_DEFAULTS = {"every_minutes": 180, "max_per_day": 8}
+URGENT_RUNS_KEPT = 20
+URGENT_LOG_HOURS = 24  # the urgent cap counts the runs of the last 24 h, as agent-health.yml (WH6) does
+
+
+def mode_settings(cfg: dict, key: str) -> dict:
+    defaults = URGENT_DEFAULTS if key == "urgent" else FULL_REVIEW_DEFAULTS
+    got = cfg.get(key) if isinstance(cfg.get(key), dict) else {}
+    return {k: got[k] if isinstance(got.get(k), (int, float)) and not isinstance(got.get(k), bool) else v
+            for k, v in defaults.items()}
+
+
 # ---------- decide ----------
 
 class _Decider:
@@ -505,6 +589,8 @@ class _Decider:
         self.ready_note: dict[int, str] = {}
         self.surface: dict[str, dict] = {}  # folded state per surface (only with surfaces.enabled)
         self.scan: dict[str, str] = {}
+        self.served: set[int] = set()  # WH5: issues and PRs a dispatch request started a job on this pass
+        self.limit_waiting = 0  # WH5: dispatch requests kept for the Claude limit on this pass
 
     # --- action helpers (each keeps self.labels in step with what apply will do) ---
     def act(self, op: str, **kw) -> None:
@@ -568,7 +654,8 @@ class _Decider:
             if run["workflow"] == ARCH_WF:
                 k = ("reviewer" if title.startswith("reviewer") else
                      "review" if title.startswith("review") else
-                     "lead" if title.startswith("lead") else "architect")
+                     "lead" if title.startswith("lead") else
+                     "workflow" if title.startswith("workflow") else "architect")
             elif title.startswith("probe"):
                 k = "probe"
             else:
@@ -728,7 +815,7 @@ class _Decider:
                 if not sent or sent <= t:  # a later dispatch keeps its lock
                     lead["dispatched_at"] = None
             elif line.get("kind") == "architect":
-                who = line.get("role") if line.get("role") in ("reviewer", "review") else "architect"
+                who = line.get("role") if line.get("role") in ("reviewer", "review", "workflow") else "architect"
                 rec = st.setdefault(who, {})
                 rec.update(last_run_at=iso(t), seen=[k for k in line.get("seen") or [] if isinstance(k, str)]
                            if isinstance(line.get("seen"), list) else [], dispatched_at=None)
@@ -1079,10 +1166,15 @@ class _Decider:
                     or (p["head_sha"] != upd.get("head") and self.pr_verdict.get(p["number"]) != "pending")):
                 upd = {}
         st["updating"] = upd
+        for key in ("main_update", "main_update_at", "main_red_seen"):  # W3e marks, kept for open PRs only
+            if key in st:
+                st[key] = {k: v for k, v in st[key].items() if k.isdigit() and int(k) in self.prs}
         merged = False
         failures = st.setdefault("merge_failures", {})
         for pr, cls, issue, b in self.tracked():
             n, head, labels = pr["number"], pr["head_sha"], self.labels[pr["number"]]
+            if n in self.served:  # WH5: a dispatch request sent its fixer this pass
+                continue
             v = self.pr_verdict[n]
             if issue and self.status(issue) not in ("status/review", "status/blocked"):
                 self.swap(issue, "status/review")
@@ -1090,6 +1182,14 @@ class _Decider:
             if cls == "architect" and "architect-approved" in labels and not valid:
                 self.remove(n, "architect-approved")
             latest = self.head_comment(pr)
+            if v == "failure" and issue is not None and self.main_moved(pr):
+                # W3e (#1338): main moved since this red head's checks ran; update the branch once per main SHA,
+                # whatever the fix rounds (no round spent, no model job).
+                self.act("update_branch", pr=n, expected_head_sha=head)
+                st.setdefault("main_update", {})[str(n)] = self.snap["main"]["sha"]
+                st.setdefault("main_update_at", {})[str(n)] = {"head": head, "at": self.nowiso}  # #1369
+                self.pr_next[n] = "branch update (main moved)"
+                continue
             if latest and latest["body"].startswith("UNRELATED:"):
                 seen = st.setdefault("unrelated_seen", {})
                 if seen.get(str(n)) != latest["created_at"]:  # once per comment: the lead may remove the label
@@ -1163,6 +1263,51 @@ class _Decider:
             else:
                 self.pr_next[n] = f"mergeable state {state}"
 
+    def main_moved(self, pr: dict) -> bool:
+        """A red head whose branch is behind main, where main's head commit is newer than the head's latest
+        checks, and no update was made yet for this main SHA. Not while a fixer or a `Merge main:` update runs."""
+        main, n = self.snap.get("main") or {}, pr["number"]
+        if not main.get("sha") or not (pr.get("behind_by") or 0) > 0:
+            return False
+        if self.auto_update(n).get("main") == main["sha"] or n in self.run_target("fix"):
+            return False
+        mm = (self.state.get("merge_main") or {}).get(str(n))
+        if mm and mm.get("head") == pr["head_sha"] and (minutes(self.now, mm.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
+            return False
+        checked = max((r.get("created_at") or "" for r in verdict.latest_runs(pr.get("runs", [])).values()), default="")
+        main_t, checked_t = ts(main.get("date")), ts(checked)
+        return main_t is not None and (checked_t is None or main_t > checked_t)
+
+    def auto_update(self, n: int) -> dict:
+        """W3e's automatic branch update of PR n as {main, head, at} (#1369). `main_update` keeps the main SHA (the
+        string form, read as {main: sha}); `main_update_at` keeps the head it was asked for and when."""
+        raw = (self.state.get("main_update") or {}).get(str(n))
+        rec = dict(raw) if isinstance(raw, dict) else {"main": raw} if isinstance(raw, str) else {}
+        at = (self.state.get("main_update_at") or {}).get(str(n))
+        if isinstance(at, dict):
+            rec.update({k: at[k] for k in ("head", "at") if k in at})
+        return rec
+
+    def auto_update_pending(self, pr: dict) -> bool:
+        """#1369: an automatic update was asked for this very head within claim_grace_minutes: no fixer and no
+        `Merge main:` update for the old head while GitHub makes the new one."""
+        rec = self.auto_update(pr["number"])
+        age_m = minutes(self.now, rec.get("at"))
+        return rec.get("head") == pr["head_sha"] and age_m is not None and age_m <= self.cfg["claim_grace_minutes"]
+
+    def owner_hold(self, pr: dict, issue: int | None) -> int | None:
+        """#1369 (A241): the PR, else its task issue, when it carries needs/owner."""
+        return next((m for m in (pr["number"], issue) if m is not None and NO in self.labels.get(m, ())), None)
+
+    def red_on_main(self, pr: dict) -> list[tuple[str, dict]]:
+        """(workflow, main run) for every failing check on the head, when each one's latest completed run on main
+        also failed; [] when any failing check is not red on main (or nothing is known about main)."""
+        main_runs = self.snap.get("main_runs") or {}
+        failing = [name for name, r in verdict.latest_runs(pr.get("runs", [])).items()
+                   if r.get("status") == "completed" and r.get("conclusion") in verdict.RED]
+        out = [(name, main_runs.get(name) or {}) for name in failing]
+        return out if out and all(r.get("conclusion") in verdict.RED for _, r in out) else []
+
     def flags_differ(self) -> bool:
         """D6: merge_check.enabled and approval_role_marker must be on or off together."""
         return merge_check_on(self.cfg) != approval_marker_on(self.cfg)
@@ -1179,6 +1324,9 @@ class _Decider:
         if issue is None:  # architect/* PRs have no task block to build a fixer from
             self.add(n, NL, f"Needs a fix ({reason}); no task issue to send a fixer to.")
             self.pr_next[n] = "lead"
+            return
+        if self.auto_update_pending(pr):
+            self.pr_next[n] = "branch update (main moved)"
             return
         # INFRA comes first: it always follows a fixer dispatched on this same head (SR5: once per head).
         done = st.setdefault("rerun_done", [])
@@ -1223,6 +1371,21 @@ class _Decider:
                 mm[str(n)] = {"head": head, "at": self.nowiso}
                 self.pr_next[n] = f"branch update (Merge main:, round {used + 1})"
                 return
+            # W3e (#1338): every failing check is red on main too: the lead decides, no fixer. Once per head; a
+            # lead who removes needs/lead lets the fixer go as before.
+            shared = self.red_on_main(pr)
+            seen = st.setdefault("main_red_seen", {})
+            if shared and seen.get(str(n)) != head:
+                named = "; ".join(f"`{w}` (main run {r.get('html_url') or r.get('id')})" for w, r in shared)
+                note = f"Red on `main` too, so no fixer was sent: {named}."
+                if not self.add(n, NL, note):
+                    self.act("comment", number=n, body=note)
+                seen[str(n)] = head
+                self.pr_next[n] = "lead: red on main too"
+                return
+            if shared and NL in self.labels[n]:
+                self.pr_next[n] = "lead: red on main too"
+                return
         # A trusted `Changes requested:` newer than the last fixer dispatch is new information, even on the same
         # head (#899): it gets a review round. max_fix_rounds still caps the rounds below.
         sent_t = ts(sent_at)
@@ -1238,6 +1401,10 @@ class _Decider:
             return
         rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in self.labels[n])
         if rounds >= self.cfg["max_fix_rounds"]:
+            held = self.owner_hold(pr, issue)
+            if held is not None:  # only the owner can move it: no label, no comment (#1369)
+                self.pr_next[n] = f"owner: {self.owner_reason(held)}"
+                return
             if self.add(n, NL, f"Fix rounds used up ({reason})."):
                 self.swap(issue, "status/blocked")
             self.pr_next[n] = "lead: fix rounds used up"
@@ -1303,6 +1470,8 @@ class _Decider:
         building = self.run_target("build")
         for n in sorted(self.issues):
             if self.status(n) != "status/in-progress" or not self.issue_trusted(n) or not self.task(n):
+                continue
+            if n in self.served:  # WH5: a dispatch request claimed it this pass
                 continue
             claim, attempts = self.claims(n)
             if claim is None:
@@ -1410,28 +1579,283 @@ class _Decider:
                 self.swap(n, "status/blocked")
                 self.add(n, NL, f"Blocked: {attempts} attempts used.")
                 continue
-            tier = b.effort if k == 1 else tier_up(b.effort, self.cfg)
-            branch = (claim or {}).get("branch") or f"task/{n}-{slug(self.issues[n]['title'])}"
-            expires = iso(self.now + timedelta(minutes=self.cfg["claim_minutes"]))
-            claim_at = len(self.actions)
-            self.act("comment", number=n, body=f"Claimed: builder/claude; {self.nowiso}; expires {expires}; "
-                                               f"branch: {branch}; attempt: {k}")
-            self.swap(n, "status/in-progress", needs_prev=True)
-            # A failed dispatch cancels exactly this claim (when it was posted) and puts the task back to ready.
-            undo = {"what": f"build #{n} attempt {k}", "state": [], "post": [
-                {"when": claim_at, "action": {"op": "comment", "number": n,
-                                              "body": f"Released: dispatch failed; canceled claim {self.nowiso}"}},
-                {"when": claim_at, "action": {"op": "swap_status", "number": n, "to": "status/ready",
-                                              "needs_prev": True}}]}
-            if n in interrupted:
-                lst = self.state["cooldown"]["interrupted"]
-                undo["state"].append({"path": ["cooldown", "interrupted"], "insert": n, "index": lst.index(n)})
-            self.dispatch(BUILD_WF, {"issue": n, "mode": "build", "tier": tier, "attempt": k, "pr": ""},
-                          needs_prev=True, undo=undo)
+            tier = self.start_build(n, b, claim, k, interrupted)
             busy.append(b.paths)
-            if n in interrupted:
-                self.state["cooldown"]["interrupted"].remove(n)
             self.ready_note[n] = f"dispatched ({tier}, attempt {k})"
+
+    def start_build(self, n: int, b, claim, k: int, interrupted: set, back: str = "status/ready",
+                    undo_state=()) -> str:
+        """Claim task `n` and dispatch its builder, attempt `k` (rule 7, and a dispatch request). -> the tier."""
+        tier = b.effort if k == 1 else tier_up(b.effort, self.cfg)
+        branch = (claim or {}).get("branch") or f"task/{n}-{slug(self.issues[n]['title'])}"
+        expires = iso(self.now + timedelta(minutes=self.cfg["claim_minutes"]))
+        claim_at = len(self.actions)
+        self.act("comment", number=n, body=f"Claimed: builder/claude; {self.nowiso}; expires {expires}; "
+                                           f"branch: {branch}; attempt: {k}")
+        self.swap(n, "status/in-progress", needs_prev=True)
+        # A failed dispatch cancels exactly this claim (when it was posted) and puts the task back to `back`.
+        undo = {"what": f"build #{n} attempt {k}", "state": list(undo_state), "post": [
+            {"when": claim_at, "action": {"op": "comment", "number": n,
+                                          "body": f"Released: dispatch failed; canceled claim {self.nowiso}"}},
+            {"when": claim_at, "action": {"op": "swap_status", "number": n, "to": back,
+                                          "needs_prev": True}}]}
+        if n in interrupted:
+            lst = self.state["cooldown"]["interrupted"]
+            undo["state"].append({"path": ["cooldown", "interrupted"], "insert": n, "index": lst.index(n)})
+        self.dispatch(BUILD_WF, {"issue": n, "mode": "build", "tier": tier, "attempt": k, "pr": ""},
+                      needs_prev=True, undo=undo)
+        if n in interrupted:
+            self.state["cooldown"]["interrupted"].remove(n)
+        return tier
+
+    # --- rule 6b: the Architect's dispatch requests (0037 §7, WH5) ---
+    def serve_requests(self, paused: bool, hold: bool) -> None:
+        """Before Tick's own rules: serve each `dispatch_requests` entry, oldest first. A request skips wake
+        predicates, gaps, seen keys and queue order; it keeps claims and one job per target, SR16, owner items,
+        protected paths, the budget hold and the owner's pause. A served or refused request leaves the state (a
+        refused one with a comment on its target). The Claude-limit cooldown is a limit, not a wake rule: while
+        it holds every request waits, untouched, as does an `architect` request until its time."""
+        over = self.state.get("dispatch_over_cap")
+        if isinstance(over, dict):  # the extra fixer round's head per PR: open PRs only
+            over = {k: v for k, v in over.items() if k.isdigit() and int(k) in self.prs}
+            if over:
+                self.state["dispatch_over_cap"] = over
+            else:
+                self.state.pop("dispatch_over_cap")
+        pending = self.state.pop("dispatch_requests", None)
+        keep, limit = [], self.claude_limit()
+        for r in pending if isinstance(pending, list) else []:
+            if not request_ok(r):
+                self.act("note", text="dispatch request malformed: dropped")
+                continue
+            if limit and not paused:
+                keep.append(r)
+                self.limit_waiting += 1
+                continue
+            why = "the board is paused (`agents/paused`)" if paused else self.serve_request(r, hold)
+            if why is _WAIT:
+                keep.append(r)
+                continue
+            what = f"dispatch request {r['id'][:40]} ({r['role']} #{r['number']})"
+            if why is None:
+                self.act("note", text=f"{what}: served")
+                continue
+            self.act("note", text=f"{what}: dropped")
+            self.act("comment", number=r["number"],
+                     body=f"Dispatch request dropped ({r['role']}, requested {et_label(r['at'])}): {why}.")
+        if keep:
+            self.state["dispatch_requests"] = keep
+
+    def claude_limit(self) -> bool:
+        """The Claude-limit cooldown holds on this pass: set, and its reset time (when known) not yet reached.
+        An elapsed one is cleared later in the pass by cooldown(); a probe that worked cleared it already."""
+        cd = self.state.get("cooldown") or {}
+        until = ts(cd.get("until"))
+        return bool(cd.get("since")) and not (until and self.now >= until)
+
+    def request_back(self, r: dict) -> dict:
+        """The undo entry that puts a request back, one try more, when its dispatch fails."""
+        tries = r.get("tries") if isinstance(r.get("tries"), int) else 0
+        return {"path": ["dispatch_requests"], "insert": {**r, "tries": tries + 1}, "index": 0}
+
+    def serve_request(self, r: dict, hold: bool):
+        """None when served, `_WAIT` to keep it, else why it cannot start."""
+        role, n = r["role"], r["number"]
+        tries = r.get("tries") if isinstance(r.get("tries"), int) else 0
+        if tries >= REQUEST_TRIES:
+            return f"its dispatch failed {tries} times"
+        if role == "workflow" and not workflow_reviewer_on(self.cfg):
+            return "Workflow Reviewer not enabled"
+        if n not in self.issues and n not in self.prs:
+            return f"#{n} is not open"
+        owner = {NO, "owner-decides"} & self.labels[n]
+        if owner:
+            return f"#{n} waits for the owner (`{min(owner)}`)"
+        if hold:
+            return "budget hold: the weekly token cap (or the daily job cap) is reached"
+        return getattr(self, f"serve_{role}")(r)
+
+    def serve_builder(self, r: dict):
+        n = r["number"]
+        b = self.task(n) if n in self.issues and self.issue_trusted(n) else None
+        if b is None:
+            return f"#{n} is not a task issue with a valid task block by a trusted author"
+        if block.touches(b.paths, self.cfg["never_dispatch_paths"]):
+            return "protected paths (`never_dispatch_paths`) are never dispatched"
+        if b.runner != "any":
+            return f"`runner: {b.runner}` is not a hosted builder task"
+        if n in self.run_target("build"):
+            return "a build job is running for it"
+        status = self.status(n)
+        if status == "status/in-progress":
+            return "claimed (`status/in-progress`)"
+        open_pr = next((p["number"] for p, _, i, _ in self.tracked() if i == n), None)
+        if open_pr:
+            return f"PR #{open_pr} is open for it: a fixer request fits"
+        if status == "status/queued":
+            if b.release == "owner":
+                return "`release: owner`: the owner releases it"
+            waiting = [d for d in b.depends if self.dep_state(d) != ("closed", "completed")]
+            unnamed = [d for d in waiting if not re.search(rf"#{d}(?!\d)", r["reason"])]
+            if unnamed:
+                return ("`status/queued` with depends not done (" + ", ".join(f"#{d}" for d in unnamed)
+                        + "): the reason must name each one and why it does not bind")
+        elif status != "status/ready":
+            return f"`{status or 'no status'}`: only a ready or queued task starts"
+        busy = [self.task(m).paths for m in self.issues if self.status(m) == "status/in-progress" and self.task(m)]
+        busy += [x.paths for _, _, _, x in self.tracked() if x]
+        if self.path_busy(b, busy):
+            return "its paths overlap a task in flight (SR16)"
+        if self.free_slots() <= 0:
+            return "no free builder slot"
+        if not self.issues[n].get("comments_loaded"):
+            return "its comments were not read"
+        claim, attempts = self.claims(n)
+        if attempts >= self.cfg["max_attempts"]:
+            return f"{attempts} attempts used: `reset_attempts` first"
+        interrupted = set((self.state.get("cooldown") or {}).get("interrupted", []))
+        self.start_build(n, b, claim, attempts + 1, interrupted, back=status, undo_state=[self.request_back(r)])
+        self.served.add(n)
+        return None
+
+    def serve_fixer(self, r: dict):
+        n = r["number"]
+        pr = self.prs.get(n)
+        ok, _, issue, b = self.pr_task(pr) if pr else (False, None, None, None)
+        if not ok or issue is None or b is None:
+            return f"#{n} is not an open task PR that Tick tracks"
+        owner = {NO, "owner-decides"} & self.labels[issue]
+        if owner:
+            return f"its task #{issue} waits for the owner (`{min(owner)}`)"
+        never = self.cfg["never_dispatch_paths"]
+        if block.touches(b.paths, never) or any(block.glob_match(f, g) for f in pr.get("changed_paths") or []
+                                                 for g in never):
+            return "protected paths (`never_dispatch_paths`) are never dispatched"
+        if n in self.run_target("fix") or issue in self.run_target("build"):
+            return "a fixer or build job is running for it"
+        if n in self.served:
+            return "a fixer was already started for it on this pass"
+        labels, head, v = self.labels[n], pr["head_sha"], self.pr_verdict.get(n)
+        reason = ("review" if "changes-requested" in labels else "red" if v == "failure"
+                  else "conflict" if pr.get("mergeable_state") == "dirty" else None)
+        if reason is None:
+            return f"nothing to fix (verdict {v}, no `changes-requested`, no conflict)"
+        if self.free_slots() <= 0:
+            return "no free builder slot"
+        cap, st = self.cfg["max_fix_rounds"], self.state
+        rounds = sum(1 for k in range(1, cap + 1) if f"fix-round/{k}" in labels)
+        if rounds >= cap and (st.get("dispatch_over_cap") or {}).get(str(n)) == head:
+            return f"fix rounds used up ({cap}) and the one extra round was already used on head {head[:7]}"
+        sent_m = minutes(self.now, (st.get("fix_dispatched_at") or {}).get(str(n)))
+        if (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_m is not None \
+                and sent_m <= self.cfg["claim_grace_minutes"]:  # sent, not yet seen in flight
+            return f"a fixer was sent on head {head[:7]} {int(sent_m)} min ago (within `claim_grace_minutes`)"
+        k = min(rounds, cap) + 1  # past the cap: one extra round, once per head
+        tier = b.effort if k == 1 else tier_up(b.effort, self.cfg)
+        undo = {"what": f"fixer round {k} on PR #{n}", "post": [],
+                "state": [self.was("fix_dispatched", str(n)), self.was("fix_dispatched_at", str(n)),
+                          self.was("dispatch_over_cap", str(n)), self.request_back(r)]}
+        i = len(self.actions)
+        if self.add(n, f"fix-round/{k}"):
+            undo["post"].append({"when": i, "action": {"op": "remove_label", "number": n, "label": f"fix-round/{k}"}})
+        if reason == "review":
+            i = len(self.actions)
+            self.remove(n, "changes-requested")
+            if len(self.actions) > i:
+                undo["post"].append({"when": i, "action": {"op": "add_labels", "number": n,
+                                                           "labels": ["changes-requested"]}})
+        self.dispatch(BUILD_WF, {"issue": issue, "mode": "fix", "tier": tier, "attempt": k, "pr": n,
+                                 "reason": reason}, needs_prev=True, undo=undo)
+        st.setdefault("fix_dispatched", {})[str(n)] = head
+        st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
+        if k > cap:
+            st.setdefault("dispatch_over_cap", {})[str(n)] = head
+        self.served.add(n)
+        self.pr_next[n] = f"fixer round {k} ({reason}, {tier}; dispatch request)"
+        return None
+
+    def serve_lead(self, r: dict):
+        if not lead_on(self.cfg):
+            return "the hosted Lead is not enabled (`lead.enabled`)"
+        if not self.lead_live():
+            return "the hosted Lead is in fallback (`lead.failed_launches` reached `max_failed_launches`)"
+        lead = self.state.setdefault("lead", {})
+        sent, last = ts(lead.get("dispatched_at")), ts(lead.get("last_run_at"))
+        if self.runs("lead") or (sent and not (last and last >= sent)
+                                 and (self.now - sent).total_seconds() / 60 < self.cfg["lead"]["lock_minutes"]):
+            return "a Lead run is queued or running"
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "dispatch",
+                                "model": self.lead_pack_model(self.lead_items(), [])},
+                      undo={"what": "Lead run (dispatch request)", "post": [],
+                            "state": [self.was("lead", "dispatched_at"), self.request_back(r)]})
+        lead["dispatched_at"] = self.nowiso
+        return None
+
+    def serve_reviewer(self, r: dict):
+        return self.serve_role_run(r, "reviewer", "design reviewer")
+
+    def serve_review(self, r: dict):
+        if not self.cfg.get("review_enabled"):
+            return "the review role is not enabled (`review_enabled`)"
+        return self.serve_role_run(r, "review", "review")
+
+    def serve_workflow(self, r: dict):
+        return self.serve_role_run(r, "workflow", "Workflow Reviewer")  # WH4: workflow_wake marks what it covered
+
+    def day_cap(self, role: str) -> str | None:
+        """A246: a dispatch request keeps the role's daily run cap. The refusal, or None."""
+        key = f"{role}_max_runs_per_day"
+        cap = self.cfg.get(key)
+        if role == "workflow":  # WH4: the Workflow Reviewer's cap lives in its own block
+            key, cap = "workflow_reviewer.max_per_day", workflow_settings(self.cfg)["max_per_day"]
+        if isinstance(cap, int) and self.state["day"].get(f"{role}_runs", 0) >= cap:
+            return f"the daily cap (`{key}`, {cap}) is reached"
+        return None
+
+    def serve_role_run(self, r: dict, role: str, name: str):
+        """One run of an Architect-workflow role that keeps `<role>.dispatched_at` as its lock."""
+        rec = self.state.setdefault(role, {})
+        if self.runs(role) or age(self.now, rec.get("dispatched_at"), 1e9) < self.cfg["architect_lock_minutes"]:
+            return f"a {name} run is queued or running"
+        capped = self.day_cap(role)
+        if capped:
+            return capped
+        day = self.state["day"]
+        undo = {"what": f"{name} run (dispatch request)", "post": [],
+                "state": [self.was(role, "dispatched_at"), self.was("day", f"{role}_runs"), self.request_back(r)]}
+        self.dispatch(ARCH_WF, {"role": role, "reason": "dispatch"}, undo=undo)
+        rec["dispatched_at"] = self.nowiso
+        day[f"{role}_runs"] = day.get(f"{role}_runs", 0) + 1
+        return None
+
+    def serve_architect(self, r: dict):
+        """One follow-up Architect run, at least FOLLOW_UP_MINUTES after the request; it waits for a running one."""
+        cfg, st = self.cfg, self.state
+        if (minutes(self.now, r["at"]) or 0) < FOLLOW_UP_MINUTES:
+            return _WAIT
+        arch = st.setdefault("architect", {})
+        locked = ("architect-ready" in self.labels[self.board]
+                  and age(self.now, arch.get("dispatched_at"), 1e9) < cfg["architect_lock_minutes"])
+        if self.runs("architect") or locked:
+            return _WAIT
+        capped = self.day_cap("architect")
+        if capped:
+            return capped
+        undo = {"what": "Architect follow-up run (dispatch request)", "post": [],
+                "state": [self.was("architect", "dispatched_at"), self.was("day", "architect_runs"),
+                          self.request_back(r)]}
+        if surfaces_on(cfg):
+            undo["state"].append(self.was("architect", "last_dispatch_at"))
+        i = len(self.actions)
+        if self.add(self.board, "architect-ready"):
+            undo["post"].append({"when": i, "action": {"op": "remove_label", "number": self.board,
+                                                       "label": "architect-ready"}})
+        self.dispatch(ARCH_WF, {"role": "architect", "reason": "follow-up"}, needs_prev=True, undo=undo)
+        arch["dispatched_at"] = self.nowiso
+        if surfaces_on(cfg):
+            arch["last_dispatch_at"] = self.nowiso
+        st["day"]["architect_runs"] = st["day"].get("architect_runs", 0) + 1
+        return None
 
     # --- rule 8 ---
     def fold_surfaces(self) -> None:
@@ -1782,6 +2206,187 @@ class _Decider:
                 st["day"]["architect_runs"] = st["day"].get("architect_runs", 0) + 1
             return
 
+    # --- WH3 (#1384, A243; 0037 §4, §6): the urgent run and the scheduled full review ---
+    def architect_busy(self) -> bool:
+        """An Architect job is queued or running, or Tick's lock says one was dispatched and has not ended
+        (`architect-ready`, younger than `architect_lock_minutes`). One Architect runs at a time."""
+        arch = self.state.get("architect") or {}
+        locked = ("architect-ready" in self.labels[self.board]
+                  and age(self.now, arch.get("dispatched_at"), 1e9) < self.cfg["architect_lock_minutes"])
+        return locked or bool(self.runs("architect"))
+
+    def development_active(self) -> bool:
+        """An open task PR, a ready or queued task (as read, before this pass started any), or a merge to `main` in
+        the last 24 h (main's head commit)."""
+        if any((p.get("head_ref") or "").startswith("task/") for p in self.prs.values()):
+            return True
+        if any({"status/ready", "status/queued"} & set(i.get("labels") or []) for i in self.issues.values()):
+            return True
+        reads = self.snap.get("health_reads") if isinstance(self.snap.get("health_reads"), dict) else {}
+        main = reads.get("main") or self.snap.get("main")
+        when = ts(main.get("date")) if isinstance(main, dict) else None
+        return bool(when) and (self.now - when).total_seconds() <= 24 * 3600
+
+    def architect_modes(self, hold: bool, cool: bool) -> None:
+        """The urgent run first, then the full review. Neither reads or changes the ordinary wake's records (seen
+        keys, gap, `day.architect_runs`). The caller holds them while paused; the budget hold and the Claude-limit
+        cooldown hold them too. The mode of an earlier dispatch is cleared once no Architect job is in flight."""
+        busy = self.architect_busy()
+        if not busy and isinstance(self.state.get("architect"), dict):
+            self.state["architect"].pop("mode", None)
+        sent = self.urgent_wake(self.urgent_seen(), busy, hold or cool)
+        # As health_pass: load_snapshot always reads for health; a hand-made snapshot without those reads (a test,
+        # a replay) starts no full-review clock, so it stays byte-identical to what it was before WH3.
+        if "health_reads" in self.snap:
+            self.full_review_wake(busy or sent, hold or cool)
+
+    def mode_dispatch(self, mode: str, undo_state: list, counter: str | None = None) -> None:
+        """One Architect run in `mode` (its reason, so the run is titled `architect <mode>`) with Tick's lock, as
+        architect_wake starts one. `day.<counter>` counts it, never `day.architect_runs`. A failed dispatch puts every
+        record back."""
+        st, arch = self.state, self.state.setdefault("architect", {})
+        undo = {"what": f"Architect {mode} run", "post": [],
+                "state": [self.was("architect", "dispatched_at"), self.was("architect", "mode"), *undo_state]
+                + ([self.was("day", counter)] if counter else [])}
+        if surfaces_on(self.cfg):
+            undo["state"].append(self.was("architect", "last_dispatch_at"))
+        i = len(self.actions)
+        if self.add(self.board, "architect-ready"):
+            undo["post"].append({"when": i, "action": {"op": "remove_label", "number": self.board,
+                                                       "label": "architect-ready"}})
+        self.dispatch(ARCH_WF, {"role": "architect", "reason": mode}, needs_prev=True, undo=undo)
+        arch.update(dispatched_at=self.nowiso, mode=mode)
+        if surfaces_on(self.cfg):
+            arch["last_dispatch_at"] = self.nowiso
+        if counter:
+            st["day"][counter] = st["day"].get(counter, 0) + 1
+
+    def urgent_seen(self) -> list[dict]:
+        """Urgent Architect runs that started in the last 24 h, whoever started them (Tick, or agent-health.yml in
+        WH6, which counts the same runs): lab-state `urgent_runs` [{key, at}]. A run is seen in flight as
+        `architect urgent` (keyed by its run id, else its start) or by its ledger line (`reason: urgent`, keyed by
+        its run id)."""
+        found = [(str(r.get("id") or r.get("created_at")), ts(r.get("created_at"))) for r in self.runs("architect")
+                 if (r.get("display_title") or "").strip() == "architect urgent"]
+        found += [(str(ln.get("run") or ln.get("t")), ts(ln.get("t")) or ts(ln.get("_created_at")))
+                  for ln in self.snap.get("ledger") or [] if isinstance(ln, dict) and ln.get("kind") == "architect"
+                  and ln.get("role") == "architect" and ln.get("reason") == "urgent"]
+        st, window = self.state, URGENT_LOG_HOURS * 60
+        log = [r for r in st.get("urgent_runs") or [] if isinstance(r, dict) and isinstance(r.get("key"), str)
+               and age(self.now, r.get("at"), 1e9) < window]
+        keys = {r["key"] for r in log}
+        for key, when in found:
+            if when and key not in keys and (self.now - when).total_seconds() / 60 < window:
+                log.append({"key": key, "at": iso(when)})
+                keys.add(key)
+        log = sorted(log, key=lambda r: r["at"])[-URGENT_RUNS_KEPT:]
+        if log:
+            st["urgent_runs"] = log
+        else:
+            st.pop("urgent_runs", None)
+        return log
+
+    def urgent_wake(self, log: list[dict], busy: bool, held: bool) -> bool:
+        """`urgent-architect` on the health issue, added by a trusted login: an Architect run in mode `urgent`, past
+        architect_wake, seen keys, the wake gap and the ordinary daily cap. Its own cap, `urgent.max_per_day`, counts
+        the urgent runs of the last 24 h from every path, plus Tick's own dispatch while its run is not seen yet. Each
+        urgent run that starts after the label is an attempt. The label stays until a run sends `ack_urgent`; with
+        none, Tick tries again `retry_minutes` after the last run, and after `max_attempts` it sets `health/critical`
+        and `needs/owner` on the health issue and stops. True when it dispatched."""
+        st, s, n = self.state, mode_settings(self.cfg, "urgent"), architect_apply.health_issue(self.cfg)
+        if n not in self.issues or URGENT_LABEL not in self.labels[n]:
+            st.pop("urgent", None)
+            return False
+        read = self.snap.get("urgent_label") if isinstance(self.snap.get("urgent_label"), dict) else {}
+        if read.get("error"):  # fail closed for this pass, and say so
+            self.urgent_unknown = _md_text(read["error"])[:80]
+            self.act("note", text=f"urgent-architect on #{n}: unknown read ({self.urgent_unknown}): no urgent run")
+            return False
+        label_at = read.get("at") if ts(read.get("at")) else None
+        if not label_at or not self.is_trusted(read.get("actor")):
+            return False  # not added by a trusted login, or who added it is unknown (a failed read)
+        ep = st.get("urgent") if isinstance(st.get("urgent"), dict) else {}
+        if ep.get("label_at") != label_at:  # a new label: a new episode
+            ep = {"label_at": label_at, "runs": []}
+        st["urgent"] = ep
+        runs, last, sent = [str(x) for x in ep.get("runs") or []], ts(ep.get("last_at")), ts(ep.get("sent"))
+        for r in log:
+            at = ts(r["at"])
+            if at >= ts(label_at) and r["key"] not in runs:
+                runs.append(r["key"])
+                last = max(last, at) if last else at
+            if sent and at >= sent:
+                sent = None  # Tick's own dispatch has started: it is in the log now
+        if sent and (self.now - sent).total_seconds() / 60 >= URGENT_LOG_HOURS * 60:
+            sent = None
+        ep["runs"] = runs[-URGENT_RUNS_KEPT:]
+        if last:
+            ep["last_at"] = iso(last)
+        if not sent:
+            ep.pop("sent", None)
+        if ep.get("stopped") or busy:
+            return False
+        if last:
+            ended = ts((st.get("architect") or {}).get("last_run_at"))
+            if (self.now - max(last, ended or last)).total_seconds() / 60 < s["retry_minutes"]:
+                return False
+        if len(ep["runs"]) >= s["max_attempts"]:
+            self.urgent_stop(n, ep)
+            return False
+        if held or len(log) + (1 if ep.get("sent") else 0) >= s["max_per_day"]:
+            return False
+        self.mode_dispatch("urgent", [self.was("urgent", "last_at"), self.was("urgent", "sent")])
+        ep["last_at"] = ep["sent"] = self.nowiso
+        return True
+
+    def urgent_stop(self, n: int, ep: dict) -> None:
+        """No `ack_urgent` after the last attempt: `health/critical` (the only health/* label), `needs/owner`, once."""
+        for lb in HEALTH_LABELS:
+            if lb != "health/critical":
+                self.remove(n, lb)
+        self.add(n, "health/critical")
+        self.add(n, NO)
+        self.act("comment", number=n, body=f"Urgent Architect: {len(ep['runs'])} attempts and no `ack_urgent`. "
+                 "Tick set `health/critical` and `needs/owner`, and starts no more urgent runs until "
+                 "`urgent-architect` is removed and added again.")
+        ep["stopped"] = self.nowiso
+
+    def full_review_wake(self, busy: bool, held: bool) -> None:
+        """While development is active: an Architect run in mode `full-review` once `full_review.every_minutes` have
+        passed since the last full review started, at most `max_per_day` a day. A recent ordinary or urgent run, the
+        wake gap, seen keys, a full queue and no `needs/architect` never suppress it; a due review waits for a running
+        Architect and starts when it ends. With none on record, the clock starts at the first active pass."""
+        st, s = self.state, mode_settings(self.cfg, "full_review")
+        if not self.development_active():
+            return
+        rec = st.setdefault("full_review", {}) if isinstance(st.get("full_review", {}), dict) else {}
+        base = ts(rec.get("last_at")) or ts(rec.get("since"))
+        if base is None:
+            st["full_review"] = {**rec, "since": self.nowiso}
+            return
+        if ((self.now - base).total_seconds() / 60 < s["every_minutes"] or busy or held
+                or st["day"].get("full_review_runs", 0) >= s["max_per_day"]):
+            return
+        self.mode_dispatch("full-review", [self.was("full_review", "last_at")], counter="full_review_runs")
+        rec["last_at"] = self.nowiso
+
+    def modes_line(self) -> list[str]:
+        ep = self.state.get("urgent")
+        why = getattr(self, "urgent_unknown", None)
+        if why:
+            n = architect_apply.health_issue(self.cfg)
+            return [f"**Urgent Architect:** unknown: who added `urgent-architect` to #{n} could not be read ({why}); "
+                    "no urgent run this pass"]
+        if not isinstance(ep, dict) or not ep.get("label_at"):
+            return []
+        n = len(ep.get("runs") or [])
+        if ep.get("stopped"):
+            return [f"**Urgent Architect:** stopped after {n} attempts with no `ack_urgent` (`health/critical`, "
+                    "`needs/owner`)"]
+        return [f"**Urgent Architect:** {n} of {mode_settings(self.cfg, 'urgent')['max_attempts']} attempts"
+                + (f", the last {et_label(ep['last_at'])}" if ep.get("last_at") else "")
+                + "; the label stays until a run sends `ack_urgent`"]
+
     def reviewer_wake(self) -> None:
         cfg, st = self.cfg, self.state
         rev = st.setdefault("reviewer", {})
@@ -1853,6 +2458,69 @@ class _Decider:
                 rev["dispatched_at"] = self.nowiso
                 st["day"]["review_runs"] = st["day"].get("review_runs", 0) + 1
                 return
+
+    def workflow_wake(self, blocked: bool) -> None:
+        """WH4 (0037 §3): the Workflow Reviewer, by the state label's cadence (`every_minutes`), earlier on a new
+        `workflow/attention` report or a worse suggested state on two passes in a row (once per disagreement). At
+        most one in `min_gap_minutes` of its last dispatch or run, `max_per_day` a day, one at a time. Never while
+        `workflow_reviewer.enabled` is off (the board state is then untouched). Paused, cooling down or on a budget
+        hold it dispatches nothing but still counts. It reads the suggestion health.py stored on the last pass, so
+        its dispatch is one health.py sees this pass."""
+        if not workflow_reviewer_on(self.cfg):
+            return
+        s, st, hi = workflow_settings(self.cfg), self.state, architect_apply.health_issue(self.cfg)
+        rec = st.setdefault("workflow", {})
+        label = health_label(self.labels.get(hi)) if hi in self.issues else None
+        reports = sorted(n for n in list(self.issues) + list(self.prs) if ATTENTION in self.labels[n])
+        known = [n for n in rec.get("reports") or [] if n in reports]
+        if known != rec.get("reports", []):
+            rec["reports"] = known
+        hs = st.get("health") if isinstance(st.get("health"), dict) else {}
+        worse, was = None, rec.get("worse") if isinstance(rec.get("worse"), dict) else {}
+        if health_worse(hs.get("state"), label):
+            k = f"{hs['state']}>{label or 'none'}"
+            passes = was.get("passes") if isinstance(was.get("passes"), int) else 0
+            worse = ({**was, "passes": min(passes + 1, WORSE_PASSES)} if was.get("key") == k
+                     else {"key": k, "since": self.nowiso, "passes": 1})
+        if worse:
+            rec["worse"] = worse
+        else:
+            rec.pop("worse", None)
+        back = [self.was("workflow", k) for k in ("dispatched_at", "last_dispatch_at", "reports", "worse")]
+
+        def covered() -> None:  # a run is dispatched: it covers the open reports and the disagreement
+            rec["last_dispatch_at"], rec["reports"] = self.nowiso, reports
+            if rec.get("worse"):
+                rec["worse"]["fired"] = True
+
+        served = next((a for a in self.actions if a["op"] == "dispatch" and a["workflow"] == ARCH_WF
+                       and a["inputs"].get("role") == "workflow"), None)
+        if served:  # a dispatch request started one on this pass; its undo puts this back too
+            served.setdefault("undo", {"what": "Workflow Reviewer run", "post": [], "state": []})["state"] += back
+            covered()
+            return
+        if blocked or self.runs("workflow") or self.day_cap("workflow"):
+            return
+        if age(self.now, rec.get("dispatched_at"), 1e9) < self.cfg["architect_lock_minutes"]:
+            return  # dispatched, no run seen yet
+        times = [t for t in (ts(rec.get(k)) for k in ("last_dispatch_at", "dispatched_at", "last_run_at")) if t]
+        if times and (self.now - max(times)).total_seconds() / 60 < s["min_gap_minutes"]:
+            return
+        sent = [t for t in (ts(rec.get("last_dispatch_at")), ts(rec.get("dispatched_at"))) if t]
+        since = max(sent) if sent else ts(rec.get("last_run_at"))
+        every = s["every_minutes"].get(label or "stable", WORKFLOW_DEFAULTS["every_minutes"]["stable"])
+        reasons = [("report", any(n not in known for n in reports)),
+                   ("worse", bool(worse and worse["passes"] >= WORSE_PASSES and not worse.get("fired"))),
+                   ("cadence", since is None or (self.now - since).total_seconds() / 60 >= every)]
+        reason = next((r for r, fires in reasons if fires), None)
+        if not reason:
+            return
+        self.dispatch(ARCH_WF, {"role": "workflow", "reason": reason, "model": workflow_model(self.cfg, label)},
+                      undo={"what": "Workflow Reviewer run", "post": [],
+                            "state": back + [self.was("day", "workflow_runs")]})
+        rec["dispatched_at"] = self.nowiso
+        st["day"]["workflow_runs"] = st["day"].get("workflow_runs", 0) + 1
+        covered()
 
     # --- owner answers (0034 section 6.2; login only while owner_answers.enabled is off) ---
     def owner_answered(self, item: dict, after: str | None) -> bool:
@@ -1960,6 +2628,28 @@ class _Decider:
                      + ", ".join(f"#{n} ({safe_title(title(n))})" for n in pending))
         self.state["owner_ping_hash"] = digest
 
+    # --- workflow health (WH1, #1382, A243): observe only, at 0 tokens ---
+    def health_pass(self, paused: bool, hold: bool) -> None:
+        """Facts this pass decided go to health.py, which stores `health` in the state. Never raises."""
+        try:
+            decided = {
+                "paused": paused, "budget_hold": hold,
+                "cooldown": bool((self.state.get("cooldown") or {}).get("since")),
+                "verdict": {str(n): v for n, v in self.pr_verdict.items()},
+                "review": {str(p["number"]): self.review_state(p) for p in self.verdict_prs()
+                           if self.pr_verdict.get(p["number"]) == "success"},
+                "dispatches": [{"workflow": a["workflow"], **a["inputs"]} for a in self.actions
+                               if a["op"] == "dispatch"],
+                "keys": {str(n): item_key(i) for n, i in list(self.issues.items()) + list(self.prs.items())},
+            }
+        except Exception as e:  # noqa: BLE001 - health is told, and reports unknown
+            decided = {"paused": paused, "error": f"{type(e).__name__}: {str(e)[:80]}"}
+        try:
+            self.state["health"] = health.run(self.snap, decided, self.state, self.cfg, self.now)
+        except Exception as e:  # noqa: BLE001 - health.run does not raise; this is the second fence
+            self.state["health"] = health.failed_health(self.state.get("health"), f"health: {type(e).__name__}",
+                                                        self.now, self.cfg)
+
     # --- rule 10 ---
     def seen_note(self, e) -> str:
         last = minutes(self.now, e.get("last")) if isinstance(e, dict) else None
@@ -2053,6 +2743,11 @@ class _Decider:
             status = "running"
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}"]
+        if "health_reads" in self.snap:
+            out.append(health.board_line(st.get("health")))
+        if self.limit_waiting:
+            out.append(f"**Dispatch requests:** {self.limit_waiting} wait{'s' if self.limit_waiting == 1 else ''} "
+                       "for the Claude limit")
         if self.flags_differ():
             out.append("**Merges paused:** merge_check.enabled and approval_role_marker differ; set both or neither.")
         out.append("### Needs the owner")
@@ -2109,7 +2804,7 @@ class _Decider:
                 f"{week.get('output', 0):,} output)" + cost_text(week),
                 *self.since_lines(st),
                 f"**Last Architect run:** {et_label(arch.get('last_run_at')) if arch.get('last_run_at') else 'never'}",
-                *self.lead_line()]
+                *self.modes_line(), *self.lead_line()]
         active = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         if active < self.cfg["queue_low"] or self.dispatchable < self.cfg["slots"]:
             out.append(f"**Queue low:** {self.dispatchable} of {self.cfg['slots']} slots can start; "
@@ -2132,6 +2827,7 @@ class _Decider:
         paused = "agents/paused" in self.labels[self.board]
         hold = self.budget_hold()
         self.dispatchable = self.count_dispatchable()
+        self.serve_requests(paused, hold)  # WH5 (0037 §7): the Architect's dispatch requests come first
         if not paused:
             self.cooldown()
             cool = self.in_cooldown()
@@ -2146,12 +2842,16 @@ class _Decider:
             starved = (self.free_slots() > 0 and not self.runs("build") and not self.runs("fix")
                        and self.dispatched == 0 and "pending" not in self.pr_verdict.values())
             self.lead_wake(hold)
+            self.architect_modes(hold, cool)  # WH3: urgent and full-review runs, before the ordinary wake
             self.architect_wake(hold, starved)
             if not cool and not hold:
                 self.reviewer_wake()
                 self.review_wake()
             self.queue_flag()
             self.owner_rule(hold)
+        self.workflow_wake(paused or hold or self.in_cooldown())  # WH4: before health_pass, which sees its dispatch
+        if "health_reads" in self.snap:  # load_snapshot always reads for health; a hand-made snapshot may not
+            self.health_pass(paused, hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
         for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
@@ -2210,6 +2910,69 @@ def _timeline(gh, n: int, events: list[dict] | None = None) -> tuple[dict, list[
             "performed_via_github_app": comments[-1]["performed_via_github_app"]} if comments else None
     trusted = [c for c in comments if ghmod.is_trusted(c["author"])]
     return since, trusted, last, ready_actor
+
+
+def _read_requested(gh, st: dict, issues: list[dict]) -> None:
+    """WH5: a builder dispatch request may name a queued task, whose comments (its claims) are not read otherwise."""
+    pending = st.get("dispatch_requests")
+    wanted = {r.get("number") for r in pending if isinstance(r, dict) and r.get("role") == "builder"} \
+        if isinstance(pending, list) else set()
+    for issue in issues:
+        if issue["number"] in wanted and not issue["comments_loaded"]:
+            issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, issue["number"])
+            issue["comments_loaded"] = True
+
+
+# The newest label events of the health issue, newest last (GraphQL `last:`; the REST event lists start at the
+# oldest, so a read of them grows with the issue's history). publish.py uses GraphQL the same way.
+URGENT_EVENTS = 100
+URGENT_QUERY = ("query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { "
+                f"issue(number: $number) {{ timelineItems(last: {URGENT_EVENTS}, itemTypes: [LABELED_EVENT]) {{ "
+                "nodes { ... on LabeledEvent { createdAt label { name } actor { __typename login } } } } } } }")
+
+
+def _dig(obj, *keys):
+    for k in keys:
+        obj = obj.get(k) if isinstance(obj, dict) else None
+    return obj
+
+
+def _urgent_event(n: int, answer) -> dict:
+    """Pure. {"number", "at", "actor"} of the newest `labeled urgent-architect` among the answer's label events, or
+    {"number", "error"}: a malformed answer, a malformed event, or the label's event not among the newest."""
+    nodes = _dig(answer, "data", "repository", "issue", "timelineItems", "nodes")
+    if not isinstance(nodes, list):
+        errs = _dig(answer, "errors") if isinstance(answer, dict) else None
+        kind = _dig(errs[0], "type") if isinstance(errs, list) and errs else None
+        return {"number": n, "error": f"malformed answer{f' ({kind})' if isinstance(kind, str) else ''}"[:80]}
+    found = None
+    for ev in nodes:
+        name, at, actor = _dig(ev, "label", "name"), _dig(ev, "createdAt"), _dig(ev, "actor")
+        if not isinstance(name, str) or not ts(at) or not (actor is None or isinstance(actor, dict)):
+            return {"number": n, "error": "malformed label event"}
+        if name == URGENT_LABEL:
+            login = actor.get("login") if actor else None
+            login = login if isinstance(login, str) else None
+            if login and actor.get("__typename") == "Bot" and not login.endswith("[bot]"):
+                login += "[bot]"  # GraphQL names an App `slug`; REST and the trusted list say `slug[bot]`
+            found = {"number": n, "at": at, "actor": login}
+    return found or {"number": n, "error": f"the label's event is not among the newest {URGENT_EVENTS} label events"}
+
+
+def _urgent_read(gh, cfg: dict, issues: list[dict]) -> dict | None:
+    """WH3: who added `urgent-architect` to the health issue last, and when; None without the label. One request,
+    the newest label events only. Anything else is {"number", "error"}, never an exception: an unknown read, so no
+    urgent run this pass and a board note."""
+    n = architect_apply.health_issue(cfg)
+    if not any(isinstance(i, dict) and i.get("number") == n and URGENT_LABEL in (i.get("labels") or [])
+               for i in issues):
+        return None
+    try:
+        owner, _, name = str(getattr(gh, "repo", "") or "").partition("/")
+        answer = gh.post("/graphql", {"query": URGENT_QUERY, "variables": {"owner": owner, "name": name, "number": n}})
+        return _urgent_event(n, answer)
+    except Exception as e:  # noqa: BLE001 - a failed read is unknown; it never fails the Tick pass
+        return {"number": n, "error": f"HTTP {e.status}" if isinstance(e, ghmod.GitHubError) else type(e).__name__}
 
 
 def _closer(gh, number: int) -> str:
@@ -2291,7 +3054,7 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
         for r in gh.get(f"/repos/{{repo}}/actions/workflows/{wf}/runs", per_page=100).get("workflow_runs", []):
             if r.get("status") in IN_FLIGHT:
                 flight.append({"workflow": wf, "display_title": r.get("display_title") or "",
-                               "status": r["status"], "created_at": r.get("created_at")})
+                               "status": r["status"], "created_at": r.get("created_at"), "id": r.get("id")})
     names = lambda obj: [lb["name"] for lb in obj.get("labels", [])]  # noqa: E731
     issues = []
     for raw in gh.get_all("/repos/{repo}/issues", state="open"):
@@ -2346,6 +3109,10 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                             raise
                         pr["approval_carry"] = False
         prs.append(pr)
+    main = _main_facts(gh, prs)
+    # WH1 (#1382): main's head and each red run's failing job and first error line; never raises.
+    reads = health.read(gh, cfg, prs, main.get("main"), (st.get("health") or {}).get("red_cache")
+                        if isinstance(st.get("health"), dict) else None, now)
     # A reset (`Released: reset`) on the task of an open tracked PR must be seen whatever the issue's status.
     for pr in prs:
         issue = next((i for i in issues if i["number"] == pr["task_issue"]), None)
@@ -2353,6 +3120,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                 and pr["head_ref"].startswith("task/")):
             issue["label_since"], issue["comments"], issue["last_comment"], issue["ready_actor"] = _timeline(gh, issue["number"])
             issue["comments_loaded"] = True
+    _read_requested(gh, st, issues)
+    urgent = _urgent_read(gh, cfg, issues)
     open_numbers = {i["number"] for i in issues} | {p["number"] for p in prs} | special
     deps = {}
     for issue in issues:
@@ -2378,10 +3147,40 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
         or archive_due(cfg, st, now)
     lines = ledger.read(gh, iso(last_tick - timedelta(hours=6)) if last_tick and not backfill else None)
     extra = {"surfaces": _read_surfaces(gh, cfg, st)} if surfaces_on(cfg) else {}
-    return {**extra, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
+    return {**extra, **main, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
-            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines,
+            "health_reads": reads, **({"urgent_label": urgent} if urgent else {})}
+
+
+def _main_facts(gh, prs: list[dict]) -> dict:
+    """W3e (#1338): for task PRs with a red check, main's head (sha, date), the latest completed run per workflow
+    on main, and each such PR's `behind_by`. Nothing is read (and {} returned) when no task PR is red."""
+    red = [p for p in prs if p["head_ref"].startswith("task/") and p["runs"] and any(
+        r.get("status") == "completed" and r.get("conclusion") in verdict.RED
+        for r in verdict.latest_runs(p["runs"]).values())]
+    if not red:
+        return {}
+    head = gh.get("/repos/{repo}/commits/main")
+    main = {"sha": head.get("sha"), "date": ((head.get("commit") or {}).get("committer") or {}).get("date")}
+    main_runs: dict[str, dict] = {}
+    for r in gh.get("/repos/{repo}/actions/runs", branch="main", status="completed",
+                    per_page=100).get("workflow_runs", []):
+        if r.get("event") == "pull_request":
+            continue
+        name = r.get("name") or ""
+        if name not in main_runs or (r.get("created_at") or "") > (main_runs[name].get("created_at") or ""):
+            main_runs[name] = {k: r.get(k) for k in ("id", "name", "conclusion", "created_at", "html_url")}
+    for p in red:
+        if not main["sha"]:
+            break
+        try:
+            p["behind_by"] = gh.get(f"/repos/{{repo}}/compare/{main['sha']}...{p['head_sha']}").get("behind_by")
+        except ghmod.GitHubError as e:
+            if e.status not in (404, 422):
+                raise
+    return {"main": main, "main_runs": main_runs}
 
 
 def _read_surfaces(gh, cfg: dict, st: dict) -> dict:
@@ -2496,7 +3295,7 @@ def apply(gh, actions: list[dict], cfg: dict | None = None) -> list[tuple[dict, 
 
 
 # Board-state fields other jobs (architect_apply.py) write; a concurrent change there wins.
-_EXTERNAL = [("flags",)] + [(who, k) for who in ("architect", "reviewer", "review")
+_EXTERNAL = [("flags",)] + [(who, k) for who in ("architect", "reviewer", "review", "workflow")
                             for k in ("last_run_at", "seen", "missed", "dispatched_at")]
 
 
@@ -2520,7 +3319,21 @@ def merge_external(old: dict, fresh: dict, new: dict) -> dict:
             for k in path[:-1]:
                 target = target.setdefault(k, {})
             target[path[-1]] = _get(fresh, path)
+    merge_requests(old, fresh, new)
     return new
+
+
+def merge_requests(old: dict, fresh: dict, new: dict) -> None:
+    """WH5: dispatch requests architect_apply.py added while Tick ran are kept; those Tick served or dropped are not
+    brought back."""
+    listed = lambda st: [r for r in st.get("dispatch_requests") or [] if isinstance(r, dict)] \
+        if isinstance(st.get("dispatch_requests"), list) else []  # noqa: E731
+    known = {r.get("id") for r in listed(old)}
+    added = [r for r in listed(fresh) if r.get("id") not in known]
+    if added:
+        mine = new.setdefault("dispatch_requests", [])
+        ids = {r.get("id") for r in mine if isinstance(r, dict)}
+        mine.extend(r for r in added if r.get("id") not in ids)
 
 
 def write_board(gh, cfg: dict, snap: dict, md: str, new_state: dict, results) -> str | None:

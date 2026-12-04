@@ -42,6 +42,8 @@ musical look at something, add `needs/design-review` to its issue or PR.
 | CI finishes | Tick posts `lab/verdict`; green `merge: lead` PRs are updated and merged | 0 |
 | CI is red, or the Architect requests changes | One fixer job, two rounds at most; a `Changes requested:` newer than the last fixer gets a round even on the same head (#899) | about a builder's cost per round |
 | CI is red and the newest trusted Architect comment is `Merge main:`, newer than the last fixer dispatch | Tick calls `update_branch` with the current head and starts no model job (#935). It spends one fix round, so it cannot loop, then waits for the verdict on the new head. If the update fails (a conflict), the next tick sends a fixer as usual | none |
+| A task PR is red, its branch is behind `main`, and `main` moved after the head's checks ran | Tick calls `update_branch` once per `main` SHA, whatever the fix rounds (none spent; board: "branch update (main moved)"), not while a fixer runs (#1338) | none |
+| CI is red and every failing workflow's latest completed run on `main` failed too | Tick adds `needs/lead` with one comment naming each workflow and its `main` run, and sends no fixer; once per head, so a Lead who removes the label lets the fixer go (#1338) | none |
 | A review or ruling waits (`needs/architect`) | Two waiting, or one for 45 minutes, or the pipeline is starved: one Architect job, at least 30 minutes after the last run and at most `architect_max_runs_per_day` a day (40 until v3 activation, then 24; the activation flags PR, PR-A, sets 24; owner, 2026-12-02, A227). Codex is off (CODEX.md), so nobody gets a first look. While the Lead is live, lead items and `role:lead` entries do not count here ("Hosted Lead" below) | about 2M |
 | A lead decision waits (`needs/lead`, or a `role:lead` entry) | While the Lead is live: one hosted Lead run ("Hosted Lead" below). With `lead.enabled` off or in fallback: the Architect takes it after 45 minutes, as before Stage 3 | Lead run: unmeasured |
 | Tick itself | GitHub schedule (`agent-tick.yml`, every 10 minutes off the :00 marks), merge and label events, and the owner's external cron-job.org call every 15 minutes (owner, 2026-11-30: the schedule alone was missing runs). The watchdog below is the last fallback | 0 |
@@ -94,6 +96,50 @@ A question about one item stays on that item; the inbox links to it.
 - **Fallback.** A dispatch that fails adds 1 to `lead.failed_launches` (and puts `dispatched_at` and `seen` back); a lead run seen in flight resets it to 0. At `max_failed_launches` (2) Tick stops starting lead runs and lead items go back to the Architect, as when the flag is off. A lead run started by hand, or clearing `lead.failed_launches` in the board state, makes the Lead live again.
 - **Disjoint packs.** While the Lead is live, the Architect's wake does not count lead items.
 - **Board.** `**Lead:** on|fallback (n failed launches); last run <ET>` under the Architect line, only with the flag on.
+
+## Dispatch requests and workflow reports (WH5)
+[0037](../../proposals/0037-workflow-health.md) §2, §7 (A243). Tick is the default scheduler, not the only one.
+- **`dispatch` (the Architect only).** `{"op": "dispatch", "role", "number", "reason"}`, with role `builder`,
+  `fixer`, `lead`, `reviewer`, `review`, `workflow` or `architect`. A builder names a task issue and a fixer a
+  task PR; the other roles name the item the run is for. The reason is required (one line, 500 characters at
+  most). At most 10 a run, one per role and item. `architect_apply` posts `Dispatch requested: <role> for #n`
+  with the reason, signed, on the item, and only then adds the request to the board state's
+  `dispatch_requests` (`{id, role, number, reason, at, run}`; the newest 20 are kept).
+- **Served first.** On its next pass, before its own rules, Tick serves each request. A request skips wake
+  predicates, seen keys, minimum gaps and queue order. It keeps claims and one job per target, a free slot,
+  path overlap (SR16), `needs/owner` and `owner-decides` items, `never_dispatch_paths`, `runner: any` builds
+  only (devices off), the budget hold (weekly token cap, daily job cap) and `agents/paused`. Tick's other
+  rules leave a served item alone for the rest of that pass.
+  One fixer per PR: none while one runs, was served this pass, or was sent on the same head within
+  `claim_grace_minutes`. The daily role caps hold (`*_max_runs_per_day`, A246); a Lead in fallback is refused.
+- **Claude limit.** The Claude-limit cooldown is a limit, not a wake rule. While it holds, every request stays
+  in `dispatch_requests` as it is (no try counted, nothing dropped) and the board says
+  `**Dispatch requests:** n wait for the Claude limit`. Tick serves them on the first pass after the cooldown
+  ends.
+  - **builder:** a `status/ready` task, or a `status/queued` one whose reason names each open `depends:`
+    issue (`#n`) and says why it does not bind; never `release: owner`. Tick writes the claim as for any
+    build, and the attempt counts.
+  - **fixer:** a red, conflicting or changes-requested task PR. Past `max_fix_rounds` it may run one extra
+    round, once per head (board state `dispatch_over_cap`, `{pr: head}`).
+  - **lead:** one hosted Lead run (reason `dispatch`) unless one is queued or running; needs `lead.enabled`.
+  - **reviewer**, **review:** one run of that role unless one is running or was dispatched within
+    `architect_lock_minutes`.
+  - **architect:** one follow-up Architect run (reason `follow-up`), at least 30 minutes after the request
+    and not while one runs. Until then the request waits.
+  - **workflow:** dropped with "Workflow Reviewer not enabled" while `workflow_reviewer.enabled` is absent or
+    false. Otherwise one run unless one is running or was dispatched within `architect_lock_minutes`; its daily
+    cap is `workflow_reviewer.max_per_day` (WH4).
+- **Cannot start.** Tick comments `Dispatch request dropped (<role>, requested <ET>): <why>.` on the item and
+  drops the request. A failed dispatch call puts the request back once; a second failure drops it.
+- **`report_attention`** (Architect, Lead, design reviewer, technical reviewer): `{"op": "report_attention",
+  "number", "evidence"}`. It posts `Workflow report (<role>): <evidence>`, signed, and adds
+  `workflow/attention`. At most one per item per role in 6 hours: a trusted comment with that prefix in the
+  last 6 hours refuses it, and the run report lists it as skipped. Never on the health issue #1381
+  (`health.issue` in the config overrides the number). The reviewers report only on items in their pack.
+  A builder or fixer writes one handoff line `Workflow report: <evidence>`; `publish.py` turns it into the
+  same report (role `builder` or `fixer`) on the issue or the PR. `none` posts nothing, and a failed report
+  never fails the job. A report is a signal; it does not change the workflow state.
+- A plain `comment` op cannot start with `Dispatch request` or `Workflow report`: both are control prefixes.
 
 ## Merge-time check (W2d)
 0034 §3.2, §3.1, P7–P10. Flag: `merge_check.enabled` in `tools/lab/config.json`, **off** by default; off, Tick merges as before. On, Tick merges a green PR only when all of these hold; otherwise the board's `next:` names the missing one (`merge check: …`):
@@ -279,6 +325,74 @@ It lists open `task/*` PRs and `status/ready` tasks with no build or Architect j
 (head push, label, comment, check completion) for `stuck.minutes` (45), with the board's `next:` reason, in one comment on #855
 starting `<!-- lab-stuck -->`, edited in place. With `stuck.label` on it adds `needs/lead` once per item and head, never to an
 item with a `needs/*` label, and lists a green `owner-reviews` item as "waits for the owner". It never fails the Tick job.
+
+## Workflow health
+`tools/lab/health.py` (WH1, #1382, A243) only observes, in every Tick pass at 0 tokens. It groups signs (thresholds in `config.json` `health`) into incidents,
+counts one seen on two passes 20 min apart (critical at once) and suggests stable, degraded, critical or unknown (a failed read): lab-state `health`, one board line.
+`agent-health.yml` (WH6, #1387, A247) is a second path to the urgent Architect that does not depend on Tick: every 30 min, by hand, and when `urgent-architect` is added to #1381, it runs `health.py --check-urgent` with `GITHUB_TOKEN` and no model.
+It dispatches `agent-architect.yml` (role `architect`, reason `urgent`) only when the label is on #1381 without `needs/owner`, no Architect run is queued or running, none was
+created in 15 min, and fewer than `urgent.max_per_day` (6) `architect urgent` runs started in 24 h. A failed or incomplete read exits 1 and dispatches nothing.
+
+## Workflow Reviewer (WH4)
+[0037](../../proposals/0037-workflow-health.md) §3 (A243), #1385. Flag: `workflow_reviewer.enabled` in
+`tools/lab/config.json`, **off**; off, Tick neither wakes the role nor touches its board state, and a `workflow`
+dispatch request is dropped. Role file: [WORKFLOW_REVIEWER](../roles/WORKFLOW_REVIEWER.md); signer
+`claude-workflow-reviewer`.
+- **State.** The one `health/<state>` label on the health issue #1381 (`health.issue` overrides the number):
+  stable, degraded, critical or recovering. With more than one, the worst counts; with none, stable.
+- **Wake** (`workflow_wake`, each pass before the health pass). By the label's cadence, `every_minutes`
+  (stable 120, degraded 60, critical 30, recovering 30) since the last dispatch. Earlier, on an open item with
+  `workflow/attention` that no dispatched run has covered (reason `report`), or when health.py's suggested state
+  is worse than the label on two passes in a row (reason `worse`, once per disagreement; recovering ranks with
+  degraded, unknown is worse than stable only). Never within `min_gap_minutes` (20) of its last dispatch or run,
+  never past `max_per_day` (30, the day's `workflow_runs`), never while a `workflow …` run is in flight or one was
+  dispatched within `architect_lock_minutes`. Paused, cooling down or on a budget hold, it dispatches nothing.
+  A served `workflow` dispatch request counts as the wake for that pass.
+- **Model.** `model` (haiku); `escalation_model` (sonnet) while the label is critical or recovering.
+  `max_turns` 40, `budget_usd` 2.
+- **Runs.** `agent-architect.yml` with role `workflow`. Tick counts a run titled `workflow …` as the Workflow
+  Reviewer's, never the Architect's, and its ledger line clears `workflow.dispatched_at`.
+- **Pack** (`architect_pack.py --role workflow`): the state label, the health incidents with first and last seen,
+  its last five assessments on #1381, the open `workflow/attention` reports with their latest report comment,
+  the last 6 h of runs of every role, the last recovery and its effect. A failed read is listed as unknown,
+  never as healthy. Its first prompt line is `You are the Workflow Reviewer`, which reads the role file first.
+- **Ops** (`architect_apply.py --role workflow`): `comment` on #1381 (one assessment a run); `set_labels` on
+  #1381, only the four `health/*` labels (exactly one kept) and adding `urgent-architect`; `ack_attention`
+  `{number, note}` on an open item with `workflow/attention` (posts `Workflow report acknowledged: <note>`,
+  signed, then removes the label). Nothing else, and no other item.
+
+## Urgent and full-review Architect runs (WH3)
+[0037](../../proposals/0037-workflow-health.md) §4, §6 (A243). Two Architect runs the ordinary wake never holds back
+(`needs/architect`, the wake gap, seen keys, `architect_max_runs_per_day`). Tick dispatches them with the workflow reason
+`urgent` or `full-review` (run-name `architect urgent`, `architect full-review`) and records `architect.mode` in the
+lab-state; the pack and `architect_apply.py` take the mode from the reason. Neither counts in `day.architect_runs`. Both
+wait while an Architect job runs, and `agents/paused`, the budget hold and the Claude-limit cooldown hold them.
+- **Urgent.** `urgent-architect` on the health issue (`health.issue`, 1381), added by a trusted login (the label's last
+  `labeled` event among the issue's newest 100 label events, one GraphQL read), starts one on Tick's next pass. A read
+  that fails or comes back malformed starts no urgent run that pass, and the board says `**Urgent Architect:**
+  unknown`. If the label's `labeled` event falls outside the newest 100 (a busy issue), remove and re-add the
+  label. Tick and `agent-health.yml` (WH6) share one cap,
+  `urgent.max_per_day` (6): runs titled `architect urgent`, or their ledger lines (reason `urgent`), in the last 24 h
+  (lab-state `urgent_runs`). Every urgent run since the label is an attempt, whoever started it (lab-state `urgent`:
+  `label_at`, `runs`, `last_at`, `sent`, `stopped`). The label stays until a run sends `ack_urgent`. Without one, Tick
+  starts another `urgent.retry_minutes` (15) after the last attempt; after `urgent.max_attempts` (3) it sets
+  `health/critical` (the only `health/*` label) and `needs/owner` on the health issue, comments once and starts no more
+  until the label is removed and added again. The board line `**Urgent Architect:**` shows the attempts.
+- **`ack_urgent`** `{"op": "ack_urgent", "incident", "plan"}`: the Architect only, in an urgent run, while the label is
+  on the health issue, once a run. It posts `Urgent acknowledged: <incident>` with `Plan:` (signed) on the health issue,
+  removes `urgent-architect` and every other `health/*` label, and adds `health/recovering`. `Urgent acknowledged` is a
+  control prefix. The urgent pack adds `urgent.md`: the health lines and incident keys, the incidents' items, earlier
+  sightings, related blockers, runs per role in 6 h, failed ops (Tick ledger errors, skipped ops, dispatches with no
+  run), unserved dispatch requests, and earlier acknowledgements and escalations on the health issue.
+- **Full review.** While development is active (an open `task/*` PR, a ready or queued task, or a merge to `main` in
+  24 h), one starts `full_review.every_minutes` (180) after the last full review started, at most
+  `full_review.max_per_day` (8) a day (`day.full_review_runs`; lab-state `full_review`: `last_at`, or `since` when the
+  clock started at the first active pass with none on record). A due review waits for a running Architect and starts
+  when it ends; an urgent run goes first. The pack adds `review.md` (`tools/lab/review_pack.py`): merges per ET day by
+  merge class and PR-open-to-merge times (7 days), the queue and why each task cannot start, runs per role in 24 h with
+  outcomes, LOOP items, CI red signatures, health history, `needs/owner` items with their wait, the last 10 rulings
+  with their overturn conditions, and TASKS "Not filed yet". The README lists the seven 0037 §6 questions as guidance.
+  A read that fails is written as unknown.
 
 ## Must-pass job
 `tools/lab/mustpass.py` (W3d, #1337) runs in the non-required `must-pass` job of `ci.yml`, only when the file exists in `main`.

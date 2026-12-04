@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // OB-g5 standalone device-off regression harness; build from this module's CMakeLists.txt.
 // The old Gate math below is a frozen, independent source copy, not a wrapper over Adsr::process.
-#include "../../tests/native/abi2/dsp_fixture.h"
+#include "wide_fixture.h"  // lab dsp_fixture.h holds 6 parameters; see DESIGN.md "Limitations"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -54,10 +54,14 @@ static ws2_event note(uint32_t type, uint32_t offset, uint32_t source = 7, int32
 }
 static std::unique_ptr<DspFixture> rig(double rate = 48000.) {
     auto p = std::make_unique<DspFixture>(ws::Module<ws2ports::Adsr>::descriptor(), rate, 1);
-    VERIFY(p->d->param_count == 6 && p->d->output_count == 1);
+    VERIFY(p->d->param_count == 7 && p->d->output_count == 1);
     VERIFY(std::strcmp(p->d->params[4].id, "mode") == 0);
     VERIFY(std::strcmp(p->d->params[5].id, "hold") == 0);
     VERIFY(p->d->params[4].initial == 0.f && p->d->params[5].initial == 0.f);
+    // MOD-2 (0024 §4.1): delay appended after hold, default 0, the same flags as attack.
+    VERIFY(std::strcmp(p->d->params[6].id, "delay") == 0);
+    VERIFY(p->d->params[6].initial == 0.f && p->d->params[6].minimum == 0.f && p->d->params[6].maximum == 30.f);
+    VERIFY(p->d->params[6].flags == p->d->params[0].flags && p->d->params[6].legacy_index == 6);
     return p;
 }
 static void default_gate_bit_identical() {
@@ -375,12 +379,176 @@ static void e7c_state_tests() {
     e7c_roundtrip(ws::Module<ws2ports::Vca>::descriptor(), false, false, true);
 }
 
+// ---- MOD-2: delay (0024 §4.1). Tests written before the DSP.
+static void delay_shifts_the_gate_bit_identically() {
+    // From idle, a delayed rise is the original Gate engine fed a gate that rises n samples later.
+    for (double rate : {44100., 48000., 96000.}) {
+        auto f = rig(rate);
+        f->parameter[0][0][0] = .001f;
+        f->parameter[1][0][0] = .0015f;
+        f->parameter[2][0][0] = .63f;
+        f->parameter[3][0][0] = .002f;
+        f->parameter[6][0][0] = .0005f;
+        const uint32_t n = static_cast<uint32_t>(std::llround(.0005f * rate));
+        OriginalGate old;
+        uint32_t frame = 0;
+        for (uint32_t count : {1u, 17u, 64u, 128u, 17u, 256u}) {
+            for (uint32_t i = 0; i < count; ++i) {
+                const auto t = frame + i;
+                f->input[0][0][i] = t >= 5 && t < 300 ? 1.f : 0.f;
+            }
+            f->run(count);
+            for (uint32_t i = 0; i < count; ++i) {
+                const auto t = frame + i;
+                const float shifted = t >= 5 + n && t < 300 ? 1.f : 0.f;
+                const float expected = old.sample(shifted, .001f, .0015f, .63f, .002f, rate);
+                VERIFY(std::memcmp(&expected, &f->output[0][0][i], sizeof(float)) == 0);
+            }
+            frame += count;
+        }
+    }
+}
+static void gate_falls_during_the_wait() {
+    auto f = rig();
+    f->parameter[0][0][0] = .001f;
+    f->parameter[1][0][0] = .001f;
+    f->parameter[2][0][0] = .6f;
+    f->parameter[3][0][0] = .002f;  // 96 samples
+    // Reach Sustain, release at 128, rise again at 150 with a 100-sample delay, fall at 180.
+    for (uint32_t i = 0; i < 256; ++i) f->input[0][0][i] = i < 128 || (i >= 150 && i < 180) ? 1.f : 0.f;
+    f->parameter[6][0][0] = 0.f;
+    f->run(128);
+    VERIFY(std::abs(f->output[0][0][127] - .6f) < 1e-6f);
+    std::copy(f->input[0][0] + 128, f->input[0][0] + 256, f->input[0][0]);
+    f->parameter[6][0][0] = 100.f / 48000.f;
+    f->run(128);
+    const float* o = f->output[0][0];
+    // The release keeps falling through the wait: no attack starts.
+    for (uint32_t i = 1; i < 52; ++i) VERIFY(o[i] < o[i - 1]);
+    // The fall at 180 (index 52) restarts Release from the current level, never an attack.
+    VERIFY(o[52] < o[51]);
+    VERIFY(o[52] > 0.f);
+    for (uint32_t i = 53; i < 128; ++i) VERIFY(o[i] <= o[i - 1]);
+    // Release restarted at 52 with 96 samples: zero from 52+95 (index 19 of the next block).
+    std::fill_n(f->input[0][0], 64, 0.f);
+    f->run(64);
+    VERIFY(f->output[0][0][18] > 0.f && f->output[0][0][19] == 0.f);
+    VERIFY(f->output[0][0][63] == 0.f);
+}
+static void trigger_mode_delay_then_adr_and_retrigger_in_wait() {
+    auto f = rig();
+    f->parameter[0][0][0] = .001f;  // 48
+    f->parameter[1][0][0] = .001f;  // 48
+    f->parameter[2][0][0] = .6f;
+    f->parameter[3][0][0] = .001f;  // 48
+    f->parameter[4][0][0] = 1.f;    // Trigger
+    f->parameter[5][0][0] = .0005f; // hold 24
+    f->parameter[6][0][0] = .0005f; // delay 24
+    // A 4-sample pulse at 0; another at 10 (inside the wait) restarts the wait: attack starts at 34.
+    std::array<float, 512> out{};
+    for (uint32_t block = 0; block < 2; ++block) {
+        for (uint32_t i = 0; i < 256; ++i) {
+            const uint32_t t = block * 256 + i;
+            f->input[0][0][i] = t < 4 || (t >= 10 && t < 14) ? 1.f : 0.f;
+        }
+        f->run(256);
+        std::copy_n(f->output[0][0], 256, out.data() + 256 * block);
+    }
+    for (uint32_t t = 0; t < 34; ++t) VERIFY(out[t] == 0.f);
+    VERIFY(out[34] > 0.f);
+    VERIFY(std::abs(out[34 + 47] - 1.f) < 1e-6f);             // attack: 48 samples
+    VERIFY(std::abs(out[34 + 95] - .6f) < 1e-6f);             // decay: 48 samples
+    for (uint32_t t = 34 + 96; t < 34 + 96 + 23; ++t) VERIFY(out[t] == out[34 + 95]); // hold 24
+    VERIFY(out[34 + 96 + 24] < .6f);                          // release
+    VERIFY(out[34 + 96 + 24 + 47] == 0.f);
+}
+static void notes_delay_and_note_off_in_wait() {
+    auto f = rig();
+    f->ins[0].flags = 0;
+    f->parameter[0][0][0] = .001f;
+    f->parameter[1][0][0] = .001f;
+    f->parameter[2][0][0] = .6f;
+    f->parameter[3][0][0] = .001f;
+    f->parameter[6][0][0] = .001f;  // 48
+    auto on = note(WS2_NOTE_ON, 10);
+    f->process.events = {sizeof(ws2_event_list), 1, &on};
+    f->run(64);
+    for (uint32_t i = 0; i < 58; ++i) VERIFY(f->output[0][0][i] == 0.f);
+    VERIFY(f->output[0][0][58] > 0.f);
+    // A note that ends inside the wait never attacks.
+    auto g = rig();
+    g->ins[0].flags = 0;
+    g->parameter[6][0][0] = .001f;
+    std::array<ws2_event, 2> events{note(WS2_NOTE_ON, 0), note(WS2_NOTE_OFF, 20)};
+    g->process.events = {sizeof(ws2_event_list), 2, events.data()};
+    g->run(128);
+    for (uint32_t i = 0; i < 128; ++i) VERIFY(g->output[0][0][i] == 0.f);
+}
+static void delay_sixteen_channels() {
+    auto f = std::make_unique<DspFixture>(ws::Module<ws2ports::Adsr>::descriptor(), 48000., 16);
+    f->pars[6].channels = 16;
+    for (uint32_t c = 0; c < 16; ++c) {
+        f->parameter[0][c][0] = .001f;
+        f->parameter[6][c][0] = float(c) / 48000.f;  // channel c waits c samples
+        for (uint32_t i = 0; i < 128; ++i) f->input[0][c][i] = 1.f;
+    }
+    f->run(128);
+    for (uint32_t c = 0; c < 16; ++c) {
+        const uint32_t first = c;  // c == 0: no wait, attack at sample 0
+        for (uint32_t i = 0; i < first; ++i) VERIFY(f->output[0][c][i] == 0.f);
+        VERIFY(f->output[0][c][first] > 0.f);
+        VERIFY(std::abs(f->output[0][c][first + 47] - 1.f) < 1e-6f);
+    }
+}
+static void state_v1_loads_and_v2_keeps_the_wait() {
+    // Version 1 bytes (the pre-MOD-2 layout) still load: a voice with no wait.
+    auto a = rig();
+    std::vector<uint8_t> v1;
+    auto u32 = [&](uint32_t x) { for (int k = 0; k < 4; ++k) v1.push_back(uint8_t(x >> (8 * k))); };
+    auto f32 = [&](float x) { uint32_t b; std::memcpy(&b, &x, 4); u32(b); };
+    const double rate = 48000.;
+    uint64_t rb; std::memcpy(&rb, &rate, 8);
+    u32(1); u32(uint32_t(rb)); u32(uint32_t(rb >> 32)); u32(0);
+    for (int v = 0; v < 16; ++v) {
+        u32(v == 0 ? 3 : 0); f32(v == 0 ? .7f : 0.f); f32(0.f);
+        for (int k = 0; k < 6; ++k) u32(k == 2 ? 1 : 0);  // elapsed, duration=1, hold_left
+        u32(v == 0 ? 1 : 0); u32(0); u32(0); u32(0); u32(v == 0 ? 1 : 0);
+    }
+    VERIFY(e7c_load(*a, v1) == WS2_OK);
+    a->parameter[2][0][0] = .7f;
+    std::fill_n(a->input[0][0], 16, 1.f);
+    a->run(16);
+    for (uint32_t i = 0; i < 16; ++i) VERIFY(a->output[0][0][i] == .7f);
+    // Version 2 saves a voice in its wait; the copy attacks at the same sample.
+    auto b = rig(), c = rig();
+    for (auto* f : {b.get(), c.get()}) { f->parameter[6][0][0] = .002f; f->parameter[0][0][0] = .001f; }
+    std::fill_n(b->input[0][0], 64, 1.f);
+    b->run(40);
+    const auto saved = e7c_save(*b);
+    VERIFY(saved[0] == 2);
+    VERIFY(e7c_load(*c, saved) == WS2_OK && e7c_save(*c) == saved);
+    for (auto* f : {b.get(), c.get()}) std::fill_n(f->input[0][0], 128, 1.f);
+    b->run(128); c->run(128);
+    VERIFY(std::memcmp(b->output[0][0], c->output[0][0], 128 * sizeof(float)) == 0);
+    VERIFY(b->output[0][0][55] == 0.f && b->output[0][0][56] > 0.f);  // 96 - 40 = 56
+}
+static void delay_tests() {
+    delay_shifts_the_gate_bit_identically();
+    gate_falls_during_the_wait();
+    trigger_mode_delay_then_adr_and_retrigger_in_wait();
+    notes_delay_and_note_off_in_wait();
+    delay_sixteen_channels();
+    state_v1_loads_and_v2_keeps_the_wait();
+    std::puts("MOD-2 ADSR delay tests PASS");
+}
+
 int main() {
     e7c_state_tests();
     default_gate_bit_identical();
     triggered_gate_timed_hold();
     note_retrigger_from_current_level_and_choke();
     cable_trigger_restarts_from_release_tail();
+    delay_tests();
     std::puts("OB-g5 ADSR device-off source tests PASS");
     s79_choke_metric();
 }
