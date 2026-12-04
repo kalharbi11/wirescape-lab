@@ -31,8 +31,17 @@ def fixture_trust(testcase, owner: str = OWNER, slug: str = "lab") -> None:
             os.environ.pop(k, None)
 
 
-def cfg() -> dict:
+def shipped_cfg() -> dict:
+    """The config file as shipped, unpinned."""
     return block.load_config()
+
+
+def cfg() -> dict:
+    """The shipped config with the Workflow Reviewer pinned off, so a scenario sees no reviewer wake; the reviewer's
+    own tests turn it on explicitly."""
+    c = block.load_config()
+    c["workflow_reviewer"] = {**(c.get("workflow_reviewer") or {}), "enabled": False}
+    return c
 
 
 def pre_v3_cfg() -> dict:
