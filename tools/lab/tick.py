@@ -1079,7 +1079,7 @@ class _Decider:
                     or (p["head_sha"] != upd.get("head") and self.pr_verdict.get(p["number"]) != "pending")):
                 upd = {}
         st["updating"] = upd
-        for key in ("main_update", "main_red_seen"):  # W3e marks, kept for open PRs only
+        for key in ("main_update", "main_update_at", "main_red_seen"):  # W3e marks, kept for open PRs only
             if key in st:
                 st[key] = {k: v for k, v in st[key].items() if k.isdigit() and int(k) in self.prs}
         merged = False
@@ -1098,6 +1098,7 @@ class _Decider:
                 # whatever the fix rounds (no round spent, no model job).
                 self.act("update_branch", pr=n, expected_head_sha=head)
                 st.setdefault("main_update", {})[str(n)] = self.snap["main"]["sha"]
+                st.setdefault("main_update_at", {})[str(n)] = {"head": head, "at": self.nowiso}  # #1369
                 self.pr_next[n] = "branch update (main moved)"
                 continue
             if latest and latest["body"].startswith("UNRELATED:"):
@@ -1179,7 +1180,7 @@ class _Decider:
         main, n = self.snap.get("main") or {}, pr["number"]
         if not main.get("sha") or not (pr.get("behind_by") or 0) > 0:
             return False
-        if (self.state.get("main_update") or {}).get(str(n)) == main["sha"] or n in self.run_target("fix"):
+        if self.auto_update(n).get("main") == main["sha"] or n in self.run_target("fix"):
             return False
         mm = (self.state.get("merge_main") or {}).get(str(n))
         if mm and mm.get("head") == pr["head_sha"] and (minutes(self.now, mm.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
@@ -1187,6 +1188,27 @@ class _Decider:
         checked = max((r.get("created_at") or "" for r in verdict.latest_runs(pr.get("runs", [])).values()), default="")
         main_t, checked_t = ts(main.get("date")), ts(checked)
         return main_t is not None and (checked_t is None or main_t > checked_t)
+
+    def auto_update(self, n: int) -> dict:
+        """W3e's automatic branch update of PR n as {main, head, at} (#1369). `main_update` keeps the main SHA (the
+        string form, read as {main: sha}); `main_update_at` keeps the head it was asked for and when."""
+        raw = (self.state.get("main_update") or {}).get(str(n))
+        rec = dict(raw) if isinstance(raw, dict) else {"main": raw} if isinstance(raw, str) else {}
+        at = (self.state.get("main_update_at") or {}).get(str(n))
+        if isinstance(at, dict):
+            rec.update({k: at[k] for k in ("head", "at") if k in at})
+        return rec
+
+    def auto_update_pending(self, pr: dict) -> bool:
+        """#1369: an automatic update was asked for this very head within claim_grace_minutes: no fixer and no
+        `Merge main:` update for the old head while GitHub makes the new one."""
+        rec = self.auto_update(pr["number"])
+        age_m = minutes(self.now, rec.get("at"))
+        return rec.get("head") == pr["head_sha"] and age_m is not None and age_m <= self.cfg["claim_grace_minutes"]
+
+    def owner_hold(self, pr: dict, issue: int | None) -> int | None:
+        """#1369 (A241): the PR, else its task issue, when it carries needs/owner."""
+        return next((m for m in (pr["number"], issue) if m is not None and NO in self.labels.get(m, ())), None)
 
     def red_on_main(self, pr: dict) -> list[tuple[str, dict]]:
         """(workflow, main run) for every failing check on the head, when each one's latest completed run on main
@@ -1213,6 +1235,9 @@ class _Decider:
         if issue is None:  # architect/* PRs have no task block to build a fixer from
             self.add(n, NL, f"Needs a fix ({reason}); no task issue to send a fixer to.")
             self.pr_next[n] = "lead"
+            return
+        if self.auto_update_pending(pr):
+            self.pr_next[n] = "branch update (main moved)"
             return
         # INFRA comes first: it always follows a fixer dispatched on this same head (SR5: once per head).
         done = st.setdefault("rerun_done", [])
@@ -1287,6 +1312,10 @@ class _Decider:
             return
         rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in self.labels[n])
         if rounds >= self.cfg["max_fix_rounds"]:
+            held = self.owner_hold(pr, issue)
+            if held is not None:  # only the owner can move it: no label, no comment (#1369)
+                self.pr_next[n] = f"owner: {self.owner_reason(held)}"
+                return
             if self.add(n, NL, f"Fix rounds used up ({reason})."):
                 self.swap(issue, "status/blocked")
             self.pr_next[n] = "lead: fix rounds used up"
