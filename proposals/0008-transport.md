@@ -37,7 +37,9 @@ So a patch can hold three unrelated tempos, and the one the engine distributes c
    `applyGraph` keep bpm, playing and beat. `loadGraph` takes them from the new document and
    starts at beat 0.
 6. **Followers derive phase from the beat; they do not integrate it.** A module following the
-   host computes its position from `transport.beat` (as the LFO does). Followers therefore agree
+   host computes its position from `transport.beat` (as the LFO does). This holds while playing; while
+   stopped, a transport-driven beat clock free-runs from its own beat ([0024](0024-test-repo-macros-modules.md)
+   §4.0 C2, A248(d)), and the stop-and-locate alignment is witnessed by a native test, not over the protocol. Followers therefore agree
    with each other and a locate works.
 7. **Following is opt-in per module, default off for existing documents.** Sound of saved patches
    does not change (Fixed constraint).

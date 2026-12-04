@@ -32,6 +32,12 @@ A no-code alternative is a **GitHub trigger** on the routine (Issue or Pull requ
 label filter `needs/cloud-architect`). It needs the Claude GitHub App on the repo. Use one path, not both,
 or each label fires twice.
 
+**Live path (recorded 2026-12-04 from assessment entry WA-7378215761, owner via gpt-project-assistant,
+2026-12-03):** the owner set up the GitHub-trigger alternative as two routines (one for PR label events,
+one for issue label events) on `needs/cloud-architect`. The owner tested them. They fire at once and do
+not depend on Tick. This is temporary. While they are live, leave the two `cloud-wake.yml` secrets unset,
+or each label starts two sessions (the "one path" rule above).
+
 ## Test (after #1339 merges)
 1. Open an issue "Cloud wake test". Comment `Cloud ask: reply "cloud wake ok" with the time, then remove the label.`
 2. Add the label `needs/cloud-architect`.
