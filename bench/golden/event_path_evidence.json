@@ -10,8 +10,8 @@
       "classification": "event-path",
       "test_target": "abi2_midi_in_tests",
       "test_file": "modules/midi_in/tests.cpp",
-      "line_start": 5,
-      "line_end": 15,
+      "line_start": 77,
+      "line_end": 82,
       "assertion": "REQUIRE(r.emitted[0].ump[0] == 0x20903c7fu)",
       "exercise": "MIDI UMP note forwarding, filtered channel, source/offset and choke"
     },
