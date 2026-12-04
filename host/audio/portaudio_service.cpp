@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "portaudio_service.h"
+#include "asio_diagnose.h"
 #include "../third_party/portaudio/portaudio.h"
 #include "callback_render.h"
 #include "engine_slot.h"
@@ -8,6 +9,7 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <mutex>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -72,6 +74,11 @@ struct Backend {
   if(!out)throw std::runtime_error(std::string("PortAudio symbol missing: ")+name);
  }
  explicit Backend(const std::string&directory){
+#ifdef _WIN32
+  // #1353: one stderr line, the first time a Backend exists (the audio thread's COM apartment).
+  static std::once_flag apartment_logged;
+  std::call_once(apartment_logged,[]{std::cerr<<"audio thread apartment="<<current_apartment_name()<<'\n';});
+#endif
 #ifdef _WIN32
   for(const char*name:{"libportaudio64bit.dll","portaudio.dll"}){auto path=std::filesystem::path(directory)/name;library=LoadLibraryW(path.wstring().c_str());if(library)break;}
 #else

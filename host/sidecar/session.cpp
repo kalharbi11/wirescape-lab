@@ -254,6 +254,7 @@ Options parse_options(int argc, char **argv) {
             cli_channels = true;
         }
         else if (arg == "--null-audio") o.null_audio = true;
+        else if (arg == "--asio-diagnose") o.asio_diagnose = true;
         else if (arg == "--scripted-midi") o.scripted_midi = true;
         else if (arg == "--test-readout-module") o.test_readout_module = true;
         else if (arg == "--bench-summary") o.bench_summary = true;
@@ -323,6 +324,8 @@ Options parse_options(int argc, char **argv) {
          "--scripted-midi requires --null-audio and an explicit --settings path");
     need(o.capture_null_sink.empty() || o.null_audio, "invalid", "--capture-null-sink requires --null-audio");
     need(!o.test_readout_module || o.null_audio, "invalid", "--test-readout-module requires --null-audio");
+    need(!o.asio_diagnose || (o.audio && !o.null_audio), "invalid",
+         "--asio-diagnose requires --confirm-audio and refuses --null-audio");
     if (o.null_audio) o.audio = o.midi = false;
     return o;
 }
