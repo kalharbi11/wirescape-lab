@@ -4,6 +4,7 @@
   "format": 1,
   "changes": [
     { "id": "guttr", "task": 931, "expires": "2026-12-07", "why": "LR-4: teal panel accent on header strip, code badge and hero knobs" },
-    { "id": "essentials.adsr", "task": 1041, "expires": "2026-12-12", "why": "PROMO ADSR override (A125, A240): card gains delay; catalogue row changes (category Envelope to Native, delay param)" }
+    { "id": "essentials.adsr", "task": 1041, "expires": "2026-12-12", "why": "PROMO ADSR override (A125, A240): card gains delay; catalogue row changes (category Envelope to Native, delay param)" },
+    { "id": "essentials.lfo", "task": 1042, "expires": "2026-12-18", "why": "PROMO LFO override (A125, A240, A248): card gains clock/reset inputs and shape, width, division, clock_ppq, seed; catalogue row Motion to Native" }
   ]
 }
