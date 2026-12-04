@@ -3,11 +3,13 @@
 design record and PRs with unknown changed paths go to the Architect. Off, Tick is unchanged."""
 import json
 import unittest
+from datetime import timedelta
 
-from helpers import NOW, cfg, flight, issue, labels_added, ops, pr, pre_v3_cfg, snapshot, t
+from helpers import (HEAD, NOW, apply_to_snapshot, cfg, comment, flight, issue, labels_added, ops, pr, pre_v3_cfg,
+                     run as ci_run, snapshot, t)
 import tick
 
-NA, NL = "needs/architect", "needs/lead"
+NA, NL, NO = "needs/architect", "needs/lead", "needs/owner"
 HEAD2 = "b" * 40
 
 
@@ -142,6 +144,134 @@ class RoutingTest(unittest.TestCase):
         # with a lead run in flight as well
         actions, _, _ = run(c, [green_pr(labels=(NA,))], flight_=[flight("lead item", tick.ARCH_WF)])
         self.assertEqual([a for a in ops(actions, "remove_label") if a["number"] == 10], [])
+
+
+def fixes(actions):
+    """Builder and fixer dispatches (an Architect wake for a starved queue is not one)."""
+    return [a["inputs"] for a in ops(actions, "dispatch") if a["workflow"] == tick.BUILD_WF]
+
+
+class OwnerHoldTest(unittest.TestCase):
+    """#1369 (A241): with needs/owner on a red PR or its task issue, the fix-rounds-used-up branch is silent."""
+
+    def snap(self, pr_labels=(), issue_labels=(), state=None, comments=()):
+        return snapshot(issues=[issue(1, "status/review", effort="light", labels=issue_labels)],
+                        prs=[pr(10, 1, labels=["fix-round/1", "fix-round/2", *pr_labels], comments=list(comments),
+                                runs=[ci_run(conclusion="failure", run_id=77)])],
+                        state=state)
+
+    def silent_two_passes(self, snap, owner_item):
+        c = pre_v3_cfg()
+        for _ in range(2):
+            actions, md, new = tick.decide(snap, c, NOW)
+            mine = [a for a in actions if a.get("number") in (10, 1)]
+            self.assertEqual([a for a in mine if a["op"] in ("add_labels", "comment", "swap_status")], [])
+            self.assertEqual(fixes(actions), [])
+            self.assertIn("next: owner: Owner question: set the Lab CI variables.", md)
+            snap = apply_to_snapshot(snap, actions, new, md)
+        self.assertIn(NO, snap["prs"][0]["labels"] if owner_item == 10 else snap["issues"][0]["labels"])
+        self.assertNotIn(NL, snap["prs"][0]["labels"])
+
+    def test_needs_owner_on_pr_no_label_no_comment_two_passes(self):
+        q = comment("Owner question: set the Lab CI variables.\n\nSigned: claude-architect, 2026-12-03", 30)
+        self.silent_two_passes(self.snap(pr_labels=[NO], comments=[q]), 10)
+
+    def test_needs_owner_on_task_issue_no_label_no_comment_two_passes(self):
+        snap = self.snap(issue_labels=[NO])
+        snap["issues"][0]["comments"] = [comment("Owner question: set the Lab CI variables.", 30)]
+        self.silent_two_passes(snap, 1)
+
+    def test_without_needs_owner_rounds_used_up_goes_to_lead(self):
+        actions, md, _ = tick.decide(self.snap(), pre_v3_cfg(), NOW)
+        self.assertEqual(labels_added(actions, 10), [NL])
+        self.assertEqual([a["body"] for a in ops(actions, "comment") if a["number"] == 10],
+                         ["Fix rounds used up (red)."])
+        self.assertIn({"op": "swap_status", "number": 1, "to": "status/blocked"}, actions)
+        self.assertIn("next: lead: fix rounds used up", md)
+        # the Lead removed needs/lead and the owner label is gone: today's path again on the next pass
+        actions, _, _ = tick.decide(self.snap(), pre_v3_cfg(), NOW)
+        self.assertEqual(labels_added(actions, 10), [NL])
+
+
+class AutoUpdateInFlightTest(unittest.TestCase):
+    """#1369 (added after #1363): after W3e's automatic branch update, a pass that still sees the old head within
+    claim_grace_minutes sends no fixer and no `Merge main:` update."""
+    MAIN = "m" * 40
+
+    def snap(self, labels=(), comments=(), state=None, head=HEAD, behind=3, red_minutes_ago=30):
+        p = pr(10, 1, head=head, labels=list(labels), comments=list(comments),
+               runs=[ci_run(conclusion="failure", run_id=77, minutes_ago=red_minutes_ago)])
+        p["behind_by"] = behind
+        s = snapshot(issues=[issue(1, "status/review", effort="light")], prs=[p], state=state)
+        s["main"] = {"sha": self.MAIN, "date": t(5)}
+        s["main_runs"] = {}
+        return s
+
+    def first(self, **kw):
+        actions, md, new = tick.decide(self.snap(**kw), pre_v3_cfg(), NOW)
+        self.assertEqual(ops(actions, "update_branch"), [{"op": "update_branch", "pr": 10, "expected_head_sha": HEAD}])
+        self.assertEqual(fixes(actions), [])
+        self.assertEqual(new["main_update"], {"10": self.MAIN})
+        self.assertEqual(new["main_update_at"], {"10": {"head": HEAD, "at": tick.iso(NOW)}})
+        return new
+
+    def assert_waits(self, actions, md):
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual(fixes(actions), [])
+        self.assertEqual(labels_added(actions, 10), [])
+        self.assertEqual([a for a in ops(actions, "comment") if a["number"] == 10], [])
+        self.assertIn("next: branch update (main moved)", md)
+
+    def test_free_round_with_merge_main_comment_waits_for_the_update(self):
+        mm = comment("Merge main: go", 2)
+        new = self.first(comments=[mm])
+        actions, md, new2 = tick.decide(self.snap(comments=[mm], state=new), pre_v3_cfg(), NOW + timedelta(minutes=3))
+        self.assert_waits(actions, md)
+        self.assertNotIn("10", new2.get("merge_main", {}))
+
+    def test_free_round_no_comment_sends_no_fixer_on_the_old_head(self):
+        new = self.first()
+        actions, md, _ = tick.decide(self.snap(state=new), pre_v3_cfg(), NOW + timedelta(minutes=3))
+        self.assert_waits(actions, md)
+
+    def test_head_moved_red_again_gets_a_fixer(self):
+        new = self.first()
+        snap = self.snap(state=new, head="c" * 40, behind=0, red_minutes_ago=-2)
+        actions, _, _ = tick.decide(snap, pre_v3_cfg(), NOW + timedelta(minutes=3))
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual([d["attempt"] for d in fixes(actions)], ["1"])
+        self.assertEqual(labels_added(actions, 10), ["fix-round/1"])
+
+    def test_failed_update_after_grace_sends_a_fixer(self):
+        new = self.first()
+        grace = pre_v3_cfg()["claim_grace_minutes"]
+        actions, _, _ = tick.decide(self.snap(state=new), pre_v3_cfg(), NOW + timedelta(minutes=grace + 1))
+        self.assertEqual(ops(actions, "update_branch"), [])  # one update per main SHA, as before
+        self.assertEqual([d["attempt"] for d in fixes(actions)], ["1"])
+
+    def test_failed_update_after_grace_with_merge_main_spends_a_round(self):
+        mm = comment("Merge main: go", 2)
+        new = self.first(comments=[mm])
+        grace = pre_v3_cfg()["claim_grace_minutes"]
+        actions, _, _ = tick.decide(self.snap(comments=[mm], state=new), pre_v3_cfg(),
+                                    NOW + timedelta(minutes=grace + 1))
+        self.assertEqual(ops(actions, "update_branch"), [{"op": "update_branch", "pr": 10, "expected_head_sha": HEAD}])
+        self.assertEqual(labels_added(actions, 10), ["fix-round/1"])
+
+    def test_old_string_form_is_read_as_main_only(self):
+        # A mark written before #1369 has no head or time: no wait, and no second update for the same main.
+        actions, _, new = tick.decide(self.snap(state={"main_update": {"10": self.MAIN}}), pre_v3_cfg(), NOW)
+        self.assertEqual(ops(actions, "update_branch"), [])
+        self.assertEqual([d["attempt"] for d in fixes(actions)], ["1"])
+        self.assertEqual(new["main_update"], {"10": self.MAIN})
+        snap = self.snap(state={"main_update": {"10": "n" * 40}})
+        self.assertEqual(len(ops(tick.decide(snap, pre_v3_cfg(), NOW)[0], "update_branch")), 1)
+
+    def test_marks_dropped_when_the_pr_closes(self):
+        new = self.first()
+        snap = snapshot(issues=[issue(1, "status/review")], state=new)
+        _, _, new2 = tick.decide(snap, pre_v3_cfg(), NOW)
+        self.assertEqual((new2.get("main_update"), new2.get("main_update_at")), ({}, {}))
 
 
 if __name__ == "__main__":

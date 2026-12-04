@@ -1,0 +1,207 @@
+{
+ "note": "A healthy hour: two builds running, a recent merge, a green reviewed PR waiting for approval, nothing stuck.",
+ "passes": [
+  "2026-12-03T15:30:00Z",
+  "2026-12-03T15:40:00Z",
+  "2026-12-03T15:50:00Z"
+ ],
+ "snapshot": {
+  "board": {
+   "body": "## Agents board\n**Status:** running\n\n<!-- lab-state\n{\n \"architect\": {\n  \"last_run_at\": \"2026-12-03T15:00:00Z\"\n },\n \"checkpoint_archive\": {\n  \"boundary\": \"2026-12-03T04:52:26Z\",\n  \"comment_id\": 1,\n  \"jobs\": 0\n },\n \"day\": {\n  \"architect_runs\": 1,\n  \"date\": \"2026-12-03\",\n  \"jobs\": 2,\n  \"reviewer_runs\": 0\n },\n \"last_tick\": \"2026-12-03T15:20:00Z\",\n \"lead\": {\n  \"dispatched_at\": \"2026-12-03T14:35:00Z\",\n  \"failed_launches\": 0,\n  \"last_run_at\": \"2026-12-03T14:40:00Z\",\n  \"seen\": []\n }\n}\n-->\n",
+   "labels": [],
+   "number": 855
+  },
+  "board_comments": [
+   {
+    "author": "lab-app[bot]",
+    "body": "<!-- lab-stuck -->\n### Stuck (no job, no change for 45 min)\nTick last ran: 4m ago.\n0 items\n\n<!-- lab-state\n{\n \"labelled\": {}\n}\n-->\n",
+    "created_at": "2026-12-03T10:00:00Z"
+   }
+  ],
+  "codex_line": "",
+  "deps": {},
+  "health_reads": {
+   "cache": {},
+   "failed": [],
+   "main": {
+    "date": "2026-12-03T15:05:00Z",
+    "sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   },
+   "reds": {}
+  },
+  "issues": [
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: engine/a/**\neffort: standard\nmerge: lead\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [
+     {
+      "author": "lab-app[bot]",
+      "body": "Claimed: builder/claude; 2026-12-03T14:50:00Z; expires 2026-12-03T17:50:00Z; branch: task/2001-x; attempt: 1",
+      "created_at": "2026-12-03T14:50:00Z"
+     }
+    ],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/in-progress"
+    ],
+    "last_comment": null,
+    "number": 2001,
+    "ready_actor": "owner",
+    "title": "Build A",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: engine/b/**\neffort: standard\nmerge: lead\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [
+     {
+      "author": "lab-app[bot]",
+      "body": "Claimed: builder/claude; 2026-12-03T14:50:00Z; expires 2026-12-03T17:50:00Z; branch: task/2002-x; attempt: 1",
+      "created_at": "2026-12-03T14:50:00Z"
+     }
+    ],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/in-progress"
+    ],
+    "last_comment": null,
+    "number": 2002,
+    "ready_actor": "owner",
+    "title": "Build B",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: docs/notes/**\neffort: standard\nmerge: architect\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/review"
+    ],
+    "last_comment": null,
+    "number": 2003,
+    "ready_actor": "owner",
+    "title": "Review C",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: engine/d/**\neffort: standard\nmerge: lead\ndepends: #2001\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/queued"
+    ],
+    "last_comment": null,
+    "number": 2004,
+    "ready_actor": "owner",
+    "title": "Queued D",
+    "updated_at": "2026-12-03T15:00:00Z"
+   }
+  ],
+  "ledger": [
+   {
+    "_comment_id": 300,
+    "_created_at": "2026-12-03T14:45:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47300000100",
+    "seen": [],
+    "t": "2026-12-03T14:45:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   }
+  ],
+  "owner_closed": [],
+  "owner_login": "owner",
+  "prs": [
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "Closes #2003",
+    "changed_paths": [
+     "docs/notes/c.md"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T14:55:00Z",
+    "head_ref": "task/2003-review-c",
+    "head_sha": "2103cccccccccccccccccccccccccccccccccccc",
+    "label_since": {},
+    "labels": [],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 2103,
+    "review_evidence": {
+     "comments": [
+      {
+       "author": "lab-app[bot]",
+       "body": "Reviewed 2103ccc: ok\n\nSigned: reviewer/claude",
+       "created_at": "2026-12-03T15:10:00Z",
+       "id": 1
+      }
+     ],
+     "head_since": "2026-12-03T14:55:00Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "success",
+      "created_at": "2026-12-03T15:00:00Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47300000003",
+      "id": 47300000003,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": 2003,
+    "title": "Review C",
+    "updated_at": "2026-12-03T14:55:00Z",
+    "verdict": {
+     "description": "Lab CI and 0 optional workflow(s) passed",
+     "since": "2026-12-03T15:05:00Z",
+     "state": "success"
+    }
+   }
+  ],
+  "runs_in_flight": [
+   {
+    "created_at": "2026-12-03T14:50:00Z",
+    "display_title": "build #2001 (standard, attempt 1)",
+    "status": "in_progress",
+    "workflow": "agent-build.yml"
+   },
+   {
+    "created_at": "2026-12-03T14:52:00Z",
+    "display_title": "build #2002 (standard, attempt 1)",
+    "status": "in_progress",
+    "workflow": "agent-build.yml"
+   }
+  ],
+  "trusted_logins": [
+   "owner",
+   "lab-app[bot]"
+  ]
+ }
+}

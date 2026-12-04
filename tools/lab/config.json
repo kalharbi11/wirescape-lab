@@ -10,6 +10,11 @@
   "snapshot_shadow": {"enabled": false, "every_n_ticks": 6},
   "merge_check": {"enabled": true},
   "stuck": {"minutes": 45, "label": true},
+  "health": {"persist_minutes": 20, "idle_minutes": 60, "no_merge_hours": 6, "no_merge_moderate_hours": 12,
+             "shared_red_prs": 2, "shared_red_critical_prs": 3, "loop_runs": 3, "loop_hours": 3,
+             "stale_verdict_minutes": 60, "missed_dispatch_minutes": 20, "review_wait_hours": 4,
+             "owner_wait_moderate_hours": 12, "critical_moderate": 3, "degraded_weak": 3,
+             "red_reads_per_pass": 6, "log_max_bytes": 4000000},
   "approval_role_marker": true,
   "reviewer_needs_lead": true,
   "architect_only_paths": [
