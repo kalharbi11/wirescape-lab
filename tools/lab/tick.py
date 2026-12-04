@@ -1671,6 +1671,8 @@ class _Decider:
             return "protected paths (`never_dispatch_paths`) are never dispatched"
         if n in self.run_target("fix") or issue in self.run_target("build"):
             return "a fixer or build job is running for it"
+        if n in self.served:
+            return "a fixer was already started for it on this pass"
         labels, head, v = self.labels[n], pr["head_sha"], self.pr_verdict.get(n)
         reason = ("review" if "changes-requested" in labels else "red" if v == "failure"
                   else "conflict" if pr.get("mergeable_state") == "dirty" else None)
@@ -1682,6 +1684,10 @@ class _Decider:
         rounds = sum(1 for k in range(1, cap + 1) if f"fix-round/{k}" in labels)
         if rounds >= cap and (st.get("dispatch_over_cap") or {}).get(str(n)) == head:
             return f"fix rounds used up ({cap}) and the one extra round was already used on head {head[:7]}"
+        sent_m = minutes(self.now, (st.get("fix_dispatched_at") or {}).get(str(n)))
+        if (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_m is not None \
+                and sent_m <= self.cfg["claim_grace_minutes"]:  # sent, not yet seen in flight
+            return f"a fixer was sent on head {head[:7]} {int(sent_m)} min ago (within `claim_grace_minutes`)"
         k = min(rounds, cap) + 1  # past the cap: one extra round, once per head
         tier = b.effort if k == 1 else tier_up(b.effort, self.cfg)
         undo = {"what": f"fixer round {k} on PR #{n}", "post": [],
@@ -1709,6 +1715,8 @@ class _Decider:
     def serve_lead(self, r: dict):
         if not lead_on(self.cfg):
             return "the hosted Lead is not enabled (`lead.enabled`)"
+        if not self.lead_live():
+            return "the hosted Lead is in fallback (`lead.failed_launches` reached `max_failed_launches`)"
         lead = self.state.setdefault("lead", {})
         sent, last = ts(lead.get("dispatched_at")), ts(lead.get("last_run_at"))
         if self.runs("lead") or (sent and not (last and last >= sent)
@@ -1732,6 +1740,14 @@ class _Decider:
     def serve_workflow(self, r: dict):
         return self.serve_role_run(r, "workflow", "Workflow Reviewer")
 
+    def day_cap(self, role: str) -> str | None:
+        """A246: a dispatch request keeps the role's daily run cap. The refusal, or None."""
+        key = f"{role}_max_runs_per_day"
+        cap = self.cfg.get(key)
+        if isinstance(cap, int) and self.state["day"].get(f"{role}_runs", 0) >= cap:
+            return f"the daily cap (`{key}`, {cap}) is reached"
+        return None
+
     def serve_role_run(self, r: dict, role: str, name: str):
         """One run of an Architect-workflow role that keeps `<role>.dispatched_at` as its lock."""
         rec = self.state.setdefault(role, {})
@@ -1740,6 +1756,9 @@ class _Decider:
             if x["workflow"] == ARCH_WF and (x.get("display_title") or "").startswith("workflow")]
         if running or age(self.now, rec.get("dispatched_at"), 1e9) < self.cfg["architect_lock_minutes"]:
             return f"a {name} run is queued or running"
+        capped = self.day_cap(role)
+        if capped:
+            return capped
         day = self.state["day"]
         undo = {"what": f"{name} run (dispatch request)", "post": [],
                 "state": [self.was(role, "dispatched_at"), self.was("day", f"{role}_runs"), self.request_back(r)]}
@@ -1758,6 +1777,9 @@ class _Decider:
                   and age(self.now, arch.get("dispatched_at"), 1e9) < cfg["architect_lock_minutes"])
         if self.runs("architect") or locked:
             return _WAIT
+        capped = self.day_cap("architect")
+        if capped:
+            return capped
         undo = {"what": "Architect follow-up run (dispatch request)", "post": [],
                 "state": [self.was("architect", "dispatched_at"), self.was("day", "architect_runs"),
                           self.request_back(r)]}

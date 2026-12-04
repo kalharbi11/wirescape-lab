@@ -498,6 +498,46 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(list(got["reds"]), ["10"])
         self.assertEqual(got["failed"], [])
 
+    def test_job_log_token_goes_to_the_api_only(self):
+        """Review of #1394, Low 6 (SR4): the signed redirect URL is fetched with no Authorization header."""
+        import io
+        import urllib.error
+        sent = []
+
+        class Opener:
+            def open(self, req, timeout=None):
+                sent.append(req)
+                raise urllib.error.HTTPError(req.full_url, 302, "Found",
+                                             {"Location": "https://logs.example.net/job/8?sig=x"}, None)
+
+        def urlopen(req, timeout=None):
+            sent.append(req)
+            return io.BytesIO(LOG_TRUST.encode())
+
+        class GH:
+            repo, _token = "o/r", "secret-token"
+        with mock.patch.object(health.urllib.request, "build_opener", return_value=Opener()), \
+                mock.patch.object(health.urllib.request, "urlopen", urlopen):
+            got = health._fetch_log(GH(), 8, 10_000)
+        self.assertEqual(got, LOG_TRUST)
+        self.assertEqual([r.full_url for r in sent], ["https://api.github.com/repos/o/r/actions/jobs/8/logs",
+                                                      "https://logs.example.net/job/8?sig=x"])
+        self.assertEqual(sent[0].get_header("Authorization"), "Bearer secret-token")
+        self.assertFalse(sent[1].has_header("Authorization"))
+        self.assertNotIn("secret-token", repr(sent[1].header_items()))
+
+    def test_bad_health_config_is_a_failed_read_never_a_raise(self):
+        """Review of #1394, Low 7: `read` never raises, even on a malformed `health` config value."""
+        gh, _ = self.fake()
+        red = H.pr(10, 1, runs=[H.run(conclusion="failure", run_id=77)])
+        for bad in ("on", ["x"], 5):
+            cfg = H.cfg()
+            cfg["health"] = bad
+            got = health.read(gh, cfg, [red], None, {}, H.NOW)
+            self.assertEqual(got["main"], {"sha": "m" * 40, "date": "2026-12-03T15:40:00Z"})
+            self.assertEqual(got["reds"], {})
+            self.assertEqual([f.split(":")[0] for f in got["failed"]], ["reads"], bad)
+
 
 class OutputTest(unittest.TestCase):
     H: ClassVar[dict] = {"state": "critical", "since": "2026-12-03T21:20:00Z", "incidents": [

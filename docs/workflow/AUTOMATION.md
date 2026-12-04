@@ -110,6 +110,8 @@ A question about one item stays on that item; the inbox links to it.
   path overlap (SR16), `needs/owner` and `owner-decides` items, `never_dispatch_paths`, `runner: any` builds
   only (devices off), the budget hold (weekly token cap, daily job cap) and `agents/paused`. Tick's other
   rules leave a served item alone for the rest of that pass.
+  One fixer per PR: none while one runs, was served this pass, or was sent on the same head within
+  `claim_grace_minutes`. The daily role caps hold (`*_max_runs_per_day`, A246); a Lead in fallback is refused.
 - **Claude limit.** The Claude-limit cooldown is a limit, not a wake rule. While it holds, every request stays
   in `dispatch_requests` as it is (no try counted, nothing dropped) and the board says
   `**Dispatch requests:** n wait for the Claude limit`. Tick serves them on the first pass after the cooldown

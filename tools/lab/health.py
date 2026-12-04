@@ -182,7 +182,7 @@ def read(gh, cfg: dict, prs: list[dict], main: dict | None, cache: dict | None, 
     """What health needs beyond Tick's snapshot: main's head (unless Tick read it already) and, for each red
     run of an open PR, its failing job and first error line (cached by run and attempt; at most
     `red_reads_per_pass` new runs a pass). Never raises: a failed read goes to `failed` as `<source>: <why>`."""
-    s, out = settings(cfg), {"main": main, "reds": {}, "cache": {}, "failed": []}
+    out = {"main": main, "reds": {}, "cache": {}, "failed": []}
     try:
         if not (isinstance(main, dict) and main.get("date")):
             try:
@@ -192,6 +192,7 @@ def read(gh, cfg: dict, prs: list[dict], main: dict | None, cache: dict | None, 
             except Exception as e:  # noqa: BLE001 - any failure is a failed read
                 out["main"] = None
                 out["failed"].append(f"main: {_why(e)}")
+        s = settings(cfg)  # inside the try: a malformed `health` config is a failed read, never a raise
         old, budget = (cache if isinstance(cache, dict) else {}), s["red_reads_per_pass"]
         for p in prs:
             for name, r in sorted(verdict.latest_runs(p.get("runs") or []).items()):

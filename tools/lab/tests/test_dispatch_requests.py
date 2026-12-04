@@ -253,6 +253,47 @@ class RefusedTest(unittest.TestCase):
         actions, _, st = decide([item], requests=[req("lead", 50)], flight_=[flight("lead item", tick.ARCH_WF)])
         self.assert_dropped(actions, st, 50, "running")
 
+    def test_one_fixer_for_two_requests_on_one_pr_in_one_pass(self):
+        """Review of #1394, Medium 1: one job per target, whichever Architect runs asked."""
+        two = [req("fixer", 40, rid="9-a"), req("fixer", 40, rid="10-b")]
+        actions, _, st = decide([issue(20, status="status/review")], [red_pr()], requests=two)
+        self.assertEqual([a["inputs"]["attempt"] for a in dispatches(actions, mode="fix")], ["1"])
+        got = dropped(actions, 40)
+        self.assertEqual(len(got), 1, actions)
+        self.assertIn("already started for it on this pass", got[0])
+        self.assertNotIn("dispatch_requests", st)
+
+    def test_fixer_request_right_after_ticks_own_fixer_on_the_same_head(self):
+        sent = {"fix_dispatched": {"40": HEAD}, "fix_dispatched_at": {"40": t(2)}}
+        actions, _, st = decide([issue(20, status="status/review")], [red_pr(labels=["fix-round/1"])],
+                                requests=[req("fixer", 40)], state=sent)
+        self.assert_dropped(actions, st, 40, f"a fixer was sent on head {HEAD[:7]} 2 min ago")
+        # Past claim_grace_minutes with no fixer in flight, the request is served.
+        sent["fix_dispatched_at"]["40"] = t(30)
+        actions, _, _ = decide([issue(20, status="status/review")], [red_pr(labels=["fix-round/1"])],
+                               requests=[req("fixer", 40)], state=sent)
+        self.assertEqual([a["inputs"]["attempt"] for a in dispatches(actions, mode="fix")], ["2"])
+
+    def test_daily_role_caps(self):
+        """A246: a dispatch request keeps the daily role caps."""
+        c = cfg()
+        item = issue(70, status=None, labels=["needs/design-review"], label_since={"needs/design-review": t(1)})
+        for role, key in (("reviewer", "reviewer_max_runs_per_day"), ("review", "review_max_runs_per_day"),
+                          ("architect", "architect_max_runs_per_day")):
+            day = {"date": tick.et_date(NOW), f"{role}_runs": c[key]}
+            actions, _, st = decide([item], requests=[req(role, 70, minutes_ago=40)], state={"day": day}, c=c)
+            self.assert_dropped(actions, st, 70, f"the daily cap (`{key}`, {c[key]}) is reached")
+            day[f"{role}_runs"] = c[key] - 1
+            actions, _, _ = decide([item], requests=[req(role, 70, minutes_ago=40)], state={"day": day}, c=c)
+            self.assertEqual(len(dispatches(actions, role=role)), 1, role)
+
+    def test_lead_in_fallback(self):
+        c = cfg()
+        item = issue(50, status=None, labels=[NL], body="x")
+        lead = {"lead": {"failed_launches": c["lead"]["max_failed_launches"]}}
+        actions, _, st = decide([item], requests=[req("lead", 50)], state=lead, c=c)
+        self.assert_dropped(actions, st, 50, "the hosted Lead is in fallback")
+
     def test_a_claimed_task(self):
         claimed = issue(14, status="status/in-progress", comments=[live_claim()])
         actions, _, st = decide([claimed], requests=[req("builder", 14)])
