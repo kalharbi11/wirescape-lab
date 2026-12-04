@@ -419,6 +419,7 @@ def gather(gh, cfg, item, role, work):
                                   "body": (t.get("body") or "") if role in ("reviewer", "review") else None}
             blk, _ = block.parse_block(t.get("body") or "")
             data["review"] = blk.review if blk else "none"
+            data["depends"] = list(blk.depends) if blk else []  # for the run history (WH2)
     status = gh.get(f"/repos/{{repo}}/commits/{sha}/status")
     cur = next((s for s in status.get("statuses", []) if s.get("context") == "lab/verdict"), None)
     data["verdict"] = f"{cur['state']} ({cur.get('description')})" if cur else None
@@ -524,7 +525,8 @@ def role_runs(lines, role, now):
 
 def read_merges(gh):
     """Merges into main among the 100 most recently updated closed PRs, newest first: [{"number", "at": ISO,
-    "report": a run report's docs PR}]. None when the read fails, never an empty list then."""
+    "report": a run report's docs PR, "closes": the issue its body closes or None}]. None when the read fails,
+    never an empty list then."""
     try:
         prs = gh.get("/repos/{repo}/pulls", state="closed", base="main", sort="updated", direction="desc",
                      per_page=100)
@@ -537,7 +539,8 @@ def read_merges(gh):
         when = tick.ts(p.get("merged_at")) if isinstance(p, dict) else None
         if when:
             ref = (p.get("head") or {}).get("ref") or ""
-            out.append({"number": p.get("number"), "at": tick.iso(when), "report": ref.startswith(REPORT_REFS)})
+            out.append({"number": p.get("number"), "at": tick.iso(when), "report": ref.startswith(REPORT_REFS),
+                        "closes": first_closes(p.get("body") or "")})
     return sorted(out, key=lambda m: m["at"], reverse=True)
 
 
@@ -553,17 +556,31 @@ def _key_changes(old, new, kind):
     return out + ([{"what": "labels"}] if a[2] != b[2] else [])
 
 
-def run_history(lines, role, now, items, comments=None, merges=None):
+def _related(item, deps):
+    """The merges that concern this item: its own PR (a PR item's number, or a PR closing an issue item), a PR
+    closing its task, or one closing a task in the task's `depends:`. Returns (PR numbers, closed issues)."""
+    n, own = item["number"], item.get("kind") == "pr"
+    task = first_closes(item.get("body") or "") if own else n
+    got = deps.get(n) if deps else None
+    if got is None and not own and ghmod.is_trusted(item.get("author")):
+        blk, _ = block.parse_block(item.get("body") or "")
+        got = blk.depends if blk else []
+    return ({n} if own else set()), {d for d in [task, *(got or [])] if d}
+
+
+def run_history(lines, role, now, items, comments=None, merges=None, deps=None):
     """Pure (0037 §5, WH2): the role's runs in the last 6 h and, per current item, what those runs saw.
 
     lines: ledger lines (ledger.read). items: the pack's items (tick.item_key shape, or with a "key").
     comments: {number: the item's comments}; an item not in it had its comments not read. Only trusted
     authors count: an untrusted comment is neither a decision nor a change.
-    merges: read_merges(), or None when that read failed. Times are ISO strings.
+    merges: read_merges(), or None when that read failed. deps: {number: the `depends:` of a PR item's task};
+    an issue item's own block is read here. Times are ISO strings.
 
     Per item: `seen` counts the runs that saw it at its current key (same head or body, same needs/* labels;
     a label toggled back counts as the same), `unchanged` those after its last change: a comment by someone
-    other than the role that does not repeat an earlier comment, or a merge to main that is not a run report.
+    other than the role that does not repeat an earlier comment, or a merge of the item's own PR or of a PR
+    closing its task or one of the task's `depends:` (merges elsewhere in the lab do not count).
     `changes` lists what changed since the last run that saw the item. `decisions` are the role's own signed
     comments in the window. LOOP: an item with `unchanged` >= 3, or >= 4 runs in the last 2 h (`burst`)."""
     runs = role_runs(lines, role, now)
@@ -590,8 +607,9 @@ def run_history(lines, role, now, items, comments=None, merges=None):
                 elif body not in bodies:
                     others.append({"what": "comment", "t": tick.iso(when), "by": _login(c)})
             bodies.add(body)
+        prs, closes = _related(item, deps)
         merged = [{"what": "merge", "t": m["at"], "number": m["number"]} for m in work
-                  if start <= tick.ts(m["at"]) <= now]
+                  if start <= tick.ts(m["at"]) <= now and (m["number"] in prs or m.get("closes") in closes)]
         last_change = max((tick.ts(e["t"]) for e in others + merged), default=None)
         unchanged = sum(1 for when in same if not last_change or when > last_change)
         changes = []
@@ -610,12 +628,13 @@ def run_history(lines, role, now, items, comments=None, merges=None):
             "loop": bool(loop_items) or recent >= LOOP_RUNS}
 
 
-def gather_run_history(gh, role, now, lines, items, comments=None):
+def gather_run_history(gh, role, now, lines, items, comments=None, deps=None):
     """run_history with the reads it needs; WH4 reuses it for every role. `lines` are ledger lines already read.
     `comments` {number: trusted comments} already read; when None, each trusted item's comments are read here,
-    and a failed read leaves that item's comments unknown. Merges are read only when the role ran in the window."""
+    and a failed read leaves that item's comments unknown. `deps` as run_history. Merges are read only when the
+    role ran in the window."""
     if not role_runs(lines, role, now):
-        return run_history(lines, role, now, items, comments or {}, None)
+        return run_history(lines, role, now, items, comments or {}, None, deps)
     if comments is None:
         comments = {}
         for item in items or []:
@@ -625,7 +644,7 @@ def gather_run_history(gh, role, now, lines, items, comments=None):
                 except (ghmod.GitHubError, OSError, ValueError):
                     continue
                 comments[item["number"]] = got
-    return run_history(lines, role, now, items, comments, read_merges(gh))
+    return run_history(lines, role, now, items, comments, read_merges(gh), deps)
 
 
 def _hm(value):
@@ -873,11 +892,13 @@ def main(argv=None):
     items = load_items(gh, cfg, args.role, state)
     if args.role == "review":
         items = needing_review(gh, items)
-    entries, gates, comments = [], set(), {}
+    entries, gates, comments, deps = [], set(), {}, {}
     for item in items:
         data = gather(gh, cfg, item, args.role, args.work)
         if "trusted_comments" in data:
             comments[item["number"]] = data["trusted_comments"]
+        if "depends" in data:
+            deps[item["number"]] = data["depends"]
         if item["kind"] == "pr" and data.get("review") == "design-gate":
             gates.add(item["number"])
         write(os.path.join("items", f"{item['number']}.md"), render_item(item, data))
@@ -898,7 +919,7 @@ def main(argv=None):
         week = tick.week_start(now)
         lines = ledger.read(gh, min(week, tick.iso(now - timedelta(hours=24))))
         write("ledger.md", render_ledger(lines, now))
-        recent = render_recent_runs(gather_run_history(gh, args.role, now, lines, items, comments))
+        recent = render_recent_runs(gather_run_history(gh, args.role, now, lines, items, comments, deps))
     if show_entries:
         write("entries.md", render_entries(gh, scans, entry_roles(cfg, state, args.role)))
     recovery = None

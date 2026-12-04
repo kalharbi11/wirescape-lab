@@ -491,8 +491,9 @@ def item_comments(n, role):
     return out
 
 
-def merged_pr(n, ref, when):
-    return {"number": n, "head": {"ref": ref}, "merged_at": ap.tick.iso(when) if when else None}
+def merged_pr(n, ref, when, closes=None):
+    return {"number": n, "head": {"ref": ref}, "merged_at": ap.tick.iso(when) if when else None,
+            "body": f"Closes #{closes}\n" if closes else ""}
 
 
 MERGED = [merged_pr(1380, "lead/run-47203909150", at(21, 17, 21)), merged_pr(1399, "task/1-x", None),
@@ -524,12 +525,12 @@ class RecentRunsTest(unittest.TestCase):
     def setUp(self):
         fixture_trust(self, slug="lab-app")
 
-    def hist(self, role="lead", lines=None, items=None, comments=None, merged=MERGED, now=LOOP_NOW):
+    def hist(self, role="lead", lines=None, items=None, comments=None, merged=MERGED, now=LOOP_NOW, deps=None):
         lines = loop_lines(role) if lines is None else lines
         items = [loop_item(n) for n in LOOP_HEADS] if items is None else items
         comments = {n: item_comments(n, role) for n in LOOP_HEADS} if comments is None else comments
         merges = ap.read_merges(MergeGitHub(merged)) if merged is not None else None
-        return ap.run_history(lines, role, now, items, comments, merges)
+        return ap.run_history(lines, role, now, items, comments, merges, deps)
 
     def text(self, hist):
         return "\n".join(ap.render_recent_runs(hist))
@@ -617,14 +618,31 @@ class RecentRunsTest(unittest.TestCase):
         h = self.hist()
         self.assertTrue(all(it["unchanged"] == 9 for it in h["items"]))
 
-    def test_a_work_merge_is_a_change_a_run_report_merge_is_not(self):
-        work = [merged_pr(1390, "task/1388-x", at(21, 5))] + MERGED
-        report = [merged_pr(1390, "lead/run-1", at(21, 5))] + MERGED
-        h = self.hist(merged=work)
-        self.assertEqual([it["unchanged"] for it in h["items"]], [1, 1, 1])
-        self.assertEqual(h["loop_items"], [])
-        self.assertTrue(h["loop"])  # the burst rule still holds
-        self.assertEqual(self.hist(merged=report)["loop_items"], [1345, 1352, 1354])
+    def test_unrelated_merges_between_runs_are_no_change_so_still_loop(self):
+        """Architect ruling on WH2: merges elsewhere in a busy lab do not reset an unchanged item."""
+        busy = [merged_pr(1390 + i, f"task/{1380 + i}-x", w + timedelta(minutes=7), closes=1380 + i)
+                for i, w in enumerate(RUN_TIMES)] + MERGED
+        h = self.hist(merged=busy, deps={1345: [1338], 1352: [], 1354: [1340]})
+        self.assertEqual([(it["seen"], it["unchanged"]) for it in h["items"]], [(9, 9)] * 3)
+        self.assertEqual(h["loop_items"], [1345, 1352, 1354])
+        self.assertEqual(h["last_work_merge"]["number"], 1397)  # the global line still shows them (#1398 is after now)
+        self.assertIn("Last other merge: #1397", self.text(h))
+        self.assertIn("Since your last run: no change seen.", self.text(h))
+
+    def test_own_pr_or_a_depends_merge_is_a_change_a_run_report_merge_is_not(self):
+        merged = [merged_pr(1352, "task/1351-x", at(21, 5)), merged_pr(1391, "task/1338-x", at(21, 5), closes=1338),
+                  merged_pr(1392, "lead/run-1", at(21, 5), closes=1340)] + MERGED
+        h = self.hist(merged=merged, deps={1345: [1338], 1354: [1340]})
+        self.assertEqual([it["unchanged"] for it in h["items"]], [1, 1, 9])
+        self.assertEqual(h["loop_items"], [1354])
+        issue = {"number": 1360, "kind": "issue", "title": "T", "labels": ["needs/lead"], "author": "owner",
+                 "head_sha": None, "body": "x\n\n## Task block\n\n```\npaths: a/**\neffort: standard\nmerge: lead\n"
+                                          "depends: #1340\nrelease: auto\nrunner: any\n```\n"}
+        lines = [run_line("lead", w, i, [ap.tick.item_key(issue)]) for i, w in enumerate(RUN_TIMES)]
+        for closes, unchanged in ((1360, 1), (1340, 1), (1341, 9)):  # its own PR, its depends, an unrelated task
+            h = self.hist(lines=lines, items=[issue], comments={1360: []},
+                          merged=[merged_pr(1393, "task/x", at(21, 5), closes=closes)])
+            self.assertEqual(h["items"][0]["unchanged"], unchanged, closes)
         later = [merged_pr(1400, "task/1399-x", at(22, 0))] + MERGED  # after `now`: a replay does not see it
         h = self.hist(merged=later)
         self.assertEqual((h["last_merge"]["number"], h["last_work_merge"]["number"]), (1380, 1323))
@@ -656,10 +674,12 @@ class RecentRunsTest(unittest.TestCase):
         lines = [run_line("lead", at(16, 0) + timedelta(hours=2 * i), 20 + i, [loop_key(1345)]) for i in range(3)]
         h = self.hist(lines=lines, items=[loop_item(1345)], comments={1345: []}, merged=[])
         self.assertEqual((h["recent"], h["loop_items"], h["loop"]), (1, [1345], True))
-        # between the second and the third run: an owner comment (18:48Z) and a work merge (#1323, 18:40Z)
-        for kw in ({"merged": []}, {"comments": {1345: []}}):
-            h = self.hist(lines=lines, items=[loop_item(1345)], **kw)
-            self.assertEqual((h["items"][0]["seen"], h["items"][0]["unchanged"], h["loop"]), (3, 1, False), kw)
+        # between the second and the third run: an owner comment (18:48Z) resets the count
+        h = self.hist(lines=lines, items=[loop_item(1345)], merged=[])
+        self.assertEqual((h["items"][0]["seen"], h["items"][0]["unchanged"], h["loop"]), (3, 1, False))
+        # an unrelated work merge there (#1323, 18:40Z) does not
+        h = self.hist(lines=lines, items=[loop_item(1345)], comments={1345: []})
+        self.assertEqual((h["items"][0]["unchanged"], h["loop_items"]), (3, [1345]))
 
     def test_below_both_thresholds_no_loop_and_no_questions(self):
         lines = [run_line("lead", at(16, 0) + timedelta(hours=2 * i), 30 + i, [loop_key(1345)]) for i in range(2)]
@@ -713,6 +733,9 @@ class RecentRunsTest(unittest.TestCase):
 class LoopGitHub:
     """The lab as the packs read it on 2026-12-03 at 21:20Z: three red PRs and the role's ledger lines."""
 
+    TASK = ("x\n\n## Task block\n\n```\npaths: a/**\neffort: standard\nmerge: lead\ndepends: #1338\n"
+            "release: auto\nrunner: any\n```\n")
+
     def __init__(self, role, lines, merged=MERGED):
         self.role, self.merged, self.merge_reads = role, merged, 0
         self.ledger = [{"id": 9000 + i, "body": "```json\n" + json.dumps(ln) + "\n```", "user": {"login": APP_BOT},
@@ -721,6 +744,8 @@ class LoopGitHub:
     def get(self, path, **k):
         if path.endswith(("/issues/1", "/issues/3")):
             return {"body": "", "user": {"login": "owner"}, "labels": []}
+        if path.endswith("/issues/1340"):  # #1345's task, which depends on #1338
+            return {"number": 1340, "title": "Task", "body": self.TASK, "user": {"login": "owner"}, "labels": []}
         if path == "/repos/{repo}/pulls":
             if k.get("state") == "closed":
                 self.merge_reads += 1
@@ -730,14 +755,15 @@ class LoopGitHub:
         if n in LOOP_HEADS:
             return {"number": n, "head": {"sha": LOOP_HEADS[n], "ref": f"task/{n}-x", "repo": {"full_name": "o/r"}},
                     "base": {"repo": {"full_name": "o/r"}}, "mergeable_state": "clean", "user": {"login": "owner"},
-                    "body": ""}
+                    "body": "Closes #1340\n" if n == 1345 else ""}
         if path.endswith("/status"):
             return {"statuses": [{"context": "lab/verdict", "state": "failure", "description": "red"}]}
         raise AssertionError("unexpected get " + path)
 
     def get_all(self, path, **k):
         if path.endswith("/issues") and k.get("state") == "open":
-            return [{"number": n, "title": f"PR {n}", "body": "", "labels": [{"name": x} for x in LOOP_LABELS],
+            return [{"number": n, "title": f"PR {n}", "body": "Closes #1340\n" if n == 1345 else "",
+                     "labels": [{"name": x} for x in LOOP_LABELS],
                      "user": {"login": "owner"}, "created_at": "2026-12-03T10:00:00Z", "pull_request": {}}
                     for n in LOOP_HEADS]
         if path.endswith("/issues/2/comments"):
@@ -760,10 +786,10 @@ class RecentRunsPackTest(unittest.TestCase):
     def setUp(self):
         fixture_trust(self, slug="lab-app")
 
-    def pack(self, role, lines):
+    def pack(self, role, lines, merged=MERGED):
         c = conf(board_issue=1, ledger_issue=2, codex_issue=3, surfaces={"enabled": False},
                  lead={"enabled": False, "model": "sonnet", "max_turns": 100, "budget_usd": 10})
-        gh = LoopGitHub(role, lines)
+        gh = LoopGitHub(role, lines, merged)
         failed = subprocess.CompletedProcess([], 1, b"", b"")
         with tempfile.TemporaryDirectory() as d, mock.patch.object(ap.ghmod, "GitHub", return_value=gh), \
                 mock.patch.object(ap.block, "load_config", return_value=c), \
@@ -785,6 +811,16 @@ class RecentRunsPackTest(unittest.TestCase):
             for q in ZOOM + (escalate,):
                 self.assertIn(q, sec, (role, q))
             self.assertEqual(gh.merge_reads, 1)
+
+    def test_a_merge_closing_the_tasks_depends_resets_only_that_item(self):
+        merged = [merged_pr(1391, "task/1338-x", at(21, 5), closes=1338),
+                  merged_pr(1392, "task/1200-x", at(21, 6), closes=1200)] + MERGED
+        readme, _ = self.pack("lead", loop_lines("lead"), merged)
+        rows = {n: next(x for x in section(readme).splitlines() if x.startswith(f"- #{n}:")) for n in LOOP_HEADS}
+        self.assertNotIn("LOOP", rows[1345])
+        self.assertIn("1 with no change", rows[1345])
+        self.assertIn("**LOOP**", rows[1352])
+        self.assertIn("**LOOP**", rows[1354])
 
     def test_other_roles_runs_leave_the_pack_unchanged(self):
         for role, other in (("lead", "architect"), ("architect", "lead")):
