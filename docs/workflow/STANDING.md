@@ -139,10 +139,12 @@ evidence workflow (its facts stay) once the milestone that cites it is accepted:
 
 ## EA-1: expanded authority window
 **Owner, 2026-12-04 02:30 ET, in a cloud `architect:run` session; ruling A244.** In force from
-2026-12-04 02:30 ET (07:30Z) **until 2026-12-04 14:30 ET (19:30Z)**. After that it is void without any
+2026-12-04 02:30 ET (07:30Z) **until 2026-12-04 20:30 ET (2026-12-05 01:30Z; paused 04:00 to 10:00 ET)**. After that it is void without any
 action; a stale banner is harmless, and the Architect or the owner removes it. Only the owner may extend
 it, widen it or end it early, and no change made under EA-1 may alter its own scope, expiry or "Never
 lifted" list.
+**Pause (owner, 2026-12-04 03:57 ET):** paused 04:00 to 10:00 ET for the owner's usage limit; the paused
+6 h are added back, so it ends 2026-12-04 20:30 ET (2026-12-05 01:30Z). Nothing under EA-1 runs during the pause.
 
 **Scope.** Only the work on this list and what blocks it: [0037](../../proposals/0037-workflow-health.md)
 WH1 #1382 to WH6 #1387, and the v3 items it waits on (#1338, #1368, #1369). The owner's words: "implement

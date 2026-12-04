@@ -3,11 +3,11 @@
 
 > **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
-> **EA-1, expanded authority (owner, 2026-12-04): in force until 2026-12-04 14:30 ET (19:30Z).** Read
+> **EA-1, expanded authority (owner, 2026-12-04): in force until 2026-12-04 20:30 ET (2026-12-05 01:30Z; paused 04:00 to 10:00 ET).** Read
 > [STANDING "EA-1"](../workflow/STANDING.md#ea-1-expanded-authority-window) first. For 0037 (WH1 to WH6) and the
 > items it waits on, it lifts workflow process for the Architect and the Lead: Tick-only dispatch and
 > merge, wake rules, run caps (not budgets) and waits. It keeps every safety rule, CI and independent
-> review included. After 14:30 ET it is void: ignore it (the Architect or the owner removes it).
+> review included. After 20:30 ET it is void: ignore it (the Architect or the owner removes it).
 
 ## Purpose
 You keep work moving: you settle what is routine, approve what applies written design, and keep the
