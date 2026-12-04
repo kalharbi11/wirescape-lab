@@ -29,6 +29,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 TEST_REPO = "kalharbi11/wirescape-test"
 EXCLUDED = ("module.json",)  # A124: the only exclusion, until wirescape-test drops it
+SIDECAR = "apps/studio/public/catalogue-presentation.json"
+PINS = "tools/foundation/fixtures/promotion_pins.json"
 S0 = "host/sidecar/testdata/s0_catalogue.ndjson"
 GENERATED = ("apps/studio/public/wirescape_modules.json", "tools/foundation/fixtures/known_module_ids.txt",
              "tools/mb1/descriptor_inventory.json", "apps/studio/public/panels/")
@@ -130,7 +132,7 @@ def s0_change(root):
             f"{sha256(new)}; modules added {added}, removed {removed}, changed {changed}")
 
 
-def pr_block(commit, folder, files, removed, generated, s0):
+def pr_block(commit, folder, files, removed, generated, s0, migration=()):
     lines = [f"**Promotion:** `modules/{folder}/` from `{TEST_REPO}@{commit}` (byte copy; excluded: "
              + ", ".join(f"`{name}`" for name in EXCLUDED) + ", A124)", "",
              "| File | SHA-256 |", "|---|---|"]
@@ -140,6 +142,7 @@ def pr_block(commit, folder, files, removed, generated, s0):
                   + ", ".join(f"`modules/{folder}/{name}`" for name in removed)]
     lines += ["", "Generated files changed: " + (", ".join(f"`{name}`" for name in generated) or "none"),
               "", s0, "",
+              "Migration: " + ("; ".join(migration) or "none"), "",
               f"Verify: `python3 tools/promote.py --verify --commit {commit} --module {folder}`",
               "", "### Findings",
               "- SDK: ",
@@ -153,6 +156,61 @@ def pr_block(commit, folder, files, removed, generated, s0):
               "- Names and units read: ",
               "- Presets: "]
     return "\n".join(lines)
+
+
+def migrate_pins(root, folder):
+    """A125 frozen-stock migration, run after the byte copy. Returns the list of edits made (empty: none).
+
+    When modules/<folder>/presentation.json has an id with an entry in the stock sidecar: remove that entry's
+    lines (every other byte stays), drop the ID from frozen_stock_ids, add the folder to promoted_presentation.
+    A STOCK_PANELS ID is only reported (A125 panel migration is a reviewed hand step)."""
+    root = Path(root)
+    presentation = root / "modules" / folder / "presentation.json"
+    if not presentation.is_file():
+        return []
+    identity = json.loads(presentation.read_text(encoding="utf-8")).get("id")
+    sidecar = root / SIDECAR
+    if not identity or not sidecar.is_file():
+        return []
+    lines = sidecar.read_bytes().decode("utf-8").splitlines(keepends=True)
+    start_re = re.compile(r'  \{"id":\s*"')
+    starts = [i for i, line in enumerate(lines) if start_re.match(line)]
+    mine = [i for i in starts if re.match(r'  \{"id":\s*' + re.escape(json.dumps(identity)), lines[i])]
+    if not mine:
+        return []
+    first = mine[0]
+    later = [i for i in starts if i > first]
+    end = later[0] if later else next(i for i in range(first + 1, len(lines)) if lines[i].startswith(" ]"))
+    block = lines[first:end]
+    kept = lines[:first] + lines[end:]
+    if not later:  # the removed entry was last: the new last entry loses its comma
+        prev = first - 1
+        text = kept[prev].rstrip("\r\n")
+        if not text.endswith("},"):
+            raise Refused(f"cannot find the comma of the entry before {identity} in {SIDECAR}")
+        kept[prev] = text[:-1] + kept[prev][len(text):]
+    new = "".join(kept)
+    json.loads(new)
+    sidecar.write_bytes(new.encode("utf-8"))
+    edits = [f"removed {len(block)} line(s) of `{identity}` from `{SIDECAR}`"]
+    pins_path = root / PINS
+    pins = json.loads(pins_path.read_text(encoding="utf-8"))
+    if identity in pins["frozen_stock_ids"]:
+        pins["frozen_stock_ids"].remove(identity)
+        edits.append(f"`{identity}` out of frozen_stock_ids")
+    if folder not in pins["promoted_presentation"]:
+        pins["promoted_presentation"] = sorted([*pins["promoted_presentation"], folder])
+        edits.append(f"`{folder}` into promoted_presentation")
+    pins_path.write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")
+    if identity in stock_panels(root):
+        print(f"manual: STOCK_PANELS {identity}")
+    return edits
+
+
+def stock_panels(root):
+    path = Path(root) / "tools/gen_ui_catalogue.py"
+    found = re.search(r"STOCK_PANELS = \((.*?)\n\)", path.read_text(encoding="utf-8"), re.S) if path.is_file() else None
+    return re.findall(r"'([^']+)'", found[1]) if found else []
 
 
 def generated_changes(root):
@@ -278,8 +336,10 @@ def main(argv=None):
         if not args.source:
             parser.error("copy mode needs --source <wirescape-test checkout>")
         files, removed = copy_module(args.root, args.source.resolve(), args.commit, args.module)
+        migration = migrate_pins(args.root, args.module)
         regenerate(args.root, args.describe, args.build_dir)
-        print(pr_block(args.commit, args.module, files, removed, generated_changes(args.root), s0_change(args.root)))
+        print(pr_block(args.commit, args.module, files, removed, generated_changes(args.root), s0_change(args.root),
+                       migration))
         return 0
     except (Refused, subprocess.CalledProcessError, OSError) as error:
         print(f"refused: {error}", file=sys.stderr)
