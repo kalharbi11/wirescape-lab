@@ -112,6 +112,8 @@ A question about one item stays on that item; the inbox links to it.
   rules leave a served item alone for the rest of that pass.
   One fixer per PR: none while one runs, was served this pass, or was sent on the same head within
   `claim_grace_minutes`. The daily role caps hold (`*_max_runs_per_day`, A246); a Lead in fallback is refused.
+  A `review` (or `reviewer`) dispatch reviews its named item: Tick records it in `<role>.requested`, the pack adds
+  that open, trusted item (labelled or not; a reviewed head stays out), and the entry is cleared after one run.
 - **Claude limit.** The Claude-limit cooldown is a limit, not a wake rule. While it holds, every request stays
   in `dispatch_requests` as it is (no try counted, nothing dropped) and the board says
   `**Dispatch requests:** n wait for the Claude limit`. Tick serves them on the first pass after the cooldown

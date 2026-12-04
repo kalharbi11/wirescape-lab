@@ -125,7 +125,31 @@ def load_items(gh, cfg, role, state=None, live=None):
                               "author": _login(raw), "created_at": raw.get("created_at"),
                               "head_sha": pr["head"]["sha"], "pr": pr})
         items.sort(key=lambda i: i["number"])
+    if role in tick.REVIEW_REQUEST_ROLES:
+        _add_requested(gh, cfg, items, ((state or {}).get(role) or {}).get("requested"))
     return items
+
+
+def _add_requested(gh, cfg, items, requested):
+    """A review dispatch names its item (#1409): add each requested open, trusted item the pack does not
+    already hold, labelled or not. Closed and untrusted targets are left out."""
+    have = {i["number"] for i in items}
+    special = {cfg["board_issue"], cfg["ledger_issue"], cfg["codex_issue"]}
+    for n in requested if isinstance(requested, list) else []:
+        if not isinstance(n, int) or isinstance(n, bool) or n in have or n in special:
+            continue
+        raw_item = gh.get(f"/repos/{{repo}}/issues/{n}")
+        if raw_item.get("state") != "open" or not ghmod.is_trusted(_login(raw_item)):
+            continue
+        item = {"number": n, "kind": "pr" if "pull_request" in raw_item else "issue",
+                "title": raw_item.get("title") or "", "body": raw_item.get("body") or "",
+                "labels": _labels_of(raw_item), "author": _login(raw_item),
+                "created_at": raw_item.get("created_at"), "head_sha": None}
+        if item["kind"] == "pr":
+            item["pr"] = gh.get(f"/repos/{{repo}}/pulls/{n}")
+            item["head_sha"] = item["pr"]["head"]["sha"]
+        items.append(item)
+    items.sort(key=lambda i: i["number"])
 
 
 def needing_review(gh, items):
