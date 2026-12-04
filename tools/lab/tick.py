@@ -15,6 +15,7 @@ import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import doctor_settings  # noqa: E402
 import entries  # noqa: E402
+import health  # noqa: E402
 import ledger  # noqa: E402
 import model_select  # noqa: E402
 import owner_answer  # noqa: E402
@@ -2038,6 +2039,28 @@ class _Decider:
                      + ", ".join(f"#{n} ({safe_title(title(n))})" for n in pending))
         self.state["owner_ping_hash"] = digest
 
+    # --- workflow health (WH1, #1382, A243): observe only, at 0 tokens ---
+    def health_pass(self, paused: bool, hold: bool) -> None:
+        """Facts this pass decided go to health.py, which stores `health` in the state. Never raises."""
+        try:
+            decided = {
+                "paused": paused, "budget_hold": hold,
+                "cooldown": bool((self.state.get("cooldown") or {}).get("since")),
+                "verdict": {str(n): v for n, v in self.pr_verdict.items()},
+                "review": {str(p["number"]): self.review_state(p) for p in self.verdict_prs()
+                           if self.pr_verdict.get(p["number"]) == "success"},
+                "dispatches": [{"workflow": a["workflow"], **a["inputs"]} for a in self.actions
+                               if a["op"] == "dispatch"],
+                "keys": {str(n): item_key(i) for n, i in list(self.issues.items()) + list(self.prs.items())},
+            }
+        except Exception as e:  # noqa: BLE001 - health is told, and reports unknown
+            decided = {"paused": paused, "error": f"{type(e).__name__}: {str(e)[:80]}"}
+        try:
+            self.state["health"] = health.run(self.snap, decided, self.state, self.cfg, self.now)
+        except Exception as e:  # noqa: BLE001 - health.run does not raise; this is the second fence
+            self.state["health"] = health.failed_health(self.state.get("health"), f"health: {type(e).__name__}",
+                                                        self.now, self.cfg)
+
     # --- rule 10 ---
     def seen_note(self, e) -> str:
         last = minutes(self.now, e.get("last")) if isinstance(e, dict) else None
@@ -2131,6 +2154,8 @@ class _Decider:
             status = "running"
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}"]
+        if "health_reads" in self.snap:
+            out.append(health.board_line(st.get("health")))
         if self.flags_differ():
             out.append("**Merges paused:** merge_check.enabled and approval_role_marker differ; set both or neither.")
         out.append("### Needs the owner")
@@ -2230,6 +2255,8 @@ class _Decider:
                 self.review_wake()
             self.queue_flag()
             self.owner_rule(hold)
+        if "health_reads" in self.snap:  # load_snapshot always reads for health; a hand-made snapshot may not
+            self.health_pass(paused, hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
         for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
@@ -2425,6 +2452,9 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                         pr["approval_carry"] = False
         prs.append(pr)
     main = _main_facts(gh, prs)
+    # WH1 (#1382): main's head and each red run's failing job and first error line; never raises.
+    reads = health.read(gh, cfg, prs, main.get("main"), (st.get("health") or {}).get("red_cache")
+                        if isinstance(st.get("health"), dict) else None, now)
     # A reset (`Released: reset`) on the task of an open tracked PR must be seen whatever the issue's status.
     for pr in prs:
         issue = next((i for i in issues if i["number"] == pr["task_issue"]), None)
@@ -2460,7 +2490,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     return {**extra, **main, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
-            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines,
+            "health_reads": reads}
 
 
 def _main_facts(gh, prs: list[dict]) -> dict:
