@@ -8,10 +8,11 @@ import json
 import os
 import unittest
 from datetime import timedelta
+from typing import ClassVar
 from unittest import mock
 
-import helpers as H
 import health
+import helpers as H
 import tick
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "health")
@@ -222,7 +223,7 @@ class FailedReadTest(unittest.TestCase):
         st["health"] = prev
         snap["board"]["body"] = tick.render_body("## Agents board", st)
         with mock.patch.object(health, "assess", side_effect=ValueError("bad")):
-            actions, md, new = tick.decide(snap, H.cfg(), tick.ts("2026-12-03T15:30:00Z"))
+            _actions, md, new = tick.decide(snap, H.cfg(), tick.ts("2026-12-03T15:30:00Z"))
         self.assertEqual(new["health"]["state"], "unknown")
         self.assertIn("health: ValueError: bad", [i["detail"] for i in by_sign(new["health"], "unknown")])
         self.assertEqual(len(by_sign(new["health"], "idle")), 1)  # earlier incidents kept, not dropped
@@ -489,7 +490,7 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(snap["health_reads"]["failed"], [])
 
     def test_read_budget_per_pass(self):
-        gh, calls = self.fake()
+        gh, _calls = self.fake()
         cfg = H.cfg()
         cfg["health"] = dict(cfg["health"], red_reads_per_pass=1)
         prs = [H.pr(10 + k, k, runs=[H.run(conclusion="failure", run_id=70 + k)]) for k in range(3)]
@@ -499,7 +500,7 @@ class ReadTest(unittest.TestCase):
 
 
 class OutputTest(unittest.TestCase):
-    H = {"state": "critical", "since": "2026-12-03T21:20:00Z", "incidents": [
+    H: ClassVar[dict] = {"state": "critical", "since": "2026-12-03T21:20:00Z", "incidents": [
         {"key": "shared-red:ab", "sign": "shared-red", "severity": "critical", "items": [1, 2, 3],
          "detail": "Lab CI / must-pass: @someone <b>x</b>", "first_seen": "2026-12-03T21:20:00Z",
          "last_seen": "2026-12-03T21:40:00Z", "counted": True},
