@@ -85,7 +85,7 @@ test('base vs base stays strict: an extra file fails even when its ID is listed'
 
 // A158: declared stock-card changes.
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-const entry = (id, expires = day(30)) => ({ id, task: 931, expires, why: 'contract change' });
+const entry = (id, expires = day(30), task = 931) => ({ id, task, expires, why: 'contract change' });
 function runDeclared(list, baseHashes, headHashes, headCards = { ...existing, 'light/x.one.png': 'changed' }) {
   const root = mkdtempSync(join(tmpdir(), 'cards-'));
   try {
@@ -120,10 +120,34 @@ test('an expired entry fails even with no differences', () => {
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /EXPIRED x\.one/);
 });
-test('more than 3 entries fails', () => {
-  const r = runDeclared(['a', 'b', 'c', 'd'].map(i => entry(`x.${i}`)), null, null, existing);
+test('six entries of one task plus one entry of a second task pass the cap', () => {
+  const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(i => entry(`x.${i}`, day(30), 1414));
+  list.push(entry('x.g', day(30), 1415));
+  const r = runDeclared(list, null, null, existing);
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /TOO MANY/);
+});
+test('task numbers and strings compare as one task', () => {
+  const list = [entry('x.a', day(30), 1414), entry('x.b', day(30), '1414'), entry('x.c', day(30), 1415), entry('x.d', day(30), '1416')];
+  const r = runDeclared(list, null, null, existing);
+  assert.equal(r.code, 0, r.out);
+});
+test('entries of four distinct tasks fail with TOO MANY DECLARED TASKS', () => {
+  const r = runDeclared(['a', 'b', 'c', 'd'].map((i, n) => entry(`x.${i}`, day(30), n + 1)), null, null, existing);
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /TOO MANY DECLARED/);
+  assert.match(r.out, /TOO MANY DECLARED TASKS 4 \(max 3\)/);
+});
+test('an expired entry in a multi-entry task still fails', () => {
+  const list = [entry('x.a', day(30), 1414), entry('x.b', day(-2), 1414), entry('x.c', day(30), 1414)];
+  const r = runDeclared(list, null, null, existing);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /EXPIRED x\.b \(#1414/);
+});
+test('a declared entry of a multi-entry task with unchanged hash still prints DIFF', () => {
+  const list = [entry('x.one', day(30), 1414), entry('x.two', day(30), 1414)];
+  const r = runDeclared(list, 'x.one aaa\nx.two aaa\n', 'x.one aaa\nx.two bbb\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF light\/x\.one\.png/);
 });
 test('malformed lists and entries fail', () => {
   for (const bad of ['{not json', JSON.stringify({ format: 1, changes: [{ id: 'x.one' }] }),

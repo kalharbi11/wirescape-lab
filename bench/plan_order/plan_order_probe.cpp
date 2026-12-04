@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<AppEngine, decltype(&app_engine_destroy)> engine(
         wirescape::document::load_runtime_patch(bytes, catalog.get(), cfg, error), app_engine_destroy);
     if (!engine) {
-        std::printf("{\"status\":\"refused\",\"error\":%s}\n", quoted(error).c_str());
+        std::printf("{\"status\":\"refused\",\"error\":%s}\n", ::quoted(error).c_str());
         return 0;
     }
     auto& native = app_engine_native(engine.get());
