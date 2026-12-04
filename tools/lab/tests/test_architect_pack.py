@@ -1010,7 +1010,7 @@ class OpDocsTest(unittest.TestCase):
         line = next(x for x in text.splitlines() if '"op":"dispatch"' in x)
         for word in ("builder|fixer|lead|reviewer|review|workflow|architect", "reason", "claims", "SR16",
                      "needs/owner", "protected paths", "pause", "token cap", "depends:", "round cap",
-                     "30 min"):
+                     "30 min", "daily role caps (A246)", "Claude limit"):
             self.assertIn(word, line, word)
         line = next(x for x in text.splitlines() if '"op":"report_attention"' in x)
         self.assertIn("#1381", line)
@@ -1022,6 +1022,14 @@ class OpDocsTest(unittest.TestCase):
             line = next(x for x in self.ROLE_OPS[role].splitlines() if '"op":"report_attention"' in x)
             self.assertIn("pack item", line, role)
 
+    def test_the_prefix_rule_names_every_control_prefix(self):
+        """Review Low 2 on #1399: the README rule lists each prefix architect_apply refuses in a comment."""
+        rule = ap.PREFIX_RULE.lower()
+        for prefix in ap.architect_apply.CONTROL_PREFIXES:
+            self.assertIn(f"`{prefix}", rule, prefix)
+        for role in ("architect", "lead", "reviewer", "review"):
+            self.assertIn("\n" + ap.PREFIX_RULE + "\n", ap.render_readme(role, [], set(), "x"), role)
+
     def test_the_review_role_still_ends_with_its_nothing_else_line(self):
         self.assertTrue(ap.ACTIONS_REVIEW.endswith("Nothing else is accepted: no approval, no labels, no issues."))
 
@@ -1032,6 +1040,7 @@ class OpDocsTest(unittest.TestCase):
             with open(path, encoding="utf-8", newline="") as handle:
                 fixture = handle.read()
             self.assertIn("\n" + text + "\n", fixture, role)
+            self.assertIn("\n" + ap.PREFIX_RULE + "\n", fixture, role)
         with open(os.path.join(os.path.dirname(__file__), "fixtures", "offpath_pack", "NOTE.md"),
                   encoding="utf-8", newline="") as handle:
             self.assertIn("A245", handle.read().splitlines()[-1])
