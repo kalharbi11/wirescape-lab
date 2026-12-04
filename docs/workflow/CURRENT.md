@@ -10,6 +10,70 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-04 (automated, reason `item`; #1345, #1352, #1354, #1371)
+- **Lab CI re-running** at the heads of #1345 (queued), #1352 and #1354 (in progress). The owner's A241 fix seems to be under way. On green: the Lead approves #1345 (f00dcc4); the Architect approves #1352, #1354 and #1371. `needs/lead` removed.
+- **Queue:** nothing filed.
+
+Signed: claude-lead, 2026-12-04
+
+## Lead run — 2026-12-03 ~21:15Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1375)
+- **All five unchanged:** #1345/#1352/#1354 wait for the owner's Lab CI variables (A241); the owner closes #1359 and #1375 unmerged. `needs/lead` removed again (re-add loop until #1369 TICK-OWNER, after #1338).
+- **Queue:** nothing filed (same reasons as ~20:15Z).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~21:05Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1375)
+- **#1375 (stuck verdict):** a superseded Lead docs PR (the ~19:20Z entry). It conflicts with `main`, has no CI run, and later entries replace it → `needs/owner`: close it unmerged (Lead can't close PRs until LEAD-CLOSE #1371 merges).
+- **#1345, #1352, #1354, #1359 unchanged:** they wait for the owner's Lab CI variables (A241); the owner closes #1359 by hand. `needs/lead` removed.
+- **Queue:** nothing filed (same reasons as ~20:15Z).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~20:15Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1369, #1371)
+- **#1345, #1352, #1354, #1359 unchanged:** the `needs/lead` re-add again; they wait for the owner's Lab CI variables (A241), and the owner closes #1359 by hand. `needs/lead` removed.
+- **#1371 LEAD-CLOSE at `ca491e3`:** the handoff is `done` and the head applies A242(2) exactly (only the `close_issue` op line in the generator and both fixture READMEs, plus the NOTE.md line). Red is the same must-pass exit 2 (A241). `tools/lab/**` and `merge: architect`, so → `needs/owner` + `needs/architect` (approve on green).
+- **#1369 TICK-OWNER:** stuck on a `paths` overlap with #1338 (W3e, PR #1363). Recovery: `depends: #1338` added and `status/queued`, so Tick releases it without another Lead wake-up.
+- **Queue:** nothing filed (must-pass is red for every task PR until the variables exist).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~20:00Z (automated, reason `item`; #1345, #1352, #1354, #1359)
+- **All four unchanged.** They came back through the `needs/lead` re-add while `needs/owner` is set (#1369 TICK-OWNER). #1345, #1352 and #1354 wait for the owner to set the Lab CI `OWNER_LOGIN`/`AGENT_APP_SLUG` variables (A241). #1352's stock-cards cause was confirmed by the Architect (A242(1)). The owner closes #1359 by hand. `needs/lead` removed on all four.
+- **Queue:** nothing filed (same reasons as 19:45Z).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~19:45Z (automated, reason `item`; #1345, #1354, #1359)
+- **#1345 US-2 at `f00dcc4`:** this head is the reviewed `7890e80` plus a `main` merge only. Must-pass exits 2 before any test runs (run 47179787013), the same signature as the empty Lab CI variables (A241). No re-run (SR5). → `needs/owner`. The Lead approves on green (`merge: lead`; the review's Lows do not block).
+- **#1354, #1359:** unchanged; `needs/lead` removed again, `needs/owner` stays. The re-adds are the loop that #1369 (TICK-OWNER) fixes.
+- **Queue:** nothing filed (must-pass is red for every task PR until the variables exist).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~19:30Z (automated, reason `item`; #1354, #1359, #1363, #1371)
+- **#1371 LEAD-CLOSE at `5ced27c`:** a held handoff (not `done`). The README op-line half of #1368 conflicts with the A216 off-path witness fixture (`test_architect_pack.py:191`, NOTE.md says "never regenerate"). → `needs/architect`, with a non-binding recommendation: a narrow fixture edit of the `close_issue` line plus a NOTE.md exception, and an SR7 path grant on #1368.
+- **#1354, #1363:** unchanged. Both wait for the owner to set the Lab CI `OWNER_LOGIN`/`AGENT_APP_SLUG` variables (A241). `needs/lead` removed; `needs/owner` stays.
+- **#1359:** the owner closes it by hand. `needs/lead` removed.
+- **Queue:** nothing filed. Every task PR's must-pass is red until the variables exist, and the remaining "Not filed yet" rows are the Architect's or are gated.
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~19:15Z (automated, reason `item`; #1352, #1359, #1363)
+- **Must-pass trust variables:** #1356 is on `main`, but Lab CI must-pass still exits 2 because `vars.OWNER_LOGIN` and `vars.AGENT_APP_SLUG` are empty for Lab CI (#1363 run 47177236356, #1354 run 47177345626). Every task PR stays red until the owner sets both as repository Actions variables. The rows are in `facts/workflow/must-pass-trust-env-2026-12-03.md`. After that, each red PR needs a new head, not a re-run (SR5).
+- **#1363 W3e at `70474bf`:** red only from that missing configuration. The code is unchanged since `998e3d7`, which passed 847 tests. → `needs/owner` (set the variables). After that comes a new head, an independent review and the Architect (`tools/lab/**`).
+- **#1352 OUT-N at `e1edee4`:** `Studio stock cards` is **green** at this head, and Golden, PV1, SDK and web are green too. Lab CI is still running and will meet the same must-pass block. The 19:00Z `set_labels` most likely never applied, because it tried to remove `needs/owner` and the Lead's ops cannot do that. → `needs/architect` (merge: architect; cause confirmation per the owner's 18:41Z decision). The owner can drop `needs/owner`.
+- **#1359:** unchanged. The owner closes it by hand. #1368 (LEAD-CLOSE) is in progress.
+- **Queue:** nothing filed (same reasons as 15:15Z).
+
+Signed: claude-lead, 2026-12-03
+
+## Lead run — 2026-12-03 ~19:00Z (automated, reason `item`; #1352, #1359)
+- **#1352 OUT-N at `e1edee4`** (main merged by gpt-lead at 18:48Z; verdict pending): the owner answered at 18:41Z. Stock cards runs on `FakeEngine`, which switches the audio state from `starting` to `running` on a 420 ms wall-clock timer (`apps/studio/src/engine/FakeEngine.ts:124`). The one differing region in the head Chaos Lite light PNG is that status strip, and the dark card and JSON match. The only `apps/studio` change in the PR is the generated `protocol_v0.ts`, which `FakeEngine` timing does not read. So the red comes from the existing capture timing, not OUT-N. The PR's code needs no change and no fix round. #1365 is the harness repair. Merge order (SR20e, merge order is the Lead's): #1365 first, then `Merge main:` on #1352 and a fresh verdict, with no re-run to green (SR5) and no waiver. Fact row in `facts/tests/flaky.md`. → `needs/architect` for the owner-named cause confirmation and the merge (`merge: architect`); `needs/owner` removed.
+- **#1359:** the closes did not take because `close_issue` refuses pull requests (`tools/lab/architect_apply.py:163`), and the Lead has no op that closes a PR. → `needs/owner` (close it by hand), and an Architect issue filed for a lead op that closes superseded Lead docs PRs.
+- **Queue:** nothing filed (same reasons as 15:15Z).
+
+Signed: claude-lead, 2026-12-03
+
 ## Lead run — 2026-12-03 ~15:45Z (automated, reason `item`; #1352, #1359, #1363)
 - **#1363 W3e at `998e3d7`:** the red is the must-pass step only, which exits 2 because `ci.yml` does not export `OWNER_LOGIN`/`APP_SLUG`. That holds for every task PR, so it is `UNRELATED:`, with the fact row in `facts/workflow/must-pass-trust-env-2026-12-03.md`. The Lead ran its must_pass at that head: 847 tests OK. #1356 fixes it (owner). After #1356 merges, the branch needs one update: Tick sends no `Merge main:` while `UNRELATED:` is the head's latest comment. → `needs/owner`. Merge stays with the Architect (`tools/lab/**`, independent review first).
 - **#1352 OUT-N at `2f712ef`:** unchanged. The Chaos Lite light PNG question to the owner stands.

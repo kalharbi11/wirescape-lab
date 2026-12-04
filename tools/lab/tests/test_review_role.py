@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import architect_apply as aa  # noqa: E402
 import architect_pack  # noqa: E402
 import tick  # noqa: E402
-from helpers import HEAD, NOW, cfg, comment, flight, issue, labels_added, ops, pr, snapshot, t  # noqa: E402
+from helpers import HEAD, NOW, cfg, comment, fixture_trust, flight, issue, labels_added, ops, pr, snapshot, t  # noqa: E402
 
 SHA7 = HEAD[:7]
 
@@ -152,7 +152,7 @@ class PackTest(unittest.TestCase):
                 "head_sha": HEAD, "pr": {"head": {"ref": "task/1-x"}}}
         data = {"task_issue": {"number": 1, "title": "T", "block": "merge: architect", "body": "issue body"},
                 "runs": {}, "files": [], "handoff": "**Status:** done", "comments": []}
-        os.environ.setdefault("OWNER_LOGIN", "owner")
+        fixture_trust(self, "owner")
         text = architect_pack.render_item(item, data)
         self.assertIn("issue body", text)
         self.assertIn("merge: architect", text)

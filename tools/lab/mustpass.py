@@ -36,8 +36,12 @@ def needs_path(line: str) -> str | None:
     return None
 
 
+# The trust settings are for this script, not the PR's tree; GH_TOKEN is dropped for the same reason.
+PR_DROP = ("GH_TOKEN", "OWNER_LOGIN", "APP_SLUG", "AGENT_APP_SLUG")
+
+
 def run_line(line: str, tree: str, timeout: float) -> tuple[bool, str]:
-    env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
+    env = {k: v for k, v in os.environ.items() if k not in PR_DROP}
     proc = subprocess.Popen(["bash", "-c", line], cwd=tree, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             errors="replace", start_new_session=True)
