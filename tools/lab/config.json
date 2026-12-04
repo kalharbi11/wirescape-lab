@@ -17,7 +17,7 @@
              "red_reads_per_pass": 6, "log_max_bytes": 4000000, "issue": 1381},
   "urgent": {"max_per_day": 6, "retry_minutes": 15, "max_attempts": 3},
   "full_review": {"every_minutes": 180, "max_per_day": 8},
-  "workflow_reviewer": {"enabled": false, "model": "haiku", "escalation_model": "sonnet", "max_turns": 40, "budget_usd": 2,
+  "workflow_reviewer": {"enabled": true, "model": "haiku", "escalation_model": "sonnet", "max_turns": 40, "budget_usd": 2,
                         "every_minutes": {"stable": 120, "degraded": 60, "critical": 30, "recovering": 30},
                         "min_gap_minutes": 20, "max_per_day": 30},
   "approval_role_marker": true,

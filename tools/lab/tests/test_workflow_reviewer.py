@@ -304,11 +304,31 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual({f"health/{s}" for s in tick.HEALTH_STATES}, set(aa.HEALTH_LABELS))
 
     def test_shipped_config(self):
-        wr = H.cfg()["workflow_reviewer"]
-        self.assertIs(wr["enabled"], False)  # WH6 adds the role to agent-architect.yml, then enables it
+        wr = H.shipped_cfg()["workflow_reviewer"]
+        self.assertIs(wr["enabled"], True)  # enabled after WH6 (the last step of 0037)
+        self.assertIs(H.cfg()["workflow_reviewer"]["enabled"], False)  # the scenario helper pins it off
         self.assertEqual(wr["every_minutes"], {"stable": 120, "degraded": 60, "critical": 30, "recovering": 30})
         self.assertEqual((wr["min_gap_minutes"], wr["max_per_day"]), (20, 30))
         self.assertEqual((wr["model"], wr["escalation_model"]), ("haiku", "sonnet"))
+
+
+    def test_shipped_config_on_a_fresh_state_wakes_once_at_the_stable_cadence(self):
+        c, issues = H.shipped_cfg(), [health_issue("stable")]
+        actions, _, st = wdecide(issues, c=c)
+        self.assertEqual(wruns(actions), [{"role": "workflow", "reason": "cadence", "model": "haiku"}])
+        self.assertEqual(st["day"]["workflow_runs"], 1)
+        for minutes in (1, 30, 119):  # locked, then finished but not yet due
+            actions, _, _ = wdecide(issues, st, c=c, now=at(minutes))
+            self.assertEqual(wruns(actions), [], minutes)
+        actions, _, _ = wdecide(issues, done(st, at(5)), c=c, now=at(119))
+        self.assertEqual(wruns(actions), [])
+        actions, _, after = wdecide(issues, done(st, at(5)), c=c, now=at(120))
+        self.assertEqual(len(wruns(actions)), 1)
+        self.assertEqual(after["day"]["workflow_runs"], 2)
+        capped = done(st, at(5))
+        capped["day"]["workflow_runs"] = c["workflow_reviewer"]["max_per_day"]
+        actions, _, _ = wdecide(issues, capped, c=c, now=at(120))
+        self.assertEqual(wruns(actions), [])
 
 
 # ---------- architect_apply: WORKFLOW_OPS ----------
