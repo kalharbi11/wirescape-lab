@@ -3,10 +3,10 @@
 
 > **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
-> **EA-1, expanded authority (owner, 2026-12-04): in force until 2026-12-04 19:15 ET (2026-12-05 00:15Z).** Read
+> **EA-1, expanded authority (owner, 2026-12-04): in force 16:15 to 19:15 ET (2026-12-05 00:15Z); the local Codex CLI may act as `codex-lead` in it.** Read
 > [STANDING "EA-1"](docs/workflow/STANDING.md#ea-1-expanded-authority-window) first. For all open lab work (owner, cut to
 > 3 hours at 16:15 ET), it lifts workflow process for the Architect and the Lead: Tick-only dispatch and
-> merge, wake rules, run caps (not budgets) and waits. It keeps every safety rule, CI and independent
+> merge (sessions; hosted jobs use their ops), wake rules, run caps (not budgets) and waits. It keeps every safety rule, CI and independent
 > review included. Builders and reviewers are unchanged. After 19:15 ET it is void: ignore it (the Architect or the owner removes it).
 
 This repo is a lab copy of Wirescape (see README). Work is done in **roles**. A provider or a model is
