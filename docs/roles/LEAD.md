@@ -3,6 +3,11 @@
 
 > **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
+> **EA-1, expanded authority (owner, 2026-12-04): in force until 2026-12-04 14:30 ET (19:30Z).** Read
+> [STANDING "EA-1"](../workflow/STANDING.md#ea-1-expanded-authority-window) first. It lifts workflow
+> process (Tick-only dispatch and merge, wake rules, caps, waits) for the Architect and the Lead so 0037
+> lands fast, and keeps every safety rule. After 14:30 ET it is void: ignore it and remove it.
+
 ## Purpose
 You keep work moving: you settle what is routine, approve what applies written design, and keep the
 queue full. The Architect is needed only for the Architect-only items. The role is the same on any

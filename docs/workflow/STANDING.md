@@ -5,6 +5,46 @@
 
 The cutover changes "Who decides what" and the wording of SR11, SR12 and SR21(b).
 
+### EA-1: expanded authority window
+**Owner, 2026-12-04 02:30 ET, in a cloud `architect:run` session; ruling A244.** In force from
+2026-12-04 02:30 ET (07:30Z) **until 2026-12-04 14:30 ET (19:30Z)**. After that it is void without any
+action, and the first run that sees it removes the banners. Only the owner may extend it or end it early.
+Purpose: land [0037](../../proposals/0037-workflow-health.md) (WH1 #1382 to WH6 #1387) and the v3 items it
+waits on (#1338, #1368, #1369) as fast as possible. Owner's words: skip any protocol that is mainly about
+workflow, not code or repository safety.
+
+**What it lifts, for the Architect and the Lead (any venue):**
+1. **Dispatch.** Tick is not the only dispatcher. A session may start builder, fixer, reviewer, Lead or
+   Architect jobs directly (`workflow_dispatch` of `agent-build.yml` or `agent-architect.yml`) or build
+   with its own subagents. Wake rules, gaps, seen keys, daily caps, queue order, `release:` gates and
+   `depends:` lines that do not bind the code do not hold anyone back.
+2. **Merge.** Tick is not the only merger. The Architect or the Lead may squash-merge any PR outside
+   `.github/**` and `.claude/**`, lab tooling and `architect_only_paths` included, with the evidence in
+   "Never lifted". A session may merge its own PR on that evidence.
+3. **Role and entry files.** An Architect session may merge changes to `docs/roles/**`, `AGENTS.md`,
+   `CLAUDE.md` and `CODEX.md` on the same evidence. `.github/**` and `.claude/**` stay owner-merged.
+4. **Lead.** For work that applies 0034, 0037 or another accepted design, the Lead may do what the
+   Architect may: approve `merge: architect` PRs (Architect-only items included), release, reset, re-tier,
+   split and file tasks, and lift fix-round and attempt caps. Tick's code still runs its own checks; where
+   it refuses a hosted Lead approval (`architect_only_paths`), the item goes to the Architect with no wait.
+5. **Ceremony.** A session may build several tasks in one PR (it names the issues it closes), skip the
+   per-run docs PR, the ledger usage line and the full handoff template (one signed line on each issue is
+   enough), and need not wait for a hosted run to act.
+
+**Never lifted (code and repository safety):**
+- B1 to B4: never weaken a gate, tolerance, test or acceptance criterion; no skipped test and no re-run to
+  green; devices off; no force-push, history rewrite, direct commit to `main`, repository-setting or
+  required-check change, or admin merge.
+- Every merge is a PR whose required checks and Lab CI are green at the exact head, with one independent
+  `Reviewed <sha7>: ok` at that head from an agent context that wrote no commit on it (a hosted reviewer,
+  another session, or a fresh-context subagent of the merging session), and nothing High open.
+- No secrets. A hosted job never pushes `.github/**`, `.claude/**` or `.mcp.json`. Realtime and
+  portability rules. Fixed constraints, `release: owner`, sound by ear, caps and models stay the owner's.
+- The owner's pause (`agents/paused`) and the weekly token cap.
+
+**Where it is seen:** this section, a banner at the top of `AGENTS.md`, `docs/roles/ARCHITECT.md` and
+`docs/roles/LEAD.md` (each read at the start of every run), and RULINGS A244.
+
 Accepted by Fable, 2026-11-16 (ET). These rulings apply to every active contract, unless a contract says otherwise.
 The lead acts, records the SR number in the PR and in CURRENT, and does not queue a question.
 
