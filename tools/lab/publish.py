@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import block  # noqa: E402
@@ -17,13 +18,18 @@ import gh as ghmod  # noqa: E402
 import ledger  # noqa: E402
 import prepare  # noqa: E402
 from paths_check import check as paths_outside, normalise  # noqa: E402
-from safeio import (SHA_RE, add_labels, changed_files, comment, git_out, history_files, now_iso,  # noqa: E402
-                    push_head, read_capped, read_json_capped, summary, swap_status)
+from safeio import (SHA_RE, add_labels, changed_files, comment, et_date, git_out, history_files,  # noqa: E402
+                    now_iso, push_head, read_capped, read_json_capped, summary, swap_status)
 
 ROLES = {"build": "builder", "fix": "fixer", "probe": "probe"}
 CAPS = {"task": 100_000, "usage": 200_000, "handoff": 20_000}
 CLOSING = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b")
 MENTION = re.compile(r"@(?=[A-Za-z0-9])")
+# Local workflow reports (0037 §2, WH5): the `report_attention` op and a builder's `Workflow report:` handoff line.
+ATTENTION_LABEL, ATTENTION_HOURS, ATTENTION_CAP = "workflow/attention", 6, 1000
+REPORT_PREFIX = "Workflow report"
+HEALTH_ISSUE = 1381  # the central health issue (0037 §3): never reported on; config `health.issue` overrides
+_REPORT_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?workflow report:(?:\*\*)?(.*)$", re.I)
 
 
 # Pure decisions ---------------------------------------------------------------------------------
@@ -77,6 +83,54 @@ def decide_outcome(task, usage, new_commits, files, handoff="", touched=()):
                 return {"outcome": "unrelated", "push": False, "bad_files": []}
         return {"outcome": "no_commit", "push": False, "bad_files": []}
     return {"outcome": "pr_opened" if task["mode"] == "build" else "fix_pushed", "push": True, "bad_files": []}
+
+
+def workflow_report(handoff):
+    """The evidence on a handoff's first `Workflow report:` line, one line, capped; None when absent or `none`."""
+    for ln in (handoff or "").splitlines():
+        m = _REPORT_LINE.match(ln)
+        if m:
+            text = " ".join(m.group(1).replace("**", " ").split())
+            return text[:ATTENTION_CAP] if text and text.lower() not in ("none", "n/a", "-") else None
+    return None
+
+
+def health_issue(cfg):
+    got = (cfg or {}).get("health")
+    n = got.get("issue") if isinstance(got, dict) else None
+    return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else HEALTH_ISSUE
+
+
+def _when(value):
+    try:
+        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def attention_recent(gh, number, role, now):
+    """True when a trusted `Workflow report (<role>):` comment on the item is younger than ATTENTION_HOURS."""
+    since = now - timedelta(hours=ATTENTION_HOURS)
+    head = f"{REPORT_PREFIX} ({role}):"
+    for c in gh.get_all(f"/repos/{{repo}}/issues/{number}/comments", since=since.strftime("%Y-%m-%dT%H:%M:%SZ")):
+        at = _when(c.get("created_at")) if isinstance(c, dict) else None
+        if (at and at >= since and ghmod.is_trusted((c.get("user") or {}).get("login"))
+                and (c.get("body") or "").startswith(head)):
+            return True
+    return False
+
+
+def report_attention(gh, number, role, evidence, signer, cfg=None, now=None):
+    """The `report_attention` op (0037 §2): the evidence comment, then `workflow/attention` on the item. At most one
+    per item per role in ATTENTION_HOURS, never on the health issue. -> a refusal, or None once applied."""
+    if number == health_issue(cfg):
+        return f"report_attention: never on the health issue #{number}"
+    if attention_recent(gh, number, role, now or datetime.now(timezone.utc)):
+        return f"report_attention: #{number} already has a {role} report in the last {ATTENTION_HOURS} h"
+    comment(gh, number, f"{REPORT_PREFIX} ({role}): {neutralise(evidence.strip())}\n\nSigned: {signer}, {et_date()}")
+    add_labels(gh, number, [ATTENTION_LABEL])
+    return None
 
 
 def neutralise(text):
@@ -344,6 +398,21 @@ def no_commit_reason(handoff):
     return f"{status}: {(handoff_field(handoff, 'Done') or '')[:160]}"
 
 
+def handoff_report(gh, cfg, task, handoff):
+    """A `Workflow report:` handoff line becomes `report_attention` on the run's issue (build) or PR (fix). Never fails
+    the run: a refusal or an error is only written to the summary."""
+    evidence = workflow_report(handoff)
+    if not evidence:
+        return
+    target = task["pr"] if task["mode"] == "fix" else task["issue"]
+    signer = f"builder/claude-{task.get('model') or 'unknown'}"
+    try:
+        err = report_attention(gh, target, ROLES[task["mode"]], evidence, signer, cfg)
+    except Exception as exc:  # the job's outcome stands; the report is a signal only
+        err = f"report_attention failed: {type(exc).__name__}"
+    summary(f"publish: workflow report on #{target}: {err or 'posted'}")
+
+
 def ledger_line(task, usage, outcome, pr, head, handoff=None):
     line = {"t": now_iso(), "kind": "job", "role": ROLES[task["mode"]], "engine": "claude",
             "issue": task.get("issue"), "pr": pr, "tier": task.get("tier"), "model": usage.get("model") or task.get("model"),
@@ -399,6 +468,7 @@ def main(argv=None):
         decision = decide_outcome(task, usage, new, files, handoff, touched)
         outcome, pr = execute(gh, task, usage, decision, handoff, args.work, os.environ.get("GH_TOKEN", ""), head)
         ledger.append(gh, ledger_line(task, usage, outcome, pr, head, handoff))
+        handoff_report(gh, cfg, task, handoff)
     except Exception as exc:  # every unexpected error: one ledger line with outcome error, exit 1
         summary(f"❌ publish: {type(exc).__name__}: {str(exc)[:300]}")
         try:
