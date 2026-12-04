@@ -398,6 +398,8 @@ A docked panel, opened from the toolbar.
     edges. After two periods with no edge, it holds.
   - **Otherwise the transport drives it:** locked to `transport.beat` per sample while playing, and
     free-running at `transport.bpm` from its last position while stopped.
+    "Its last position" is the clock's own beat: a locate while stopped moves `transport.beat`, and the
+    clock takes it when playing starts (A248(d)).
   - **A rising `reset`** sets the beat origin to now.
 
   This works today with the Clock module and later with TR1h and TR3, with no mode switch.
