@@ -23,12 +23,13 @@ Stored in lab-state under `health`:
 
 Packs print `pack_lines(state["health"])`; `incidents(...)` gives the records.
 
-CLI (WH6, #1387; 0037 §4): `python tools/lab/health.py --check-urgent`, run by agent-health.yml every 30 min with
-GITHUB_TOKEN and no model. When `urgent-architect` is on the health issue (`health.issue`, default #1381), no
-agent-architect.yml run with role architect is queued or in progress, and none was created in the last 15 min,
-it dispatches agent-architect.yml on main (role architect, reason urgent). It stops too when the health issue
-has `needs/owner` (Tick's urgent attempts ran out). Otherwise it prints why not and exits 0. A failed or odd
-read exits 1 and dispatches nothing; the script does not retry (SR4).
+CLI (WH6, #1387; 0037 §4, A247): `python tools/lab/health.py --check-urgent`, run by agent-health.yml (every 30 min
+and when `urgent-architect` is added to the health issue) with GITHUB_TOKEN and no model. When `urgent-architect` is
+on the health issue (`health.issue`, default #1381), no agent-architect.yml run with role architect is queued or in
+progress, and none was created in the last 15 min, it dispatches agent-architect.yml on main (role architect,
+reason urgent). It stops too when the health issue has `needs/owner` (Tick's urgent attempts ran out), and at
+`urgent.max_per_day` (6) `architect urgent` runs created in 24 h. Otherwise it prints why not and exits 0. A failed,
+odd or incomplete read exits 1 and dispatches nothing; the script does not retry (SR4).
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import block  # noqa: E402
@@ -628,7 +629,7 @@ def pack_lines(h, limit: int = 12) -> list[str]:
 
 # ---------- the urgent check (agent-health.yml; WH6, #1387, 0037 §4) ----------
 
-URGENT, URGENT_REASON, URGENT_GAP_MINUTES = "urgent-architect", "urgent", 15
+URGENT, URGENT_REASON, URGENT_GAP_MINUTES, URGENT_MAX_PER_DAY = "urgent-architect", "urgent", 15, 6
 IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
 
 
@@ -638,20 +639,30 @@ def _labels(issue) -> list[str]:
     return [lb.get("name") if isinstance(lb, dict) else lb for lb in issue["labels"]]
 
 
+def _max_per_day(cfg: dict) -> int:
+    got = (cfg.get("urgent") or {}).get("max_per_day") if isinstance(cfg.get("urgent"), dict) else None
+    return got if isinstance(got, int) and not isinstance(got, bool) and got >= 0 else URGENT_MAX_PER_DAY
+
+
 def check_urgent(gh, cfg: dict, now: datetime) -> tuple[bool, str]:
     """A path to the urgent Architect that does not depend on Tick's decisions. -> (dispatched, why).
     The run title is `<role> <reason>` (agent-architect.yml run-name), so the first word names the role.
-    A failed or odd read raises before anything is dispatched: fail closed."""
+    One read covers the runs of the last 24 h. A failed, odd or incomplete read raises before anything is
+    dispatched: fail closed."""
     n = health_issue(cfg)
     labels = _labels(gh.get(f"/repos/{{repo}}/issues/{n}"))
     if URGENT not in labels:
         return False, f"no {URGENT} on #{n}"
     if NO in labels:
         return False, f"#{n} has {NO}: Tick's urgent attempts ran out, the owner decides"
-    got = gh.get(f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/runs", per_page=100)
+    got = gh.get(f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/runs", per_page=100,
+                 created=">=" + iso(now - timedelta(hours=24)))
     runs = got.get("workflow_runs") if isinstance(got, dict) else None
-    if not isinstance(runs, list):
-        raise TypeError(f"{ARCH_WF} runs: no run list in the answer")
+    total = got.get("total_count") if isinstance(got, dict) else None
+    if not isinstance(runs, list) or not isinstance(total, int):
+        raise TypeError(f"{ARCH_WF} runs: no run list or count in the answer")
+    if total > len(runs):
+        raise ValueError(f"{ARCH_WF} runs: {total} in 24 h, {len(runs)} read; the urgent count is incomplete")
     for r in runs:
         if (r.get("display_title") or "").split(" ", 1)[0] != "architect":
             continue
@@ -661,6 +672,11 @@ def check_urgent(gh, cfg: dict, now: datetime) -> tuple[bool, str]:
         if age_m is None or age_m < URGENT_GAP_MINUTES:  # no creation time: count it as recent
             shown = "at an unknown time" if age_m is None else f"{int(age_m)} min ago"
             return False, f"an Architect run was created {shown} (run {r.get('id')})"
+    cap = _max_per_day(cfg)
+    used = sum(1 for r in runs if (r.get("display_title") or "") == f"architect {URGENT_REASON}"
+               and (minutes(now, r.get("created_at")) or 0) < 24 * 60)  # no creation time: counted
+    if used >= cap:
+        return False, f"{used} urgent Architect runs in 24 h (cap {cap})"
     gh.post(f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/dispatches",
             {"ref": "main", "inputs": {"role": "architect", "reason": URGENT_REASON}})
     return True, (f"{URGENT} on #{n}; no Architect run queued, running or created in {URGENT_GAP_MINUTES} min: "

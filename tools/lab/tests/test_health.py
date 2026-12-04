@@ -588,18 +588,19 @@ class UrgentGH:
     """A fake gh: the health issue's labels and agent-architect.yml's runs. It records every call."""
     repo = "o/r"
 
-    def __init__(self, labels=("health/critical", "urgent-architect"), runs=(), fail=None, issue=1381):
-        self.labels, self.runs, self.fail, self.issue = list(labels), list(runs), fail, issue
-        self.calls, self.posts = [], []
+    def __init__(self, labels=("health/critical", "urgent-architect"), runs=(), fail=None, issue=1381, total=None):
+        self.labels, self.runs, self.fail, self.issue, self.total = list(labels), list(runs), fail, issue, total
+        self.calls, self.posts, self.kw = [], [], {}
 
     def get(self, path, **kw):
         self.calls.append(path)
+        self.kw[path] = kw
         if self.fail and self.fail == path:
             raise health.ghmod.GitHubError(502, "bad gateway", "GET", path)
         if path == f"/repos/{{repo}}/issues/{self.issue}":
             return {"number": self.issue, "labels": [{"name": n} for n in self.labels]}
         if path == RUNS_PATH:
-            return {"total_count": len(self.runs), "workflow_runs": self.runs}
+            return {"total_count": len(self.runs) if self.total is None else self.total, "workflow_runs": self.runs}
         raise AssertionError(path)
 
     def post(self, path, body=None):
@@ -727,6 +728,39 @@ class CheckUrgentTest(unittest.TestCase):
                 self.assertNotEqual(rc, 0)
                 self.assertEqual(gh.posts, [])
 
+    def test_urgent_daily_cap(self):
+        """At `urgent.max_per_day` (default 6) `architect urgent` runs created in 24 h, nothing is dispatched."""
+        def urgent(k, hours_ago):
+            return arch_run("architect urgent", minutes_ago=hours_ago * 60, run_id=100 + k)
+        six = [urgent(k, 1 + 3 * k) for k in range(6)]  # 1 h to 16 h ago
+        for runs, want in ((six, False), (six[:5], True),
+                           (six[:5] + [urgent(9, 25)], True),  # older than 24 h: not counted
+                           (six[:5] + [arch_run("architect wake", minutes_ago=60)], True)):  # not an urgent run
+            with self.subTest(runs=[(r["display_title"], r["created_at"]) for r in runs]):
+                gh = UrgentGH(runs=runs)
+                fired, why = self.check(gh)
+                self.assertEqual(fired, want, why)
+                self.assertEqual(gh.posts, [DISPATCH] if want else [])
+                if not want:
+                    self.assertIn("6 urgent Architect runs in 24 h (cap 6)", why)
+        cfg = H.cfg()
+        cfg["urgent"] = dict(cfg.get("urgent") or {}, max_per_day=2)
+        gh = UrgentGH(runs=six[:2])
+        fired, why = self.check(gh, cfg)
+        self.assertFalse(fired)
+        self.assertIn("(cap 2)", why)
+
+    def test_runs_read_covers_twenty_four_hours_in_one_page(self):
+        gh = UrgentGH()
+        self.check(gh)
+        self.assertEqual(gh.kw[RUNS_PATH], {"per_page": 100, "created": ">=2026-11-24T15:00:00Z"})
+        # more runs in 24 h than one page holds: the count is incomplete, so nothing is dispatched
+        gh = UrgentGH(runs=[arch_run("lead wake", minutes_ago=200)], total=101)
+        rc, out = self.run_main(gh)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("incomplete", out)
+        self.assertEqual(gh.posts, [])
+
     def test_run_without_a_creation_time_counts_as_recent(self):
         run = arch_run("architect wake")
         run["created_at"] = None
@@ -752,6 +786,13 @@ class AgentHealthWorkflowTest(unittest.TestCase):
         self.assertEqual(crons[0].split()[1:], ["*", "*", "*", "*"])
         self.assertIn("\n  workflow_dispatch:\n", self.text)
         self.assertIn("\nconcurrency:\n  group: agent-health\n  cancel-in-progress: false\n", self.text)
+
+    def test_label_trigger_only_for_urgent_on_the_health_issue(self):
+        """A247: adding `urgent-architect` to #1381 runs the check at once; any other label event skips the job."""
+        self.assertIn("\n  issues:\n    types: [labeled]\n", self.text)
+        cond = re.search(r"^    if: (.*)$", self.text, re.MULTILINE).group(1)
+        self.assertEqual(cond, "github.event_name != 'issues' || (github.event.issue.number == 1381 && "
+                               "github.event.label.name == 'urgent-architect')")
 
     def test_permissions_and_token(self):
         self.assertIn("\npermissions: {}\n", self.text)
