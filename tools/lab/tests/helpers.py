@@ -3,6 +3,7 @@
 import os
 import sys
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import block  # noqa: E402
@@ -13,6 +14,21 @@ NOW = datetime(2026, 11, 25, 15, 0, tzinfo=timezone.utc)  # a Wednesday, 10:00 E
 OWNER, APP = "owner", "lab-app[bot]"
 BOARD = 855
 HEAD = "a" * 40
+TRUST_KEYS = ("OWNER_LOGIN", "APP_SLUG", "AGENT_APP_SLUG")
+
+
+def fixture_trust(testcase, owner: str = OWNER, slug: str = "lab") -> None:
+    """Pin the trust settings to the fixture's values for one test, whatever the caller's environment holds.
+
+    The real OWNER_LOGIN / APP_SLUG (set in Lab CI) must not leak into tests that build fixtures around
+    `owner`. The environment is restored after the test.
+    """
+    p = mock.patch.dict(os.environ, {"OWNER_LOGIN": owner, "APP_SLUG": slug})
+    p.start()
+    testcase.addCleanup(p.stop)
+    for k in TRUST_KEYS:
+        if k not in ("OWNER_LOGIN", "APP_SLUG"):
+            os.environ.pop(k, None)
 
 
 def cfg() -> dict:

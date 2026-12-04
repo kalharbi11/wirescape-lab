@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import architect_apply as aa  # noqa: E402
 import architect_pack  # noqa: E402
 import tick  # noqa: E402
-from helpers import APP, HEAD, NOW, OWNER, cfg, comment, issue, ops, pr, snapshot, t  # noqa: E402
+from helpers import APP, HEAD, NOW, OWNER, cfg, comment, fixture_trust, issue, ops, pr, snapshot, t  # noqa: E402
 from test_review_role import decide, reviews  # noqa: E402
 from test_tick import other_pr, rcomment  # noqa: E402
 from test_tick_merge_check import approved_pr, decide as merge_decide, on_cfg  # noqa: E402
@@ -138,8 +138,7 @@ def labeled(name, when="2026-12-03T00:30:00Z"):
 
 class PackTest(unittest.TestCase):
     def setUp(self):
-        os.environ.setdefault("OWNER_LOGIN", OWNER)
-        os.environ.setdefault("APP_SLUG", "lab")
+        fixture_trust(self, OWNER)
 
     def items(self):
         return [{"number": 10, "kind": "pr", "title": "p", "body": "", "labels": [], "author": OWNER, "head_sha": HEAD},
@@ -164,8 +163,7 @@ class ApplyDuplicateTest(unittest.TestCase):
     CTX = {"info": {10: {"head_sha": HEAD, "labels": []}, 5: {"head_sha": None, "labels": ["needs/architect"]}}}
 
     def setUp(self):
-        os.environ.setdefault("OWNER_LOGIN", OWNER)
-        os.environ.setdefault("APP_SLUG", "lab")
+        fixture_trust(self, OWNER)
 
     def test_same_head_review_posted_meanwhile_is_skipped(self):
         gh = FakeGH({10: [commented(f"Done.\n\n{OK}\nSigned: claude-review", who=OWNER)]})

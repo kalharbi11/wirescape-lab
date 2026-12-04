@@ -104,6 +104,10 @@ class MustPassTest(unittest.TestCase):
             code, _ = self.go(['test -z "${GH_TOKEN+x}"'])
         self.assertEqual(code, 0)
 
+    def test_trust_settings_hidden(self):
+        code, _ = self.go(['test -z "${OWNER_LOGIN+x}" && test -z "${APP_SLUG+x}" && test -z "${AGENT_APP_SLUG+x}"'])
+        self.assertEqual(code, 0)
+
     def test_timeout_is_failure(self):
         code, text = self.go(["sleep 30"], timeout=0.5)
         self.assertEqual(code, 1)
