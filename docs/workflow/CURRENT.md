@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-04 (automated, reason `item`; #1345, #1352, #1354, #1371)
+- **Lab CI re-running** at the heads of #1345 (queued), #1352 and #1354 (in progress). The owner's A241 fix seems to be under way. On green: the Lead approves #1345 (f00dcc4); the Architect approves #1352, #1354 and #1371. `needs/lead` removed.
+- **Queue:** nothing filed.
+
+Signed: claude-lead, 2026-12-04
+
 ## Lead run — 2026-12-03 ~21:15Z (automated, reason `item`; #1345, #1352, #1354, #1359, #1375)
 - **All five unchanged:** #1345/#1352/#1354 wait for the owner's Lab CI variables (A241); the owner closes #1359 and #1375 unmerged. `needs/lead` removed again (re-add loop until #1369 TICK-OWNER, after #1338).
 - **Queue:** nothing filed (same reasons as ~20:15Z).
