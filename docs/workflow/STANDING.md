@@ -137,41 +137,43 @@ evidence workflow (its facts stay) once the milestone that cites it is accepted:
 `e5v-keyboard-attribution.yml` and `quad-vca-d5.yml` with M4/M7; `choke-listening.yml` with M7;
 `osc-gate-snapshot-witness.yml` and `ob-c-a10.yml` with OB-g/OB-c.
 
-## Who decides what
-Workflow v3 ([0034](../../proposals/0034-workflow-v3.md) §3). It replaces the A187 ladder and keeps
-A187's Architect-only list. This section is the only place where authority is written; role files
-link here.
-
-### EA-1: expanded authority window
+## EA-1: expanded authority window
 **Owner, 2026-12-04 02:30 ET, in a cloud `architect:run` session; ruling A244.** In force from
 2026-12-04 02:30 ET (07:30Z) **until 2026-12-04 14:30 ET (19:30Z)**. After that it is void without any
 action; a stale banner is harmless, and the Architect or the owner removes it. Only the owner may extend
-it or end it early. Purpose: land [0037](../../proposals/0037-workflow-health.md) (WH1 #1382 to WH6 #1387)
-and the v3 items it waits on (#1338, #1368, #1369) as fast as possible. Owner's words: skip any protocol
-that is mainly about workflow, not code or repository safety; "u can practice that authorization even on
-u related tasks". **Precedence:** until expiry, EA-1 overrides the table below, "Path classes" and
-"Independence and the merge" only where its items say so. Everything else there stands.
+it, widen it or end it early, and no change made under EA-1 may alter its own scope, expiry or "Never
+lifted" list.
+
+**Scope.** Only the work on this list and what blocks it: [0037](../../proposals/0037-workflow-health.md)
+WH1 #1382 to WH6 #1387, and the v3 items it waits on (#1338, #1368, #1369). The owner's words: "implement
+the new proposal"; skip any protocol that is mainly about workflow, not code or repository safety; "u can
+practice that authorization even on u related tasks". Outside the scope, the rules below this section
+apply unchanged. **Precedence:** within the scope and until expiry, the numbered items override "Who
+decides what", "Path classes" and "Independence and the merge" only where they say so.
 
 **What it lifts, for the Architect and the Lead.** Items 1 to 3 need `gh`, so they are for sessions; a
 hosted run acts through its ops, and item 4 is what changes for it.
 1. **Dispatch.** Tick is not the only dispatcher. A session may start builder, fixer, reviewer, Lead or
    Architect jobs directly (`workflow_dispatch` of `agent-build.yml` or `agent-architect.yml`) or build
    with its own subagents. Tick's wake rules, gaps, seen keys, daily run caps
-   (`architect_max_runs_per_day`, `review_max_runs_per_day`, `reviewer_max_runs_per_day`), queue order,
-   `release:` gates and `depends:` lines that do not bind the code hold no one back.
+   (`architect_max_runs_per_day`, `review_max_runs_per_day`, `reviewer_max_runs_per_day`), queue order and
+   `release:` gates hold no one back, and neither does a `depends:` line that only orders work on the same
+   files (SR16) once the dependency's code is in the branch being built.
 2. **Merge.** Tick is not the only merger. An Architect or Lead session may squash-merge a PR, its own
    included, with the evidence under "Never lifted". The Lead: outside the protected class. The Architect:
    outside `.github/**` and `.claude/**`, lab tooling and `architect_only_paths` included.
 3. **Role and entry files.** Only an Architect session merges changes to `docs/roles/**`, `AGENTS.md`,
    `CLAUDE.md` and `CODEX.md`, on the same evidence. `.github/**` and `.claude/**` stay owner-merged.
-4. **Lead, any venue.** For work that applies 0034, 0037 or another accepted design, the Lead may do what
-   the Architect may: approve `merge: architect` PRs (Architect-only items included), release, reset,
-   re-tier, split and file tasks, and lift the fix-round and attempt caps (`max_fix_rounds`,
-   `max_attempts`). Tick's code still runs its own checks; where it refuses a hosted Lead approval
-   (`architect_only_paths`), the item goes to the Architect with no wait.
+4. **Lead, any venue.** For work in scope, the Lead may do what the Architect may: approve `merge:
+   architect` PRs (Architect-only items included), release, reset, re-tier, split and file tasks, and lift
+   the fix-round and attempt caps (`max_fix_rounds`, `max_attempts`). Tick's code still runs its own
+   checks; where it refuses a hosted Lead approval (`architect_only_paths`), the item goes to the Architect
+   with no wait.
 5. **Ceremony.** A session may build several tasks in one PR (it names the issues it closes), skip the
-   per-run docs PR, the ledger usage line and the full handoff template (one signed line on each issue is
-   enough), and need not wait for a hosted run, an optional workflow or an advisory check.
+   per-run docs PR and the full handoff template (one signed line on each issue is enough), and need not
+   wait for a hosted run, an optional workflow or an advisory check. It still posts one usage line.
+6. **Who reviews session work.** A separate Claude session that wrote nothing on the head counts in place
+   of "a different provider".
 
 **Never lifted (code and repository safety):**
 - B1 to B4: never weaken a gate, tolerance, test or acceptance criterion; no skipped test and no re-run to
@@ -179,18 +181,21 @@ hosted run acts through its ops, and item 4 is what changes for it.
   required-check change, or admin merge.
 - **CI is never skipped, docs included.** Every merge is a PR whose required checks and Lab CI are green
   at the exact head. (A docs-only PR already runs only the scope and foundation jobs.)
-- **One independent review per merge:** `Reviewed <sha7>: ok` at the exact head, nothing High open, from an
-  agent that wrote no commit on that head and was not told the builder's reasoning. For
-  `architect_only_paths` and for `docs/roles/**`, `AGENTS.md`, `CLAUDE.md` and `CODEX.md`, that reviewer
-  is a hosted run or a **separate session**, never a subagent of the merging session. Elsewhere a
-  fresh-context subagent given only the diff and the issue counts.
+- **One independent review per merge:** `Reviewed <sha7>: ok` at the exact head, nothing High open, from a
+  hosted run or a separate session that wrote no commit on that head. Never a subagent of the merging
+  session (CLAUDE.md "Subagents").
 - No secrets. A hosted job never pushes `.github/**`, `.claude/**` or `.mcp.json`. Realtime and
   portability rules. Fixed constraints, `release: owner` and sound by ear stay the owner's, and so do
-  `weekly_token_cap`, `slots`, models and budgets in `config.json`.
+  budgets: `weekly_token_cap`, `slots`, models and budgets in `config.json`.
 - The owner's pause (`agents/paused`).
 
 **Where it is seen:** this section, a banner at the top of `AGENTS.md`, `docs/roles/ARCHITECT.md` and
 `docs/roles/LEAD.md` (each read at the start of every run), and RULINGS A244.
+
+## Who decides what
+Workflow v3 ([0034](../../proposals/0034-workflow-v3.md) §3). It replaces the A187 ladder and keeps
+A187's Architect-only list. This section is the only place where authority is written; role files
+link here.
 
 | Action | Owner | Architect | Lead | Technical reviewer | Design reviewer | Monitor | Builder | Tick |
 |---|---|---|---|---|---|---|---|---|

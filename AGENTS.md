@@ -4,10 +4,10 @@
 > **Effective at Workflow v3 Stage 3; until then the previous version in `main` applies.**
 
 > **EA-1, expanded authority (owner, 2026-12-04): in force until 2026-12-04 14:30 ET (19:30Z).** Read
-> [STANDING "EA-1"](docs/workflow/STANDING.md#ea-1-expanded-authority-window) first. It lifts workflow
-> process (Tick-only dispatch and merge, wake rules, caps, waits) for the Architect and the Lead so 0037
-> lands fast; builders and reviewers are unchanged. It keeps every safety rule, CI included. After
-> 14:30 ET it is void: ignore it (the Architect or the owner removes it).
+> [STANDING "EA-1"](docs/workflow/STANDING.md#ea-1-expanded-authority-window) first. For 0037 (WH1 to WH6) and the
+> items it waits on, it lifts workflow process for the Architect and the Lead: Tick-only dispatch and
+> merge, wake rules, run caps (not budgets) and waits. It keeps every safety rule, CI and independent
+> review included. Builders and reviewers are unchanged. After 14:30 ET it is void: ignore it (the Architect or the owner removes it).
 
 This repo is a lab copy of Wirescape (see README). Work is done in **roles**. A provider or a model is
 not a role, and neither is a machine. **Tick**, a script, releases tasks, starts jobs and merges.
