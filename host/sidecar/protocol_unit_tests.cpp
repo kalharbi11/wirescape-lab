@@ -15,6 +15,7 @@
 #define slots
 #include "../document/telemetry_taps.h"
 #undef slots
+#include "../audio/asio_diagnose.h"
 #include "../audio/callback_render.h"
 #include "../audio/portaudio_service.h"
 #include "../../tests/native/abi2/allocation_watch.h"
@@ -743,7 +744,76 @@ void output_channels_options() {
     std::filesystem::remove_all(dir);
 }
 
+// --asio-diagnose gating and the pure report builder (#1353).
+void asio_diagnose_gating() {
+    const auto dir = std::filesystem::temp_directory_path() / "ws_asio_diag_opts";
+    std::filesystem::create_directories(dir);
+    const auto file = (dir / "settings.json").string();
+    auto parse = [&](std::vector<std::string> args) {
+        args.insert(args.begin(), "wirescape-engine");
+        args.push_back("--settings");
+        args.push_back(file);
+        std::vector<char *> argv;
+        for (auto &a : args) argv.push_back(a.data());
+        return parse_options(int(argv.size()), argv.data());
+    };
+    auto refused = [&](std::vector<std::string> args) {
+        try { parse(std::move(args)); } catch (const std::exception &) { return true; }
+        return false;
+    };
+    check(refused({"--asio-diagnose"}));
+    check(refused({"--asio-diagnose", "--null-audio"}));
+    check(refused({"--asio-diagnose", "--confirm-audio", "--null-audio"}));
+    check(parse({"--asio-diagnose", "--confirm-audio"}).asio_diagnose);
+    check(!parse({"--confirm-audio"}).asio_diagnose);
+}
+void asio_report_builder() {
+    using namespace wirescape::audio;
+    AsioReportInput in;
+    in.thread = "MTA";
+    in.portaudio_current = {true, 0, 0, {"ASIO4ALL v2"}};
+    in.portaudio_sta = {true, 0, -10000, {"ASIO4ALL v2", "FlexASIO"}};
+    AsioDriverRecord nokey; // registry key with no CLSID
+    nokey.name = "Broken";
+    AsioDriverRecord nodll; // DLL path missing
+    nodll.name = "NoDll"; nodll.has_clsid = true; nodll.clsid = "{AAAA}";
+    nodll.has_inproc = true; nodll.inproc_path = "C:\\x\\a.dll";
+    AsioDriverRecord failed; // cocreate failed, then works on STA, then ASIOInit false with message
+    failed.name = "Flex\"ASIO"; failed.has_clsid = true; failed.clsid = "{BBBB}";
+    failed.has_inproc = true; failed.inproc_path = "C:\\f.dll"; failed.inproc_exists = true;
+    failed.threading_model = "Apartment";
+    failed.current = {"MTA", true, int32_t(0x80004002u), false, false, ""};
+    failed.sta = {"STA", true, 0, true, false, std::string("bad \xff byte \xe2\x82")};
+    in.drivers = {nokey, nodll, failed};
+    const auto text = build_asio_report(in);
+    const auto j = nlohmann::json::parse(text); // valid strict JSON, valid UTF-8
+    check(j["asio"] == "diagnose" && j["thread"] == "MTA");
+    check(j["portaudio_current"]["asio_devices"].size() == 1);
+    check(j["portaudio_sta"]["terminate"] == -10000 && j["portaudio_sta"]["asio_devices"].size() == 2);
+    check(j["drivers"].size() == 3);
+    const auto &a = j["drivers"][0];
+    check(a["clsid"].is_null() && a["inproc_path"].is_null() && a["current"]["cocreate_hresult"].is_null());
+    check(a["inproc_exists"] == false && a["threading_model"].is_null());
+    const auto &b = j["drivers"][1];
+    check(b["inproc_exists"] == false && b["inproc_path"] == "C:\\x\\a.dll");
+    const auto &c = j["drivers"][2];
+    check(c["name"] == "Flex\"ASIO" && c["threading_model"] == "Apartment");
+    check(c["current"]["cocreate_hresult"] == "0x80004002" && !c["current"].contains("asio_init"));
+    check(c["sta"]["cocreate_hresult"] == "0x00000000" && c["sta"]["asio_init"] == false);
+    check(c["sta"]["error_message"] == "bad ? byte ??");
+}
+#ifndef _WIN32
+void asio_unsupported_elsewhere() {
+    check(wirescape::audio::run_asio_diagnose("") == "{\"asio\":\"unsupported\"}");
+}
+#endif
+
 int run_tests() {
+    asio_diagnose_gating();
+    asio_report_builder();
+#ifndef _WIN32
+    asio_unsupported_elsewhere();
+#endif
     output_channels_options();
     readout_catalogue_bounds();
     controller_stream_control_port();

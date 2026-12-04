@@ -18,6 +18,7 @@
 namespace wirescape::sidecar {
 struct Options {
     bool audio = false, midi = false, lan = false, null_audio = false, bench_summary = false;
+    bool asio_diagnose = false; // #1353: print the ASIO load report and exit (needs --confirm-audio)
     bool scripted_midi = false; // explicit test-only flag, requires null audio + settings path
     bool test_readout_module = false; // test-only: register test.readouts (0029 J3), requires null audio
     std::string device, settings = "user_data/settings.json", directory;
