@@ -225,6 +225,20 @@ if os.name == 'posix':
         assert not result.stdout and not (Path(directory) / 'relative.json').exists()
 
 
+# OUT-N: the owner-edited audio.outputChannels survives a command that rewrites settings.
+with tempfile.TemporaryDirectory() as keep_dir:
+    keep_settings = Path(keep_dir) / 'settings.json'
+    keep_settings.write_text(json.dumps({'audio': {'outputChannels': 4}}))
+    keeper = Engine(keep_settings)
+    try:
+        keeper.call('setBufferFrames', frames=128)
+    finally:
+        keeper.close()
+    saved = json.loads(keep_settings.read_text())
+    assert saved['audio']['outputChannels'] == 4, saved
+    assert saved['audio']['bufferFrames'] == 128, saved
+
+
 # A44 / ER6: only saved-patch loading normalizes duplicate modulation.
 with tempfile.TemporaryDirectory() as a44_dir:
     a44 = Engine(Path(a44_dir) / 'settings.json')

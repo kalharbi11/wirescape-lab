@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace {
 using wirescape::audio::render_callback_block;
@@ -122,8 +123,65 @@ void live_notes(uint32_t offset) {
     CHECK(!render_callback_block(app.get(), scratch.data(), block, nullptr, block, epoch, faults));
     CHECK(faults.load() == 2);
 }
+
+// Four Macro knobs (distinct constants) feed four Outputs on bus 0..3.
+App four_bus_graph(const float (&value)[4]) {
+    wirescape::engine2::Config cfg{};
+    cfg.sample_rate = rate;
+    cfg.max_block = block;
+    cfg.max_nodes = 16;
+    cfg.event_budget = 2048;
+    App app(app_engine_create(&cfg), app_engine_destroy);
+    CHECK(app);
+    CHECK(app_engine_add_node(app.get(), 1, "essentials.macro") == WS2_OK);
+    for (uint32_t k = 0; k < 4; ++k) {
+        CHECK(app_engine_add_node(app.get(), 11 + k, "essentials.output") == WS2_OK);
+        CHECK(app_engine_connect(app.get(), 1, k, 11 + k, 0) == WS2_OK);
+        // Engine::output appends a bus route; app_engine_prepare below adds node 11 -> bus 0.
+        if (k) CHECK(app_engine_native(app.get()).output(11 + k, 0, k));
+    }
+    CHECK(app_engine_prepare(app.get(), 11, 0) == WS2_OK);
+    for (uint32_t k = 0; k < 4; ++k)
+        CHECK(app_engine_initialize_parameter(app.get(), 1, ("knob" + std::to_string(k + 1)).c_str(), value[k]) == WS2_OK);
+    return app;
+}
+void four_channels() {
+    const float value[4]{.1f, .2f, .3f, .4f};
+    auto app = four_bus_graph(value);
+    std::vector<float> scratch(size_t(block) * 4), out(size_t(block) * 4, 9.f);
+    std::atomic<uint64_t> faults{0};
+    for (int n = 0; n < 4; ++n) {
+        uint64_t allocations;
+        bool ok;
+        {
+            allocation_watch::Scope watch;
+            ok = render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4);
+            allocations = watch.allocations();
+        }
+        CHECK(ok && allocations == 0);
+    }
+    for (uint32_t i = 0; i < block; ++i)
+        for (uint32_t c = 0; c < 4; ++c)
+            CHECK(std::abs(out[size_t(i) * 4 + c] - std::clamp(value[c] * WS_OUTPUT_GAIN, -1.f, 1.f)) < 1e-6f);
+    CHECK(faults.load() == 0);
+    // Render fault path zeroes exactly frames * 4 and nothing beyond.
+    std::vector<float> oversized(size_t(block + 1) * 4 + 1, 9.f);
+    CHECK(!render_callback_block(app.get(), scratch.data(), block, oversized.data(), block + 1, epoch, faults, 4));
+    CHECK(std::all_of(oversized.begin(), oversized.end() - 1, [](float v) { return v == 0.f; }));
+    CHECK(oversized.back() == 9.f);
+    CHECK(faults.load() == 1);
+    // 0 and 17 channels are counted faults; output is zeroed (2 * frames) only when non-null.
+    std::vector<float> guard(16, 9.f);
+    CHECK(!render_callback_block(app.get(), scratch.data(), block, guard.data(), 4, epoch, faults, 17));
+    CHECK(std::all_of(guard.begin(), guard.begin() + 8, [](float v) { return v == 0.f; }));
+    CHECK(guard[8] == 9.f);
+    CHECK(!render_callback_block(app.get(), scratch.data(), block, nullptr, 4, epoch, faults, 17));
+    CHECK(!render_callback_block(app.get(), scratch.data(), block, guard.data(), 4, epoch, faults, 0));
+    CHECK(faults.load() == 4);
+}
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 1) four_channels();
     if (argc == 2 && std::strcmp(argv[1], "--telemetry-bench") == 0) {
         auto plain = graph(true, false), tapped = graph(true, true);
         std::array<float, 512> scratch{}, out{};
