@@ -528,6 +528,7 @@ class _Decider:
         self.surface: dict[str, dict] = {}  # folded state per surface (only with surfaces.enabled)
         self.scan: dict[str, str] = {}
         self.served: set[int] = set()  # WH5: issues and PRs a dispatch request started a job on this pass
+        self.limit_waiting = 0  # WH5: dispatch requests kept for the Claude limit on this pass
 
     # --- action helpers (each keeps self.labels in step with what apply will do) ---
     def act(self, op: str, **kw) -> None:
@@ -1518,9 +1519,10 @@ class _Decider:
     # --- rule 6b: the Architect's dispatch requests (0037 §7, WH5) ---
     def serve_requests(self, paused: bool, hold: bool) -> None:
         """Before Tick's own rules: serve each `dispatch_requests` entry, oldest first. A request skips wake
-        predicates, cooldowns, seen keys and queue order; it keeps claims and one job per target, SR16, owner
-        items, protected paths, the budget hold and the owner's pause. A served or refused request leaves the
-        state (a refused one with a comment on its target); only an `architect` request waits for its time."""
+        predicates, gaps, seen keys and queue order; it keeps claims and one job per target, SR16, owner items,
+        protected paths, the budget hold and the owner's pause. A served or refused request leaves the state (a
+        refused one with a comment on its target). The Claude-limit cooldown is a limit, not a wake rule: while
+        it holds every request waits, untouched, as does an `architect` request until its time."""
         over = self.state.get("dispatch_over_cap")
         if isinstance(over, dict):  # the extra fixer round's head per PR: open PRs only
             over = {k: v for k, v in over.items() if k.isdigit() and int(k) in self.prs}
@@ -1529,10 +1531,14 @@ class _Decider:
             else:
                 self.state.pop("dispatch_over_cap")
         pending = self.state.pop("dispatch_requests", None)
-        keep = []
+        keep, limit = [], self.claude_limit()
         for r in pending if isinstance(pending, list) else []:
             if not request_ok(r):
                 self.act("note", text="dispatch request malformed: dropped")
+                continue
+            if limit and not paused:
+                keep.append(r)
+                self.limit_waiting += 1
                 continue
             why = "the board is paused (`agents/paused`)" if paused else self.serve_request(r, hold)
             if why is _WAIT:
@@ -1547,6 +1553,13 @@ class _Decider:
                      body=f"Dispatch request dropped ({r['role']}, requested {et_label(r['at'])}): {why}.")
         if keep:
             self.state["dispatch_requests"] = keep
+
+    def claude_limit(self) -> bool:
+        """The Claude-limit cooldown holds on this pass: set, and its reset time (when known) not yet reached.
+        An elapsed one is cleared later in the pass by cooldown(); a probe that worked cleared it already."""
+        cd = self.state.get("cooldown") or {}
+        until = ts(cd.get("until"))
+        return bool(cd.get("since")) and not (until and self.now >= until)
 
     def request_back(self, r: dict) -> dict:
         """The undo entry that puts a request back, one try more, when its dispatch fails."""
@@ -2351,6 +2364,9 @@ class _Decider:
             status = "running"
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}"]
+        if self.limit_waiting:
+            out.append(f"**Dispatch requests:** {self.limit_waiting} wait{'s' if self.limit_waiting == 1 else ''} "
+                       "for the Claude limit")
         if self.flags_differ():
             out.append("**Merges paused:** merge_check.enabled and approval_role_marker differ; set both or neither.")
         out.append("### Needs the owner")

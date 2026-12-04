@@ -106,10 +106,14 @@ A question about one item stays on that item; the inbox links to it.
   with the reason, signed, on the item, and only then adds the request to the board state's
   `dispatch_requests` (`{id, role, number, reason, at, run}`; the newest 20 are kept).
 - **Served first.** On its next pass, before its own rules, Tick serves each request. A request skips wake
-  predicates, cooldowns (the Claude-limit cooldown too), seen keys, minimum gaps and queue order. It keeps
-  claims and one job per target, a free slot, path overlap (SR16), `needs/owner` and `owner-decides` items,
-  `never_dispatch_paths`, `runner: any` builds only (devices off), the budget hold (weekly token cap, daily
-  job cap) and `agents/paused`. Tick's other rules leave a served item alone for the rest of that pass.
+  predicates, seen keys, minimum gaps and queue order. It keeps claims and one job per target, a free slot,
+  path overlap (SR16), `needs/owner` and `owner-decides` items, `never_dispatch_paths`, `runner: any` builds
+  only (devices off), the budget hold (weekly token cap, daily job cap) and `agents/paused`. Tick's other
+  rules leave a served item alone for the rest of that pass.
+- **Claude limit.** The Claude-limit cooldown is a limit, not a wake rule. While it holds, every request stays
+  in `dispatch_requests` as it is (no try counted, nothing dropped) and the board says
+  `**Dispatch requests:** n wait for the Claude limit`. Tick serves them on the first pass after the cooldown
+  ends.
   - **builder:** a `status/ready` task, or a `status/queued` one whose reason names each open `depends:`
     issue (`#n`) and says why it does not bind; never `release: owner`. Tick writes the claim as for any
     build, and the attempt counts.

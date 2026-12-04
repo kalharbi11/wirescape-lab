@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """WH5 (0037 §7, A243): Tick serves the Architect's `dispatch_requests` before its own rules.
 
-A request skips wake predicates, cooldowns, seen keys and queue order. It keeps claims and one job per
+A request skips wake predicates, gaps, seen keys and queue order. It keeps claims and one job per
 target, path overlap (SR16), `needs/owner` and owner-only items, protected paths, the weekly token cap and
-the owner's pause. A request that cannot start is reported on its target and dropped."""
+the owner's pause, and it waits out the Claude-limit cooldown. A request that cannot start is reported on
+its target and dropped."""
 import unittest
 from unittest import mock
 
@@ -155,6 +156,24 @@ class ServedTest(unittest.TestCase):
 
 
 CAPPED = ("fix-round/1", "fix-round/2")  # max_fix_rounds is 2: Tick's own rule sends no fixer
+
+
+class ClaudeLimitTest(unittest.TestCase):
+    def test_request_waits_out_the_claude_limit_then_is_served(self):
+        """The Claude-limit cooldown is a limit, not a wake rule: the request is kept as it is (no try counted)
+        and served on the first pass after the reset time."""
+        r = req("builder", 10)
+        for until in (t(-60), None):  # a known reset time, or unknown (probing)
+            cool = {"cooldown": {"since": t(30), "until": until, "reason": "limit", "interrupted": []}}
+            actions, md, st = decide([ready(10)], requests=[r], state=cool)
+            self.assertEqual((dispatches(actions, mode="build"), dropped(actions, 10)), ([], []))
+            self.assertEqual(st["dispatch_requests"], [r])
+            self.assertIn("**Dispatch requests:** 1 waits for the Claude limit", md)
+        st["cooldown"]["until"] = t(1)  # the reset time has passed
+        actions, md, after = decide([ready(10)], requests=st["dispatch_requests"], state=st)
+        self.assertEqual([a["inputs"]["issue"] for a in dispatches(actions, mode="build")], ["10"])
+        self.assertNotIn("dispatch_requests", after)
+        self.assertNotIn("Claude limit", md)
 
 
 class RoundCapTest(unittest.TestCase):
