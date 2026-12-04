@@ -365,7 +365,9 @@ dispatch request is dropped. Role file: [WORKFLOW_REVIEWER](../roles/WORKFLOW_RE
 lab-state; the pack and `architect_apply.py` take the mode from the reason. Neither counts in `day.architect_runs`. Both
 wait while an Architect job runs, and `agents/paused`, the budget hold and the Claude-limit cooldown hold them.
 - **Urgent.** `urgent-architect` on the health issue (`health.issue`, 1381), added by a trusted login (the label's last
-  `labeled` event), starts one on Tick's next pass. Tick and `agent-health.yml` (WH6) share one cap,
+  `labeled` event among the issue's newest 100 label events, one GraphQL read), starts one on Tick's next pass. A read
+  that fails or comes back malformed starts no urgent run that pass, and the board says `**Urgent Architect:**
+  unknown`. Tick and `agent-health.yml` (WH6) share one cap,
   `urgent.max_per_day` (6): runs titled `architect urgent`, or their ledger lines (reason `urgent`), in the last 24 h
   (lab-state `urgent_runs`). Every urgent run since the label is an attempt, whoever started it (lab-state `urgent`:
   `label_at`, `runs`, `last_at`, `sent`, `stopped`). The label stays until a run sends `ack_urgent`. Without one, Tick

@@ -369,5 +369,86 @@ class OrdinaryWakeUnchangedTest(unittest.TestCase):
                     self.assertEqual(after.get("architect_hist"), before.get("architect_hist"))
 
 
+class GraphQL:
+    """A fake client for `_urgent_read`: `nodes` are the issue's label events, oldest first; it answers the query's
+    `last: 100` as GitHub does, or with `answer` as given. It has no REST reads: a read of every event would fail."""
+    repo = "o/r"
+
+    def __init__(self, nodes=(), answer=None, error=None):
+        self.nodes, self.answer, self.error, self.calls = list(nodes), answer, error, []
+
+    def post(self, path, body=None):
+        self.calls.append((path, body))
+        if self.error:
+            raise self.error
+        if self.answer is not None:
+            return self.answer
+        assert path == "/graphql" and "last: 100" in body["query"] and body["variables"] == {
+            "owner": "o", "name": "r", "number": HI}
+        return {"data": {"repository": {"issue": {"timelineItems": {"nodes": self.nodes[-100:]}}}}}
+
+    def get_all(self, path, **kw):
+        raise AssertionError("no full read of the events: " + path)
+
+    get = get_all
+
+
+def labeled(name, minutes_ago, login=OWNER, kind="User"):
+    return {"createdAt": t(minutes_ago), "label": {"name": name}, "actor": {"__typename": kind, "login": login}}
+
+
+class UrgentReadTest(unittest.TestCase):
+    """Review Low 1 on #1399: read only the newest label events of #1381, and never raise into Tick."""
+
+    def read(self, gh, labels=(URG,)):
+        return tick._urgent_read(gh, cfg(), [{"number": HI, "labels": list(labels)}, {"number": 5, "labels": []}])
+
+    def test_the_newest_label_event_in_one_request(self):
+        gh = GraphQL([labeled(URG, 300, "x"), labeled("health/degraded", 200), labeled(URG, 50),
+                      labeled("health/critical", 40, "lab-app", "Bot")])
+        self.assertEqual(self.read(gh), {"number": HI, "at": t(50), "actor": OWNER})
+        self.assertEqual(len(gh.calls), 1)
+        gh = GraphQL([labeled(URG, 50, "lab-app", "Bot")])
+        self.assertEqual(self.read(gh)["actor"], "lab-app[bot]")  # GraphQL names an App without `[bot]`
+
+    def test_no_label_no_read(self):
+        gh = GraphQL()
+        self.assertIsNone(self.read(gh, labels=("health/stable",)))
+        self.assertEqual(gh.calls, [])
+
+    def test_more_than_a_thousand_events(self):
+        old = [labeled("health/degraded" if k % 2 else "health/stable", 2000 - k) for k in range(1500)]
+        gh = GraphQL(old[:1450] + [labeled(URG, 550.5)] + old[1450:])  # among the newest 100 of 1501
+        self.assertEqual(self.read(gh), {"number": HI, "at": t(550.5), "actor": OWNER})
+        self.assertEqual(len(gh.calls), 1)
+        gh = GraphQL([labeled(URG, 3000)] + old)  # the label's event is older than the newest 100
+        got = self.read(gh)
+        self.assertEqual(set(got), {"number", "error"})
+        self.assertIn("newest 100", got["error"])
+
+    def test_malformed_answers_and_failures_are_unknown(self):
+        good = labeled(URG, 50)
+        answers = [None, [], "x", {"data": None, "errors": [{"type": "FORBIDDEN"}]}, {"data": {"repository": None}},
+                   {"data": {"repository": {"issue": {"timelineItems": {"nodes": "x"}}}}}]
+        cases = [GraphQL(answer=a) for a in answers]
+        cases += [GraphQL([good, "not an event"]), GraphQL([good, None]), GraphQL([{**good, "label": "x"}]),
+                  GraphQL([{**good, "actor": ["x"]}]), GraphQL([{**good, "createdAt": 5}]),
+                  GraphQL(error=tick.ghmod.GitHubError(502, "x")), GraphQL(error=ValueError("bad json")),
+                  GraphQL(error=KeyError("x"))]
+        for gh in cases:
+            got = self.read(gh)
+            self.assertEqual(set(got), {"number", "error"}, gh.answer)
+            self.assertEqual(got["number"], HI)
+
+    def test_an_unknown_read_starts_nothing_and_says_so_on_the_board(self):
+        s = snap()
+        s["urgent_label"] = {"number": HI, "error": "malformed answer"}
+        actions, body, after = decide(s)
+        self.assertEqual(arch(actions), [])
+        self.assertTrue(any(a["op"] == "note" and "unknown" in a["text"] for a in actions))
+        self.assertIn("**Urgent Architect:** unknown", body)
+        self.assertNotIn("urgent", after)
+
+
 if __name__ == "__main__":
     unittest.main()
