@@ -588,8 +588,8 @@ class UrgentGH:
     """A fake gh: the health issue's labels and agent-architect.yml's runs. It records every call."""
     repo = "o/r"
 
-    def __init__(self, labels=("health/critical", "urgent-architect"), runs=(), fail=None, issue=1381, total=None):
-        self.labels, self.runs, self.fail, self.issue, self.total = list(labels), list(runs), fail, issue, total
+    def __init__(self, labels=("health/critical", "urgent-architect"), runs=(), fail=None, issue=1381):
+        self.labels, self.runs, self.fail, self.issue = list(labels), list(runs), fail, issue
         self.calls, self.posts, self.kw = [], [], {}
 
     def get(self, path, **kw):
@@ -599,8 +599,15 @@ class UrgentGH:
             raise health.ghmod.GitHubError(502, "bad gateway", "GET", path)
         if path == f"/repos/{{repo}}/issues/{self.issue}":
             return {"number": self.issue, "labels": [{"name": n} for n in self.labels]}
+        raise AssertionError(path)
+
+    def get_all(self, path, max_items=1000, **kw):
+        self.calls.append(path)
+        self.kw[path] = {"max_items": max_items, **kw}
+        if self.fail and self.fail == path:
+            raise health.ghmod.GitHubError(502, "bad gateway", "GET", path)
         if path == RUNS_PATH:
-            return {"total_count": len(self.runs) if self.total is None else self.total, "workflow_runs": self.runs}
+            return list(self.runs)
         raise AssertionError(path)
 
     def post(self, path, body=None):
@@ -608,6 +615,30 @@ class UrgentGH:
         if self.fail and self.fail == path:
             raise health.ghmod.GitHubError(422, "no", "POST", path)
         self.posts.append((path, body))
+
+
+class PagedGH(health.ghmod.GitHub):
+    """The real gh.GitHub (its get_all and its paging), served fake pages of 100 runs linked with rel="next"."""
+
+    def __init__(self, runs, labels=("health/critical", "urgent-architect")):
+        super().__init__(token="", repo="o/r")
+        self.runs, self.labels, self.pages, self.posts = list(runs), list(labels), [], []
+
+    def _request(self, method, url, body=None):
+        path = url.split("?")[0].removeprefix(health.ghmod.API)
+        if method == "POST":
+            self.posts.append((path, body))
+            return None, {}
+        if path == "/repos/o/r/issues/1381":
+            return {"number": 1381, "labels": [{"name": n} for n in self.labels]}, {}
+        if path != "/repos/o/r/actions/workflows/agent-architect.yml/runs":
+            raise AssertionError(url)
+        page = int((re.search(r"[?&]page=(\d+)", url) or [None, "1"])[1])
+        self.pages.append(page)
+        chunk = self.runs[(page - 1) * 100: page * 100]
+        more = page * 100 < len(self.runs)
+        link = {"Link": f'<{health.ghmod.API}{path}?per_page=100&page={page + 1}>; rel="next"'} if more else {}
+        return {"total_count": len(self.runs), "workflow_runs": chunk}, link
 
 
 class CheckUrgentTest(unittest.TestCase):
@@ -721,6 +752,10 @@ class CheckUrgentTest(unittest.TestCase):
             def get(self, path, **kw):
                 got = super().get(path, **kw)
                 return {} if path == self.what else got
+
+            def get_all(self, path, max_items=1000, **kw):
+                got = super().get_all(path, max_items, **kw)
+                return [{"id": 1}] if path == self.what else got  # a run with no status and no title
         for what in (ISSUE_PATH, RUNS_PATH):
             with self.subTest(what=what):
                 gh = Odd(what)
@@ -750,16 +785,38 @@ class CheckUrgentTest(unittest.TestCase):
         self.assertFalse(fired)
         self.assertIn("(cap 2)", why)
 
-    def test_runs_read_covers_twenty_four_hours_in_one_page(self):
+    def test_runs_read_covers_twenty_four_hours_in_pages(self):
         gh = UrgentGH()
         self.check(gh)
-        self.assertEqual(gh.kw[RUNS_PATH], {"per_page": 100, "created": ">=2026-11-24T15:00:00Z"})
-        # more runs in 24 h than one page holds: the count is incomplete, so nothing is dispatched
-        gh = UrgentGH(runs=[arch_run("lead wake", minutes_ago=200)], total=101)
+        self.assertEqual(gh.kw[RUNS_PATH], {"max_items": 1000, "created": ">=2026-11-24T15:00:00Z"})
+
+    @staticmethod
+    def busy_day(urgent_at=(), count=150):
+        """`count` finished runs of the last 24 h, newest first, mostly Lead runs; `architect urgent` at the given
+        positions (position 100 and later are on page 2)."""
+        return [arch_run("architect urgent" if k in urgent_at else "lead wake", minutes_ago=20 + k * 1430 / count,
+                         run_id=1000 + k) for k in range(count)]
+
+    def test_more_than_one_page_of_runs(self):
+        """The real gh.get_all pages through Link headers: the cap counts runs on every page."""
+        for urgent_at, want in ((range(100, 105), True), (range(100, 106), False), (range(97, 103), False)):
+            with self.subTest(urgent_at=urgent_at):
+                gh = PagedGH(self.busy_day(urgent_at))
+                fired, why = self.check(gh)
+                self.assertEqual(fired, want, why)
+                self.assertEqual(len(gh.pages), 2)  # 150 runs: two pages of up to 100
+                self.assertEqual(gh.posts, [("/repos/o/r/actions/workflows/agent-architect.yml/dispatches",
+                                             DISPATCH[1])] if want else [])
+                if not want:
+                    self.assertIn("6 urgent Architect runs in 24 h (cap 6)", why)
+
+    def test_over_a_thousand_runs_is_incomplete_and_fails_closed(self):
+        gh = PagedGH(self.busy_day(count=1001))
         rc, out = self.run_main(gh)
         self.assertNotEqual(rc, 0)
-        self.assertIn("incomplete", out)
+        self.assertIn("truncated at 1000", out)
         self.assertEqual(gh.posts, [])
+        self.assertEqual(len(gh.pages), 10)  # it stops at the bound and reads no further
 
     def test_run_without_a_creation_time_counts_as_recent(self):
         run = arch_run("architect wake")

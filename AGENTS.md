@@ -70,7 +70,7 @@ applies the ones your role may use.
   `needs/architect` (an Architect-only item, as STANDING lists them), `needs/owner` (only the owner can
   decide), `needs/design-review` (design, UI or musical look; never `needs/architect` for that). Only
   Tick applies `architect-ready` and `lead-ready`, and only on the board. Nobody applies a wake label
-  by hand.
+  by hand, except `urgent-architect` on the health issue #1381 (0037 §4).
 - **A question with no item of its own** goes to the inbox
   [#265](https://github.com/kalharbi11/wirescape-lab/issues/265) as an entry (AUTOMATION "Inbox and assessment"). A
   question about one item stays on that item.

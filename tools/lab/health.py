@@ -630,6 +630,7 @@ def pack_lines(h, limit: int = 12) -> list[str]:
 # ---------- the urgent check (agent-health.yml; WH6, #1387, 0037 §4) ----------
 
 URGENT, URGENT_REASON, URGENT_GAP_MINUTES, URGENT_MAX_PER_DAY = "urgent-architect", "urgent", 15, 6
+RUNS_MAX = 1000  # the paged read of a day's agent-architect.yml runs stops here; more fails closed
 IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
 
 
@@ -647,22 +648,19 @@ def _max_per_day(cfg: dict) -> int:
 def check_urgent(gh, cfg: dict, now: datetime) -> tuple[bool, str]:
     """A path to the urgent Architect that does not depend on Tick's decisions. -> (dispatched, why).
     The run title is `<role> <reason>` (agent-architect.yml run-name), so the first word names the role.
-    One read covers the runs of the last 24 h. A failed, odd or incomplete read raises before anything is
-    dispatched: fail closed."""
+    One paged read covers the runs of the last 24 h, at most RUNS_MAX. A failed, odd or incomplete read (more runs
+    than that: gh.TruncatedRead) raises before anything is dispatched: fail closed."""
     n = health_issue(cfg)
     labels = _labels(gh.get(f"/repos/{{repo}}/issues/{n}"))
     if URGENT not in labels:
         return False, f"no {URGENT} on #{n}"
     if NO in labels:
         return False, f"#{n} has {NO}: Tick's urgent attempts ran out, the owner decides"
-    got = gh.get(f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/runs", per_page=100,
-                 created=">=" + iso(now - timedelta(hours=24)))
-    runs = got.get("workflow_runs") if isinstance(got, dict) else None
-    total = got.get("total_count") if isinstance(got, dict) else None
-    if not isinstance(runs, list) or not isinstance(total, int):
-        raise TypeError(f"{ARCH_WF} runs: no run list or count in the answer")
-    if total > len(runs):
-        raise ValueError(f"{ARCH_WF} runs: {total} in 24 h, {len(runs)} read; the urgent count is incomplete")
+    runs = gh.get_all(f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/runs", max_items=RUNS_MAX,
+                      created=">=" + iso(now - timedelta(hours=24)))
+    if not isinstance(runs, list) or not all(isinstance(r, dict) and "status" in r and "display_title" in r
+                                             for r in runs):
+        raise TypeError(f"{ARCH_WF} runs: an odd run list in the answer")
     for r in runs:
         if (r.get("display_title") or "").split(" ", 1)[0] != "architect":
             continue

@@ -26,7 +26,8 @@ concurrency:
 
 jobs:
   check:
-    # Any other label event skips the job.
+    # Any other label event skips the job. 1381 is config.json `health.issue`: YAML cannot read the config, so
+    # a new health issue number changes both; with only the config changed, the label trigger stops.
     if: github.event_name != 'issues' || (github.event.issue.number == 1381 && github.event.label.name == 'urgent-architect')
     runs-on: ubuntu-latest
     timeout-minutes: 5
