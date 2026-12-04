@@ -15,6 +15,7 @@ import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import doctor_settings  # noqa: E402
 import entries  # noqa: E402
+import health  # noqa: E402
 import ledger  # noqa: E402
 import model_select  # noqa: E402
 import owner_answer  # noqa: E402
@@ -1103,7 +1104,7 @@ class _Decider:
                     or (p["head_sha"] != upd.get("head") and self.pr_verdict.get(p["number"]) != "pending")):
                 upd = {}
         st["updating"] = upd
-        for key in ("main_update", "main_red_seen"):  # W3e marks, kept for open PRs only
+        for key in ("main_update", "main_update_at", "main_red_seen"):  # W3e marks, kept for open PRs only
             if key in st:
                 st[key] = {k: v for k, v in st[key].items() if k.isdigit() and int(k) in self.prs}
         merged = False
@@ -1124,6 +1125,7 @@ class _Decider:
                 # whatever the fix rounds (no round spent, no model job).
                 self.act("update_branch", pr=n, expected_head_sha=head)
                 st.setdefault("main_update", {})[str(n)] = self.snap["main"]["sha"]
+                st.setdefault("main_update_at", {})[str(n)] = {"head": head, "at": self.nowiso}  # #1369
                 self.pr_next[n] = "branch update (main moved)"
                 continue
             if latest and latest["body"].startswith("UNRELATED:"):
@@ -1205,7 +1207,7 @@ class _Decider:
         main, n = self.snap.get("main") or {}, pr["number"]
         if not main.get("sha") or not (pr.get("behind_by") or 0) > 0:
             return False
-        if (self.state.get("main_update") or {}).get(str(n)) == main["sha"] or n in self.run_target("fix"):
+        if self.auto_update(n).get("main") == main["sha"] or n in self.run_target("fix"):
             return False
         mm = (self.state.get("merge_main") or {}).get(str(n))
         if mm and mm.get("head") == pr["head_sha"] and (minutes(self.now, mm.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
@@ -1213,6 +1215,27 @@ class _Decider:
         checked = max((r.get("created_at") or "" for r in verdict.latest_runs(pr.get("runs", [])).values()), default="")
         main_t, checked_t = ts(main.get("date")), ts(checked)
         return main_t is not None and (checked_t is None or main_t > checked_t)
+
+    def auto_update(self, n: int) -> dict:
+        """W3e's automatic branch update of PR n as {main, head, at} (#1369). `main_update` keeps the main SHA (the
+        string form, read as {main: sha}); `main_update_at` keeps the head it was asked for and when."""
+        raw = (self.state.get("main_update") or {}).get(str(n))
+        rec = dict(raw) if isinstance(raw, dict) else {"main": raw} if isinstance(raw, str) else {}
+        at = (self.state.get("main_update_at") or {}).get(str(n))
+        if isinstance(at, dict):
+            rec.update({k: at[k] for k in ("head", "at") if k in at})
+        return rec
+
+    def auto_update_pending(self, pr: dict) -> bool:
+        """#1369: an automatic update was asked for this very head within claim_grace_minutes: no fixer and no
+        `Merge main:` update for the old head while GitHub makes the new one."""
+        rec = self.auto_update(pr["number"])
+        age_m = minutes(self.now, rec.get("at"))
+        return rec.get("head") == pr["head_sha"] and age_m is not None and age_m <= self.cfg["claim_grace_minutes"]
+
+    def owner_hold(self, pr: dict, issue: int | None) -> int | None:
+        """#1369 (A241): the PR, else its task issue, when it carries needs/owner."""
+        return next((m for m in (pr["number"], issue) if m is not None and NO in self.labels.get(m, ())), None)
 
     def red_on_main(self, pr: dict) -> list[tuple[str, dict]]:
         """(workflow, main run) for every failing check on the head, when each one's latest completed run on main
@@ -1239,6 +1262,9 @@ class _Decider:
         if issue is None:  # architect/* PRs have no task block to build a fixer from
             self.add(n, NL, f"Needs a fix ({reason}); no task issue to send a fixer to.")
             self.pr_next[n] = "lead"
+            return
+        if self.auto_update_pending(pr):
+            self.pr_next[n] = "branch update (main moved)"
             return
         # INFRA comes first: it always follows a fixer dispatched on this same head (SR5: once per head).
         done = st.setdefault("rerun_done", [])
@@ -1313,6 +1339,10 @@ class _Decider:
             return
         rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in self.labels[n])
         if rounds >= self.cfg["max_fix_rounds"]:
+            held = self.owner_hold(pr, issue)
+            if held is not None:  # only the owner can move it: no label, no comment (#1369)
+                self.pr_next[n] = f"owner: {self.owner_reason(held)}"
+                return
             if self.add(n, NL, f"Fix rounds used up ({reason})."):
                 self.swap(issue, "status/blocked")
             self.pr_next[n] = "lead: fix rounds used up"
@@ -2271,6 +2301,28 @@ class _Decider:
                      + ", ".join(f"#{n} ({safe_title(title(n))})" for n in pending))
         self.state["owner_ping_hash"] = digest
 
+    # --- workflow health (WH1, #1382, A243): observe only, at 0 tokens ---
+    def health_pass(self, paused: bool, hold: bool) -> None:
+        """Facts this pass decided go to health.py, which stores `health` in the state. Never raises."""
+        try:
+            decided = {
+                "paused": paused, "budget_hold": hold,
+                "cooldown": bool((self.state.get("cooldown") or {}).get("since")),
+                "verdict": {str(n): v for n, v in self.pr_verdict.items()},
+                "review": {str(p["number"]): self.review_state(p) for p in self.verdict_prs()
+                           if self.pr_verdict.get(p["number"]) == "success"},
+                "dispatches": [{"workflow": a["workflow"], **a["inputs"]} for a in self.actions
+                               if a["op"] == "dispatch"],
+                "keys": {str(n): item_key(i) for n, i in list(self.issues.items()) + list(self.prs.items())},
+            }
+        except Exception as e:  # noqa: BLE001 - health is told, and reports unknown
+            decided = {"paused": paused, "error": f"{type(e).__name__}: {str(e)[:80]}"}
+        try:
+            self.state["health"] = health.run(self.snap, decided, self.state, self.cfg, self.now)
+        except Exception as e:  # noqa: BLE001 - health.run does not raise; this is the second fence
+            self.state["health"] = health.failed_health(self.state.get("health"), f"health: {type(e).__name__}",
+                                                        self.now, self.cfg)
+
     # --- rule 10 ---
     def seen_note(self, e) -> str:
         last = minutes(self.now, e.get("last")) if isinstance(e, dict) else None
@@ -2364,6 +2416,8 @@ class _Decider:
             status = "running"
         t = lambda n: safe_title((self.issues.get(n) or self.prs.get(n) or {}).get("title", ""))  # noqa: E731
         out = ["## Agents board", f"**Status:** {status}"]
+        if "health_reads" in self.snap:
+            out.append(health.board_line(st.get("health")))
         if self.limit_waiting:
             out.append(f"**Dispatch requests:** {self.limit_waiting} wait{'s' if self.limit_waiting == 1 else ''} "
                        "for the Claude limit")
@@ -2467,6 +2521,8 @@ class _Decider:
                 self.review_wake()
             self.queue_flag()
             self.owner_rule(hold)
+        if "health_reads" in self.snap:  # load_snapshot always reads for health; a hand-made snapshot may not
+            self.health_pass(paused, hold)
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
         for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
@@ -2673,6 +2729,9 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                         pr["approval_carry"] = False
         prs.append(pr)
     main = _main_facts(gh, prs)
+    # WH1 (#1382): main's head and each red run's failing job and first error line; never raises.
+    reads = health.read(gh, cfg, prs, main.get("main"), (st.get("health") or {}).get("red_cache")
+                        if isinstance(st.get("health"), dict) else None, now)
     # A reset (`Released: reset`) on the task of an open tracked PR must be seen whatever the issue's status.
     for pr in prs:
         issue = next((i for i in issues if i["number"] == pr["task_issue"]), None)
@@ -2709,7 +2768,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
     return {**extra, **main, "owner_login": os.environ.get("OWNER_LOGIN", ""), "trusted_logins": sorted(ghmod.trusted_logins()),
             "board": {"number": board_n, "body": board.get("body") or "", "labels": names(board)},
             "board_comments": board_comments, "owner_closed": owner_closed, "codex_line": ((codex.get("body") or "").splitlines() or [""])[0],
-            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines}
+            "issues": issues, "prs": prs, "deps": deps, "runs_in_flight": flight, "ledger": lines,
+            "health_reads": reads}
 
 
 def _main_facts(gh, prs: list[dict]) -> dict:

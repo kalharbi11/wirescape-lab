@@ -323,6 +323,10 @@ It lists open `task/*` PRs and `status/ready` tasks with no build or Architect j
 starting `<!-- lab-stuck -->`, edited in place. With `stuck.label` on it adds `needs/lead` once per item and head, never to an
 item with a `needs/*` label, and lists a green `owner-reviews` item as "waits for the owner". It never fails the Tick job.
 
+## Workflow health
+`tools/lab/health.py` (WH1, #1382, A243) only observes, in every Tick pass at 0 tokens. It groups signs (thresholds in `config.json` `health`) into incidents,
+counts one seen on two passes 20 min apart (critical at once) and suggests stable, degraded, critical or unknown (a failed read): lab-state `health`, one board line.
+
 ## Must-pass job
 `tools/lab/mustpass.py` (W3d, #1337) runs in the non-required `must-pass` job of `ci.yml`, only when the file exists in `main`.
 For a `task/<n>-*` PR it reads issue n and trusts the block only from a trusted author with a `status/*` label, then runs each

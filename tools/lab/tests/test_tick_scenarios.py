@@ -112,6 +112,43 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(s.ops("merge"), [])
         s.quiet()
 
+    def test_1369_rounds_used_up_needs_owner_lead_not_woken_again(self):
+        """#1352 on 2026-12-03: rounds used up, the owner holds the PR, the Lead takes needs/lead off. Tick adds
+        no label and posts nothing while needs/owner stays; once the owner removes it, today's path returns."""
+        s = sim.Sim(architect_ago=0)
+        s.task(1)
+        s.task(90, paths="engine/z/**")  # keeps the pipeline from starving
+        s.settle()
+        pr = s.job_opened_pr(1)["number"]
+        s.settle()
+        for _ in range(2):
+            s.ci(pr, "failure")
+            s.settle()
+            s.fixer_pushed(pr)
+            s.settle()
+        s.ci(pr, "failure")
+        s.settle()
+        self.assertIn(tick.NL, s.labels(pr))
+        s._label(pr, tick.NO)
+        s._add_comment(pr, "Owner question: set the Lab CI variables.")
+        s._unlabel(pr, tick.NL)
+        s._touch(pr)
+        before = len(s.comments(pr))
+        for _ in range(3):
+            s.advance(20)
+            s.settle()
+            self.assertNotIn(tick.NL, s.labels(pr))
+        self.assertEqual(len(s.comments(pr)), before)
+        self.assertIn("next: owner: Owner question: set the Lab CI variables.", s.last_md)
+        s.quiet()
+        s._unlabel(pr, tick.NO)
+        s._touch(pr)
+        s.settle()
+        self.assertIn(tick.NL, s.labels(pr))
+        self.assertEqual(s.comments(pr)[-1], "Fix rounds used up (red).")
+        self.assertEqual(len([t for t in titles(s) if t.startswith("fix")]), 2)
+        s.quiet()
+
     def test_unrelated_lead_removes_needs_lead_stays_off(self):
         s = sim.Sim(architect_ago=0)
         s.task(1)

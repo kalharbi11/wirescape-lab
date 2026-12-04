@@ -1,0 +1,529 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""WH1 (#1382, A243, proposals/0037 §2): the 0-token health observer Tick runs on every pass.
+
+The replays feed a Tick snapshot fixture (fixtures/health/) to `tick.decide` pass after pass, apply Tick's own
+actions between passes, and read the `health` record Tick keeps in lab-state and its one board line."""
+import copy
+import json
+import os
+import unittest
+from datetime import timedelta
+from typing import ClassVar
+from unittest import mock
+
+import health
+import helpers as H
+import tick
+
+FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "health")
+STALL_REDS = [1345, 1352, 1354, 1363, 1371]
+TRUST_LINE = "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
+
+
+def fixture(name: str) -> dict:
+    with open(os.path.join(FIX, f"{name}.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def replay(snap: dict, passes, cfg=None):
+    """Run Tick at each time, applying its actions in between. Returns [(time, health, board md)]."""
+    snap, cfg, out = copy.deepcopy(snap), cfg or H.cfg(), []
+    for at in passes:
+        actions, md, new = tick.decide(copy.deepcopy(snap), cfg, tick.ts(at))
+        out.append((at, new["health"], md))
+        snap = H.apply_to_snapshot(snap, actions, new, md)
+    return out
+
+
+def every(start: str, minutes: int, count: int) -> list[str]:
+    t0 = tick.ts(start)
+    return [tick.iso(t0 + timedelta(minutes=minutes * k)) for k in range(count)]
+
+
+def by_sign(h: dict, sign: str) -> list[dict]:
+    return [i for i in h["incidents"] if i["sign"] == sign]
+
+
+def health_lines(md: str) -> list[str]:
+    return [ln for ln in md.splitlines() if ln.startswith("**Health:**")]
+
+
+class StallReplayTest(unittest.TestCase):
+    """2026-12-03 16:57 to 2026-12-04 00:00 ET: nobody saw one cause behind the five reds."""
+
+    def setUp(self):
+        self.fx = fixture("stall_2026-12-03")
+        self.runs = replay(self.fx["snapshot"], self.fx["passes"])
+
+    def test_stall_is_degraded_or_worse(self):
+        _, h, md = self.runs[-1]
+        self.assertIn(h["state"], ("degraded", "critical"))
+        self.assertEqual(h["state"], "critical")
+        self.assertEqual(len(health_lines(md)), 1)
+        self.assertIn("critical", health_lines(md)[0])
+
+    def test_five_must_pass_reds_are_one_incident(self):
+        _, h, _ = self.runs[-1]
+        reds = by_sign(h, "shared-red")
+        self.assertEqual(len(reds), 1)
+        self.assertEqual(reds[0]["items"], STALL_REDS)
+        self.assertEqual(reds[0]["severity"], "critical")
+        self.assertIn("Lab CI / must-pass", reds[0]["detail"])
+        self.assertIn(TRUST_LINE, reds[0]["detail"])
+        # the stuck list's items are the same PRs: folded into the incident, not five more
+        self.assertEqual(by_sign(h, "stuck"), [])
+
+    def test_lead_loop_idle_and_pending_verdict_are_seen(self):
+        _, h, _ = self.runs[-1]
+        loop = by_sign(h, "loop")
+        self.assertEqual([(i["key"], i["severity"]) for i in loop], [("loop:lead", "moderate")])
+        self.assertEqual(loop[0]["items"], [1345, 1352, 1354, 1359])
+        self.assertEqual([i["severity"] for i in by_sign(h, "idle")], ["weak"])
+        self.assertEqual(by_sign(h, "stale-verdict")[0]["items"], [1375])
+        self.assertEqual(by_sign(h, "owner-wait")[0]["items"], [1352, 1371])
+        self.assertEqual(by_sign(h, "no-merge")[0]["severity"], "weak")
+        self.assertEqual(by_sign(h, "review-wait")[0]["items"], [1359])
+        self.assertTrue(all(i["counted"] for i in h["incidents"]))
+        self.assertEqual(by_sign(h, "unknown"), [])
+        self.assertEqual(by_sign(h, "missed-dispatch"), [])
+
+    def test_persistence_critical_at_once_others_after_twenty_minutes(self):
+        (_, h1, _), (_, h2, _), (_, h3, _) = self.runs[:3]  # 21:20, 21:30, 21:40
+        self.assertEqual(h1["state"], "critical")  # the five reds count at once
+        self.assertTrue(by_sign(h1, "shared-red")[0]["counted"])
+        self.assertFalse(by_sign(h1, "loop")[0]["counted"])
+        self.assertFalse(by_sign(h2, "loop")[0]["counted"])
+        self.assertTrue(by_sign(h3, "loop")[0]["counted"])
+        self.assertEqual(by_sign(h3, "loop")[0]["first_seen"], "2026-12-03T21:20:00Z")
+        # idle needs 60 min of idle builders before it is a sign at all
+        self.assertEqual(by_sign(h1, "idle"), [])
+        self.assertEqual(h1["watch"]["idle"], "2026-12-03T21:20:00Z")
+
+    def test_without_the_shared_red_the_rest_is_still_degraded(self):
+        snap = copy.deepcopy(self.fx["snapshot"])
+        snap["health_reads"]["reds"] = {}
+        _, h, _ = replay(snap, self.fx["passes"])[-1]
+        self.assertEqual(by_sign(h, "shared-red"), [])
+        self.assertIn(h["state"], ("degraded", "critical"))
+
+    def test_stored_record_fits_the_board(self):
+        _, h, md = self.runs[-1]
+        self.assertLess(len(json.dumps(h)), 8000)
+        self.assertLessEqual(len(health_lines(md)[0]), 400)
+        self.assertNotIn("@", health_lines(md)[0])
+
+
+class HealthyReplayTest(unittest.TestCase):
+    def test_healthy_hour_is_stable(self):
+        fx = fixture("healthy")
+        runs = replay(fx["snapshot"], fx["passes"])
+        for _, h, md in runs:
+            self.assertEqual(h["state"], "stable")
+            self.assertEqual(h["incidents"], [])
+            self.assertEqual(health_lines(md), ["**Health:** stable (suggested)"])
+
+
+class OwnerPauseTest(unittest.TestCase):
+    """An owner pause suppresses `idle` and `no-merge`: nothing is expected to start or merge."""
+
+    def quiet_snapshot(self, paused: bool) -> dict:
+        snap = copy.deepcopy(fixture("healthy")["snapshot"])
+        snap["runs_in_flight"] = []  # no builder runs, and nothing can start
+        for i in snap["issues"]:
+            if "status/in-progress" in i["labels"]:
+                i["labels"] = ["status/blocked"]
+        snap["health_reads"]["main"]["date"] = "2026-12-03T02:00:00Z"  # 13 h before the first pass
+        snap["board"]["labels"] = ["agents/paused"] if paused else []
+        return snap
+
+    def test_without_pause_idle_and_no_merge_count(self):
+        _, h, _ = replay(self.quiet_snapshot(False), every("2026-12-03T15:30:00Z", 10, 11))[-1]
+        self.assertEqual([i["severity"] for i in by_sign(h, "no-merge")], ["moderate"])
+        self.assertEqual([i["severity"] for i in by_sign(h, "idle")], ["weak"])
+        self.assertEqual(h["state"], "degraded")
+
+    def test_owner_pause_suppresses_idle_and_no_merge(self):
+        runs = replay(self.quiet_snapshot(True), every("2026-12-03T15:30:00Z", 10, 11))
+        for _, h, md in runs:
+            self.assertEqual(by_sign(h, "idle"), [])
+            self.assertEqual(by_sign(h, "no-merge"), [])
+            self.assertNotIn("idle", h.get("watch", {}))
+            self.assertEqual(h["state"], "stable")
+            self.assertEqual(len(health_lines(md)), 1)
+
+
+class FailedReadTest(unittest.TestCase):
+    """A read that failed is `unknown`, never healthy."""
+
+    def test_failed_main_read_is_unknown(self):
+        snap = copy.deepcopy(fixture("healthy")["snapshot"])
+        snap["health_reads"]["main"] = None
+        snap["health_reads"]["failed"] = ["main: HTTP 502"]
+        _, h, md = replay(snap, ["2026-12-03T15:30:00Z"])[-1]
+        self.assertEqual(h["state"], "unknown")
+        self.assertEqual([i["key"] for i in by_sign(h, "unknown")], ["unknown:main"])
+        self.assertIn("unknown", health_lines(md)[0])
+
+    def test_missing_stuck_list_is_unknown(self):
+        snap = copy.deepcopy(fixture("healthy")["snapshot"])
+        snap["board_comments"] = []
+        _, h, _ = replay(snap, ["2026-12-03T15:30:00Z"])[-1]
+        self.assertEqual(h["state"], "unknown")
+        self.assertEqual([i["key"] for i in by_sign(h, "unknown")], ["unknown:stuck"])
+
+    def test_snapshot_not_read_for_health_gets_no_record(self):
+        # load_snapshot always reads for health (health.read never raises); a hand-made snapshot that was not
+        # read for it gets no health record and no board line, rather than a guess.
+        snap = copy.deepcopy(fixture("healthy")["snapshot"])
+        del snap["health_reads"]
+        _, md, new = tick.decide(snap, H.cfg(), tick.ts("2026-12-03T15:30:00Z"))
+        self.assertNotIn("health", new)
+        self.assertEqual(health_lines(md), [])
+        # health.collect itself, given such a snapshot, reports unknown
+        got = health.collect(snap, {}, {}, {}, H.cfg(), tick.ts("2026-12-03T15:30:00Z"))
+        self.assertIn("unknown:reads", [x["key"] for x in got["signs"]])
+
+    def test_unknown_does_not_hide_a_worse_state(self):
+        snap = copy.deepcopy(fixture("stall_2026-12-03")["snapshot"])
+        snap["health_reads"]["failed"] = ["reds: #1375 Lab CI: HTTP 500"]
+        _, h, _ = replay(snap, ["2026-12-03T21:20:00Z"])[-1]
+        self.assertEqual(h["state"], "critical")
+        self.assertEqual([i["key"] for i in by_sign(h, "unknown")], ["unknown:reds"])
+
+    def test_a_failing_sign_reader_is_unknown_and_the_rest_still_run(self):
+        snap = fixture("stall_2026-12-03")["snapshot"]
+        with mock.patch.object(health, "_loop", side_effect=RuntimeError("boom")):
+            _, h, _ = replay(snap, ["2026-12-03T21:20:00Z"])[-1]
+        self.assertEqual([i["key"] for i in by_sign(h, "unknown")], ["unknown:loop"])
+        self.assertEqual(len(by_sign(h, "shared-red")), 1)
+
+    def test_a_failing_reader_keeps_what_it_showed_before(self):
+        fx = fixture("stall_2026-12-03")
+        _, h, _ = replay(fx["snapshot"], fx["passes"][:3])[-1]  # 21:40: the Lead loop counts
+        snap = copy.deepcopy(fx["snapshot"])
+        st = tick.read_state(snap["board"]["body"])
+        st["health"] = h
+        snap["board"]["body"] = tick.render_body("## Agents board", st)
+        with mock.patch.object(health, "_loop", side_effect=RuntimeError("boom")):
+            _, h2, _ = replay(snap, ["2026-12-03T21:50:00Z"])[-1]
+        self.assertEqual(by_sign(h2, "loop"), by_sign(h, "loop"))
+        snap2 = copy.deepcopy(snap)
+        snap2["health_reads"] = {"main": None, "reds": {}, "cache": {}, "failed": ["reads: HTTP 502"]}
+        _, h3, _ = replay(snap2, ["2026-12-03T21:50:00Z"])[-1]
+        self.assertEqual(by_sign(h3, "shared-red"), by_sign(h, "shared-red"))
+        self.assertEqual([i["key"] for i in by_sign(h3, "unknown")], ["unknown:reads"])  # main: Tick's own read
+
+    def test_health_never_raises_into_tick(self):
+        snap = fixture("healthy")["snapshot"]
+        prev = {"state": "degraded", "since": "2026-12-03T14:00:00Z", "incidents": [
+            {"key": "idle", "sign": "idle", "severity": "weak", "items": [], "detail": "x",
+             "first_seen": "2026-12-03T14:00:00Z", "last_seen": "2026-12-03T14:00:00Z", "counted": True}]}
+        snap = copy.deepcopy(snap)
+        st = tick.read_state(snap["board"]["body"])
+        st["health"] = prev
+        snap["board"]["body"] = tick.render_body("## Agents board", st)
+        with mock.patch.object(health, "assess", side_effect=ValueError("bad")):
+            _actions, md, new = tick.decide(snap, H.cfg(), tick.ts("2026-12-03T15:30:00Z"))
+        self.assertEqual(new["health"]["state"], "unknown")
+        self.assertIn("health: ValueError: bad", [i["detail"] for i in by_sign(new["health"], "unknown")])
+        self.assertEqual(len(by_sign(new["health"], "idle")), 1)  # earlier incidents kept, not dropped
+        self.assertEqual(len(health_lines(md)), 1)
+        # and a broken stored record is read as nothing
+        st["health"] = ["not", "a", "record"]
+        snap["board"]["body"] = tick.render_body("## Agents board", st)
+        self.assertIn(tick.decide(snap, H.cfg(), tick.ts("2026-12-03T15:30:00Z"))[2]["health"]["state"],
+                      ("stable", "unknown"))
+
+
+class AssessTest(unittest.TestCase):
+    NOW = tick.ts("2026-12-03T12:00:00Z")
+
+    def sign(self, key, severity="weak", items=(), sign=None):
+        return {"key": key, "sign": sign or key.split(":")[0], "severity": severity, "items": list(items),
+                "detail": key, "source": None}
+
+    def test_weak_counts_on_a_second_pass_twenty_minutes_later(self):
+        cfg = H.cfg()
+        h1 = health.assess([self.sign("review-wait")], {}, cfg, self.NOW)
+        self.assertEqual((h1["state"], h1["incidents"][0]["counted"]), ("stable", False))
+        h2 = health.assess([self.sign("review-wait")], h1, cfg, self.NOW + timedelta(minutes=19))
+        self.assertFalse(h2["incidents"][0]["counted"])
+        h3 = health.assess([self.sign("review-wait")], h2, cfg, self.NOW + timedelta(minutes=20))
+        self.assertTrue(h3["incidents"][0]["counted"])
+        self.assertEqual(h3["incidents"][0]["first_seen"], tick.iso(self.NOW))
+        # gone on the next pass: dropped, and seen again later it starts over
+        h4 = health.assess([], h3, cfg, self.NOW + timedelta(minutes=30))
+        self.assertEqual(h4["incidents"], [])
+        h5 = health.assess([self.sign("review-wait")], h4, cfg, self.NOW + timedelta(minutes=40))
+        self.assertFalse(h5["incidents"][0]["counted"])
+
+    def test_state_rules(self):
+        cfg, later = H.cfg(), self.NOW + timedelta(minutes=25)
+
+        def state(signs):
+            return health.assess(signs, health.assess(signs, {}, cfg, self.NOW), cfg, later)["state"]
+        self.assertEqual(state([]), "stable")
+        self.assertEqual(state([self.sign("a"), self.sign("b")]), "stable")
+        self.assertEqual(state([self.sign("a"), self.sign("b"), self.sign("c")]), "degraded")
+        self.assertEqual(state([self.sign("a", "moderate")]), "degraded")
+        self.assertEqual(state([self.sign(k, "moderate") for k in "abc"]), "critical")
+        self.assertEqual(state([self.sign("a", "critical")]), "critical")
+        self.assertEqual(state([self.sign("unknown:main", "unknown")]), "unknown")
+        self.assertEqual(state([self.sign("unknown:main", "unknown"), self.sign("a", "moderate")]), "degraded")
+        # a critical sign counts at once
+        self.assertEqual(health.assess([self.sign("a", "critical")], {}, cfg, self.NOW)["state"], "critical")
+
+    def test_a_failed_pass_keeps_a_worse_known_state(self):
+        prev = health.assess([self.sign("shared-red:x", "critical", [1, 2, 3], "shared-red")], {}, H.cfg(), self.NOW)
+        h = health.failed_health(prev, "health: KeyError: 'x'", self.NOW + timedelta(minutes=10), H.cfg())
+        self.assertEqual(h["state"], "critical")
+        self.assertEqual([i["key"] for i in h["incidents"]], ["unknown:health", "shared-red:x"])
+        self.assertEqual(health.failed_health(None, "health: x", self.NOW)["state"], "unknown")
+
+    def test_stuck_item_inside_another_incident_is_folded(self):
+        h = health.assess([self.sign("shared-red:x", "moderate", [5, 6], "shared-red"),
+                           self.sign("stuck:#5", items=[5], sign="stuck"),
+                           self.sign("stuck:#7", items=[7], sign="stuck")], {}, H.cfg(), self.NOW)
+        self.assertEqual([i["key"] for i in h["incidents"]], ["shared-red:x", "stuck:#7"])
+
+    def test_last_seen_moves_at_most_every_ten_minutes(self):
+        cfg = H.cfg()
+        h1 = health.assess([self.sign("a")], {}, cfg, self.NOW)
+        h2 = health.assess([self.sign("a")], h1, cfg, self.NOW + timedelta(minutes=5))
+        self.assertEqual(h2, h1)  # nothing to write to the board
+        h3 = health.assess([self.sign("a")], h2, cfg, self.NOW + timedelta(minutes=10))
+        self.assertEqual(h3["incidents"][0]["last_seen"], tick.iso(self.NOW + timedelta(minutes=10)))
+
+    def test_failed_source_keeps_its_earlier_incidents(self):
+        cfg = H.cfg()
+        red = dict(self.sign("shared-red:x", "moderate", [5, 6], "shared-red"), source="reds")
+        h1 = health.assess([red], {}, cfg, self.NOW)
+        h2 = health.assess([self.sign("unknown:reds", "unknown")], h1, cfg, self.NOW + timedelta(minutes=30),
+                           failed_sources={"reds"})
+        self.assertEqual(sorted(i["key"] for i in h2["incidents"]), ["shared-red:x", "unknown:reds"])
+        self.assertEqual(by_sign(h2, "shared-red")[0]["first_seen"], tick.iso(self.NOW))
+
+
+class SignTest(unittest.TestCase):
+    """Signs read from a snapshot and Tick's decisions, without Tick."""
+    NOW = tick.ts("2026-12-03T22:00:00Z")
+
+    def signs(self, snap, decided=None, state=None, prev=None):
+        out = health.collect(snap, decided or {}, state or {}, prev or {}, H.cfg(), self.NOW)
+        return out["signs"], out
+
+    def test_missed_dispatch(self):
+        snap = H.snapshot()
+        snap["board_comments"] = fixture("healthy")["snapshot"]["board_comments"]
+        snap["health_reads"] = {"main": {"sha": "m", "date": tick.iso(self.NOW)}, "reds": {}, "cache": {}, "failed": []}
+        prev = {"dispatches": [{"key": "build:12", "at": tick.iso(self.NOW - timedelta(minutes=25))},
+                               {"key": "lead:item", "at": tick.iso(self.NOW - timedelta(minutes=25))},
+                               {"key": "fix:13:40", "at": tick.iso(self.NOW - timedelta(minutes=5))}]}
+        snap["runs_in_flight"] = [H.flight("lead item", tick.ARCH_WF)]
+        signs, out = self.signs(snap, prev=prev)
+        missed = [s for s in signs if s["sign"] == "missed-dispatch"]
+        self.assertEqual([(s["severity"], s["items"]) for s in missed], [("moderate", [12])])
+        self.assertIn("build #12 (25 min)", missed[0]["detail"])
+        self.assertEqual([d["key"] for d in out["dispatches"]], ["build:12", "fix:13:40"])
+        # a run title with more after it still matches; `build #123` is not `build #12`
+        snap["runs_in_flight"] += [H.flight("build #123 (standard, attempt 1)"),
+                                   H.flight("fix #13 pr 40 (light, attempt 1)")]
+        _, out = self.signs(snap, prev=prev)
+        self.assertEqual([d["key"] for d in out["dispatches"]], ["build:12"])
+        # a ledger line for the task after the dispatch: the job started and finished between passes
+        snap["ledger"] = [{"_comment_id": 1, "t": tick.iso(self.NOW - timedelta(minutes=10)), "kind": "job",
+                           "role": "builder", "issue": 12}]
+        signs, out = self.signs(snap, prev=prev)
+        self.assertEqual([s for s in signs if s["sign"] == "missed-dispatch"], [])
+        # this pass's own dispatch is recorded, never missed yet; probes are not tracked
+        signs, out = self.signs(snap, decided={"dispatches": [
+            {"workflow": tick.BUILD_WF, "mode": "build", "issue": "14", "pr": ""},
+            {"workflow": tick.BUILD_WF, "mode": "probe"}]})
+        self.assertEqual([d["key"] for d in out["dispatches"]], ["build:14"])
+
+    def test_review_wait_and_owner_wait_moderate_after_twelve_hours(self):
+        green = H.pr(10, 1, verdict={"state": "success", "since": tick.iso(self.NOW - timedelta(hours=5))})
+        held = H.issue(20, status=None, labels=("needs/owner",),
+                       label_since={"needs/owner": tick.iso(self.NOW - timedelta(hours=13))})
+        snap = H.snapshot(issues=[held], prs=[green])
+        signs, _ = self.signs(snap, decided={"verdict": {"10": "success"}, "review": {"10": "no review yet"}})
+        got = {s["sign"]: (s["severity"], s["items"]) for s in signs}
+        self.assertEqual(got["review-wait"], ("weak", [10]))
+        self.assertEqual(got["owner-wait"], ("moderate", [20]))
+
+    def test_loop_needs_the_same_key_three_times(self):
+        key = "50:" + "a" * 40 + ":needs/lead"
+        lines = [{"_comment_id": k, "t": tick.iso(self.NOW - timedelta(minutes=30 * k)), "kind": "architect",
+                  "role": "lead", "run": str(k), "seen": [key]} for k in (1, 2, 3)]
+        snap = H.snapshot(ledger=lines)
+        signs, _ = self.signs(snap, decided={"keys": {"50": key}})
+        self.assertEqual([(s["key"], s["items"]) for s in signs if s["sign"] == "loop"], [("loop:lead", [50])])
+        # the item changed since (a new head): no loop
+        signs, _ = self.signs(snap, decided={"keys": {"50": "50:" + "b" * 40 + ":needs/lead"}})
+        self.assertEqual([s for s in signs if s["sign"] == "loop"], [])
+        # two runs only, or runs older than three hours: no loop
+        signs, _ = self.signs(H.snapshot(ledger=lines[:2]), decided={"keys": {"50": key}})
+        self.assertEqual([s for s in signs if s["sign"] == "loop"], [])
+
+    def test_shared_red_needs_two_prs_with_the_same_job_and_line(self):
+        reds = {"10": [{"workflow": "Lab CI", "run": "1:1", "job": "must-pass", "line": "FAIL: test_a"}],
+                "11": [{"workflow": "Lab CI", "run": "2:1", "job": "must-pass", "line": "FAIL: test_b"}],
+                "12": [{"workflow": "Lab CI", "run": "3:1", "job": "must-pass", "line": "FAIL: test_a"}],
+                "13": [{"workflow": "Lab CI", "run": "4:1", "job": "must-pass", "line": None}]}
+        snap = H.snapshot()
+        snap["health_reads"] = {"main": None, "reds": reds, "cache": {}, "failed": []}
+        verdicts = {"10": "failure", "11": "failure", "12": "failure", "13": "failure"}
+        signs, _ = self.signs(snap, decided={"verdict": verdicts})
+        shared = [s for s in signs if s["sign"] == "shared-red"]
+        self.assertEqual([(s["severity"], s["items"]) for s in shared], [("moderate", [10, 12])])
+        # a PR that is no longer red does not count
+        signs, _ = self.signs(snap, decided={"verdict": dict(verdicts, **{"12": "pending"})})
+        self.assertEqual([s for s in signs if s["sign"] == "shared-red"], [])
+
+
+LOG_TRUST = """2026-12-03T18:25:01.0000000Z ##[group]Run python "$RUNNER_TEMP/trusted/tools/lab/mustpass.py"
+2026-12-03T18:25:01.0000000Z env:
+2026-12-03T18:25:01.0000000Z   PR: 1354
+2026-12-03T18:25:01.0000000Z ##[endgroup]
+2026-12-03T18:25:02.0000000Z must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run
+2026-12-03T18:25:02.0000000Z
+2026-12-03T18:25:02.0000000Z ##[error]Process completed with exit code 2.
+2026-12-03T18:25:03.0000000Z Post job cleanup.
+"""
+LOG_FAIL = """2026-12-03T19:45:00.0000000Z Initialized empty Git repository in /home/runner/work/x/.git/
+2026-12-03T19:45:08.0000000Z ##[endgroup]
+2026-12-03T19:45:08.0000000Z ### must-pass
+2026-12-03T19:45:08.0000000Z | `python -m unittest discover -s tools/lab/tests -b` | fail | 3.4 |
+2026-12-03T19:45:08.0000000Z ```
+2026-12-03T19:45:08.0000000Z FAIL: test_reviewed_pr_left_out_and_issue_kept (test_review_marker.PackTest.test_x)
+2026-12-03T19:45:08.0000000Z AssertionError: Lists differ: [10, 5] != [5]
+2026-12-03T19:45:08.0000000Z ##[error]Process completed with exit code 1.
+"""
+
+
+class ReadTest(unittest.TestCase):
+    def test_first_error_line(self):
+        self.assertEqual(health.first_error_line(LOG_TRUST), TRUST_LINE)
+        self.assertEqual(health.first_error_line(LOG_FAIL),
+                         "FAIL: test_reviewed_pr_left_out_and_issue_kept (test_review_marker.PackTest.test_x)")
+        own = "x ##[endgroup]\nz ##[error]tests/a.py:3: refused to run against " + "f" * 40 + "\n"
+        self.assertEqual(health.first_error_line(own.replace("x ", "").replace("z ", "")),
+                         "tests/a.py:3: refused to run against <sha>")
+        self.assertIsNone(health.first_error_line("all good\n"))
+        self.assertIsNone(health.first_error_line(""))
+
+    def fake(self, fail=()):
+        calls = []
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                calls.append(path)
+                if path in fail:
+                    raise tick.ghmod.GitHubError(502, "bad", "GET", path)
+                if path.endswith("/commits/main"):
+                    return {"sha": "m" * 40, "commit": {"committer": {"date": "2026-12-03T15:40:00Z"}}}
+                if path.endswith("/jobs"):
+                    return {"jobs": [{"id": 9, "name": "foundation", "conclusion": "success"},
+                                     {"id": 8, "name": "must-pass", "conclusion": "failure"}]}
+                raise AssertionError(path)
+
+            def get_text(self, path, cap):
+                calls.append(path)
+                if path in fail:
+                    raise tick.ghmod.GitHubError(502, "bad", "GET", path)
+                return LOG_TRUST
+        return GH(), calls
+
+    def test_read_main_and_red_details_once(self):
+        gh, calls = self.fake()
+        red = H.pr(10, 1, runs=[H.run(conclusion="failure", run_id=77)])
+        green = H.pr(11, 2)
+        got = health.read(gh, H.cfg(), [red, green], None, {}, H.NOW)
+        self.assertEqual(got["main"], {"sha": "m" * 40, "date": "2026-12-03T15:40:00Z"})
+        self.assertEqual(got["reds"], {"10": [{"workflow": "Lab CI", "run": "77:1", "job": "must-pass",
+                                               "line": TRUST_LINE}]})
+        self.assertEqual(got["failed"], [])
+        self.assertEqual(calls, ["/repos/{repo}/commits/main", "/repos/{repo}/actions/runs/77/jobs",
+                                 "/repos/{repo}/actions/jobs/8/logs"])
+        # next pass: main given by Tick's own facts, the red run cached: nothing read
+        calls.clear()
+        again = health.read(gh, H.cfg(), [red, green], got["main"], got["cache"], H.NOW)
+        self.assertEqual((calls, again["reds"]), ([], got["reds"]))
+        self.assertEqual(again["cache"], {"77:1": {"job": "must-pass", "line": TRUST_LINE}})
+
+    def test_failed_reads_are_listed_never_raised(self):
+        gh, _ = self.fake(fail=("/repos/{repo}/commits/main", "/repos/{repo}/actions/jobs/8/logs"))
+        red = H.pr(10, 1, runs=[H.run(conclusion="failure", run_id=77)])
+        got = health.read(gh, H.cfg(), [red], None, {}, H.NOW)
+        self.assertIsNone(got["main"])
+        self.assertEqual([f.split(":")[0] for f in got["failed"]], ["main", "reds"])
+        self.assertEqual((got["reds"], got["cache"]), ({}, {}))  # not cached: read again next pass
+        # anything else going wrong is a failed read too
+        self.assertEqual(health.read(None, H.cfg(), [red], None, {}, H.NOW)["failed"][0].split(":")[0], "main")
+
+    def test_load_snapshot_carries_the_reads(self):
+        st = {"health": {"state": "stable", "red_cache": {"77:1": {"job": "must-pass", "line": "FAIL: x"}}}}
+        seen = {}
+
+        class GH:
+            repo = "o/r"
+
+            def get(self, path, **kw):
+                if path.endswith("/commits/main"):
+                    return {"sha": "m" * 40, "commit": {"committer": {"date": "2026-11-25T14:00:00Z"}}}
+                return {"body": tick.render_body("## Agents board", st), "labels": [], "workflow_runs": []}
+
+            def get_all(self, path, **kw):
+                return []
+
+        real = health.read
+
+        def spy(gh, cfg, prs, main, cache, now):
+            seen["cache"] = cache
+            return real(gh, cfg, prs, main, cache, now)
+        with mock.patch.object(tick.ledger, "read", return_value=[]), mock.patch.object(health, "read", spy):
+            snap = tick.load_snapshot(GH(), H.cfg(), H.NOW)
+        self.assertEqual(snap["health_reads"]["main"], {"sha": "m" * 40, "date": "2026-11-25T14:00:00Z"})
+        self.assertEqual(seen["cache"], st["health"]["red_cache"])
+        self.assertEqual(snap["health_reads"]["failed"], [])
+
+    def test_read_budget_per_pass(self):
+        gh, _calls = self.fake()
+        cfg = H.cfg()
+        cfg["health"] = dict(cfg["health"], red_reads_per_pass=1)
+        prs = [H.pr(10 + k, k, runs=[H.run(conclusion="failure", run_id=70 + k)]) for k in range(3)]
+        got = health.read(gh, cfg, prs, {"sha": "m", "date": "x"}, {}, H.NOW)
+        self.assertEqual(list(got["reds"]), ["10"])
+        self.assertEqual(got["failed"], [])
+
+
+class OutputTest(unittest.TestCase):
+    H: ClassVar[dict] = {"state": "critical", "since": "2026-12-03T21:20:00Z", "incidents": [
+        {"key": "shared-red:ab", "sign": "shared-red", "severity": "critical", "items": [1, 2, 3],
+         "detail": "Lab CI / must-pass: @someone <b>x</b>", "first_seen": "2026-12-03T21:20:00Z",
+         "last_seen": "2026-12-03T21:40:00Z", "counted": True},
+        {"key": "idle", "sign": "idle", "severity": "weak", "items": [], "detail": "no build or fix job for 70 min",
+         "first_seen": "2026-12-03T21:40:00Z", "last_seen": "2026-12-03T21:40:00Z", "counted": False}]}
+
+    def test_board_line_is_one_safe_line(self):
+        line = health.board_line(self.H)
+        self.assertEqual(line.count("\n"), 0)
+        self.assertTrue(line.startswith("**Health:** critical (suggested): critical shared-red #1 #2 #3"))
+        self.assertNotIn("@", line)
+        self.assertNotIn("<b>", line)
+        self.assertIn("1 new, not counted yet", line)
+        self.assertEqual(health.board_line(None), "**Health:** not assessed yet")
+
+    def test_pack_lines(self):
+        lines = health.pack_lines(self.H)
+        self.assertEqual(lines[0], "Suggested state: critical (since 2026-12-03T21:20:00Z)")
+        self.assertTrue(lines[1].startswith("- critical shared-red #1 #2 #3: Lab CI / must-pass:"))
+        self.assertIn("first seen 2026-12-03T21:20:00Z", lines[1])
+        self.assertTrue(lines[2].startswith("- weak idle (not counted yet): no build or fix job for 70 min"))
+        self.assertEqual([i["key"] for i in health.incidents(self.H, counted_only=True)], ["shared-red:ab"])
+
+
+if __name__ == "__main__":
+    unittest.main()

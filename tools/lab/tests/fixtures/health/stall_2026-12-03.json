@@ -1,0 +1,804 @@
+{
+ "note": "Synthetic replay of the 2026-12-03 stall (A243, proposals/0037 \u00a71): every builder slot idle, an unrelated pending verdict (#1375), five PRs red on Lab CI must-pass with the same first error line, and the Lead run nine times 19:15-21:15Z on unchanged items. Times are UTC.",
+ "passes": [
+  "2026-12-03T21:20:00Z",
+  "2026-12-03T21:30:00Z",
+  "2026-12-03T21:40:00Z",
+  "2026-12-03T21:50:00Z",
+  "2026-12-03T22:00:00Z",
+  "2026-12-03T22:10:00Z",
+  "2026-12-03T22:20:00Z",
+  "2026-12-03T22:30:00Z",
+  "2026-12-03T22:40:00Z"
+ ],
+ "snapshot": {
+  "board": {
+   "body": "## Agents board\n**Status:** running\n\n<!-- lab-state\n{\n \"architect\": {\n  \"dispatched_at\": \"2026-12-03T20:55:00Z\",\n  \"last_run_at\": \"2026-12-03T21:00:00Z\"\n },\n \"architect_hist\": {\n  \"1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead\": {\n   \"first\": \"2026-12-03T19:00:00Z\",\n   \"last\": \"2026-12-03T21:00:00Z\",\n   \"run\": \"47200000100\",\n   \"second\": \"2026-12-03T21:00:00Z\"\n  },\n  \"1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead\": {\n   \"first\": \"2026-12-03T19:00:00Z\",\n   \"last\": \"2026-12-03T21:00:00Z\",\n   \"run\": \"47200000100\",\n   \"second\": \"2026-12-03T21:00:00Z\"\n  },\n  \"1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead\": {\n   \"first\": \"2026-12-03T19:00:00Z\",\n   \"last\": \"2026-12-03T21:00:00Z\",\n   \"run\": \"47200000100\",\n   \"second\": \"2026-12-03T21:00:00Z\"\n  },\n  \"1363:1363cccccccccccccccccccccccccccccccccccc:needs/lead\": {\n   \"first\": \"2026-12-03T19:00:00Z\",\n   \"last\": \"2026-12-03T21:00:00Z\",\n   \"run\": \"47200000100\",\n   \"second\": \"2026-12-03T21:00:00Z\"\n  },\n  \"1371:1371cccccccccccccccccccccccccccccccccccc:needs/architect,needs/owner\": {\n   \"first\": \"2026-12-03T19:00:00Z\",\n   \"last\": \"2026-12-03T21:00:00Z\",\n   \"run\": \"47200000100\",\n   \"second\": \"2026-12-03T21:00:00Z\"\n  }\n },\n \"checkpoint_archive\": {\n  \"boundary\": \"2026-12-03T04:52:26Z\",\n  \"comment_id\": 1,\n  \"jobs\": 0\n },\n \"day\": {\n  \"architect_runs\": 6,\n  \"date\": \"2026-12-03\",\n  \"jobs\": 0,\n  \"reviewer_runs\": 0\n },\n \"last_tick\": \"2026-12-03T21:10:00Z\",\n \"lead\": {\n  \"dispatched_at\": \"2026-12-03T21:10:00Z\",\n  \"failed_launches\": 0,\n  \"last_run_at\": \"2026-12-03T21:15:00Z\",\n  \"seen\": [\n   \"1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead\",\n   \"1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner\",\n   \"1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead\",\n   \"1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead\",\n   \"1363:1363cccccccccccccccccccccccccccccccccccc:needs/lead\"\n  ]\n },\n \"owner_ping_hash\": \"x\",\n \"pending_seen\": {\n  \"1375cccccccccccccccccccccccccccccccccccc\": \"2026-12-03T20:40:00Z\"\n }\n}\n-->\n",
+   "labels": [],
+   "number": 855
+  },
+  "board_comments": [
+   {
+    "author": "lab-app[bot]",
+    "body": "<!-- lab-stuck -->\n### Stuck (no job, no change for 45 min)\nTick last ran: 4m ago.\n5 items\n- #1345 PR, 160 min: lead: fix rounds used up\n- #1352 PR, 160 min: lead: fix rounds used up\n- #1354 PR, 160 min: lead: fix rounds used up\n- #1363 PR, 160 min: lead: fix rounds used up\n- #1371 PR, 160 min: lead: fix rounds used up\n\n<!-- lab-state\n{\n \"labelled\": {}\n}\n-->\n",
+    "created_at": "2026-12-03T14:00:00Z"
+   }
+  ],
+  "codex_line": "",
+  "deps": {},
+  "health_reads": {
+   "cache": {
+    "47114696046:1": {
+     "job": "must-pass",
+     "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
+    },
+    "47173395174:1": {
+     "job": "must-pass",
+     "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
+    },
+    "47176469530:1": {
+     "job": "must-pass",
+     "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
+    },
+    "47177236356:1": {
+     "job": "must-pass",
+     "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
+    },
+    "47187910403:1": {
+     "job": "must-pass",
+     "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run"
+    }
+   },
+   "failed": [],
+   "main": {
+    "date": "2026-12-03T15:40:00Z",
+    "sha": "dddddddddddddddddddddddddddddddddddddddd"
+   },
+   "reds": {
+    "1345": [
+     {
+      "job": "must-pass",
+      "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run",
+      "run": "47176469530:1",
+      "workflow": "Lab CI"
+     }
+    ],
+    "1352": [
+     {
+      "job": "must-pass",
+      "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run",
+      "run": "47114696046:1",
+      "workflow": "Lab CI"
+     }
+    ],
+    "1354": [
+     {
+      "job": "must-pass",
+      "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run",
+      "run": "47173395174:1",
+      "workflow": "Lab CI"
+     }
+    ],
+    "1363": [
+     {
+      "job": "must-pass",
+      "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run",
+      "run": "47177236356:1",
+      "workflow": "Lab CI"
+     }
+    ],
+    "1371": [
+     {
+      "job": "must-pass",
+      "line": "must-pass: trust configuration missing (OWNER_LOGIN / APP_SLUG not set); nothing run",
+      "run": "47187910403:1",
+      "workflow": "Lab CI"
+     }
+    ]
+   }
+  },
+  "issues": [
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: tools/lab/usage.py\neffort: standard\nmerge: architect\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/blocked"
+    ],
+    "last_comment": null,
+    "number": 1313,
+    "ready_actor": "owner",
+    "title": "US-2 meter fit",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: host/**\neffort: standard\nmerge: architect\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/blocked"
+    ],
+    "last_comment": null,
+    "number": 1351,
+    "ready_actor": "owner",
+    "title": "OUT-N device output",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: modules/adsr/**\neffort: standard\nmerge: architect\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/blocked"
+    ],
+    "last_comment": null,
+    "number": 1041,
+    "ready_actor": "owner",
+    "title": "PROMO ADSR",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: tools/lab/tick.py\neffort: standard\nmerge: architect\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/blocked"
+    ],
+    "last_comment": null,
+    "number": 1338,
+    "ready_actor": "owner",
+    "title": "W3e red PR update",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: tools/lab/architect_apply.py\neffort: standard\nmerge: architect\ndepends: none\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/blocked"
+    ],
+    "last_comment": null,
+    "number": 1368,
+    "ready_actor": "owner",
+    "title": "LEAD-CLOSE close_issue",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: tools/lab/tick.py\neffort: standard\nmerge: architect\ndepends: #1338\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/queued"
+    ],
+    "last_comment": null,
+    "number": 1369,
+    "ready_actor": "owner",
+    "title": "TICK-OWNER",
+    "updated_at": "2026-12-03T15:00:00Z"
+   },
+   {
+    "author": "owner",
+    "body": "Task.\n\n## Task block\n```\npaths: tools/lab/health.py\neffort: standard\nmerge: architect\ndepends: #1369\nrelease: auto\nrunner: any\n```\n",
+    "comments": [],
+    "comments_loaded": true,
+    "created_at": "2026-12-02T12:00:00Z",
+    "label_since": {},
+    "labels": [
+     "status/queued"
+    ],
+    "last_comment": null,
+    "number": 1382,
+    "ready_actor": "owner",
+    "title": "WH1 health",
+    "updated_at": "2026-12-03T15:00:00Z"
+   }
+  ],
+  "ledger": [
+   {
+    "_comment_id": 100,
+    "_created_at": "2026-12-03T19:15:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000000",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T19:15:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 101,
+    "_created_at": "2026-12-03T19:30:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000001",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T19:30:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 102,
+    "_created_at": "2026-12-03T19:45:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000002",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T19:45:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 103,
+    "_created_at": "2026-12-03T20:00:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000003",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T20:00:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 104,
+    "_created_at": "2026-12-03T20:15:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000004",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T20:15:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 105,
+    "_created_at": "2026-12-03T20:30:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000005",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T20:30:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 106,
+    "_created_at": "2026-12-03T20:45:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000006",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T20:45:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 107,
+    "_created_at": "2026-12-03T21:05:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000007",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T21:05:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   },
+   {
+    "_comment_id": 108,
+    "_created_at": "2026-12-03T21:15:00Z",
+    "actions": {
+     "comment": 1
+    },
+    "engine": "claude",
+    "kind": "architect",
+    "outcome": "ok",
+    "reason": "item",
+    "role": "lead",
+    "run": "47200000008",
+    "seen": [
+     "1345:1345cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1352:1352cccccccccccccccccccccccccccccccccccc:needs/owner",
+     "1354:1354cccccccccccccccccccccccccccccccccccc:needs/lead",
+     "1359:1359cccccccccccccccccccccccccccccccccccc:needs/lead"
+    ],
+    "t": "2026-12-03T21:15:00Z",
+    "tokens": {
+     "cache_read": 50000,
+     "input": 1000,
+     "output": 200
+    }
+   }
+  ],
+  "main": {
+   "date": "2026-12-03T15:40:00Z",
+   "sha": "dddddddddddddddddddddddddddddddddddddddd"
+  },
+  "main_runs": {
+   "Lab CI": {
+    "conclusion": "success",
+    "created_at": "2026-12-03T15:41:00Z",
+    "html_url": "https://x/900",
+    "id": 47100000900,
+    "name": "Lab CI"
+   }
+  },
+  "owner_closed": [],
+  "owner_login": "owner",
+  "prs": [
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "Closes #1313",
+    "changed_paths": [
+     "tools/lab/tick.py"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T18:40:34Z",
+    "head_ref": "task/1313-us-2-fit-the-subscription-meter-against",
+    "head_sha": "1345cccccccccccccccccccccccccccccccccccc",
+    "label_since": {
+     "needs/lead": "2026-12-03T18:50:00Z"
+    },
+    "labels": [
+     "fix-round/1",
+     "fix-round/2",
+     "needs/lead"
+    ],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 1345,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T18:40:34Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "failure",
+      "created_at": "2026-12-03T18:40:34Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47176469530",
+      "id": 47176469530,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": 1313,
+    "title": "US-2 meter fit",
+    "updated_at": "2026-12-03T18:40:34Z",
+    "verdict": {
+     "description": "Lab CI: failure",
+     "since": "2026-12-03T18:40:34Z",
+     "state": "failure"
+    }
+   },
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "Closes #1351",
+    "changed_paths": [
+     "tools/lab/tick.py"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T13:20:38Z",
+    "head_ref": "task/1351-out-n-live-device-output-with-2-16-chann",
+    "head_sha": "1352cccccccccccccccccccccccccccccccccccc",
+    "label_since": {
+     "needs/owner": "2026-12-03T18:41:00Z"
+    },
+    "labels": [
+     "fix-round/1",
+     "fix-round/2",
+     "needs/owner"
+    ],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 1352,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T13:20:38Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "failure",
+      "created_at": "2026-12-03T13:20:38Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47114696046",
+      "id": 47114696046,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": 1351,
+    "title": "OUT-N device output",
+    "updated_at": "2026-12-03T13:20:38Z",
+    "verdict": {
+     "description": "Lab CI: failure",
+     "since": "2026-12-03T13:20:38Z",
+     "state": "failure"
+    }
+   },
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "Closes #1041",
+    "changed_paths": [
+     "tools/lab/tick.py"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T18:24:17Z",
+    "head_ref": "task/1041-promo-adsr-upgrade-promote-the-modules-a",
+    "head_sha": "1354cccccccccccccccccccccccccccccccccccc",
+    "label_since": {
+     "needs/lead": "2026-12-03T18:50:00Z"
+    },
+    "labels": [
+     "fix-round/1",
+     "fix-round/2",
+     "needs/lead"
+    ],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 1354,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T18:24:17Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "failure",
+      "created_at": "2026-12-03T18:24:17Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47173395174",
+      "id": 47173395174,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": 1041,
+    "title": "PROMO ADSR",
+    "updated_at": "2026-12-03T18:24:17Z",
+    "verdict": {
+     "description": "Lab CI: failure",
+     "since": "2026-12-03T18:24:17Z",
+     "state": "failure"
+    }
+   },
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "Closes #1338",
+    "changed_paths": [
+     "tools/lab/tick.py"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T18:44:40Z",
+    "head_ref": "task/1338-w3e-tick-handles-a-red-pr-itself-update",
+    "head_sha": "1363cccccccccccccccccccccccccccccccccccc",
+    "label_since": {
+     "needs/lead": "2026-12-03T18:50:00Z"
+    },
+    "labels": [
+     "fix-round/1",
+     "fix-round/2",
+     "needs/lead"
+    ],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 1363,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T18:44:40Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "failure",
+      "created_at": "2026-12-03T18:44:40Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47177236356",
+      "id": 47177236356,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": 1338,
+    "title": "W3e red PR update",
+    "updated_at": "2026-12-03T18:44:40Z",
+    "verdict": {
+     "description": "Lab CI: failure",
+     "since": "2026-12-03T18:44:40Z",
+     "state": "failure"
+    }
+   },
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "Closes #1368",
+    "changed_paths": [
+     "tools/lab/tick.py"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T19:42:13Z",
+    "head_ref": "task/1368-lead-close-close-issue-closes-a-supersed",
+    "head_sha": "1371cccccccccccccccccccccccccccccccccccc",
+    "label_since": {
+     "needs/architect": "2026-12-03T20:15:00Z",
+     "needs/owner": "2026-12-03T20:15:00Z"
+    },
+    "labels": [
+     "fix-round/1",
+     "fix-round/2",
+     "needs/architect",
+     "needs/owner"
+    ],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 1371,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T19:42:13Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "failure",
+      "created_at": "2026-12-03T19:42:13Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47187910403",
+      "id": 47187910403,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": 1368,
+    "title": "LEAD-CLOSE close_issue",
+    "updated_at": "2026-12-03T19:42:13Z",
+    "verdict": {
+     "description": "Lab CI: failure",
+     "since": "2026-12-03T19:42:13Z",
+     "state": "failure"
+    }
+   },
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "",
+    "changed_paths": [
+     "docs/workflow/CURRENT.md"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T14:30:00Z",
+    "head_ref": "lead/run-47100000001",
+    "head_sha": "1359cccccccccccccccccccccccccccccccccccc",
+    "label_since": {
+     "needs/lead": "2026-12-03T15:20:00Z"
+    },
+    "labels": [
+     "needs/lead"
+    ],
+    "last_comment": null,
+    "mergeable_state": "dirty",
+    "number": 1359,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T14:30:00Z",
+     "reviews": []
+    },
+    "runs": [
+     {
+      "conclusion": "success",
+      "created_at": "2026-12-03T14:31:00Z",
+      "event": "pull_request",
+      "html_url": "https://github.com/o/r/actions/runs/47100000002",
+      "id": 47100000002,
+      "name": "Lab CI",
+      "run_attempt": 1,
+      "status": "completed"
+     }
+    ],
+    "same_repo": true,
+    "task_issue": null,
+    "title": "Lead run 2026-12-03 14:30Z",
+    "updated_at": "2026-12-03T14:30:00Z",
+    "verdict": {
+     "description": "Lab CI and 0 optional workflow(s) passed",
+     "since": "2026-12-03T14:40:00Z",
+     "state": "success"
+    }
+   },
+   {
+    "approval_carry": null,
+    "author": "lab-app[bot]",
+    "behind_by": 0,
+    "body": "",
+    "changed_paths": [
+     "docs/workflow/CURRENT.md"
+    ],
+    "comments": [],
+    "draft": false,
+    "head_pushed_at": "2026-12-03T20:35:00Z",
+    "head_ref": "lead/run-47190000001",
+    "head_sha": "1375cccccccccccccccccccccccccccccccccccc",
+    "label_since": {},
+    "labels": [],
+    "last_comment": null,
+    "mergeable_state": "clean",
+    "number": 1375,
+    "review_evidence": {
+     "comments": [],
+     "head_since": "2026-12-03T20:35:00Z",
+     "reviews": []
+    },
+    "runs": [],
+    "same_repo": true,
+    "task_issue": null,
+    "title": "Lead run 2026-12-03 ~20:35Z",
+    "updated_at": "2026-12-03T20:35:00Z",
+    "verdict": {
+     "description": "waiting for Lab CI",
+     "since": "2026-12-03T20:40:00Z",
+     "state": "pending"
+    }
+   }
+  ],
+  "runs_in_flight": [],
+  "trusted_logins": [
+   "owner",
+   "lab-app[bot]"
+  ]
+ }
+}
