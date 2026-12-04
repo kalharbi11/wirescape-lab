@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -82,7 +82,20 @@ for (const theme of ['light', 'dark']) {
           if (!e.children.length && /^Received: \d+$/.test(e.textContent)) e.textContent = 'Received: 0';
         }
       });
-      const box = await page.getByTestId('module-1').boundingBox();
+      // Tall cards (notably Chaos Lite) can extend behind the fixed status bar.
+      // Give the whole card room instead of capturing live engine telemetry over it.
+      // Keep zoom, card dimensions and the strict byte comparison unchanged.
+      let box = await page.getByTestId('module-1').boundingBox();
+      const footer = await page.getByTestId('statusbar').boundingBox();
+      const view = page.viewportSize();
+      const neededHeight = Math.ceil(box.y + box.height + footer.height + 16);
+      if (neededHeight > view.height) {
+        await page.setViewportSize({ width: view.width, height: neededHeight });
+        await settle(page, 4);
+        box = await page.getByTestId('module-1').boundingBox();
+      }
+      const statusBox = await page.getByTestId('statusbar').boundingBox();
+      expect(box.y + box.height + 4, 'entire card clears the live status bar').toBeLessThan(statusBox.y);
       const clip = { x: Math.floor(box.x) - 4, y: Math.floor(box.y) - 4,
         width: Math.ceil(box.width) + 8, height: Math.ceil(box.height) + 8 };
       const shot = () => page.screenshot({ clip, animations: 'disabled' });
