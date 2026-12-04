@@ -47,7 +47,8 @@ Missing data is unknown, never healthy.
 `.lab-out/actions.json` (schema in the pack README). Ops (WORKFLOW_OPS), nothing else:
 - `comment` on #1381 only, one per run: the assessment. It lists the signs, the incidents, the data that is
   unknown, the state you chose and why.
-- `set_labels` on #1381 only: the four `health/*` labels (exactly one stays) and adding `urgent-architect`.
+- `set_labels` on #1381 only: the four `health/*` labels (exactly one stays) and adding `urgent-architect`
+  (never removing it: only `ack_urgent` does).
 - `ack_attention` {number, note}: removes `workflow/attention` from the item, with your signed note.
 
 `.lab-out/report.md`, 30 lines at most: the state and why, the incidents, what is unknown, any escalation and
