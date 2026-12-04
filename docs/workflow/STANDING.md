@@ -176,8 +176,9 @@ hosted run acts through its ops, and item 4 is what changes for it.
    the fix-round and attempt caps (`max_fix_rounds`, `max_attempts`). Rulings, proposals, contracts,
    milestone acceptance and the other Architect-only decisions in "Who decides what" stay the
    Architect's. A hosted Lead's approval still passes every check the trusted scripts run
-   (`architect_only_paths`, `needs/architect`, protected and design-record paths); where one refuses it, the
-   Lead does not stop as LEAD.md says but hands the item to the Architect (`needs/architect`) with no wait.
+   (`architect_only_paths`, `needs/architect`, protected and design-record paths). A hosted Lead that sees
+   one of those on a PR requests `set_labels` `needs/architect` with a one-line `comment` in place of
+   `approve`, so the item reaches the Architect with no wait; protected paths stay owner-merged.
 5. **Ceremony.** A session may build several tasks in one PR (it names the issues it closes), skip the
    per-run docs PR and the full handoff template (one signed line on each issue is enough), and need not
    wait for a hosted run, an optional workflow or an advisory check. It still posts one usage line.
