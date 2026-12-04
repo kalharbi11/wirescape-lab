@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -306,6 +307,117 @@ class BuildClaimMainTest(unittest.TestCase):
     def test_fixer_needs_no_build_claim(self):
         rc, _, executed = self.run_main([], mode="fix")
         self.assertEqual((rc, len(executed)), (0, 1))
+
+
+class WorkflowReportTest(unittest.TestCase):
+    """WH5 (0037 §2): a builder's `Workflow report:` handoff line becomes `workflow/attention` and a comment."""
+    NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+
+    def gh(self, comments=()):
+        class GH(FakeGitHub):
+            def get_all(self, path, **params):
+                self.calls.append(("GET_ALL", path, params))
+                return list(comments)
+        return GH()
+
+    def test_handoff_line(self):
+        self.assertEqual(publish.workflow_report("**Status:** done\nWorkflow report: CI reads an empty OWNER_LOGIN\n"),
+                         "CI reads an empty OWNER_LOGIN")
+        self.assertEqual(publish.workflow_report("**Workflow report:** the same must-pass red on #1345"),
+                         "the same must-pass red on #1345")
+        self.assertEqual(publish.workflow_report("- Workflow report:   two   spaces\nWorkflow report: second"),
+                         "two spaces")
+        for text in ("", None, "**Status:** done", "Workflow report: none", "Workflow report:", "Workflow report: n/a",
+                     "My workflow report: x"):
+            self.assertIsNone(publish.workflow_report(text), text)
+        self.assertEqual(len(publish.workflow_report("Workflow report: " + "x" * 5000)), 1000)
+
+    def test_report_adds_comment_then_label(self):
+        gh = self.gh()
+        with mock.patch.object(publish, "et_date", return_value="2026-12-04"):
+            self.assertIsNone(publish.report_attention(gh, 12, "builder", "CI is red on main @owner",
+                                                       "builder/claude-haiku", None, self.NOW))
+        posts = [(p, b) for m, p, b in gh.calls if m == "POST"]
+        self.assertEqual(posts, [
+            ("/repos/{repo}/issues/12/comments",
+             {"body": "Workflow report (builder): CI is red on main @\u200bowner\n\n"
+                      "Signed: builder/claude-haiku, 2026-12-04"}),
+            ("/repos/{repo}/issues/12/labels", {"labels": ["workflow/attention"]})])
+        self.assertEqual(gh.calls[0][2], {"since": "2026-12-04T09:00:00Z"})
+
+    def test_at_most_once_per_item_per_role_in_six_hours(self):
+        def c(body, hours_ago, login="bot"):
+            at = (self.NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return {"body": body, "user": {"login": login}, "created_at": at}
+        recent = c("Workflow report (builder): x\n\nSigned: b", 2)
+        with mock.patch.object(publish.ghmod, "is_trusted", lambda login: login == "bot"):
+            gh = self.gh([recent])
+            err = publish.report_attention(gh, 12, "builder", "y", "b", None, self.NOW)
+            self.assertIn("in the last 6 h", err)
+            self.assertEqual([m for m, _, _ in gh.calls if m == "POST"], [])
+            for other in (c("Workflow report (lead): x", 1), c("Workflow report (builder): x", 7),
+                          c("Workflow report (builder): x", 1, login="evil"), c("A Workflow report (builder): x", 1)):
+                gh = self.gh([other])
+                self.assertIsNone(publish.report_attention(gh, 12, "builder", "y", "b", None, self.NOW), other)
+
+    def test_never_on_the_health_issue(self):
+        gh = self.gh()
+        self.assertIn("#1381", publish.report_attention(gh, 1381, "builder", "y", "b", None, self.NOW))
+        self.assertIn("#77", publish.report_attention(gh, 77, "builder", "y", "b", {"health": {"issue": 77}}, self.NOW))
+        self.assertEqual(gh.calls, [])
+
+    def run_main(self, handoff, mode="build", comments=()):
+        task = {**(BUILD if mode == "build" else FIX), "attempt": 1}
+        lines, gh = [], self.gh(comments)
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "task.json"), "w") as f:
+                f.write('{"mode": "%s", "issue": 12, "pr": %s, "attempt": 1, "tier": "light"}'
+                        % (mode, "40" if mode == "fix" else "null"))
+            with open(os.path.join(d, "usage.json"), "w") as f:
+                f.write('{"limit": {"hit": false}}')
+            with open(os.path.join(d, "handoff.md"), "w") as f:
+                f.write(handoff)
+            git = lambda w, *a: "c" * 40 + "\n" if a[:2] == ("rev-parse", "HEAD") else "1\n"
+            with mock.patch.object(publish.ledger, "append", lambda gh_, line: lines.append(line)), \
+                    mock.patch.object(publish.ghmod, "GitHub", lambda: gh), \
+                    mock.patch.object(publish.ghmod, "is_trusted", lambda login: login == "bot"), \
+                    mock.patch.object(publish.block, "load_config", lambda: {}), \
+                    mock.patch.object(publish.prepare, "load", lambda *a: (task, {}, [], None)), \
+                    mock.patch.object(publish, "check_build_claim", lambda *a: None), \
+                    mock.patch.object(publish, "dispatched_attempt", lambda *a: 1), \
+                    mock.patch.object(publish, "git_out", git), \
+                    mock.patch.object(publish, "changed_files", lambda w: ["engine/a"]), \
+                    mock.patch.object(publish, "history_files", lambda w, base: ["engine/a"]), \
+                    mock.patch.object(publish, "summary"), \
+                    mock.patch.object(publish, "execute", lambda *a: ("pr_opened" if mode == "build" else "fix_pushed",
+                                                                      41 if mode == "build" else 40)):
+                rc = publish.main(["--task", f"{d}/task.json", "--usage", f"{d}/usage.json", "--work", d,
+                                   "--start-head", "0" * 40, "--mode", mode, "--issue", "12"]
+                                  + (["--pr", "40"] if mode == "fix" else []))
+        return rc, lines, gh
+
+    def test_handoff_line_becomes_the_label_and_comment(self):
+        rc, lines, gh = self.run_main("**Status:** done\nWorkflow report: the same must-pass red on three PRs\n")
+        self.assertEqual((rc, lines[0]["outcome"]), (0, "pr_opened"))
+        posts = [(p, b) for m, p, b in gh.calls if m == "POST"]
+        self.assertEqual([p for p, _ in posts], ["/repos/{repo}/issues/12/comments", "/repos/{repo}/issues/12/labels"])
+        self.assertTrue(posts[0][1]["body"].startswith(
+            "Workflow report (builder): the same must-pass red on three PRs"))
+        self.assertIn("Signed: builder/claude-haiku, ", posts[0][1]["body"])
+        self.assertEqual(posts[1][1], {"labels": ["workflow/attention"]})
+        # A fixer reports on its PR.
+        rc, _, gh = self.run_main("Workflow report: x", mode="fix")
+        self.assertEqual([p for m, p, _ in gh.calls if m == "POST"],
+                         ["/repos/{repo}/issues/40/comments", "/repos/{repo}/issues/40/labels"])
+
+    def test_no_line_no_report_and_a_refused_report_never_fails_the_run(self):
+        rc, _, gh = self.run_main("**Status:** done")
+        self.assertEqual((rc, [c for c in gh.calls if c[0] in ("POST", "GET_ALL")]), (0, []))
+        recent = {"body": "Workflow report (builder): x", "user": {"login": "bot"},
+                  "created_at": publish.now_iso()}
+        rc, lines, gh = self.run_main("Workflow report: again", comments=[recent])
+        self.assertEqual((rc, lines[0]["outcome"]), (0, "pr_opened"))
+        self.assertEqual([c for c in gh.calls if c[0] == "POST"], [])
 
 
 def sh(cwd, *args):
