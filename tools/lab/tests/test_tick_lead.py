@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from helpers import APP, NOW, cfg, flight, green_status, ops, pre_v3_cfg, pr, snapshot
+from helpers import APP, NOW, cfg, flight, green_status, ops, pre_v3_cfg, pr, snapshot, t
 import tick
 
 
@@ -56,6 +56,22 @@ class LeadTickTest(unittest.TestCase):
         a = tick.decide(snap(), pre_v3_cfg(), NOW)
         b = tick.decide(snap(), without, NOW)
         self.assertEqual(json.dumps(a, sort_keys=True), json.dumps(b, sort_keys=True))
+
+    def test_pack_run_history_reads_the_lines_tick_folds_as_role_runs(self):
+        """WH2 (0037 §5): the ledger lines Tick folds as a Lead or an Architect completion are the runs the
+        pack's "Your recent runs" counts for that role, and no others."""
+        import architect_pack
+
+        def line(cid, mins, kind, role, run):
+            return {"_comment_id": cid, "_created_at": t(mins), "t": t(mins), "kind": kind, "role": role,
+                    "run": run, "seen": [], "outcome": "ok"}
+        lines = [line(1, 50, "architect", "lead", "1"), line(2, 40, "architect", "architect", "2"),
+                 line(3, 30, "architect", "review", "3"), line(4, 20, "manual", "lead", "4"),
+                 line(5, 10, "job", "builder", "5")]
+        _, _, new = tick.decide(snapshot(ledger=lines), cfg(), NOW)
+        self.assertEqual((new["lead"]["last_run_at"], new["architect"]["last_run_at"]), (t(50), t(40)))
+        self.assertEqual([r["run"] for r in architect_pack.role_runs(lines, "lead", NOW)], ["1"])
+        self.assertEqual([r["run"] for r in architect_pack.role_runs(lines, "architect", NOW)], ["2"])
 
 
 if __name__ == "__main__":
