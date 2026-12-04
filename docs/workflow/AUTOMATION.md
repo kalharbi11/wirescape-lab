@@ -97,6 +97,43 @@ A question about one item stays on that item; the inbox links to it.
 - **Disjoint packs.** While the Lead is live, the Architect's wake does not count lead items.
 - **Board.** `**Lead:** on|fallback (n failed launches); last run <ET>` under the Architect line, only with the flag on.
 
+## Dispatch requests and workflow reports (WH5)
+[0037](../../proposals/0037-workflow-health.md) §2, §7 (A243). Tick is the default scheduler, not the only one.
+- **`dispatch` (the Architect only).** `{"op": "dispatch", "role", "number", "reason"}`, with role `builder`,
+  `fixer`, `lead`, `reviewer`, `review`, `workflow` or `architect`. A builder names a task issue and a fixer a
+  task PR; the other roles name the item the run is for. The reason is required (one line, 500 characters at
+  most). At most 10 a run, one per role and item. `architect_apply` posts `Dispatch requested: <role> for #n`
+  with the reason, signed, on the item, and only then adds the request to the board state's
+  `dispatch_requests` (`{id, role, number, reason, at, run}`; the newest 20 are kept).
+- **Served first.** On its next pass, before its own rules, Tick serves each request. A request skips wake
+  predicates, cooldowns (the Claude-limit cooldown too), seen keys, minimum gaps and queue order. It keeps
+  claims and one job per target, a free slot, path overlap (SR16), `needs/owner` and `owner-decides` items,
+  `never_dispatch_paths`, `runner: any` builds only (devices off), the budget hold (weekly token cap, daily
+  job cap) and `agents/paused`. Tick's other rules leave a served item alone for the rest of that pass.
+  - **builder:** a `status/ready` task, or a `status/queued` one whose reason names each open `depends:`
+    issue (`#n`) and says why it does not bind; never `release: owner`. Tick writes the claim as for any
+    build, and the attempt counts.
+  - **fixer:** a red, conflicting or changes-requested task PR. Past `max_fix_rounds` it may run one extra
+    round, once per head (board state `dispatch_over_cap`, `{pr: head}`).
+  - **lead:** one hosted Lead run (reason `dispatch`) unless one is queued or running; needs `lead.enabled`.
+  - **reviewer**, **review:** one run of that role unless one is running or was dispatched within
+    `architect_lock_minutes`.
+  - **architect:** one follow-up Architect run (reason `follow-up`), at least 30 minutes after the request
+    and not while one runs. Until then the request waits.
+  - **workflow:** dropped with "Workflow Reviewer not enabled" while `workflow_reviewer.enabled` is absent or
+    false.
+- **Cannot start.** Tick comments `Dispatch request dropped (<role>, requested <ET>): <why>.` on the item and
+  drops the request. A failed dispatch call puts the request back once; a second failure drops it.
+- **`report_attention`** (Architect, Lead, design reviewer, technical reviewer): `{"op": "report_attention",
+  "number", "evidence"}`. It posts `Workflow report (<role>): <evidence>`, signed, and adds
+  `workflow/attention`. At most one per item per role in 6 hours: a trusted comment with that prefix in the
+  last 6 hours refuses it, and the run report lists it as skipped. Never on the health issue #1381
+  (`health.issue` in the config overrides the number). The reviewers report only on items in their pack.
+  A builder or fixer writes one handoff line `Workflow report: <evidence>`; `publish.py` turns it into the
+  same report (role `builder` or `fixer`) on the issue or the PR. `none` posts nothing, and a failed report
+  never fails the job. A report is a signal; it does not change the workflow state.
+- A plain `comment` op cannot start with `Dispatch request` or `Workflow report`: both are control prefixes.
+
 ## Merge-time check (W2d)
 0034 §3.2, §3.1, P7–P10. Flag: `merge_check.enabled` in `tools/lab/config.json`, **off** by default; off, Tick merges as before. On, Tick merges a green PR only when all of these hold; otherwise the board's `next:` names the missing one (`merge check: …`):
 1. **Role-marked approval (P7).** The latest valid `Approved for merge <sha7>` is by the App with the last line `Lab role: architect` or `Lab role: lead`, or by the owner's login. A `lead` approval does not count on a PR with `needs/architect`, one that touches the design record, or one that touches `architect_only_paths` (config and gate code; W2p, A227); Tick then adds `needs/architect`.
