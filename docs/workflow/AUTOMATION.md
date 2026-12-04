@@ -367,7 +367,8 @@ wait while an Architect job runs, and `agents/paused`, the budget hold and the C
 - **Urgent.** `urgent-architect` on the health issue (`health.issue`, 1381), added by a trusted login (the label's last
   `labeled` event among the issue's newest 100 label events, one GraphQL read), starts one on Tick's next pass. A read
   that fails or comes back malformed starts no urgent run that pass, and the board says `**Urgent Architect:**
-  unknown`. Tick and `agent-health.yml` (WH6) share one cap,
+  unknown`. If the label's `labeled` event falls outside the newest 100 (a busy issue), remove and re-add the
+  label. Tick and `agent-health.yml` (WH6) share one cap,
   `urgent.max_per_day` (6): runs titled `architect urgent`, or their ledger lines (reason `urgent`), in the last 24 h
   (lab-state `urgent_runs`). Every urgent run since the label is an attempt, whoever started it (lab-state `urgent`:
   `label_at`, `runs`, `last_at`, `sent`, `stopped`). The label stays until a run sends `ack_urgent`. Without one, Tick
