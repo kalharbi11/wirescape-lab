@@ -599,15 +599,15 @@ class UrgentGH:
             raise health.ghmod.GitHubError(502, "bad gateway", "GET", path)
         if path == f"/repos/{{repo}}/issues/{self.issue}":
             return {"number": self.issue, "labels": [{"name": n} for n in self.labels]}
+        if path == RUNS_PATH:
+            return {"total_count": len(self.runs), "workflow_runs": self.runs[:100]}
         raise AssertionError(path)
 
     def get_all(self, path, max_items=1000, **kw):
         self.calls.append(path)
-        self.kw[path] = {"max_items": max_items, **kw}
-        if self.fail and self.fail == path:
-            raise health.ghmod.GitHubError(502, "bad gateway", "GET", path)
-        if path == RUNS_PATH:
-            return list(self.runs)
+        self.kw["get_all " + path] = {"max_items": max_items, **kw}
+        if path == RUNS_PATH and kw.get("page") == 2:
+            return list(self.runs[100:])
         raise AssertionError(path)
 
     def post(self, path, body=None):
@@ -620,9 +620,10 @@ class UrgentGH:
 class PagedGH(health.ghmod.GitHub):
     """The real gh.GitHub (its get_all and its paging), served fake pages of 100 runs linked with rel="next"."""
 
-    def __init__(self, runs, labels=("health/critical", "urgent-architect")):
+    def __init__(self, runs, labels=("health/critical", "urgent-architect"), first_page=None):
         super().__init__(token="", repo="o/r")
         self.runs, self.labels, self.pages, self.posts = list(runs), list(labels), [], []
+        self.first_page = first_page
 
     def _request(self, method, url, body=None):
         path = url.split("?")[0].removeprefix(health.ghmod.API)
@@ -635,6 +636,8 @@ class PagedGH(health.ghmod.GitHub):
             raise AssertionError(url)
         page = int((re.search(r"[?&]page=(\d+)", url) or [None, "1"])[1])
         self.pages.append(page)
+        if page == 1 and self.first_page is not None:
+            return self.first_page, {}
         chunk = self.runs[(page - 1) * 100: page * 100]
         more = page * 100 < len(self.runs)
         link = {"Link": f'<{health.ghmod.API}{path}?per_page=100&page={page + 1}>; rel="next"'} if more else {}
@@ -753,15 +756,24 @@ class CheckUrgentTest(unittest.TestCase):
                 got = super().get(path, **kw)
                 return {} if path == self.what else got
 
-            def get_all(self, path, max_items=1000, **kw):
-                got = super().get_all(path, max_items, **kw)
-                return [{"id": 1}] if path == self.what else got  # a run with no status and no title
         for what in (ISSUE_PATH, RUNS_PATH):
             with self.subTest(what=what):
                 gh = Odd(what)
                 rc, _ = self.run_main(gh)
                 self.assertNotEqual(rc, 0)
                 self.assertEqual(gh.posts, [])
+        gh = UrgentGH(runs=[{"id": 1}])  # a run with no status and no title
+        rc, _ = self.run_main(gh)
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(gh.posts, [])
+
+    def test_first_page_without_a_run_list_fails_closed(self):
+        """gh.get_all reads a 200 page with no list as []; the first page's shape is checked, so no dispatch."""
+        gh = PagedGH([], first_page={"total_count": 0})
+        rc, out = self.run_main(gh)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("no run list", out)
+        self.assertEqual(gh.posts, [])
 
     def test_urgent_daily_cap(self):
         """At `urgent.max_per_day` (default 6) `architect urgent` runs created in 24 h, nothing is dispatched."""
@@ -788,7 +800,12 @@ class CheckUrgentTest(unittest.TestCase):
     def test_runs_read_covers_twenty_four_hours_in_pages(self):
         gh = UrgentGH()
         self.check(gh)
-        self.assertEqual(gh.kw[RUNS_PATH], {"max_items": 1000, "created": ">=2026-11-24T15:00:00Z"})
+        self.assertEqual(gh.kw, {ISSUE_PATH: {}, RUNS_PATH: {"per_page": 100, "created": ">=2026-11-24T15:00:00Z"}})
+        # a full first page: the rest from page 2 on, within the bound of 1000 runs in all
+        gh = UrgentGH(runs=[arch_run("lead wake", minutes_ago=200, run_id=k) for k in range(100)])
+        self.check(gh)
+        self.assertEqual(gh.kw["get_all " + RUNS_PATH],
+                         {"max_items": 900, "page": 2, "created": ">=2026-11-24T15:00:00Z"})
 
     @staticmethod
     def busy_day(urgent_at=(), count=150):
