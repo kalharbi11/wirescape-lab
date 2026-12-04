@@ -2298,6 +2298,10 @@ class _Decider:
             st.pop("urgent", None)
             return False
         read = self.snap.get("urgent_label") if isinstance(self.snap.get("urgent_label"), dict) else {}
+        if read.get("error"):  # fail closed for this pass, and say so
+            self.urgent_unknown = _md_text(read["error"])[:80]
+            self.act("note", text=f"urgent-architect on #{n}: unknown read ({self.urgent_unknown}): no urgent run")
+            return False
         label_at = read.get("at") if ts(read.get("at")) else None
         if not label_at or not self.is_trusted(read.get("actor")):
             return False  # not added by a trusted login, or who added it is unknown (a failed read)
@@ -2368,6 +2372,11 @@ class _Decider:
 
     def modes_line(self) -> list[str]:
         ep = self.state.get("urgent")
+        why = getattr(self, "urgent_unknown", None)
+        if why:
+            n = architect_apply.health_issue(self.cfg)
+            return [f"**Urgent Architect:** unknown: who added `urgent-architect` to #{n} could not be read ({why}); "
+                    "no urgent run this pass"]
         if not isinstance(ep, dict) or not ep.get("label_at"):
             return []
         n = len(ep.get("runs") or [])
@@ -2914,19 +2923,55 @@ def _read_requested(gh, st: dict, issues: list[dict]) -> None:
             issue["comments_loaded"] = True
 
 
+# The newest label events of the health issue, newest last (GraphQL `last:`; the REST event lists start at the
+# oldest, so a read of them grows with the issue's history). publish.py uses GraphQL the same way.
+URGENT_EVENTS = 100
+URGENT_QUERY = ("query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { "
+                f"issue(number: $number) {{ timelineItems(last: {URGENT_EVENTS}, itemTypes: [LABELED_EVENT]) {{ "
+                "nodes { ... on LabeledEvent { createdAt label { name } actor { __typename login } } } } } } }")
+
+
+def _dig(obj, *keys):
+    for k in keys:
+        obj = obj.get(k) if isinstance(obj, dict) else None
+    return obj
+
+
+def _urgent_event(n: int, answer) -> dict:
+    """Pure. {"number", "at", "actor"} of the newest `labeled urgent-architect` among the answer's label events, or
+    {"number", "error"}: a malformed answer, a malformed event, or the label's event not among the newest."""
+    nodes = _dig(answer, "data", "repository", "issue", "timelineItems", "nodes")
+    if not isinstance(nodes, list):
+        errs = _dig(answer, "errors") if isinstance(answer, dict) else None
+        kind = _dig(errs[0], "type") if isinstance(errs, list) and errs else None
+        return {"number": n, "error": f"malformed answer{f' ({kind})' if isinstance(kind, str) else ''}"[:80]}
+    found = None
+    for ev in nodes:
+        name, at, actor = _dig(ev, "label", "name"), _dig(ev, "createdAt"), _dig(ev, "actor")
+        if not isinstance(name, str) or not ts(at) or not (actor is None or isinstance(actor, dict)):
+            return {"number": n, "error": "malformed label event"}
+        if name == URGENT_LABEL:
+            login = actor.get("login") if actor else None
+            login = login if isinstance(login, str) else None
+            if login and actor.get("__typename") == "Bot" and not login.endswith("[bot]"):
+                login += "[bot]"  # GraphQL names an App `slug`; REST and the trusted list say `slug[bot]`
+            found = {"number": n, "at": at, "actor": login}
+    return found or {"number": n, "error": f"the label's event is not among the newest {URGENT_EVENTS} label events"}
+
+
 def _urgent_read(gh, cfg: dict, issues: list[dict]) -> dict | None:
-    """WH3: who added `urgent-architect` to the health issue last, and when; None without the label. A failed read
-    is {"number", "error"}: nobody trusted, so no urgent run (the issue events, not the comment timeline)."""
+    """WH3: who added `urgent-architect` to the health issue last, and when; None without the label. One request,
+    the newest label events only. Anything else is {"number", "error"}, never an exception: an unknown read, so no
+    urgent run this pass and a board note."""
     n = architect_apply.health_issue(cfg)
-    if not any(i["number"] == n and URGENT_LABEL in i["labels"] for i in issues):
+    if not any(isinstance(i, dict) and i.get("number") == n and URGENT_LABEL in (i.get("labels") or [])
+               for i in issues):
         return None
     try:
-        got = {"number": n, "at": None, "actor": None}
-        for ev in gh.get_all(f"/repos/{{repo}}/issues/{n}/events"):
-            if ev.get("event") == "labeled" and (ev.get("label") or {}).get("name") == URGENT_LABEL:
-                got.update(at=ev.get("created_at"), actor=(ev.get("actor") or {}).get("login"))
-        return got
-    except (ghmod.GitHubError, OSError, ValueError) as e:
+        owner, _, name = str(getattr(gh, "repo", "") or "").partition("/")
+        answer = gh.post("/graphql", {"query": URGENT_QUERY, "variables": {"owner": owner, "name": name, "number": n}})
+        return _urgent_event(n, answer)
+    except Exception as e:  # noqa: BLE001 - a failed read is unknown; it never fails the Tick pass
         return {"number": n, "error": f"HTTP {e.status}" if isinstance(e, ghmod.GitHubError) else type(e).__name__}
 
 

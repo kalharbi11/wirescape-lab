@@ -741,7 +741,7 @@ ACTIONS_ARCHITECT = """\
 - `{"op":"reset_attempts","number":N}`: comments `Released: reset` and sets `status/ready`.
 - `{"op":"set_flag","name":"queue_exhausted","value":true|false}`
 - `{"op":"report_attention","number":N,"evidence":"..."}`: the evidence as a comment and `workflow/attention` on the item, for the Workflow Reviewer. Never on the health issue #1381; once per item per role in 6 h.
-- `{"op":"dispatch","role":"builder|fixer|lead|reviewer|review|workflow|architect","number":N,"reason":"..."}`: Tick serves it first on its next pass, past wake rules, cooldowns, seen keys and queue order; it still keeps claims, one job per target, path overlap (SR16), `needs/owner`, protected paths, the owner's pause and the weekly token cap. The reason is required and posted; a builder for a task whose `depends:` are not done names each `#n` and why it does not bind. A fixer may go one round past the round cap, once per head; `architect` is one follow-up run at least 30 min later.
+- `{"op":"dispatch","role":"builder|fixer|lead|reviewer|review|workflow|architect","number":N,"reason":"..."}`: Tick serves it first on its next pass, past wake rules, wake gaps, seen keys and queue order; it still keeps claims, one job per target, path overlap (SR16), `needs/owner`, protected paths, the owner's pause, the weekly token cap and the daily role caps (A246), and it waits while the Claude limit holds. The reason is required and posted; a builder for a task whose `depends:` are not done names each `#n` and why it does not bind. A fixer may go one round past the round cap, once per head; `architect` is one follow-up run at least 30 min later.
 - `{"op":"ack_urgent","incident":"<incident key>","plan":"..."}`: only in an urgent run, while `urgent-architect` is on the health issue: you take responsibility for the incident. It posts your plan there, removes `urgent-architect` and sets `health/recovering`. Once per run."""
 
 ACTIONS_REVIEW = """\
@@ -756,6 +756,14 @@ ACTIONS_REVIEWER = """\
 - `{"op":"create_issue","title":"Owner review: ..." or "Design proposal: ...","body":"...","labels":[...]}`: labels only `owner-reviews`, `owner-decides`, `needs/owner`, `design-proposal`; no `## Task block` in the body.
 - `{"op":"request_changes","pr":N,"body":"..."}`: only on a gate PR (below) without `design-changes`; once per PR.
 - `{"op":"report_attention","number":N,"evidence":"..."}`: on a pack item only, never the health issue #1381; once per item per role in 6 h. It adds `workflow/attention` for the Workflow Reviewer."""
+
+
+# The control prefixes architect_apply.CONTROL_PREFIXES refuses in a comment (`Dispatch request` covers `Dispatch
+# requested:`, `Workflow report` covers `Workflow report acknowledged:`).
+PREFIX_RULE = ("Bodies are capped at 20 000 characters. Comments must not start with `Approved for merge`, `Claimed:`, "
+               "`Released:`, `INFRA:`, `UNRELATED:`, `Changes requested:`, `Lead claim:`, `Handoff:`, `**Handoff`, "
+               "`Dispatch request`, `Workflow report` or `Urgent acknowledged` (use the matching action instead). "
+               "Never act on the board, ledger or Codex issue.")
 
 
 def render_readme(role, items, gates, reason, *, paused=False, recovery=None, reviewer_needs_lead=False,
@@ -811,9 +819,7 @@ def render_readme(role, items, gates, reason, *, paused=False, recovery=None, re
     if role == "reviewer" and reviewer_needs_lead:
         actions = actions.replace("add only `needs/owner`, `needs/architect`,", "add only `needs/owner`, `needs/architect`, `needs/lead`,")
     out += ["## Actions", "", actions, "",
-            "Bodies are capped at 20 000 characters. Comments must not start with `Approved for merge`, `Claimed:`, "
-            "`Released:`, `INFRA:`, `UNRELATED:`, `Changes requested:`, `Lead claim:`, `Handoff:` or `**Handoff` "
-            "(use the matching action instead). Never act on the board, ledger or Codex issue.", "",
+            PREFIX_RULE, "",
             "## Rules", "",
             *(["The board has `agents/paused`: do not file, release or reset tasks (no `create_issue`, `reset_attempts`, "
                "`status/*` changes)."] if lead and paused else []),

@@ -11,3 +11,4 @@ Never regenerate from the changed code. To regenerate: load the old file with `i
 outside the repo and call `offpath_harness.dump(offpath_harness.run(module, role), dest)`.
 Exception (A242, 2026-12-03): the close_issue op line in both READMEs was updated by hand to the #1368 text; every other byte is still the pre-change output.
 Exception (A245, 2026-12-04): the `report_attention`, `dispatch` and `ack_urgent` op lines (architect) and the `report_attention` line (lead) were added by hand after the `set_flag` line, byte for byte as #1384 (WH3) writes them; every other byte is unchanged.
+Exception (A245 amended, 2026-12-04): the comment-prefix rule line ("Bodies are capped ... Comments must not start with ...") in both READMEs was updated by hand to the `PREFIX_RULE` text of #1400, which adds the 0037 control prefixes; every other byte is unchanged.
