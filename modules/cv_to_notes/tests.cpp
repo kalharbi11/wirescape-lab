@@ -7,6 +7,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <memory>
+#include <string_view>
 
 using cv_to_notes::CvToNotes;
 static constexpr uint32_t kFrames = 256;
@@ -309,7 +310,56 @@ static void block_rate_cap_and_no_allocation() {
             REQUIRE(allocations == 0 && a.r.count == 6);
         }
 }
+
+static void mod7_descriptor_and_effective_legato() {
+    const auto *d = ws::Module<CvToNotes>::descriptor();
+    REQUIRE(d->param_count == 1 && d->input_count == 3 && d->output_count == 1);
+    const auto &p = d->params[0];
+    REQUIRE(std::string_view(p.id) == "legato" && p.legacy_index == 0);
+    REQUIRE(p.flags == (WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE));
+    REQUIRE(p.minimum == 0 && p.maximum == 1 && p.initial == 0 && p.step == 1);
+    for (uint32_t channels : {1u, 16u}) {
+        Rig a(48000., channels);
+        a.ctx.channels = channels;
+        a.inputs[0].channels = channels;
+        a.inputs[1].channels = channels;
+        for (uint32_t c = 0; c < channels; ++c) a.level(1, c, 1.f);
+        a.run({}, 17);
+        REQUIRE(a.r.count == channels);
+        for (uint32_t c = 0; c < channels; ++c)
+            expect_event(a.r.events[c], WS2_NOTE_ON, 60, int(c), 0, .8f);
+        const uint32_t owner = a.r.events[0].source_id;
+        a.r.clear();
+        // Effective host stream: not a constant/setParam value. While low,
+        // pitch changes must not retrigger; enabling legato while high
+        // immediately releases/reattacks the current quantized pitch.
+        std::array<float, 32> effective{};
+        for (uint32_t i = 0; i < effective.size(); ++i)
+            effective[i] = (i >= 9 && i < 15) || i >= 23 ? 1.f : 0.f;
+        a.param_rows[0] = effective.data();
+        a.params[0].flags &= ~uint32_t(WS2_CONSTANT);
+        a.inputs[0].flags &= ~uint32_t(WS2_CONSTANT);
+        a.inputs[1].flags &= ~uint32_t(WS2_CONSTANT);
+        for (uint32_t c = 0; c < channels; ++c)
+            for (uint32_t i = 0; i < effective.size(); ++i) {
+                a.mem->signal[0][c][i] = i < 5 ? 0.f : i < 19 ? 1.f : 2.f;
+                a.mem->signal[1][c][i] = i < 31 ? 1.f : 0.f;
+            }
+        a.run({}, 32);
+        REQUIRE(a.r.count == 5 * channels);
+        for (uint32_t c = 0; c < channels; ++c) {
+            expect_event(a.r.events[2*c], WS2_NOTE_OFF, 60, int(c), 9, 0.f);
+            expect_event(a.r.events[2*c+1], WS2_NOTE_ON, 72, int(c), 9, .8f);
+            expect_event(a.r.events[2*channels+2*c], WS2_NOTE_OFF, 72, int(c), 23, 0.f);
+            expect_event(a.r.events[2*channels+2*c+1], WS2_NOTE_ON, 84, int(c), 23, .8f);
+            expect_event(a.r.events[4*channels+c], WS2_NOTE_OFF, 84, int(c), 31, 0.f);
+        }
+        for (uint32_t i = 0; i < a.r.count; ++i) REQUIRE(a.r.events[i].source_id == owner);
+    }
+}
+
 int main() {
+    mod7_descriptor_and_effective_legato();
     edges_and_latched_pitch();
     legato_on_and_off();
     poly_channels_and_velocity();

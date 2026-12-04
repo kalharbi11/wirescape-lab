@@ -23,12 +23,6 @@ accepted voice has a distinct live/pending ID. A partial sink refusal keeps
 only accepted notes; refused releases stay owed, and all owed OFFs are
 attempted before any new ON. Divisors scale note gate, tie and track-loop
 timing without changing the one-key/div-1 golden output. Initial high is baseline. RESET > STOP > MUTE > START > tick.
-Global STOP double press (A146, #771): with the transport running, a STOP rising edge queues the stop at
-loop end and remembers its frame. A second STOP rising edge while the stop is queued and within 400 ms
-(sample frames at the current rate) of the queuing edge stops now: every sounding and owed note is
-released in that frame and the run state is cleared, as external STOP does. A second edge after 400 ms
-leaves the stop queued (it no longer toggles it off). START while running still cancels a queued stop.
-Per-track STOP is unchanged. The window is a fixed constant; no parameter or port.
 Render/reset avoid allocation, locks, JSON, logging and I/O.
 Observation ports append after the ten published outputs (no ABI edit):
 `t1_pos`/`t2_pos` (slots 10/11, CV_BI) report the current 0-based step,
@@ -49,3 +43,40 @@ to loop 1). All observation buffers are ordinary channel-0 signals.
 Sidecar and WASM install uncabled taps and consume one render-owned last-frame
 snapshot. JSON creation stays on the non-render reader. See ENGINE_PROTOCOL §7
 and #497 for the additive maps and current-generation stopped Apply gate.
+
+## MOD-7 override
+
+Original base: lab commit `c083b26722b5b4d09e3285ab43f93e93be192f4f` (PR #43).
+Integration base: lab commit `be8b2132cdb2986700e5f5c6e74570f2273c3ad0` (lab #974 pin bump; it carries A146's global STOP double press
+and A119's hoisted channel handles; earlier base `3d3db7a`, PIN-next #35). `dsp.h` is the pin's file byte for byte
+except the ten `WS2_MODULATABLE` additions below. The text below describes that change; the commit named in it
+is the earlier base.
+The full upstream DSP and new `data.h` from lab #545 are retained; relative to
+the base, the only DSP source changes
+are the ten additions of `WS2_MODULATABLE`, preserving automation, stepping,
+IDs, defaults and the per-sample `edge(b,p,i)` read on channel zero. No state
+layout, event semantics, timing or allocation change. Existing double
+state: phase, internal/external samples-per-step and per-track gate age
+and cutoff retain the pin's precision for fractional timing.
+
+## Live pattern at the new pin
+
+Lab #545 adds the typed `pattern` data slot. The process borrows the live
+record for the current block and updates bounded derived flags on a serial
+change without copying the pattern or restarting the transport. The
+construction-time config remains the legacy fallback. The module's
+cross-field validator and upstream data schema are copied unchanged.
+Workshop regression coverage asserts the descriptor slot and uses the
+borrowed data to change pitch on the next step while retaining the
+effective sample-offset start control and running transport (1/16 channels).
+Existing state and modulation regressions remain intact. No new workshop
+DSP behavior beyond the ten flags is intended.
+
+### Limitations
+
+Workshop harness [#39](https://github.com/kalharbi11/wirescape-test/issues/39) was resolved by
+PR #51 (workshop main `4a551b2`). The pin builds Groove directly from engine/CMakeLists.txt;
+the harness now registers `abi2_groove_tests` and retains both legacy host tests. The standalone
+CMake target also remains available for isolated scratch validation. Hosted T0/T1 must actually
+execute the module-local regression before merge; see PR #43 for exact-head evidence.
+No lab behavior change or gate waiver is needed.
