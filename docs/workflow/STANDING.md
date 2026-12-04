@@ -139,14 +139,20 @@ evidence workflow (its facts stay) once the milestone that cites it is accepted:
 
 ## EA-1: expanded authority window
 **Owner, 2026-12-04 02:30 ET, in a cloud `architect:run` session; ruling A244.** In force from
-2026-12-04 02:30 ET (07:30Z) **until 2026-12-04 20:30 ET (2026-12-05 01:30Z; paused 04:00 to 10:00 ET)**. After that it is void without any
+2026-12-04 02:30 ET (07:30Z) **until 2026-12-04 19:15 ET (2026-12-05 00:15Z)**. After that it is void without any
 action; a stale banner is harmless, and the Architect or the owner removes it. Only the owner may extend
 it, widen it or end it early, and no change made under EA-1 may alter its own scope, expiry or "Never
 lifted" list.
 **Pause (owner, 2026-12-04 03:57 ET):** paused 04:00 to 10:00 ET for the owner's usage limit; the paused
-6 h are added back, so it ends 2026-12-04 20:30 ET (2026-12-05 01:30Z). Nothing under EA-1 runs during the pause.
+6 h were added back.
+**Cut to 3 hours and widened (owner, 2026-12-04 16:15 ET, `architect:run` session):** "adjust the
+authorization to be 3hrs only, its effective immediately"; the owner chose "all open lab work" as the scope.
+It ends 2026-12-04 19:15 ET (2026-12-05 00:15Z), and the scope below is replaced by that one.
+**Codex as Lead (owner, same message):** the owner's local Codex CLI may do Lead tasks with the Lead's
+authority while this window runs, signing `codex-lead`. This switches Codex on for that use only
+([CODEX.md](../../CODEX.md)); the Codex worker and `lead-ready` stay off.
 
-**Scope.** Only the work on this list and what blocks it: [0037](../../proposals/0037-workflow-health.md)
+**Scope** (until 16:15 ET; since then all open lab work). Only the work on this list and what blocks it: [0037](../../proposals/0037-workflow-health.md)
 WH1 #1382 to WH6 #1387, and the v3 items it waits on (#1338, #1368, #1369). The owner's words: "implement
 the new proposal"; skip any protocol that is mainly about workflow, not code or repository safety; "u can
 practice that authorization even on u related tasks". Outside the scope, the rules below this section
