@@ -212,7 +212,10 @@
   {
    "abi_version": 2,
    "id": "essentials.lfo",
-   "inputs": {},
+   "inputs": {
+    "clock": "signal",
+    "reset": "signal"
+   },
    "name": "LFO",
    "outputs": {
     "control": "signal",
@@ -220,10 +223,15 @@
    },
    "parameters": {
     "beats": 4,
+    "clock_ppq": 8,
     "depth": 1,
+    "division": 7,
     "offset": 2,
     "rate": 0,
-    "sync": 3
+    "seed": 9,
+    "shape": 5,
+    "sync": 3,
+    "width": 6
    },
    "version": 2
   },

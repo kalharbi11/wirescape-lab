@@ -193,7 +193,7 @@ class ChaosCatalogueContractTests(unittest.TestCase):
 # a new module ships modules/<folder>/presentation.json instead.
 FROZEN_STOCK_IDS = (
     'essentials.chaos_lite', 'essentials.resonator', 'essentials.clock',
-    'host.keyboard', 'essentials.ladder', 'essentials.lfo',
+    'host.keyboard', 'essentials.ladder',
     'ports.macro_oscillator', 'midi.cc_to_cv', 'midi.in', 'midi.to_cv', 'essentials.mixer',
     'essentials.noise', 'essentials.output', 'essentials.scale_offset', 'essentials.slew',
     'essentials.quad_vca', 'essentials.vca', 'essentials.vcf', 'essentials.vco',
@@ -204,7 +204,7 @@ FROZEN_STOCK_IDS = (
 )
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
-PROMOTED_PRESENTATION = ['adsr', 'clock_divmult', 'function_envelope', 'guttr', 'macro', 'random', 'rhythm_lanes']
+PROMOTED_PRESENTATION = ['adsr', 'clock_divmult', 'function_envelope', 'guttr', 'lfo', 'macro', 'random', 'rhythm_lanes']
 PROMOTED_PANELS = ['guttr']
 PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
 PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
