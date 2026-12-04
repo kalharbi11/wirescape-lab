@@ -16,6 +16,7 @@ the owner.
 | Builder / fixer | one task; ends at its handoff note | Claude by tier (Haiku, Sonnet, Opus) | `builder/<provider>-<model>` | [BUILDER](docs/roles/BUILDER.md) |
 | Technical reviewer | independent review; findings only | Claude Sonnet | `reviewer/<provider>` | [TECHNICAL_REVIEWER](docs/roles/TECHNICAL_REVIEWER.md) |
 | Design reviewer | design, UI and musical review under `needs/design-review` | Claude Opus | `claude-reviewer` | [DESIGN_REVIEWER](docs/roles/DESIGN_REVIEWER.md) |
+| Workflow reviewer | assesses workflow health on #1381, escalates; never approves or merges | Claude Haiku (Sonnet when critical or recovering) | `claude-workflow-reviewer` | [WORKFLOW_REVIEWER](docs/roles/WORKFLOW_REVIEWER.md) |
 | Monitor | owner-scheduled checks: missing reviews, stale docs | GPT | `gpt-monitor-review`, `gpt-monitor-docs` | [MONITOR](docs/roles/MONITOR.md) |
 | Planner | one bounded planning or review run the owner starts | Claude Fable | `claude-planner (<model>)` | [PLANNER](docs/roles/PLANNER.md) |
 | **Tick** | script, no model: reads GitHub, releases and dispatches tasks, posts `lab/verdict`, merges | — | — | [AUTOMATION](docs/workflow/AUTOMATION.md) |
@@ -32,6 +33,7 @@ the owner.
 | `build: #N` | [docs/roles/BUILDER.md](docs/roles/BUILDER.md) |
 | `review: technical` | [docs/roles/TECHNICAL_REVIEWER.md](docs/roles/TECHNICAL_REVIEWER.md) |
 | `review: design` | [docs/roles/DESIGN_REVIEWER.md](docs/roles/DESIGN_REVIEWER.md) |
+| `review: workflow` | [docs/roles/WORKFLOW_REVIEWER.md](docs/roles/WORKFLOW_REVIEWER.md) |
 | `monitor: review`, `monitor: docs` | [docs/roles/MONITOR.md](docs/roles/MONITOR.md) |
 | `planner: <brief>` | [docs/roles/PLANNER.md](docs/roles/PLANNER.md) |
 
@@ -68,7 +70,7 @@ applies the ones your role may use.
   `needs/architect` (an Architect-only item, as STANDING lists them), `needs/owner` (only the owner can
   decide), `needs/design-review` (design, UI or musical look; never `needs/architect` for that). Only
   Tick applies `architect-ready` and `lead-ready`, and only on the board. Nobody applies a wake label
-  by hand.
+  by hand, except `urgent-architect` on the health issue #1381 (0037 §4).
 - **A question with no item of its own** goes to the inbox
   [#265](https://github.com/kalharbi11/wirescape-lab/issues/265) as an entry (AUTOMATION "Inbox and assessment"). A
   question about one item stays on that item.

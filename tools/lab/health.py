@@ -22,20 +22,31 @@ Stored in lab-state under `health`:
   red_cache   {"<run id>:<attempt>": {job, line}}: the failing job and first error line of each red run read
 
 Packs print `pack_lines(state["health"])`; `incidents(...)` gives the records.
+
+CLI (WH6, #1387; 0037 §4, A247): `python tools/lab/health.py --check-urgent`, run by agent-health.yml (every 30 min
+and when `urgent-architect` is added to the health issue) with GITHUB_TOKEN and no model. When `urgent-architect` is
+on the health issue (`health.issue`, default #1381), no agent-architect.yml run with role architect is queued or in
+progress, and none was created in the last 15 min, it dispatches agent-architect.yml on main (role architect,
+reason urgent). It stops too when the health issue has `needs/owner` (Tick's urgent attempts ran out), and at
+`urgent.max_per_day` (6) `architect urgent` runs created in 24 h. Otherwise it prints why not and exits 0. A failed,
+odd or incomplete read exits 1 and dispatches nothing; the script does not retry (SR4).
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import os
 import re
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import block  # noqa: E402
 import gh as ghmod  # noqa: E402
 import verdict  # noqa: E402
+from publish import health_issue  # noqa: E402
 from stuck import MARKER as STUCK_MARKER  # noqa: E402
 
 DEFAULTS = {
@@ -614,3 +625,87 @@ def pack_lines(h, limit: int = 12) -> list[str]:
     if len(incidents(h)) > limit:
         out.append(f"- {len(incidents(h)) - limit} more incidents")
     return out
+
+
+# ---------- the urgent check (agent-health.yml; WH6, #1387, 0037 §4) ----------
+
+URGENT, URGENT_REASON, URGENT_GAP_MINUTES, URGENT_MAX_PER_DAY = "urgent-architect", "urgent", 15, 6
+RUNS_MAX = 1000  # the paged read of a day's agent-architect.yml runs stops here; more fails closed
+IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
+
+
+def _labels(issue) -> list[str]:
+    if not isinstance(issue, dict) or not isinstance(issue.get("labels"), list):
+        raise TypeError("health issue: no label list in the answer")
+    return [lb.get("name") if isinstance(lb, dict) else lb for lb in issue["labels"]]
+
+
+def _max_per_day(cfg: dict) -> int:
+    got = (cfg.get("urgent") or {}).get("max_per_day") if isinstance(cfg.get("urgent"), dict) else None
+    return got if isinstance(got, int) and not isinstance(got, bool) and got >= 0 else URGENT_MAX_PER_DAY
+
+
+def check_urgent(gh, cfg: dict, now: datetime) -> tuple[bool, str]:
+    """A path to the urgent Architect that does not depend on Tick's decisions. -> (dispatched, why).
+    The run title is `<role> <reason>` (agent-architect.yml run-name), so the first word names the role.
+    One paged read covers the runs of the last 24 h, at most RUNS_MAX: page 1 with `get`, so its shape is checked
+    (gh.get_all would read a page with no run list as []), then the rest with `get_all`. A failed, odd or incomplete
+    read (more runs than RUNS_MAX: gh.TruncatedRead) raises before anything is dispatched: fail closed."""
+    n = health_issue(cfg)
+    labels = _labels(gh.get(f"/repos/{{repo}}/issues/{n}"))
+    if URGENT not in labels:
+        return False, f"no {URGENT} on #{n}"
+    if NO in labels:
+        return False, f"#{n} has {NO}: Tick's urgent attempts ran out, the owner decides"
+    path, since = f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/runs", ">=" + iso(now - timedelta(hours=24))
+    first = gh.get(path, per_page=100, created=since)
+    runs = first.get("workflow_runs") if isinstance(first, dict) else None
+    if not isinstance(runs, list):
+        raise TypeError(f"{ARCH_WF} runs: no run list in the answer")
+    if len(runs) >= 100:  # a full page: the rest from page 2 on, RUNS_MAX in all
+        try:
+            runs = runs + gh.get_all(path, max_items=RUNS_MAX - 100, page=2, created=since)
+        except ghmod.TruncatedRead:
+            raise ghmod.TruncatedRead(path, RUNS_MAX) from None
+    if not all(isinstance(r, dict) and "status" in r and "display_title" in r for r in runs):
+        raise TypeError(f"{ARCH_WF} runs: an odd run in the answer")
+    for r in runs:
+        if (r.get("display_title") or "").split(" ", 1)[0] != "architect":
+            continue
+        if r.get("status") in IN_FLIGHT:
+            return False, f"an Architect run is {r['status']} (run {r.get('id')})"
+        age_m = minutes(now, r.get("created_at"))
+        if age_m is None or age_m < URGENT_GAP_MINUTES:  # no creation time: count it as recent
+            shown = "at an unknown time" if age_m is None else f"{int(age_m)} min ago"
+            return False, f"an Architect run was created {shown} (run {r.get('id')})"
+    cap = _max_per_day(cfg)
+    used = sum(1 for r in runs if (r.get("display_title") or "") == f"architect {URGENT_REASON}"
+               and (minutes(now, r.get("created_at")) or 0) < 24 * 60)  # no creation time: counted
+    if used >= cap:
+        return False, f"{used} urgent Architect runs in 24 h (cap {cap})"
+    gh.post(f"/repos/{{repo}}/actions/workflows/{ARCH_WF}/dispatches",
+            {"ref": "main", "inputs": {"role": "architect", "reason": URGENT_REASON}})
+    return True, (f"{URGENT} on #{n}; no Architect run queued, running or created in {URGENT_GAP_MINUTES} min: "
+                  f"dispatched {ARCH_WF} (role architect, reason {URGENT_REASON})")
+
+
+def main(argv=None, gh=None, now: datetime | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Workflow health. Tick imports this module; the CLI has one check.")
+    ap.add_argument("--check-urgent", action="store_true",
+                    help="dispatch the urgent Architect when the health issue asks for it (agent-health.yml)")
+    args = ap.parse_args(argv)
+    if not args.check_urgent:
+        ap.error("nothing to do: pass --check-urgent")
+    try:
+        cfg = block.load_config()
+        gh = gh or ghmod.GitHub(repo=os.environ.get("GITHUB_REPOSITORY") or cfg["repo"])
+        fired, why = check_urgent(gh, cfg, now or datetime.now(timezone.utc))
+    except Exception as e:  # noqa: BLE001 - fail closed: nothing dispatched, the job goes red
+        print(f"health --check-urgent: nothing dispatched: {type(e).__name__}: {e}")
+        return 1
+    print(f"health --check-urgent: {why}" if fired else f"health --check-urgent: no dispatch ({why})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

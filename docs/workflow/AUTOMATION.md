@@ -329,6 +329,9 @@ item with a `needs/*` label, and lists a green `owner-reviews` item as "waits fo
 ## Workflow health
 `tools/lab/health.py` (WH1, #1382, A243) only observes, in every Tick pass at 0 tokens. It groups signs (thresholds in `config.json` `health`) into incidents,
 counts one seen on two passes 20 min apart (critical at once) and suggests stable, degraded, critical or unknown (a failed read): lab-state `health`, one board line.
+`agent-health.yml` (WH6, #1387, A247) is a second path to the urgent Architect that does not depend on Tick: every 30 min, by hand, and when `urgent-architect` is added to #1381, it runs `health.py --check-urgent` with `GITHUB_TOKEN` and no model.
+It dispatches `agent-architect.yml` (role `architect`, reason `urgent`) only when the label is on #1381 without `needs/owner`, no Architect run is queued or running, none was
+created in 15 min, and fewer than `urgent.max_per_day` (6) `architect urgent` runs started in 24 h. A failed or incomplete read exits 1 and dispatches nothing.
 
 ## Workflow Reviewer (WH4)
 [0037](../../proposals/0037-workflow-health.md) §3 (A243), #1385. Flag: `workflow_reviewer.enabled` in

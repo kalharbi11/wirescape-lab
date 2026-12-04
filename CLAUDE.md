@@ -9,8 +9,8 @@ file says only how Claude finds its role and what changes with the place it runs
 ## Which role you are
 - **In a hosted job** the first line of the prompt names the role: "You are a builder", "You are a
   fixer", "You are the Lead", "You are the Claude Architect", "You are an independent reviewer"
-  (technical) or "You are the Claude reviewer" (design). Read that role's file. From this file read
-  only "Venues" and "Subagents".
+  (technical), "You are the Claude reviewer" (design) or "You are the Workflow Reviewer". Read that
+  role's file. From this file read only "Venues" and "Subagents".
 - **In a session a person starts** the trigger names the role (AGENTS.md "Triggers"). Anything after
   the trigger is the specific ask.
 - If nothing matches, ask the owner; never guess a role. A model name is not a role: `fable: run` means

@@ -49,7 +49,9 @@ Your final message is the handoff note, 40 lines at most, in this shape:
 **Not verified:** what you could not check here (for example Windows, a device, the Pi)
 **Noticed:** a related problem outside this task, one line each; "none" otherwise. Do not fix it here
 **Next:** ordered steps for whoever continues; "none" when done
+**Workflow report:** optional: a workflow problem you saw (a job that never started, a broken check), with evidence
 ```
+The optional `Workflow report:` line becomes a `workflow/attention` report on your issue (a fixer's goes on the PR).
 `done` only when every `must_pass` line passed in this job; otherwise `partial` or `blocked`. A PR whose
 Status is not `done` is held with `needs/lead` (A227).
 

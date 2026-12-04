@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # One Architect run (with the lead's work), one hosted Lead run (0034 §6.4, Stage 3; S-B), one Claude reviewer run
-# (proposals/0027 §9, §9a) or one independent review run (A187).
+# (proposals/0027 §9, §9a), one independent review run (A187) or one Workflow Reviewer run (0037 §3, A243).
 # Started by Tick only. Pack in, actions.json out.
 #
 # Two jobs, as in agent-build.yml: `model` runs `claude -p` as the unprivileged user `agent` with no
@@ -13,12 +13,13 @@ on:
     inputs:
       role:
         type: choice
-        options: [architect, lead, reviewer, review]   # review: independent code review job (A187, WR-14); lead: 0034 §6.4
+        options: [architect, lead, reviewer, review, workflow]   # review: independent code review job (A187, WR-14); lead: 0034 §6.4; workflow: 0037 §3
         default: architect
       reason:
         type: string
         default: manual
       # 0034 §6.4 (W2, #1206): Tick passes model_select.lead_model() here; empty keeps the role's config.json model.
+      # The workflow role (0037 §3) gets it the same way: Tick passes haiku, or sonnet while #1381 is critical or recovering.
       model:
         type: string
         default: ""
@@ -131,7 +132,7 @@ jobs:
           sudo chown -R agent:agent "$WORK"
           sudo -u agent -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s stable' > /dev/null
 
-      # 0034 Stage 0 (F20): the architect, lead (Stage 3, S-B) and review roles get the build job's egress limit, so the model's own
+      # 0034 Stage 0 (F20): the architect, lead (Stage 3, S-B), review and workflow (0037 §3) roles get the build job's egress limit, so the model's own
       # process can reach only the Anthropic API (agent-build.yml has the reasons and ranges). The reviewer
       # (design) role keeps web access: it researches with WebFetch and WebSearch.
       - name: Egress limit for the agent user (Anthropic API only; not the reviewer role)
