@@ -1056,5 +1056,79 @@ class OpDocsTest(unittest.TestCase):
         self.assertEqual(ap.health_issue({}), 1381)
 
 
+
+class RequestedReviewGitHub:
+    """Open items: #50 an unlabelled trusted PR with no task block, #51 the same by a stranger, #52 closed."""
+
+    SHA = {50: "5" * 40, 51: "6" * 40}
+    ROWS = {50: ("owner", "open"), 51: ("stranger", "open"), 52: ("owner", "closed")}
+
+    def get_all(self, path, **k):
+        if path.endswith("/issues") and k.get("state") == "open":
+            return []
+        return []
+
+    def get(self, path, **k):
+        n = int(path.rsplit("/", 1)[1])
+        if "/pulls/" in path:
+            return {"number": n, "head": {"sha": self.SHA[n], "ref": "docs/x", "repo": {"full_name": "o/r"}},
+                    "base": {"repo": {"full_name": "o/r"}}, "user": {"login": self.ROWS[n][0]}, "body": ""}
+        login, state = self.ROWS[n]
+        return {"number": n, "title": f"PR {n}", "body": "", "labels": [], "state": state,
+                "user": {"login": login}, "created_at": t(10), "pull_request": {}}
+
+
+class RequestedReviewTest(unittest.TestCase):
+    """#1409: a review dispatch request reviews its named item."""
+
+    def load(self, requested, role="review", reviewed=()):
+        state = {role: {"requested": requested}} if requested is not None else {}
+        gh = RequestedReviewGitHub()
+        with mock.patch.object(ap.ghmod, "is_trusted", lambda login: login == "owner"):
+            items = ap.load_items(gh, conf(board_issue=1, ledger_issue=2, codex_issue=3), role, state)
+            with mock.patch.object(ap.tick, "_timeline", return_value=({}, [], None, None)), \
+                    mock.patch.object(ap.tick, "head_reviewed", lambda head, *a: head in reviewed), \
+                    mock.patch.object(gh, "get", wraps=gh.get) as got:
+                got.side_effect = lambda path, **k: ({"committer": {"date": t(5)}} if "/git/commits/" in path
+                                                     else RequestedReviewGitHub.get(gh, path, **k))
+                gh.get_all = lambda path, **k: []
+                return nums(ap.needing_review(gh, items)) if role == "review" else nums(items)
+
+    def test_unlabelled_trusted_pr_enters_the_pack(self):
+        self.assertEqual(self.load(None), [])  # not picked by itself
+        self.assertEqual(self.load([50]), [50])
+
+    def test_reviewed_head_is_left_out(self):
+        self.assertEqual(self.load([50], reviewed=("5" * 40,)), [])
+
+    def test_untrusted_and_closed_targets_are_not_added(self):
+        self.assertEqual(self.load([51, 52]), [])
+
+    def pending(self, role, n=50):
+        return {"id": "r1", "role": role, "number": n, "reason": "review this", "at": t(1)}
+
+    def load_state(self, state, role="review"):
+        with mock.patch.object(ap.ghmod, "is_trusted", lambda login: login == "owner"):
+            return nums(ap.load_items(RequestedReviewGitHub(), conf(board_issue=1, ledger_issue=2, codex_issue=3),
+                                      role, state))
+
+    def test_a_pending_dispatch_request_alone_adds_the_item(self):
+        # Tick dispatches before it writes the board: the run may see only the pending entry (A250).
+        self.assertEqual(self.load_state({"dispatch_requests": [self.pending("review")]}), [50])
+        self.assertEqual(self.load_state({"dispatch_requests": [self.pending("reviewer")]}, "reviewer"), [50])
+
+    def test_a_request_for_another_role_adds_nothing(self):
+        self.assertEqual(self.load_state({"dispatch_requests": [self.pending("fixer")]}), [])
+        self.assertEqual(self.load_state({"reviewer": {"requested": [50]}}), [])
+        self.assertEqual(self.load_state({"review": {"requested": [50]}}, "architect"), [])
+
+    def test_requested_numbers_merges_both_sources_and_drops_junk(self):
+        st = {"review": {"requested": [50, True, "51", -1, 52]},
+              "dispatch_requests": [self.pending("review", 53), self.pending("review", 50), {"role": "review"}]}
+        self.assertEqual(ap.requested_numbers(st, "review"), [50, 52, 53])
+        self.assertEqual(ap.requested_numbers(None, "review"), [])
+        self.assertEqual(ap.requested_numbers(st, "lead"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
