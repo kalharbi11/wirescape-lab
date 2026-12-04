@@ -15,6 +15,9 @@
              "stale_verdict_minutes": 60, "missed_dispatch_minutes": 20, "review_wait_hours": 4,
              "owner_wait_moderate_hours": 12, "critical_moderate": 3, "degraded_weak": 3,
              "red_reads_per_pass": 6, "log_max_bytes": 4000000},
+  "workflow_reviewer": {"enabled": false, "model": "haiku", "escalation_model": "sonnet", "max_turns": 40, "budget_usd": 2,
+                        "every_minutes": {"stable": 120, "degraded": 60, "critical": 30, "recovering": 30},
+                        "min_gap_minutes": 20, "max_per_day": 30},
   "approval_role_marker": true,
   "reviewer_needs_lead": true,
   "architect_only_paths": [
