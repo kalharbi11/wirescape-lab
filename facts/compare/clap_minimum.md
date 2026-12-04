@@ -5,7 +5,7 @@
 - Pinned tag: `1.2.10` (newest release tag on the clone date)
 - Pinned commit SHA: `195b42a004144fab0b3cf95e9c067187d15365b7`
 - Machine: owner's Windows laptop, Claude session
-- Date (New York): 2026-12-04
+- Clone date (New York): 2026-12-04
 - Method: header inspection at the pinned commit. All paths are relative to the upstream repository root. `not found in source` means the pinned source does not state it.
 
 ## Entry point and factory
@@ -17,9 +17,9 @@
 | Entry function: init | `bool(CLAP_ABI *init)(const char *plugin_path);`; "Returns true on success" | `include/clap/entry.h:100, :87` |
 | Entry function: deinit | `void(CLAP_ABI *deinit)(void);` | `include/clap/entry.h:118` |
 | Entry function: get_factory | `const void *(CLAP_ABI *get_factory)(const char *factory_id);`; "Returns null if the factory is not provided." | `include/clap/entry.h:128, :122` |
-| Export macro on Windows | `__declspec(dllexport)` (and `__attribute__((dllexport))` variant) | `include/clap/private/macros.h:7, :9` |
-| Export macro elsewhere | `__attribute__((visibility("default")))` | `include/clap/private/macros.h:13` |
-| Calling convention macro | `CLAP_ABI` defined as `__cdecl` under a platform condition, otherwise empty | `include/clap/private/macros.h:20-24` |
+| Export macro, Windows or Cygwin | Under `#if !defined(CLAP_EXPORT)` and `# if defined _WIN32 || defined __CYGWIN__`: `__attribute__((dllexport))` when `__GNUC__` is defined, else `__declspec(dllexport)` | `include/clap/private/macros.h:4-10` |
+| Export macro, other platforms | `#if __GNUC__ >= 4 || defined(__clang__)` gives `CLAP_EXPORT __attribute__((visibility("default")))`; the remaining branch is `#define CLAP_EXPORT` (empty) | `include/clap/private/macros.h:11-16` |
+| Calling convention macro | Under `#if !defined(CLAP_ABI)`: `# if defined _WIN32 || defined __CYGWIN__` gives `#define CLAP_ABI __cdecl`; otherwise `#define CLAP_ABI` (empty) | `include/clap/private/macros.h:20-26` |
 | Version of the pinned headers | `CLAP_VERSION_MAJOR 1`, `CLAP_VERSION_MINOR 2`, `CLAP_VERSION_REVISION 10` | `include/clap/version.h:23-25` |
 | Plugin factory id | `CLAP_PLUGIN_FACTORY_ID[] = "clap.plugin-factory"` | `include/clap/factory/plugin-factory.h:7` |
 
@@ -86,7 +86,7 @@
 | --- | --- | --- |
 | audio-ports: extension id | `CLAP_EXT_AUDIO_PORTS[] = "clap.audio-ports"` | `include/clap/ext/audio-ports.h:16` |
 | audio-ports: absent extension | "If the plugin does not implement this extension, it won't have audio ports." | `include/clap/ext/audio-ports.h:10` |
-| audio-ports: plugin functions | `count(const clap_plugin_t *plugin, bool is_input)` and `get(plugin, index, is_input, clap_audio_port_info_t *info)`, both `[main-thread]` | `include/clap/ext/audio-ports.h:71, :76-79` |
+| audio-ports: plugin functions | `count(const clap_plugin_t *plugin, bool is_input)` and `get(plugin, index, is_input, clap_audio_port_info_t *info)`, both `[main-thread]` | `include/clap/ext/audio-ports.h:70-71, :75-79` |
 | audio-ports: port info fields | `id`, `name[CLAP_NAME_SIZE]`, `flags`, `channel_count`, `port_type`, `in_place_pair` | `include/clap/ext/audio-ports.h:45-64` |
 | audio-ports: port type strings | `CLAP_PORT_MONO[] = "mono"`, `CLAP_PORT_STEREO[] = "stereo"` | `include/clap/ext/audio-ports.h:17-18` |
 | audio-ports: flags | `CLAP_AUDIO_PORT_IS_MAIN = 1 << 0`, `CLAP_AUDIO_PORT_SUPPORTS_64BITS = 1 << 1`, `CLAP_AUDIO_PORT_PREFERS_64BITS = 1 << 2`, `CLAP_AUDIO_PORT_REQUIRES_COMMON_SAMPLE_SIZE = 1 << 3` | `include/clap/ext/audio-ports.h:28-39` |
@@ -94,12 +94,12 @@
 | audio-ports: when ports may change | "The plugin is only allowed to change its ports configuration while it is deactivated." | `include/clap/ext/audio-ports.h:14` |
 | note-ports: extension id | `CLAP_EXT_NOTE_PORTS[] = "clap.note-ports"` | `include/clap/ext/note-ports.h:12` |
 | note-ports: absent extension | "If the plugin does not implement this extension, it won't have note input or output." | `include/clap/ext/note-ports.h:9` |
-| note-ports: plugin functions | `count(const clap_plugin_t *plugin, bool is_input)` and `get(plugin, index, is_input, clap_note_port_info_t *info)`, both `[main-thread]` | `include/clap/ext/note-ports.h:45, :50-53` |
+| note-ports: plugin functions | `count(const clap_plugin_t *plugin, bool is_input)` and `get(plugin, index, is_input, clap_note_port_info_t *info)`, both `[main-thread]` | `include/clap/ext/note-ports.h:44-45, :49-53` |
 | note-ports: port info fields | `id`, `supported_dialects`, `preferred_dialect`, `name[CLAP_NAME_SIZE]` | `include/clap/ext/note-ports.h:35-38` |
 | note-ports: dialects | `CLAP_NOTE_DIALECT_CLAP = 1 << 0`, `CLAP_NOTE_DIALECT_MIDI = 1 << 1`, `CLAP_NOTE_DIALECT_MIDI_MPE = 1 << 2`, `CLAP_NOTE_DIALECT_MIDI2 = 1 << 3` | `include/clap/ext/note-ports.h:20-29` |
 | note events (note on / off, param value, MIDI) | `CLAP_EVENT_NOTE_ON = 0`, `CLAP_EVENT_NOTE_OFF = 1`, `CLAP_EVENT_PARAM_VALUE = 5`, `CLAP_EVENT_MIDI = 10` | `include/clap/events.h:91-92, :108, :119` |
 | params: extension id | `CLAP_EXT_PARAMS[] = "clap.params"` | `include/clap/ext/params.h:127` |
-| params: absent extension | not found in source | `include/clap/ext/params.h (no statement)` |
+| params: absent extension | not found in source; upstream README example guards the call: `if (params)` before `params->count(plugin)` | `include/clap/ext/params.h (no statement)`; `README.md:54-60` |
 | params: plugin functions | `count`, `get_info`, `get_value`, `value_to_text`, `text_to_value`, `flush` | `include/clap/ext/params.h:261, :266, :273, :280, :290, :304` |
 | params: flush thread tag | `[active ? audio-thread : main-thread]` | `include/clap/ext/params.h:303` |
 | params: info fields | `id`, `flags`, `cookie`, `name[CLAP_NAME_SIZE]`, `module[CLAP_PATH_SIZE]`, `min_value`, `max_value`, `default_value` | `include/clap/ext/params.h:213-255` |
@@ -112,7 +112,7 @@
 
 | Item | Fact (quoted or named) | Source path:line |
 | --- | --- | --- |
-| Extensions an instrument plugin must provide (notes, params, audio-ports) | not found in source: no header states that an instrument must implement any extension; extensions are queried through `get_extension`, which "returns null if not supported" | `include/clap/plugin.h:99, :104` |
+| Extensions an instrument plugin must provide (notes, params, audio-ports) | not found in source: no header states that an instrument must implement any extension; extensions are queried through `get_extension`, which "returns null if not supported"; as an example (not a requirement), the upstream template tags itself `CLAP_PLUGIN_FEATURE_INSTRUMENT` (`src/plugin-template.c:28`), returns audio-ports and note-ports from `get_extension`, and returns `NULL` for `CLAP_EXT_PARAMS` after `// TODO: add support to CLAP_EXT_PARAMS` (`src/plugin-template.c:284-291`) | `include/clap/plugin.h:99, :104`; `src/plugin-template.c:28, :284-291`; `README.md:54-60` |
 | Extensions an effect plugin must provide | not found in source: no header states that an effect must implement any extension | `include/clap/plugin.h:99, :104` |
 | Extensions that give an instrument note input and audio output | note-ports (note input) and audio-ports (audio output): each is absent unless the plugin implements it | `include/clap/ext/note-ports.h:9; include/clap/ext/audio-ports.h:10` |
 | Extension that gives an effect audio input and output | audio-ports: absent unless the plugin implements it | `include/clap/ext/audio-ports.h:10` |
