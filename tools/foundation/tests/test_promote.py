@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -201,6 +202,87 @@ class PromoteTests(unittest.TestCase):
             self.assertEqual(promote.main(args), 1)
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(promote.main(['--verify', '--commit', 'abc', '--module', 'fixture']), 1)
+
+
+SIDECAR_TEXT = (b'{\n "SPDX-License-Identifier": "GPL-3.0-only",\n "modules": [\n'
+                b'  {"id": "essentials.a", "name": "A",\n   "ports": []},\n'
+                b'  {"id":"example.fixture","name":"Fixture","ports":[],"parameters":[]},\n'
+                b'  {"id": "essentials.z", "name": "Z",\n   "ports": []}\n ]\n}\n')
+PINS_TEXT = (b'{\n  "SPDX-License-Identifier": "GPL-3.0-only",\n  "frozen_stock_ids": [\n    "essentials.a",\n'
+             b'    "example.fixture",\n    "essentials.z"\n  ],\n  "promoted_presentation": [\n    "adsr"\n  ]\n}\n')
+
+
+class MigrationTests(PromoteTests):
+    def setUp(self):
+        super().setUp()
+        self.sidecar = self.lab / promote.SIDECAR
+        self.pins = self.lab / promote.PINS
+        for path, data in ((self.sidecar, SIDECAR_TEXT), (self.pins, PINS_TEXT)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+    def migrate(self, folder='fixture'):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            edits = promote.migrate_pins(self.lab, folder)
+        return edits, out.getvalue()
+
+    def test_override_of_frozen_stock_id_migrates(self):
+        promote.copy_module(self.lab, self.test, self.sha, 'fixture')
+        edits, _ = self.migrate()
+        self.assertEqual(len(edits), 3, edits)
+        expected = SIDECAR_TEXT.replace(b'  {"id":"example.fixture","name":"Fixture","ports":[],"parameters":[]},\n', b'')
+        self.assertEqual(self.sidecar.read_bytes(), expected)
+        self.assertEqual([m['id'] for m in json.loads(expected)['modules']], ['essentials.a', 'essentials.z'])
+        pins = json.loads(self.pins.read_text())
+        self.assertEqual(pins['frozen_stock_ids'], ['essentials.a', 'essentials.z'])
+        self.assertEqual(pins['promoted_presentation'], ['adsr', 'fixture'])
+        self.assertEqual(pins['SPDX-License-Identifier'], 'GPL-3.0-only')
+
+    def test_last_entry_removal_keeps_json_valid(self):
+        self.sidecar.write_bytes(SIDECAR_TEXT.replace(b'example.fixture', b'essentials.q').replace(b'essentials.z', b'example.fixture'))
+        promote.copy_module(self.lab, self.test, self.sha, 'fixture')
+        self.migrate()
+        data = json.loads(self.sidecar.read_text())
+        self.assertEqual([m['id'] for m in data['modules']], ['essentials.a', 'essentials.q'])
+
+    def test_migration_is_idempotent(self):
+        promote.copy_module(self.lab, self.test, self.sha, 'fixture')
+        self.migrate()
+        after = (self.sidecar.read_bytes(), self.pins.read_bytes())
+        edits, _ = self.migrate()
+        self.assertEqual(edits, [])
+        self.assertEqual((self.sidecar.read_bytes(), self.pins.read_bytes()), after)
+
+    def test_folder_without_presentation_changes_no_pins(self):
+        sha = commit(self.test, {'modules/fixture/presentation.json': None})
+        promote.copy_module(self.lab, self.test, sha, 'fixture')
+        self.assertEqual(self.migrate()[0], [])
+        self.assertEqual((self.sidecar.read_bytes(), self.pins.read_bytes()), (SIDECAR_TEXT, PINS_TEXT))
+
+    def test_new_module_changes_no_pins(self):
+        sha = commit(self.test, {'modules/fresh/dsp.h': b'x\n',
+                                 'modules/fresh/presentation.json': b'{"id": "example.fresh"}\n'})
+        promote.copy_module(self.lab, self.test, sha, 'fresh')
+        self.assertEqual(self.migrate('fresh')[0], [])
+        self.assertEqual((self.sidecar.read_bytes(), self.pins.read_bytes()), (SIDECAR_TEXT, PINS_TEXT))
+
+    def test_stock_panel_is_printed_not_edited(self):
+        generator = self.lab / 'tools/gen_ui_catalogue.py'
+        generator.parent.mkdir(parents=True, exist_ok=True)
+        text = b"STOCK_PANELS = (\n    'essentials.a', 'example.fixture',\n)\n"
+        generator.write_bytes(text)
+        promote.copy_module(self.lab, self.test, self.sha, 'fixture')
+        _, out = self.migrate()
+        self.assertIn('manual: STOCK_PANELS example.fixture', out.splitlines())
+        self.assertEqual(generator.read_bytes(), text)
+
+    def test_pr_block_has_migration_line(self):
+        files, removed = promote.copy_module(self.lab, self.test, self.sha, 'fixture')
+        s0 = promote.s0_change(self.lab)
+        self.assertIn('Migration: none', promote.pr_block(self.sha, 'fixture', files, removed, [], s0).splitlines())
+        edits, _ = self.migrate()
+        block = promote.pr_block(self.sha, 'fixture', files, removed, [], s0, edits)
+        self.assertIn('Migration: ' + '; '.join(edits), block.splitlines())
 
 
 if __name__ == '__main__':
