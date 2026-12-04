@@ -51,6 +51,8 @@ DESIGN_RECORD_PATHS = ["proposals/**", "docs/workflow/STANDING.md", "docs/contex
                        "docs/workflow/milestones/**"]
 LEAD_DOC_PATHS = ["docs/workflow/TASKS.md", "docs/workflow/CURRENT.md", "facts/**"]
 MAX_PR_FILES = 3000
+# A PR the Lead or Architect may close as superseded (A241): its head ref starts with one of these.
+CLOSABLE_PR_REFS = ("lead/run-", "architect/run-")
 # Only the apply step writes this line, on an approval; model-written text that holds it is refused.
 ROLE_MARKER = "Lab role: "
 MARKER_TEXT = re.compile(r"(?im)^\s*lab[ -]?role\s*:")
@@ -275,9 +277,11 @@ def check_action(a, role, pack, ctx, done):
         out.update({k: v for k, v in (("title", title), ("body", body)) if v})
         return out, None
     if op == "close_issue":
-        info, err = target("number", "issue")
+        info, err = target("number")
         if err:
             return None, err
+        if info["is_pr"] and not (info["trusted"] and str(info.get("head_ref") or "").startswith(CLOSABLE_PR_REFS)):
+            return None, f"{op}: #{info['number']} is a pull request"
         reason, note = a.get("reason"), _body(a.get("comment"), required=False)
         if reason not in ("completed", "not_planned") or note is None or (note and _control(note)):
             return None, "close_issue: bad reason or comment"
@@ -513,6 +517,7 @@ def item_info(gh, cfg, n, now, role=None):
         same_repo = ((pr["head"].get("repo") or {}).get("full_name") or "").lower() == gh.repo.lower()
         info["trusted"] = info["trusted"] and same_repo
         info["head_sha"] = sha
+        info["head_ref"] = pr["head"].get("ref")
         runs = gh.get_all("/repos/{repo}/actions/runs", head_sha=sha)
         pushed = gh.get(f"/repos/{{repo}}/commits/{sha}")["commit"]["committer"]["date"]
         info["green"] = verdict.compute(runs, pushed, now, cfg)[0] == "success"
