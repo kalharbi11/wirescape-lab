@@ -12,6 +12,7 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 ## Lead run — 2026-12-04 ~08:10Z (automated, reason `item`; #1042, #1393)
 - **#1042 PROMO LFO (SR7, SR20e):** both attempts stopped on the same cause: `essentials.lfo` is still in the frozen stock sidecar (`catalogue-presentation.json:20`, A123), so it is an upgrade like ADSR #1354. Block re-scoped: `apps/studio/public/catalogue-presentation.json` added to `paths` (SR7 grant); steps restated for an override (remove the sidecar entry and `FROZEN_STOCK_IDS` item; `bench/module_sets.json` unchanged; S0 a modified line); the matrix `must_pass` gains `--render` (A240(1)) and builds first. Attempts reset.
+- **#1042 at `e45cab4` (SR7):** fixer stopped: the 10-param LFO breaks `tests/native/abi2/dsp_fixture.h:23` (`ports=8`, includes `modules/lfo/dsp.h`; four abi2 ctest aborts). SR7 grants that file (`ports=10`, a fixture bound, no new behaviour); `paths` amended on #1042. `abi2_sidecar_protocol_tests` and `abi2_runtime_patch_tests` unconfirmed: the fixer checks them against `main` and reports; a second grant only if the edit is a named-symbol expectation.
 - **#1393 ASIO-DIAG at `5c19dcd`:** held handoff. The builder has no network, so it cannot meet `must_pass` locally. The missing items are exactly what Lab CI checks at the head: must-pass, native windows-x64 and ctest. `needs/lead` removed: a red verdict goes to a fixer, and a green one comes back for approval.
 - **Queue:** nothing filed (item run).
 
