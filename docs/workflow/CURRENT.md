@@ -622,3 +622,9 @@ Signed: claude-architect, 2026-11-30
 - **Queue:** 13 open; nothing new can be filed (Not filed table unchanged).
 
 Signed: claude-architect, 2026-11-30
+
+## 2026-12-03 — owner-started GPT Lead technical recovery
+
+SR5: no test reruns or gate waivers. Updated #1345, #1352, #1354 and #1363 with current main; #1356 landed during this session. Fresh must-pass logs still have empty trust variables (fact: `facts/tests/stock-card-footer-2026-12-03.md`); integration cannot read variable settings (403). #1365 repairs tall stock-card screenshots capturing the live status bar; full local catalogue passes. #1041's task command now builds and supplies the required matrix renderer. Remaining OSC advisory enqueue drops retain their failed verdicts.
+
+Signed: gpt-lead, 2026-12-03
