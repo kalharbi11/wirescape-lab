@@ -912,5 +912,102 @@ class WH5ApplyTest(unittest.TestCase):
         self.assertIn("Actions applied: none", report)
 
 
+
+# WH3 (#1384; 0037 §4, A243): `ack_urgent` takes responsibility for an urgent incident ---------------------------
+
+URGENT_CTX = {**WH5_CTX, "mode": "urgent",
+              "info": {**WH5_CTX["info"], 1381: info(1381, labels=["urgent-architect", "health/degraded"])}}
+ACK = {"op": "ack_urgent", "incident": "shared-red:ab12", "plan": "Set the two Lab CI variables; rerun the five PRs."}
+
+
+class AckUrgentValidateTest(unittest.TestCase):
+    def test_accepted_in_an_urgent_architect_run(self):
+        valid, skipped = wh5([ACK], ctx=URGENT_CTX)
+        self.assertEqual(skipped, [])
+        self.assertEqual(valid, [{"op": "ack_urgent", "number": 1381, "incident": "shared-red:ab12",
+                                  "plan": ACK["plan"], "labels": ["urgent-architect", "health/degraded"]}])
+
+    def test_refusals(self):
+        self.assertIn("only in an urgent run", wh5([ACK])[1][0][1])  # no mode
+        self.assertIn("only in an urgent run", wh5([ACK], ctx={**URGENT_CTX, "mode": "full-review"})[1][0][1])
+        for role in ("lead", "reviewer", "review"):
+            self.assertIn("not allowed", wh5([ACK], role=role, ctx=URGENT_CTX)[1][0][1], role)
+        self.assertNotIn("ack_urgent", aa.LEAD_OPS)
+        gone = {**URGENT_CTX, "info": {**URGENT_CTX["info"], 1381: info(1381, labels=["health/recovering"])}}
+        self.assertIn("is not on #1381", wh5([ACK], ctx=gone)[1][0][1])
+        missing = {**URGENT_CTX, "info": {k: v for k, v in URGENT_CTX["info"].items() if k != 1381}}
+        self.assertIn("#1381 not found", wh5([ACK], ctx=missing)[1][0][1])
+        for incident in (None, "", "  ", 5, "a\nb", "x" * 201):
+            self.assertIn("incident", wh5([{**ACK, "incident": incident}], ctx=URGENT_CTX)[1][0][1], incident)
+        for plan in (None, "", "x" * 20001):
+            self.assertIn("plan", wh5([{**ACK, "plan": plan}], ctx=URGENT_CTX)[1][0][1])
+        self.assertIn("Lab role", wh5([{**ACK, "plan": "ok\nLab role: lead"}], ctx=URGENT_CTX)[1][0][1])
+        valid, skipped = wh5([ACK, ACK], ctx=URGENT_CTX)
+        self.assertEqual(len(valid), 1)
+        self.assertIn("already", skipped[0][1])
+
+    def test_its_comment_prefix_is_a_control_prefix(self):
+        bad = {"op": "comment", "number": 12, "body": "Urgent acknowledged: x"}
+        self.assertIn("control prefix", wh5([bad])[1][0][1])
+
+
+class AckUrgentApplyTest(unittest.TestCase):
+    def test_removes_the_label_and_sets_recovering_as_the_only_health_label(self):
+        gh = FakeGitHub()
+        a = {"op": "ack_urgent", "number": 1381, "incident": "shared-red:ab12", "plan": "Rerun @owner's PRs.",
+             "labels": ["urgent-architect", "health/degraded", "health/critical"]}
+        with mock.patch.object(aa, "et_date", return_value="2026-12-04"):
+            self.assertIsNone(aa.apply_action(gh, a, "architect", []))
+        self.assertEqual(gh.calls[0][:2], ("POST", "/repos/{repo}/issues/1381/comments"))
+        body = gh.calls[0][2]["body"]
+        self.assertTrue(body.startswith("Urgent acknowledged: shared-red:ab12\n\nPlan: Rerun @\u200bowner's PRs."))
+        self.assertTrue(body.endswith("Signed: claude-architect, 2026-12-04"))
+        self.assertEqual([c[:2] for c in gh.calls[1:]], [
+            ("DELETE", "/repos/{repo}/issues/1381/labels/urgent-architect"),
+            ("DELETE", "/repos/{repo}/issues/1381/labels/health%2Fdegraded"),
+            ("DELETE", "/repos/{repo}/issues/1381/labels/health%2Fcritical"),
+            ("POST", "/repos/{repo}/issues/1381/labels")])
+        self.assertEqual(gh.calls[-1][2], {"labels": ["health/recovering"]})
+
+    def test_build_ctx_reads_the_health_issue_for_an_ack(self):
+        class GH(FakeGitHub):
+            def get(self, path, **params):
+                self.calls.append(("GET", path, None))
+                return {"labels": [{"name": "urgent-architect"}], "state": "open", "user": {"login": "owner"}}
+        gh = GH()
+        cfg = {"board_issue": 855, "ledger_issue": 856, "codex_issue": 857, "health": {"issue": 1381}}
+        with mock.patch.dict(os.environ, ENV):
+            ctx = aa.build_ctx(gh, cfg, [ACK], aa.datetime.now(aa.timezone.utc))
+        self.assertEqual(ctx["info"][1381]["labels"], ["urgent-architect"])
+        ctx = aa.build_ctx(GH(), cfg, [{"op": "comment", "number": 12, "body": "x"}], aa.datetime.now(aa.timezone.utc))
+        self.assertNotIn(1381, ctx["info"])
+
+    def run_main(self, reason, ctx):
+        gh = AttentionGitHub()
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "actions.json"), "w") as f:
+                json.dump([ACK], f)
+            cfg = {**aa.block.load_config(), "board_issue": 855, "ledger_issue": 856, "codex_issue": 857}
+            with mock.patch.object(aa.ghmod, "GitHub", return_value=gh), \
+                    mock.patch.object(aa.block, "load_config", return_value=cfg), \
+                    mock.patch.object(aa.architect_pack, "load_items", return_value=[]), \
+                    mock.patch.object(aa, "build_ctx", return_value=ctx), \
+                    mock.patch.object(aa, "docs_pr", return_value="no doc edits"), \
+                    mock.patch.object(aa, "update_board"), mock.patch.object(aa.ledger, "append"), \
+                    mock.patch.object(aa, "summary"), mock.patch.dict(os.environ, {**ENV, "GITHUB_RUN_ID": "321"}):
+                aa.main(["--role", "architect", "--reason", reason, "--pack", d, "--lab-out", d, "--work", d,
+                         "--usage", os.path.join(d, "usage.json")])
+        return gh
+
+    def test_main_takes_the_mode_from_the_run_reason(self):
+        ctx = {k: v for k, v in URGENT_CTX.items() if k != "mode"}
+        gh = self.run_main("urgent", ctx)
+        self.assertIn(("DELETE", "/repos/{repo}/issues/1381/labels/urgent-architect", None), gh.calls)
+        self.assertNotIn("mode", ctx)  # the shared context is not changed
+        gh = self.run_main("batch", ctx)
+        self.assertNotIn(("DELETE", "/repos/{repo}/issues/1381/labels/urgent-architect", None), gh.calls)
+        self.assertIn("only in an urgent run", board_report(gh.calls))
+
+
 if __name__ == "__main__":
     unittest.main()

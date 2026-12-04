@@ -21,6 +21,7 @@ import entries as entrymod  # noqa: E402
 import gh as ghmod  # noqa: E402
 import health  # noqa: E402
 import ledger  # noqa: E402
+import review_pack  # noqa: E402
 import tick  # noqa: E402
 import verdict  # noqa: E402
 from prepare import DIGEST_BOT, DIGEST_MARKER, first_closes  # noqa: E402
@@ -498,7 +499,7 @@ RUNS_SHOWN, DECISIONS_SHOWN = 12, 3
 ROLE_NAMES = {"lead": "Lead", "architect": "Architect"}
 ESCALATE = {"lead": "add `needs/architect` to an item the Architect must decide",
             "architect": "add `needs/owner` to an item only the owner can decide, or report on the health issue "
-                         f"#{HEALTH_ISSUE}"}
+                         "#{health}"}
 ZOOM_OUT = ("Are you in a fix loop, giving the same answer again?",
             "Are you treating a symptom rather than its cause?",
             "Do these items share a common cause?",
@@ -722,7 +723,7 @@ def render_recent_runs(hist):
                        + f" seen {LOOP_SIGHTINGS} or more times with no change")
         if hist["burst"]:
             why.append(f"you ran {hist['recent']} times in the last 2 h")
-        escalate = ESCALATE.get(role, "say so in your report")
+        escalate = ESCALATE.get(role, "say so in your report").format(health=hist.get("health_issue", HEALTH_ISSUE))
         out += ["", f"**LOOP:** {'; '.join(why)}.", "", "Zoom out before you act again:",
                 *[f"- {q}" for q in ZOOM_OUT], "",
                 f"You may broaden your scope beyond these items, or escalate: {escalate}.", "", PROGRESS]
@@ -738,23 +739,29 @@ ACTIONS_ARCHITECT = """\
 - `{"op":"update_issue","number":N,"title":"...","body":"..."}`: a task issue's body must keep a valid block.
 - `{"op":"close_issue","number":N,"reason":"completed"|"not_planned","comment":"..."}`: also closes an open, trusted, same-repo docs PR whose head ref starts `lead/run-` or `architect/run-`; any other PR is refused.
 - `{"op":"reset_attempts","number":N}`: comments `Released: reset` and sets `status/ready`.
-- `{"op":"set_flag","name":"queue_exhausted","value":true|false}`"""
+- `{"op":"set_flag","name":"queue_exhausted","value":true|false}`
+- `{"op":"report_attention","number":N,"evidence":"..."}`: the evidence as a comment and `workflow/attention` on the item, for the Workflow Reviewer. Never on the health issue #1381; once per item per role in 6 h.
+- `{"op":"dispatch","role":"builder|fixer|lead|reviewer|review|workflow|architect","number":N,"reason":"..."}`: Tick serves it first on its next pass, past wake rules, cooldowns, seen keys and queue order; it still keeps claims, one job per target, path overlap (SR16), `needs/owner`, protected paths, the owner's pause and the weekly token cap. The reason is required and posted; a builder for a task whose `depends:` are not done names each `#n` and why it does not bind. A fixer may go one round past the round cap, once per head; `architect` is one follow-up run at least 30 min later.
+- `{"op":"ack_urgent","incident":"<incident key>","plan":"..."}`: only in an urgent run, while `urgent-architect` is on the health issue: you take responsibility for the incident. It posts your plan there, removes `urgent-architect` and sets `health/recovering`. Once per run."""
 
 ACTIONS_REVIEW = """\
 - `{"op":"review","pr":N,"sha":"<head sha>","body":"..."}`: one comment on a pack PR. The body either ends with `Reviewed <sha7>: ok` (the PR head's first 7 characters; a signature line may follow) or **starts** with `Changes requested:` followed by a numbered list.
 - `{"op":"prep","number":N,"body":"..."}`: one comment on a pack issue, starting `Review prep:`.
+- `{"op":"report_attention","number":N,"evidence":"..."}`: on a pack item only, never the health issue #1381; once per item per role in 6 h. It adds `workflow/attention` for the Workflow Reviewer.
 Nothing else is accepted: no approval, no labels, no issues."""
 
 ACTIONS_REVIEWER = """\
 - `{"op":"comment","number":N,"body":"..."}`: on a pack item. This is your review.
 - `{"op":"set_labels","number":N,"add":[...],"remove":[...]}`: add only `needs/owner`, `needs/architect`, `design-reviewed`; remove only `needs/design-review`.
 - `{"op":"create_issue","title":"Owner review: ..." or "Design proposal: ...","body":"...","labels":[...]}`: labels only `owner-reviews`, `owner-decides`, `needs/owner`, `design-proposal`; no `## Task block` in the body.
-- `{"op":"request_changes","pr":N,"body":"..."}`: only on a gate PR (below) without `design-changes`; once per PR."""
+- `{"op":"request_changes","pr":N,"body":"..."}`: only on a gate PR (below) without `design-changes`; once per PR.
+- `{"op":"report_attention","number":N,"evidence":"..."}`: on a pack item only, never the health issue #1381; once per item per role in 6 h. It adds `workflow/attention` for the Workflow Reviewer."""
 
 
 def render_readme(role, items, gates, reason, *, paused=False, recovery=None, reviewer_needs_lead=False,
-                  entries=False, recent=None):
-    """`recent`: the lines of render_recent_runs, shown first; none (the pack unchanged) when empty."""
+                  entries=False, recent=None, mode=None):
+    """`recent`: the lines of render_recent_runs, shown first; none (the pack unchanged) when empty.
+    `mode`: `mode_lines` for an urgent or full-review Architect run (WH3), after `recent`; none otherwise."""
     lead = role == "lead"
     arch = role in ("architect", "lead")
     rv = role == "review"
@@ -776,8 +783,10 @@ def render_readme(role, items, gates, reason, *, paused=False, recovery=None, re
         files[1:1] = (["- `recovery.md`: stuck work: expired claims, failed dispatches, verdicts pending too long."]
                       if recovery is not None else []) + ["- `queue.md`: every open task issue with status, tier, merge class, depends, order, age.",
                       "- `ledger.md`: the jobs of the last 24 hours and this week's totals."]
+    if mode:
+        files.append(mode["file"])
     out = [f"# Pack for the Claude {role}", "", f"Reason for this run: {reason}", "",
-           *([*recent, ""] if recent else []), "## Files", "", *files, "",
+           *([*recent, ""] if recent else []), *([*mode["lines"], ""] if mode else []), "## Files", "", *files, "",
            "## Items", ""]
     out += [f"- #{i['number']} ({i['kind']})" + (" — **gate**: the merge waits for your review" if i["number"] in gates
                                                  else "") for i in items] or ["- none"]
@@ -823,7 +832,205 @@ ACTIONS_LEAD = """\
 - `{"op":"update_issue","number":N,"title":"...","body":"..."}`: a task issue's body must keep a valid block.
 - `{"op":"close_issue","number":N,"reason":"completed"|"not_planned","comment":"..."}`: also closes an open, trusted, same-repo docs PR whose head ref starts `lead/run-` or `architect/run-`; any other PR is refused.
 - `{"op":"reset_attempts","number":N}`: comments `Released: reset` and sets `status/ready`.
-- `{"op":"set_flag","name":"queue_exhausted","value":true|false}`"""
+- `{"op":"set_flag","name":"queue_exhausted","value":true|false}`
+- `{"op":"report_attention","number":N,"evidence":"..."}`: the evidence as a comment and `workflow/attention` on the item, for the Workflow Reviewer. Never on the health issue #1381; once per item per role in 6 h."""
+
+
+# --- WH3 (#1384; 0037 §4, §6, A243): the urgent run and the scheduled full review ---
+# Tick starts the Architect with the workflow reason `urgent` or `full-review` (run-name `architect <reason>`), and
+# so does agent-health.yml (WH6) for `urgent`. The reason is the mode: the pack and architect_apply read it there,
+# not from the lab-state (`architect.mode` is Tick's own record). An urgent reason counts only while
+# `urgent-architect` is on the health issue; otherwise the run is an ordinary one.
+MODES = ("urgent", "full-review")
+URGENT_LABEL = "urgent-architect"
+URGENT_HOURS = 6  # recent deployments, failed ops: the same window as "Your recent runs"
+ACK_DAYS = 7  # earlier recoveries: the health issue's comments of the last week
+
+
+def run_mode(reason, health_labels=None):
+    """`urgent`, `full-review` or None (an ordinary run) from the run's reason. With `health_labels` (the health
+    issue's labels as read), `urgent` also needs `urgent-architect` among them."""
+    r = reason.strip() if isinstance(reason, str) else ""
+    if r == "full-review":
+        return r
+    if r == "urgent" and (health_labels is None or URGENT_LABEL in health_labels):
+        return r
+    return None
+
+
+def health_issue(cfg):
+    """The health issue's number: config `health.issue`, else 1381."""
+    return architect_apply.health_issue(cfg)
+
+
+def _labels_of(raw):
+    return [lb["name"] if isinstance(lb, dict) else lb for lb in raw.get("labels") or []]
+
+
+def _read_health_comments(gh, n, now):
+    """The health issue's comments of the last ACK_DAYS days, or None when the read failed. Never raises."""
+    try:
+        got = gh.get_all(f"/repos/{{repo}}/issues/{n}/comments", since=tick.iso(now - timedelta(days=ACK_DAYS)),
+                         truncate=True)
+    except Exception:  # noqa: BLE001 - a failed read is unknown, never a failed pack
+        return None
+    return got if isinstance(got, list) else None
+
+
+def urgent_context(gh, state, issues, lines, now, cfg):
+    """What an urgent run reads besides its items (0037 §4): the incident's items, earlier sightings, related
+    blockers, recent deployments, failed or undelivered ops and earlier recovery outcomes. Pure but for one read
+    (the health issue's comments, which `gh` None or a failure leaves unknown); never raises."""
+    st = state if isinstance(state, dict) else {}
+    h = st.get("health") if isinstance(st.get("health"), dict) else {}
+    n = health_issue(cfg)
+    by_num = {r["number"]: r for r in issues or [] if isinstance(r, dict) and isinstance(r.get("number"), int)}
+    s = tick.mode_settings(cfg or {}, "urgent")
+    ep = st.get("urgent") if isinstance(st.get("urgent"), dict) else {}
+    runs = {str(k) for k in ep.get("runs") or [] if isinstance(k, (str, int))}
+    own = os.environ.get("GITHUB_RUN_ID", "").strip()
+    data = {"health_issue": n, "max_attempts": s["max_attempts"], "retry_minutes": s["retry_minutes"],
+            "label_at": ep.get("label_at") if isinstance(ep.get("label_at"), str) else None,
+            "attempt": len(runs | {own}) if own else len(runs) + 1,
+            "health": health.pack_lines(h),
+            "keys": [i["key"] for i in health.incidents(h) if isinstance(i.get("key"), str)]}
+    nums = []
+    for i in health.incidents(h):
+        nums += [x for x in i.get("items") or [] if isinstance(x, int) and x not in nums]
+    items = []
+    for x in nums:
+        raw = by_num.get(x)
+        if raw is None:
+            items.append({"number": x, "open": False})
+            continue
+        trusted = ghmod.is_trusted(_login(raw))
+        blk = block.parse_block(raw.get("body") or "")[0] if trusted and "pull_request" not in raw else None
+        items.append({"number": x, "open": True, "kind": "PR" if "pull_request" in raw else "issue",
+                      "title": tick.safe_title(raw.get("title")) if trusted else None, "labels": _labels_of(raw),
+                      "closes": first_closes(raw.get("body") or "") if trusted and "pull_request" in raw else None,
+                      "depends": [d for d in blk.depends if d in by_num] if blk else []})
+    data["items"] = items
+    hist = st.get("architect_hist") if isinstance(st.get("architect_hist"), dict) else {}
+    data["sightings"] = [
+        {"number": int(k.split(":", 1)[0]), **{f: v.get(f) for f in ("first", "second", "last", "run")}}
+        for k, v in sorted(hist.items())
+        if isinstance(v, dict) and k.split(":", 1)[0].isdigit() and int(k.split(":", 1)[0]) in nums]
+    blockers = []
+    for it in items:
+        for d in ([it["closes"]] if it.get("closes") else []) + it.get("depends", []):
+            raw = by_num.get(d)
+            status = next((lb for lb in _labels_of(raw) if lb.startswith(("status/", "needs/"))), "open") if raw \
+                else "closed or not read"
+            blockers.append(f"#{it['number']} {'closes' if d == it.get('closes') else 'depends on'} #{d} ({status})")
+    data["blockers"] = blockers
+    start = now - timedelta(hours=URGENT_HOURS)
+    roles, failed = {}, []
+    for ln in lines or []:
+        if not isinstance(ln, dict):
+            continue
+        when = tick.ts(ln.get("t")) or tick.ts(ln.get("_created_at"))
+        if not when or not start <= when <= now:
+            continue
+        if ln.get("kind") in ("job", "architect"):
+            r = roles.setdefault(str(ln.get("role") or "unknown"), {"runs": 0, "outcomes": {}, "last": None})
+            out = str(ln.get("outcome") or "unknown")
+            r["runs"] += 1
+            r["outcomes"][out] = r["outcomes"].get(out, 0) + 1
+            r["last"] = max(r["last"] or "", tick.iso(when))
+            skipped = [x for x in ln.get("skipped") or [] if isinstance(x, str)]
+            if skipped and ln.get("kind") == "architect":
+                failed.append(f"{tick.iso(when)} {ln.get('role')} run {ln.get('run') or '?'} skipped: "
+                              + "; ".join(tick._md_text(x)[:120] for x in skipped[:3]))
+        elif ln.get("kind") == "tick":
+            for e in ln.get("error") or []:
+                if isinstance(e, dict):
+                    what = ", ".join(f"{k} {e[k]}" for k in ("workflow", "number", "issue") if e.get(k) is not None)
+                    failed.append(f"{tick.iso(when)} Tick {e.get('op')}: {tick._md_text(e.get('error'))[:120]}"
+                                  + (f" ({tick._md_text(what)})" if what else ""))
+    data["deployments"] = roles
+    data["failed"] = failed
+    data["undelivered"] = [d for d in h.get("dispatches") or []
+                           if isinstance(d, dict) and isinstance(d.get("key"), str)]
+    reqs = st.get("dispatch_requests") if isinstance(st.get("dispatch_requests"), list) else []
+    data["requests"] = [r for r in reqs if tick.request_ok(r)]
+    comments = _read_health_comments(gh, n, now)
+    data["recoveries"] = None if comments is None else [
+        {"t": c.get("created_at"), "body": c.get("body") or ""}
+        for c in sorted(comments, key=lambda c: c.get("created_at") or "")
+        if isinstance(c, dict) and ghmod.is_trusted(_login(c))
+        and (c.get("body") or "").lstrip().startswith(("Urgent acknowledged:", "Urgent Architect:"))]
+    return data
+
+
+def render_urgent(data):
+    """urgent.md."""
+    n, out = data["health_issue"], ["# Urgent run: the recovery context", ""]
+    since = f" since {data['label_at']}" if data["label_at"] else ""
+    out += [f"`urgent-architect` is on the health issue #{n}{since}. This is attempt {data['attempt']} of "
+            f"{data['max_attempts']}.", ""]
+    out += ["## Health (health.py, 0 tokens)", "", *data["health"], ""]
+    out += ["Incident keys (for `ack_urgent`): " + (", ".join(f"`{tick._md_text(k)}`" for k in data["keys"])
+                                                  or "none recorded"), ""]
+    out += ["## The incidents' items", ""]
+    for it in data["items"]:
+        if not it["open"]:
+            out.append(f"- #{it['number']}: not open (closed, or not in the open list)")
+            continue
+        title = it["title"] if it["title"] is not None else "(untrusted author: title not shown)"
+        out.append(f"- #{it['number']} {title} ({it['kind']}; " + (", ".join(it["labels"]) or "no labels") + ")")
+    out += (["- none"] if not data["items"] else []) + ["", "## Earlier sightings", ""]
+    for x in data["sightings"]:
+        again = f", again {x['second']}" if x.get("second") else ""
+        out.append(f"- #{x['number']}: seen by the Architect: first {x['first']}{again}, last {x['last']}"
+                   + (f" (run {x['run']})" if x.get("run") else ""))
+    out += (["- none"] if not data["sightings"] else []) + ["", "## Related blockers", ""]
+    out += [f"- {b}" for b in data["blockers"]] or ["- none"]
+    out += ["", f"## Recent deployments (the ledger, last {URGENT_HOURS} h)", ""]
+    for role, r in sorted(data["deployments"].items()):
+        outcomes = ", ".join(f"{k} {v}" for k, v in sorted(r["outcomes"].items()))
+        out.append(f"- {role}: {r['runs']} run{'s' if r['runs'] != 1 else ''} ({outcomes}), the last at {r['last']}")
+    out += (["- none"] if not data["deployments"] else []) + ["", "## Failed or undelivered ops", ""]
+    out += [f"- {f}" for f in data["failed"]]
+    out += [f"- dispatch {tick._md_text(d['key'])} at {d.get('at')}: no run started yet" for d in data["undelivered"]]
+    out += (["- none"] if not data["failed"] and not data["undelivered"] else [])
+    out += ["", "## Dispatch requests Tick has not served yet", ""]
+    out += [f"- {r['role']} for #{r['number']} (requested {r.get('at')}): {tick._md_text(r['reason'])[:200]}"
+            for r in data["requests"]] or ["- none"]
+    out += ["", f"## Earlier recoveries on #{n} (last {ACK_DAYS} days)", ""]
+    if data["recoveries"] is None:
+        out.append(f"- unknown (the comments of #{n} could not be read)")
+    else:
+        for c in data["recoveries"]:
+            lines = [x.strip() for x in c["body"].splitlines() if x.strip() and not x.startswith("Signed:")]
+            out.append(f"- {c['t']}: " + health._plain(" ".join(lines))[:400])
+        out += [] if data["recoveries"] else ["- none"]
+    return "\n".join(out) + "\n"
+
+
+def mode_lines(mode, attempt=None, max_attempts=None, retry=None, n=HEALTH_ISSUE):
+    """The README section and file entry for an urgent or full-review run."""
+    if mode == "urgent":
+        return {"file": "- `urgent.md`: the recovery context: health, the incidents' items, earlier sightings, related "
+                        "blockers, recent deployments, failed or undelivered ops, earlier recoveries.",
+                "lines": ["## Urgent run", "",
+                          f"`urgent-architect` is on the health issue #{n}: attempt {attempt} of {max_attempts}. "
+                          "Read `urgent.md` first. Look past the one item: what else does this incident touch, and "
+                          "what caused it?",
+                          "",
+                          "When you have a plan, send `ack_urgent` {incident, plan}: you take responsibility, and it "
+                          "removes `urgent-architect` and sets `health/recovering`. Without it the label stays, Tick "
+                          f"starts another urgent run {retry} min after this one, and after {max_attempts} attempts "
+                          "it sets `health/critical` and `needs/owner` and stops."]}
+    return {"file": "- `review.md`: the whole workflow: merges, the queue and why each task cannot start, runs per "
+                    "role, LOOP items, CI red signatures, health history, owner waits, recent rulings, the unfiled "
+                    "plan.",
+            "lines": ["## Full review", "",
+                      "Tick started this scheduled review of the whole repository (every 3 h while development is "
+                      "active). Read `review.md`, then choose the most valuable work: replanning, filing, splitting "
+                      "or reordering tasks, resolving blockers, dispatching agents. You may leave routine items to the "
+                      "next ordinary run.", "",
+                      "Guidance questions, not a checklist:", "",
+                      *[f"{k}. {q}" for k, q in enumerate(review_pack.QUESTIONS, 1)]]}
 
 
 PROMPTS = {"architect": "You are the Claude Architect in an automated run. Read docs/roles/ARCHITECT.md first, "
@@ -1302,7 +1509,20 @@ def main(argv=None):
         week = tick.week_start(now)
         lines = ledger.read(gh, min(week, tick.iso(now - timedelta(hours=24))))
         write("ledger.md", render_ledger(lines, now))
-        recent = render_recent_runs(gather_run_history(gh, args.role, now, lines, items, comments, deps))
+        hist = gather_run_history(gh, args.role, now, lines, items, comments, deps)
+        hist["health_issue"] = health_issue(cfg)
+        recent = render_recent_runs(hist)
+    hnum = health_issue(cfg)
+    hlabels = next((_labels_of(r) for r in issues if isinstance(r, dict) and r.get("number") == hnum
+                    and "pull_request" not in r), [])
+    mode, mode_doc = run_mode(reason, hlabels) if args.role == "architect" else None, None
+    if mode == "urgent":
+        data = urgent_context(gh, state, issues, lines, now, cfg)
+        write("urgent.md", render_urgent(data))
+        mode_doc = mode_lines(mode, data["attempt"], data["max_attempts"], data["retry_minutes"], hnum)
+    elif mode == "full-review":
+        write("review.md", review_pack.build(gh, cfg, state, issues, lines, now, args.work))
+        mode_doc = mode_lines(mode)
     if show_entries:
         write("entries.md", render_entries(gh, scans, entry_roles(cfg, state, args.role)))
     recovery = None
@@ -1317,7 +1537,8 @@ def main(argv=None):
         write("lead_approvals.md", render_lead_approvals(gather_lead_approvals(gh, since, app_login)))
     paused = args.role == "lead" and "agents/paused" in [lb["name"] for lb in board.get("labels", [])]
     write("README.md", render_readme(args.role, items, gates, reason, paused=paused, recovery=recovery, entries=show_entries,
-                                     reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False)), recent=recent))
+                                     reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False)), recent=recent,
+                                     mode=mode_doc))
     with open(os.path.join(args.out, "prompt.md"), "w", encoding="utf-8") as handle:
         handle.write(prompt_text(args.role, args.work, os.path.abspath(args.out), reason) + "\n")
     settings = role_settings(cfg, args.role, args.model)

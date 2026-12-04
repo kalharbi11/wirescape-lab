@@ -848,5 +848,204 @@ class RecentRunsPackTest(unittest.TestCase):
                 self.assertEqual(offpath_harness.run(ap, role)["pack/README.md"], expected, role)
 
 
+
+# WH3 (#1384; 0037 §4, §6) and A245: the run modes, and the ops each hosted pack tells its role about.
+MODE_STATE = {
+    "architect": {"last_run_at": "2026-12-02T08:00:00Z", "mode": "urgent"},
+    "architect_hist": {"11:x:needs/architect": {"first": "2026-12-02T09:10:00Z", "second": "2026-12-02T10:10:00Z",
+                                                "last": "2026-12-02T10:10:00Z", "run": "77"}},
+    # one earlier urgent run (880) since the label; Tick started this one at 11:45
+    "urgent": {"label_at": "2026-12-02T11:40:00Z", "runs": ["880"], "last_at": "2026-12-02T11:45:00Z",
+               "sent": "2026-12-02T11:45:00Z"},
+    "dispatch_requests": [{"id": "9-1", "role": "fixer", "number": 12, "reason": "one more round",
+                           "at": "2026-12-02T11:00:00Z", "run": "9"}],
+    "health": {"state": "critical", "since": "2026-12-02T10:00:00Z",
+               "incidents": [{"key": "shared-red:ab", "sign": "shared-red", "severity": "critical", "items": [11, 12],
+                              "detail": "Lab CI / must-pass: OWNER_LOGIN not set", "first_seen": "2026-12-02T09:00:00Z",
+                              "last_seen": "2026-12-02T11:50:00Z", "counted": True}],
+               "dispatches": [{"key": "build:10", "at": "2026-12-02T11:20:00Z"}]},
+}
+
+
+HEALTH_ROW = {"number": 1381, "title": "Workflow health", "body": "The central health issue.",
+              "labels": offpath_harness.label("urgent-architect", "health/critical"), "user": offpath_harness.user(),
+              "created_at": "2026-12-01T00:00:00Z"}
+
+
+def mode_pack(reason, state=None, role="architect", comments=None, urgent_label=True, gh=None):
+    """offpath_harness.run with another reason and board state: {name: text} of pack/*.md. The open issues gain the
+    health issue #1381, with `urgent-architect` when `urgent_label`."""
+    failed = subprocess.CompletedProcess([], 1, b"", b"")
+    board = dict(offpath_harness.BOARD_STATE, **(state or {}))
+    extra = dict(comments or {})
+    health = dict(HEALTH_ROW, labels=HEALTH_ROW["labels"] if urgent_label else offpath_harness.label("health/critical"))
+    with tempfile.TemporaryDirectory() as out, \
+            mock.patch.object(offpath_harness, "ISSUES", offpath_harness.ISSUES + [health]), \
+            mock.patch.object(ap.ghmod, "GitHub", return_value=gh or offpath_harness.Fake()), \
+            mock.patch.object(ap.block, "load_config", return_value=offpath_harness.config()), \
+            mock.patch.dict(os.environ, {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app", "GITHUB_RUN_ID": "881"}), \
+            mock.patch.object(ap, "datetime", offpath_harness.Clock), \
+            mock.patch.object(ap, "git", return_value=failed), \
+            mock.patch.object(offpath_harness, "BOARD_STATE", board), \
+            mock.patch.dict(offpath_harness.COMMENTS, extra):
+        ap.main(["--out", out, "--work", out, "--role", role, "--reason", reason])
+        return {f: open(os.path.join(out, "pack", f), encoding="utf-8").read()
+                for f in sorted(os.listdir(os.path.join(out, "pack"))) if f.endswith(".md")}
+
+
+class RunModeTest(unittest.TestCase):
+    def test_the_reason_names_the_mode(self):
+        self.assertEqual(ap.run_mode("urgent"), "urgent")
+        self.assertEqual(ap.run_mode("full-review"), "full-review")
+        for reason in ("batch", "manual", "follow-up", "", None):
+            self.assertIsNone(ap.run_mode(reason), reason)
+
+    def test_urgent_pack_adds_the_recovery_context(self):
+        ledger = {"kind": "tick", "t": "2026-12-02T11:30:00Z", "ops": [],
+                  "error": [{"op": "dispatch", "workflow": "agent-build.yml", "error": "HTTP 500"}]}
+        rows = offpath_harness.COMMENTS[2] + [{"id": 602, "body": "```json\n" + json.dumps(ledger) + "\n```",
+                                               "user": {"login": "owner"}, "created_at": ledger["t"]}]
+        acks = [{"id": 900, "body": "Urgent acknowledged: shared-red:aa\n\nPlan: rerun.\n\nSigned: claude-architect, x",
+                 "user": {"login": "lab-app[bot]"}, "created_at": "2026-12-01T20:00:00Z"},
+                {"id": 901, "body": "Urgent acknowledged: fake", "user": {"login": "stranger"},
+                 "created_at": "2026-12-01T21:00:00Z"}]
+        files = mode_pack("urgent", MODE_STATE, comments={2: rows, 1381: acks})
+        readme, urgent = files["README.md"], files["urgent.md"]
+        self.assertIn("## Urgent run", readme)
+        self.assertLess(readme.index("## Urgent run"), readme.index("## Files"))
+        self.assertIn("`urgent.md`", readme)
+        self.assertIn("ack_urgent", readme.split("## Files")[0])
+        self.assertIn("attempt 2 of 3", readme)
+        self.assertNotIn("review.md", readme)
+        for text in ("Suggested state: critical", "critical shared-red #11 #12", "OWNER_LOGIN not set",
+                     "#11 Question for the Architect", "#12 W: ten",  # the incident's items
+                     "seen by the Architect: first 2026-12-02T09:10:00Z, again 2026-12-02T10:10:00Z",  # sightings
+                     "builder: 1 run", "the last at 2026-12-02T09:00:00Z",  # recent deployments of every role
+                     "build:10", "dispatch: HTTP 500",  # failed or undelivered ops
+                     "fixer for #12",  # a dispatch request not served yet
+                     "Urgent acknowledged: shared-red:aa"):  # an earlier recovery
+            self.assertIn(text, urgent, text)
+        self.assertNotIn("fake", urgent)
+
+    def test_full_review_pack_adds_review_md_and_the_seven_questions(self):
+        state = dict(MODE_STATE, architect={"last_run_at": "2026-12-02T08:00:00Z", "mode": "full-review"})
+        files = mode_pack("full-review", state)
+        readme = files["README.md"]
+        self.assertIn("## Full review", readme)
+        self.assertLess(readme.index("## Full review"), readme.index("## Files"))
+        self.assertIn("`review.md`", readme)
+        for q in ap.review_pack.QUESTIONS:
+            self.assertIn(q, readme)
+        self.assertIn("not a checklist", readme)
+        self.assertNotIn("urgent.md", files)
+        self.assertIn("## Merges per day by class", files["review.md"])
+        self.assertIn("## Queue", files["review.md"])
+
+    def test_an_ordinary_reason_writes_neither_even_with_a_mode_in_the_state(self):
+        files = mode_pack("fixture", MODE_STATE)
+        self.assertNotIn("urgent.md", files)
+        self.assertNotIn("review.md", files)
+        base = os.path.join(os.path.dirname(__file__), "fixtures", "offpath_pack", "architect", "pack", "README.md")
+        with open(base, encoding="utf-8", newline="") as handle:
+            self.assertEqual(files["README.md"], handle.read())
+
+    def test_lead_pack_has_no_mode(self):
+        files = mode_pack("urgent", MODE_STATE, role="lead")
+        self.assertNotIn("urgent.md", files)
+        self.assertNotIn("## Urgent run", files["README.md"])
+
+    def test_urgent_pack_never_raises_on_a_failed_read(self):
+        class Failing(offpath_harness.Fake):
+            def get_all(self, path, **kw):
+                if path.endswith("/issues/1381/comments"):
+                    raise ap.ghmod.GitHubError(502, "x")
+                return super().get_all(path, **kw)
+        text = mode_pack("urgent", MODE_STATE, gh=Failing())["urgent.md"]
+        self.assertIn("unknown (the comments of #1381 could not be read)", text)
+
+    def test_a_health_workflow_run_is_urgent_without_a_mode_in_the_state(self):
+        """agent-health.yml (WH6) dispatches with the reason `urgent` and writes no lab-state: the reason and the
+        label on the health issue make the mode; this run is the episode's first attempt."""
+        state = {"architect": {"last_run_at": "2026-12-02T08:00:00Z"}, "health": MODE_STATE["health"]}
+        files = mode_pack("urgent", state)
+        self.assertIn("## Urgent run", files["README.md"])
+        self.assertIn("attempt 1 of 3", files["README.md"])
+        self.assertIn("critical shared-red #11 #12", files["urgent.md"])
+
+    def test_an_urgent_reason_without_the_label_is_an_ordinary_run(self):
+        files = mode_pack("urgent", MODE_STATE, urgent_label=False)
+        self.assertNotIn("urgent.md", files)
+        self.assertNotIn("## Urgent run", files["README.md"])
+        self.assertEqual(ap.run_mode("urgent", ["health/critical"]), None)
+        self.assertEqual(ap.run_mode("urgent", ["urgent-architect"]), "urgent")
+        self.assertEqual(ap.run_mode("full-review", []), "full-review")
+
+    def test_urgent_context_from_an_empty_state_says_unknown(self):
+        text = ap.render_urgent(ap.urgent_context(None, {}, [], [], NOW, offpath_harness.config()))
+        self.assertIn("Suggested state: not assessed yet", text)
+        self.assertIn("none", text)
+
+
+class OpDocsTest(unittest.TestCase):
+    """A245: every hosted pack names the ops its role may send, and each one it names is one apply accepts."""
+
+    ROLE_OPS = {"architect": ap.ACTIONS_ARCHITECT, "lead": ap.ACTIONS_LEAD, "reviewer": ap.ACTIONS_REVIEWER,
+                "review": ap.ACTIONS_REVIEW}
+
+    def named(self, text):
+        import re
+        return set(re.findall(r'`\{"op":"([a-z_]+)"', text))
+
+    def test_each_documented_op_is_accepted_for_the_role(self):
+        aa = ap.architect_apply
+        allowed = {"architect": aa.ARCHITECT_OPS | aa.ARCHITECT_ONLY_OPS, "lead": aa.LEAD_OPS,
+                   "reviewer": aa.REVIEWER_OPS, "review": aa.REVIEW_OPS}
+        for role, text in self.ROLE_OPS.items():
+            self.assertLessEqual(self.named(text), allowed[role], role)
+            self.assertIn("report_attention", self.named(text), role)
+        self.assertEqual(self.named(ap.ACTIONS_ARCHITECT), allowed["architect"])
+
+    def test_the_architect_lines_name_the_limits(self):
+        text = ap.ACTIONS_ARCHITECT
+        line = next(x for x in text.splitlines() if '"op":"dispatch"' in x)
+        for word in ("builder|fixer|lead|reviewer|review|workflow|architect", "reason", "claims", "SR16",
+                     "needs/owner", "protected paths", "pause", "token cap", "depends:", "round cap",
+                     "30 min"):
+            self.assertIn(word, line, word)
+        line = next(x for x in text.splitlines() if '"op":"report_attention"' in x)
+        self.assertIn("#1381", line)
+        self.assertIn("6 h", line)
+        line = next(x for x in text.splitlines() if '"op":"ack_urgent"' in x)
+        for word in ("urgent run", "urgent-architect", "health/recovering"):
+            self.assertIn(word, line, word)
+        for role in ("reviewer", "review"):
+            line = next(x for x in self.ROLE_OPS[role].splitlines() if '"op":"report_attention"' in x)
+            self.assertIn("pack item", line, role)
+
+    def test_the_review_role_still_ends_with_its_nothing_else_line(self):
+        self.assertTrue(ap.ACTIONS_REVIEW.endswith("Nothing else is accepted: no approval, no labels, no issues."))
+
+    def test_the_fixture_readmes_differ_only_by_the_added_op_lines(self):
+        """A245: the op lines were added by hand, byte for byte as architect_pack.py writes them."""
+        for role, text in (("architect", ap.ACTIONS_ARCHITECT), ("lead", ap.ACTIONS_LEAD)):
+            path = os.path.join(os.path.dirname(__file__), "fixtures", "offpath_pack", role, "pack", "README.md")
+            with open(path, encoding="utf-8", newline="") as handle:
+                fixture = handle.read()
+            self.assertIn("\n" + text + "\n", fixture, role)
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "offpath_pack", "NOTE.md"),
+                  encoding="utf-8", newline="") as handle:
+            self.assertIn("A245", handle.read().splitlines()[-1])
+
+    def test_health_issue_number_comes_from_the_config(self):
+        hist = ap.run_history([], "architect", NOW, [])
+        hist["runs"] = [{"t": ap.tick.iso(NOW), "run": "1", "outcome": "ok", "seen": [], "actions": {}}]
+        hist["recent"], hist["loop"], hist["burst"] = 4, True, True
+        self.assertIn("#1381", "\n".join(ap.render_recent_runs(hist)))
+        hist["health_issue"] = 99
+        self.assertIn("health issue #99", "\n".join(ap.render_recent_runs(hist)))
+        self.assertEqual(ap.health_issue({"health": {"issue": 77}}), 77)
+        self.assertEqual(ap.health_issue({}), 1381)
+
+
 if __name__ == "__main__":
     unittest.main()
