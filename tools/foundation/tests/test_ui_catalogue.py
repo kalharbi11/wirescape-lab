@@ -192,7 +192,7 @@ class ChaosCatalogueContractTests(unittest.TestCase):
 # PRES (#786, A123): the stock sidecar is frozen. This list is the stock ID list on the day it froze;
 # a new module ships modules/<folder>/presentation.json instead.
 FROZEN_STOCK_IDS = (
-    'essentials.adsr', 'essentials.chaos_lite', 'essentials.resonator', 'essentials.clock',
+    'essentials.chaos_lite', 'essentials.resonator', 'essentials.clock',
     'host.keyboard', 'essentials.ladder', 'essentials.lfo',
     'ports.macro_oscillator', 'midi.cc_to_cv', 'midi.in', 'midi.to_cv', 'essentials.mixer',
     'essentials.noise', 'essentials.output', 'essentials.scale_offset', 'essentials.slew',
@@ -204,7 +204,7 @@ FROZEN_STOCK_IDS = (
 )
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
-PROMOTED_PRESENTATION = ['clock_divmult', 'function_envelope', 'guttr', 'macro', 'random', 'rhythm_lanes']
+PROMOTED_PRESENTATION = ['adsr', 'clock_divmult', 'function_envelope', 'guttr', 'macro', 'random', 'rhythm_lanes']
 PROMOTED_PANELS = ['guttr']
 PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
 PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
@@ -422,9 +422,9 @@ class FolderPresentationTests(unittest.TestCase):
         self.assertEqual([line for line in out if not line.endswith(': eol: lf')], [])
 
     def test_folder_panel_for_a_stock_panel_is_refused(self):
-        self.move_to_folder('essentials.adsr', 'adsr')
-        (self.root / 'modules/adsr/panel.json').write_text('{"code": "ENV"}', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'essentials.adsr.*stock panel'):
+        self.move_to_folder('essentials.vca', 'vca')
+        (self.root / 'modules/vca/panel.json').write_text('{"code": "VCA"}', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'essentials.vca.*stock panel'):
             generator.panel_outputs(self.root, generator.source_descriptor_index(self.root))
 
     def test_folder_panel_needs_a_listed_descriptor(self):
