@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-04 ~22:15Z (automated, reason `item`; #1417, #1419)
+- **#1417 P6 at `ca2cb60` → `needs/architect`.** Fix rounds are used up. The golden coverage failure is fixed, but four other failures remain, and the fixes they need are the Architect's. (1) `test_a97_manifest_descriptions_survive` fails for chord, cv_to_notes, groove, notes_to_cv and quantizer: the promoted README first lines differ from the frozen strings. (2) The S0 snapshot fails: 79790 bytes expected, 79710 actual, first difference at offset 6675. A175 precedent: `S0_PROVENANCE.md` is not in `paths`. (3) Studio `conditional-controls` Quantizer test: M3.md:30 and A248 (a behaviour expectation is never SR7). (4) Stock cards: A237 declaration, and `stock-card-changes.json` is full (cap 3). The branch predates #1365's status-strip fix.
+- **#1419 S1e at `9c83d8c`:** the held handoff is settled. Both `must_pass` lines were met at that head by offline-facts run 47432906087: the Release headless build passed, and the plan-order step wrote `linux-x64.json`. `needs/lead` removed. The red Lab CI `desktop` test (run 47431633957) is in a job that never builds the changed file. A fact row was added and there was no rerun (SR5). `Merge main:` was posted (fix round 2), as at #1345.
+- **Queue:** nothing filed. This was an item run, and "Not filed yet" holds nothing the Lead can file without new design.
+
+Signed: claude-lead, 2026-12-04
+
 ## Lead run — 2026-12-04 ~09:00Z (automated, reason `item`; #1396)
 - **#1396 PROMO LFO at `8341ea1` → `needs/architect` (A187 a, b).** After the `dsp_fixture.h` grant, 6 ctest still fail. All are caused by the new LFO: the clock/reset inputs (`module_tests.cpp:29`, `port_behavior_tests.cpp:17`) and free-run while stopped (TR1h `runtime_patch_tests.cpp:192`, `protocol_tests.py:1784`). M1 `essentials.lfo` rows are +123–190 %. No second SR7 grant: 4 files and behaviour expectations exceed SR7, and M3.md:30 sends lab failures back to wirescape-test unless the Architect rules otherwise.
 
