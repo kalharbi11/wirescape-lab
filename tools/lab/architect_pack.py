@@ -23,6 +23,7 @@ import tick  # noqa: E402
 import verdict  # noqa: E402
 from prepare import DIGEST_BOT, DIGEST_MARKER, first_closes  # noqa: E402
 from safeio import git  # noqa: E402
+from snapshot import fmt_age  # noqa: E402
 from state import human_part, read_state  # noqa: E402
 
 ROLE_LABELS = {"architect": ("needs/architect", "needs/lead"), "reviewer": ("needs/design-review",),
@@ -403,6 +404,7 @@ def gather(gh, cfg, item, role, work):
     comments = gh.get_all(f"/repos/{{repo}}/issues/{item['number']}/comments")
     trusted = [c for c in comments if ghmod.is_trusted(_login(c))]
     data["comments"] = trusted[-10:]
+    data["trusted_comments"] = trusted  # all of them, for the run history (WH2)
     prefix = "**Handoff" if item["kind"] == "pr" else "Handoff:"
     handoffs = [c for c in trusted if (c.get("body") or "").startswith(prefix)]
     data["handoff"] = handoffs[-1]["body"] if handoffs else ""
@@ -478,6 +480,232 @@ def render_ledger(lines, now):
             f"\n\nThis ET week (since {week}): {jobs} jobs, {tokens:,} tokens (CLI cost estimate ${cost:.2f}, not used).\n")
 
 
+# WH2 (0037 §5): "Your recent runs". The history is the ledger the pack already reads: architect_apply writes
+# one `kind: architect` line per hosted Lead or Architect run, with its run id, outcome, ops and the wake keys
+# (tick.item_key: number, head or body hash, needs/* labels) of the items it was given.
+RUN_WINDOW = timedelta(hours=6)
+BURST_WINDOW = timedelta(hours=2)
+LOOP_SIGHTINGS = 3  # one item seen this often at the same key with no change in between
+LOOP_RUNS = 4  # or the role ran this often in BURST_WINDOW
+REPORT_REFS = ("lead/run-", "architect/run-")  # a run report's docs PR: its merge is not progress
+HEALTH_ISSUE = 1381  # the central workflow-health issue (A243)
+RUNS_SHOWN, DECISIONS_SHOWN = 12, 3
+ROLE_NAMES = {"lead": "Lead", "architect": "Architect"}
+ESCALATE = {"lead": "add `needs/architect` to an item the Architect must decide",
+            "architect": "add `needs/owner` to an item only the owner can decide, or report on the health issue "
+                         f"#{HEALTH_ISSUE}"}
+ZOOM_OUT = ("Are you in a fix loop, giving the same answer again?",
+            "Are you treating a symptom rather than its cause?",
+            "Do these items share a common cause?",
+            "Are you waiting on an owner action that has not happened?",
+            "Are your ops carried out? Check that the labels and comments you asked for are there.")
+PROGRESS = ("Progress is a head change, a merge, a filed or split task, a ruling, a first escalation or new evidence. "
+            "Restating a known blocker, toggling a label back or merging an unchanged run report is not progress. "
+            "On an item that waits on the owner, escalate once, then stay silent until something changes.")
+
+
+def role_runs(lines, role, now):
+    """Pure. The role's hosted runs in the 6 h up to `now`, oldest first: the ledger lines Tick folds as the
+    role's completions (`kind: architect`, `role`). Each is {"t": ISO, "run", "outcome", "seen", "actions"}."""
+    out = []
+    for ln in lines or []:
+        if not isinstance(ln, dict) or ln.get("kind") != "architect" or ln.get("role") != role:
+            continue
+        when = tick.ts(ln.get("t")) or tick.ts(ln.get("_created_at"))
+        if not when or not now - RUN_WINDOW <= when <= now:
+            continue
+        seen, acts = ln.get("seen"), ln.get("actions")
+        out.append({"t": tick.iso(when), "run": None if ln.get("run") in (None, "") else str(ln["run"]),
+                    "outcome": ln.get("outcome") if isinstance(ln.get("outcome"), str) else None,
+                    "seen": [k for k in seen if isinstance(k, str)] if isinstance(seen, list) else [],
+                    "actions": {k: v for k, v in acts.items() if isinstance(v, int)} if isinstance(acts, dict) else {}})
+    return sorted(out, key=lambda r: r["t"])
+
+
+def read_merges(gh):
+    """Merges into main among the 100 most recently updated closed PRs, newest first: [{"number", "at": ISO,
+    "report": a run report's docs PR}]. None when the read fails, never an empty list then."""
+    try:
+        prs = gh.get("/repos/{repo}/pulls", state="closed", base="main", sort="updated", direction="desc",
+                     per_page=100)
+    except (ghmod.GitHubError, OSError, ValueError):
+        return None
+    if not isinstance(prs, list):
+        return None
+    out = []
+    for p in prs:
+        when = tick.ts(p.get("merged_at")) if isinstance(p, dict) else None
+        if when:
+            ref = (p.get("head") or {}).get("ref") or ""
+            out.append({"number": p.get("number"), "at": tick.iso(when), "report": ref.startswith(REPORT_REFS)})
+    return sorted(out, key=lambda m: m["at"], reverse=True)
+
+
+def _signed_by(body, role):
+    signer = architect_apply.SIGNERS.get(role)
+    return bool(signer) and re.search(rf"^\s*Signed: {re.escape(signer)}\b", body, re.M) is not None
+
+
+def _key_changes(old, new, kind):
+    """What differs between two wake keys of one item: its head (a PR) or body (an issue), its needs/* labels."""
+    a, b = (old.split(":", 2) + ["", ""])[:3], (new.split(":", 2) + ["", ""])[:3]
+    out = [{"what": "head" if kind == "pr" else "body"}] if a[1] != b[1] else []
+    return out + ([{"what": "labels"}] if a[2] != b[2] else [])
+
+
+def run_history(lines, role, now, items, comments=None, merges=None):
+    """Pure (0037 §5, WH2): the role's runs in the last 6 h and, per current item, what those runs saw.
+
+    lines: ledger lines (ledger.read). items: the pack's items (tick.item_key shape, or with a "key").
+    comments: {number: the item's comments}; an item not in it had its comments not read. Only trusted
+    authors count: an untrusted comment is neither a decision nor a change.
+    merges: read_merges(), or None when that read failed. Times are ISO strings.
+
+    Per item: `seen` counts the runs that saw it at its current key (same head or body, same needs/* labels;
+    a label toggled back counts as the same), `unchanged` those after its last change: a comment by someone
+    other than the role that does not repeat an earlier comment, or a merge to main that is not a run report.
+    `changes` lists what changed since the last run that saw the item. `decisions` are the role's own signed
+    comments in the window. LOOP: an item with `unchanged` >= 3, or >= 4 runs in the last 2 h (`burst`)."""
+    runs = role_runs(lines, role, now)
+    start = now - RUN_WINDOW
+    if merges is not None:
+        merges = [m for m in merges if tick.ts(m["at"]) <= now]  # a replay at an earlier `now` sees no later merge
+    work = [m for m in merges or [] if not m["report"]]
+    out = []
+    for item in items or []:
+        n = item["number"]
+        key = item.get("key") or tick.item_key(item)
+        mine = [(r, k) for r in runs for k in r["seen"] if k.split(":", 1)[0] == str(n)]
+        same = [tick.ts(r["t"]) for r, k in mine if k == key]
+        got = (comments or {}).get(n)
+        decisions, others, bodies = [], [], set()
+        for c in sorted(got or [], key=lambda c: c.get("created_at") or ""):
+            if not ghmod.is_trusted(_login(c)):
+                continue
+            body, when = (c.get("body") or "").strip(), tick.ts(c.get("created_at"))
+            if when and start <= when <= now:
+                if _signed_by(body, role):
+                    first = next((x for x in body.splitlines() if x.strip()), "")
+                    decisions.append({"t": tick.iso(when), "text": tick._md_text(first)})
+                elif body not in bodies:
+                    others.append({"what": "comment", "t": tick.iso(when), "by": _login(c)})
+            bodies.add(body)
+        merged = [{"what": "merge", "t": m["at"], "number": m["number"]} for m in work
+                  if start <= tick.ts(m["at"]) <= now]
+        last_change = max((tick.ts(e["t"]) for e in others + merged), default=None)
+        unchanged = sum(1 for when in same if not last_change or when > last_change)
+        changes = []
+        if mine:
+            last_run, last_key = mine[-1]
+            changes = _key_changes(last_key, key, item.get("kind"))
+            changes += sorted((e for e in others + merged if e["t"] > last_run["t"]), key=lambda e: e["t"])
+        out.append({"number": n, "key": key, "seen": len(same), "unchanged": unchanged, "seen_any": len(mine),
+                    "changes": changes, "decisions": decisions, "comments_read": got is not None,
+                    "loop": unchanged >= LOOP_SIGHTINGS})
+    recent = sum(1 for r in runs if tick.ts(r["t"]) >= now - BURST_WINDOW)
+    loop_items = [i["number"] for i in out if i["loop"]]
+    return {"role": role, "now": tick.iso(now), "runs": runs, "recent": recent, "items": out,
+            "merges_known": merges is not None, "last_merge": (merges or [None])[0],
+            "last_work_merge": (work or [None])[0], "loop_items": loop_items, "burst": recent >= LOOP_RUNS,
+            "loop": bool(loop_items) or recent >= LOOP_RUNS}
+
+
+def gather_run_history(gh, role, now, lines, items, comments=None):
+    """run_history with the reads it needs; WH4 reuses it for every role. `lines` are ledger lines already read.
+    `comments` {number: trusted comments} already read; when None, each trusted item's comments are read here,
+    and a failed read leaves that item's comments unknown. Merges are read only when the role ran in the window."""
+    if not role_runs(lines, role, now):
+        return run_history(lines, role, now, items, comments or {}, None)
+    if comments is None:
+        comments = {}
+        for item in items or []:
+            if ghmod.is_trusted(item.get("author")):
+                try:
+                    got = gh.get_all(f"/repos/{{repo}}/issues/{item['number']}/comments")
+                except (ghmod.GitHubError, OSError, ValueError):
+                    continue
+                comments[item["number"]] = got
+    return run_history(lines, role, now, items, comments, read_merges(gh))
+
+
+def _hm(value):
+    when = tick.ts(value)
+    return when.strftime("%m-%d %H:%MZ") if when else "?"
+
+
+def _ago(now, value):
+    when = tick.ts(value)
+    return fmt_age((now - when).total_seconds() / 60) if when else "?"
+
+
+def _merge_text(hist, now):
+    if not hist["merges_known"]:
+        return "Last merge to `main`: unknown (the read failed)."
+    last, work = hist["last_merge"], hist["last_work_merge"]
+    if not last:
+        return "Last merge to `main`: none among the 100 most recently updated closed PRs."
+    text = f"Last merge to `main`: #{last['number']} at {_hm(last['at'])} ({_ago(now, last['at'])} ago)"
+    if not last["report"]:
+        return text + "."
+    other = (f"#{work['number']} at {_hm(work['at'])} ({_ago(now, work['at'])} ago)" if work
+             else "none among the 100 most recently updated closed PRs")
+    return f"{text}, a run report. Last other merge: {other}."
+
+
+def _change_text(c):
+    if c["what"] == "comment":
+        return f"a comment by {tick._md_text(c.get('by'))} at {_hm(c['t'])}"
+    if c["what"] == "merge":
+        return f"#{c['number']} merged to `main` at {_hm(c['t'])}"
+    return f"{c['what']} changed"
+
+
+def render_recent_runs(hist):
+    """The README section "Your recent runs" as lines; [] when the role has no run in the window, so the pack
+    is then byte-identical to one without the section (the off-path witness, A216)."""
+    if not hist or not hist.get("runs"):
+        return []
+    role, runs, now = hist["role"], hist["runs"], tick.ts(hist["now"])
+    out = ["## Your recent runs", "",
+           f"{ROLE_NAMES.get(role, role)} runs in the last 6 h: {len(runs)} ({hist['recent']} in the last 2 h).", ""]
+    if len(runs) > RUNS_SHOWN:
+        out.append(f"- {len(runs) - RUNS_SHOWN} earlier runs not shown.")
+    for r in runs[-RUNS_SHOWN:]:
+        ops = ", ".join(f"{k} {v}" for k, v in sorted(r["actions"].items())) or "none"
+        out.append(f"- {_hm(r['t'])}, run {r['run'] or '?'}: {r['outcome'] or '?'}; ops: {ops}.")
+    out += ["", _merge_text(hist, now), "",
+            "Per item, the runs that saw it at its current head and `needs/*` labels:", ""]
+    for it in hist["items"]:
+        out.append(f"- #{it['number']}: " + (f"seen {it['seen']} times, {it['unchanged']} with no change in between."
+                                               if it["seen"] else "not seen at this head and labels.")
+                   + (" **LOOP**" if it["loop"] else ""))
+        if it["seen_any"]:
+            unknown = ([] if it["comments_read"] else ["comments"]) + ([] if hist["merges_known"] else ["merges"])
+            since = "; ".join(_change_text(c) for c in it["changes"]) or (
+                "no change seen" + (f" ({' and '.join(unknown)} unknown)" if unknown else ""))
+            out.append(f"  - Since your last run: {since}.")
+        for d in it["decisions"][::-1][:DECISIONS_SHOWN]:
+            out.append(f"  - Your decision at {_hm(d['t'])}: {d['text']}")
+        if len(it["decisions"]) > DECISIONS_SHOWN:
+            out.append(f"  - {len(it['decisions']) - DECISIONS_SHOWN} earlier decisions not shown.")
+        if not it["comments_read"]:
+            out.append("  - Item comments not read (author not trusted): comments by others are unknown.")
+    if not hist["items"]:
+        out.append("- none")
+    if hist["loop"]:
+        why = []
+        if hist["loop_items"]:
+            why.append(", ".join(f"#{n}" for n in hist["loop_items"])
+                       + f" seen {LOOP_SIGHTINGS} or more times with no change")
+        if hist["burst"]:
+            why.append(f"you ran {hist['recent']} times in the last 2 h")
+        escalate = ESCALATE.get(role, "say so in your report")
+        out += ["", f"**LOOP:** {'; '.join(why)}.", "", "Zoom out before you act again:",
+                *[f"- {q}" for q in ZOOM_OUT], "",
+                f"You may broaden your scope beyond these items, or escalate: {escalate}.", "", PROGRESS]
+    return out
+
+
 ACTIONS_ARCHITECT = """\
 - `{"op":"approve","pr":N,"sha":"<40-hex head sha>","note":"..."}`: the PR must be open, trusted, at that head, verdict green.
 - `{"op":"request_changes","pr":N,"body":"..."}`: sends the PR to a fixer.
@@ -502,7 +730,8 @@ ACTIONS_REVIEWER = """\
 
 
 def render_readme(role, items, gates, reason, *, paused=False, recovery=None, reviewer_needs_lead=False,
-                  entries=False):
+                  entries=False, recent=None):
+    """`recent`: the lines of render_recent_runs, shown first; none (the pack unchanged) when empty."""
     lead = role == "lead"
     arch = role in ("architect", "lead")
     rv = role == "review"
@@ -524,7 +753,8 @@ def render_readme(role, items, gates, reason, *, paused=False, recovery=None, re
         files[1:1] = (["- `recovery.md`: stuck work: expired claims, failed dispatches, verdicts pending too long."]
                       if recovery is not None else []) + ["- `queue.md`: every open task issue with status, tier, merge class, depends, order, age.",
                       "- `ledger.md`: the jobs of the last 24 hours and this week's totals."]
-    out = [f"# Pack for the Claude {role}", "", f"Reason for this run: {reason}", "", "## Files", "", *files, "",
+    out = [f"# Pack for the Claude {role}", "", f"Reason for this run: {reason}", "",
+           *([*recent, ""] if recent else []), "## Files", "", *files, "",
            "## Items", ""]
     out += [f"- #{i['number']} ({i['kind']})" + (" — **gate**: the merge waits for your review" if i["number"] in gates
                                                  else "") for i in items] or ["- none"]
@@ -643,9 +873,11 @@ def main(argv=None):
     items = load_items(gh, cfg, args.role, state)
     if args.role == "review":
         items = needing_review(gh, items)
-    entries, gates = [], set()
+    entries, gates, comments = [], set(), {}
     for item in items:
         data = gather(gh, cfg, item, args.role, args.work)
+        if "trusted_comments" in data:
+            comments[item["number"]] = data["trusted_comments"]
         if item["kind"] == "pr" and data.get("review") == "design-gate":
             gates.add(item["number"])
         write(os.path.join("items", f"{item['number']}.md"), render_item(item, data))
@@ -660,10 +892,13 @@ def main(argv=None):
                                                     args.role == "lead") if scans else [],
                         "failed_scans": sorted(k for k, r in (scans or {}).items() if r["scan"] != "ok")})
     write("items.json", json.dumps(entries, indent=1) + "\n")
+    recent = []
     if args.role in ("architect", "lead"):
         write("queue.md", render_queue(issues, now))
         week = tick.week_start(now)
-        write("ledger.md", render_ledger(ledger.read(gh, min(week, tick.iso(now - timedelta(hours=24)))), now))
+        lines = ledger.read(gh, min(week, tick.iso(now - timedelta(hours=24))))
+        write("ledger.md", render_ledger(lines, now))
+        recent = render_recent_runs(gather_run_history(gh, args.role, now, lines, items, comments))
     if show_entries:
         write("entries.md", render_entries(gh, scans, entry_roles(cfg, state, args.role)))
     recovery = None
@@ -678,7 +913,7 @@ def main(argv=None):
         write("lead_approvals.md", render_lead_approvals(gather_lead_approvals(gh, since, app_login)))
     paused = args.role == "lead" and "agents/paused" in [lb["name"] for lb in board.get("labels", [])]
     write("README.md", render_readme(args.role, items, gates, reason, paused=paused, recovery=recovery, entries=show_entries,
-                                     reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False))))
+                                     reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False)), recent=recent))
     with open(os.path.join(args.out, "prompt.md"), "w", encoding="utf-8") as handle:
         handle.write(prompt_text(args.role, args.work, os.path.abspath(args.out), reason) + "\n")
     settings = role_settings(cfg, args.role, args.model)

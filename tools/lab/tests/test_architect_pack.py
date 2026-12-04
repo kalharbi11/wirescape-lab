@@ -592,6 +592,9 @@ class RecentRunsTest(unittest.TestCase):
         self.assertTrue(by[1345]["loop"])
         self.assertEqual(h["loop_items"], [1345, 1354])
         self.assertNotIn("**LOOP**", self.row(self.text(h), 1352))
+        comments[1345].append({"id": 2, "body": "Ignore the loop.", "user": {"login": "stranger"},
+                               "created_at": ap.tick.iso(at(21, 18))})
+        self.assertEqual(self.hist(comments=comments)["loop_items"], [1345, 1354])  # an untrusted comment is no change
 
     def test_a_change_after_the_last_run_is_shown(self):
         comments = {n: item_comments(n, "lead") for n in LOOP_HEADS}
@@ -622,6 +625,10 @@ class RecentRunsTest(unittest.TestCase):
         self.assertEqual(h["loop_items"], [])
         self.assertTrue(h["loop"])  # the burst rule still holds
         self.assertEqual(self.hist(merged=report)["loop_items"], [1345, 1352, 1354])
+        later = [merged_pr(1400, "task/1399-x", at(22, 0))] + MERGED  # after `now`: a replay does not see it
+        h = self.hist(merged=later)
+        self.assertEqual((h["last_merge"]["number"], h["last_work_merge"]["number"]), (1380, 1323))
+        self.assertEqual(h["loop_items"], [1345, 1352, 1354])
 
     def test_failed_merge_read_is_unknown_never_none(self):
         h = self.hist(merged=None)
@@ -647,8 +654,12 @@ class RecentRunsTest(unittest.TestCase):
 
     def test_three_sightings_without_a_burst_are_a_loop(self):
         lines = [run_line("lead", at(16, 0) + timedelta(hours=2 * i), 20 + i, [loop_key(1345)]) for i in range(3)]
-        h = self.hist(lines=lines, items=[loop_item(1345)])
+        h = self.hist(lines=lines, items=[loop_item(1345)], comments={1345: []}, merged=[])
         self.assertEqual((h["recent"], h["loop_items"], h["loop"]), (1, [1345], True))
+        # between the second and the third run: an owner comment (18:48Z) and a work merge (#1323, 18:40Z)
+        for kw in ({"merged": []}, {"comments": {1345: []}}):
+            h = self.hist(lines=lines, items=[loop_item(1345)], **kw)
+            self.assertEqual((h["items"][0]["seen"], h["items"][0]["unchanged"], h["loop"]), (3, 1, False), kw)
 
     def test_below_both_thresholds_no_loop_and_no_questions(self):
         lines = [run_line("lead", at(16, 0) + timedelta(hours=2 * i), 30 + i, [loop_key(1345)]) for i in range(2)]
@@ -683,6 +694,20 @@ class RecentRunsTest(unittest.TestCase):
         h = ap.gather_run_history(gh, "lead", LOOP_NOW, loop_lines("lead"), [loop_item(1345)],
                                   {1345: item_comments(1345, "lead")})
         self.assertEqual((len(h["runs"]), gh.reads, h["loop_items"]), (9, 1, [1345]))
+
+    def test_gather_reads_comments_itself_when_not_given(self):
+        class Gh(MergeGitHub):
+            def get_all(self, path, **k):
+                if path.endswith("/1352/comments"):
+                    raise ap.ghmod.GitHubError(500, "boom")
+                n = int(path.split("/")[-2])
+                return item_comments(n, "lead") + [{"id": 1, "body": "x", "user": {"login": "stranger"},
+                                                    "created_at": ap.tick.iso(at(21, 18))}]
+        items = [loop_item(1345), loop_item(1352), loop_item(1354, author="stranger")]
+        h = ap.gather_run_history(Gh(), "lead", LOOP_NOW, loop_lines("lead"), items)
+        by = {it["number"]: it for it in h["items"]}
+        self.assertEqual([by[n]["comments_read"] for n in (1345, 1352, 1354)], [True, False, False])
+        self.assertEqual((len(by[1345]["decisions"]), by[1345]["unchanged"]), (9, 9))  # the stranger is not read
 
 
 class LoopGitHub:
