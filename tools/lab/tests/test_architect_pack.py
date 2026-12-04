@@ -1056,9 +1056,6 @@ class OpDocsTest(unittest.TestCase):
         self.assertEqual(ap.health_issue({}), 1381)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class RequestedReviewGitHub:
     """Open items: #50 an unlabelled trusted PR with no task block, #51 the same by a stranger, #52 closed."""
@@ -1106,3 +1103,32 @@ class RequestedReviewTest(unittest.TestCase):
 
     def test_untrusted_and_closed_targets_are_not_added(self):
         self.assertEqual(self.load([51, 52]), [])
+
+    def pending(self, role, n=50):
+        return {"id": "r1", "role": role, "number": n, "reason": "review this", "at": t(1)}
+
+    def load_state(self, state, role="review"):
+        with mock.patch.object(ap.ghmod, "is_trusted", lambda login: login == "owner"):
+            return nums(ap.load_items(RequestedReviewGitHub(), conf(board_issue=1, ledger_issue=2, codex_issue=3),
+                                      role, state))
+
+    def test_a_pending_dispatch_request_alone_adds_the_item(self):
+        # Tick dispatches before it writes the board: the run may see only the pending entry (A250).
+        self.assertEqual(self.load_state({"dispatch_requests": [self.pending("review")]}), [50])
+        self.assertEqual(self.load_state({"dispatch_requests": [self.pending("reviewer")]}, "reviewer"), [50])
+
+    def test_a_request_for_another_role_adds_nothing(self):
+        self.assertEqual(self.load_state({"dispatch_requests": [self.pending("fixer")]}), [])
+        self.assertEqual(self.load_state({"reviewer": {"requested": [50]}}), [])
+        self.assertEqual(self.load_state({"review": {"requested": [50]}}, "architect"), [])
+
+    def test_requested_numbers_merges_both_sources_and_drops_junk(self):
+        st = {"review": {"requested": [50, True, "51", -1, 52]},
+              "dispatch_requests": [self.pending("review", 53), self.pending("review", 50), {"role": "review"}]}
+        self.assertEqual(ap.requested_numbers(st, "review"), [50, 52, 53])
+        self.assertEqual(ap.requested_numbers(None, "review"), [])
+        self.assertEqual(ap.requested_numbers(st, "lead"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -827,7 +827,10 @@ def main(argv=None):
             rows = read_json_capped(os.path.join(args.pack, "pack", "items.json"), CAPS["items"], list)
             decision = pack_decision(rows)
             # The pack's live/fallback decision, not the board as it is now (W2n).
-            current = architect_pack.load_items(gh, cfg, role, live=decision["lead_live"])
+            # A review dispatch's named item (#1409, A250) comes from the board state, never from items.json.
+            board = read_state(gh.get(f"/repos/{{repo}}/issues/{cfg['board_issue']}").get("body") or "") \
+                if role in architect_pack.tick.REVIEW_REQUEST_ROLES else None
+            current = architect_pack.load_items(gh, cfg, role, board, live=decision["lead_live"])
             pack = pack_items_from(rows, current)
             undelivered = bool(decision["failed_scans"])
             seen = sorted(set(pack.values()) | set(decision["entries"]))

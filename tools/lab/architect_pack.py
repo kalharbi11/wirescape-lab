@@ -126,8 +126,25 @@ def load_items(gh, cfg, role, state=None, live=None):
                               "head_sha": pr["head"]["sha"], "pr": pr})
         items.sort(key=lambda i: i["number"])
     if role in tick.REVIEW_REQUEST_ROLES:
-        _add_requested(gh, cfg, items, ((state or {}).get(role) or {}).get("requested"))
+        _add_requested(gh, cfg, items, requested_numbers(state, role))
     return items
+
+
+def requested_numbers(state, role):
+    """The items a review dispatch named for `role` (#1409, A250), from trusted board state only: the
+    `<role>.requested` Tick records when it serves the request, plus every pending `dispatch_requests`
+    entry for that role (Tick dispatches before it writes the board, so a run may see only the entry).
+    Never read from the pack's items.json."""
+    if role not in tick.REVIEW_REQUEST_ROLES or not isinstance(state, dict):
+        return []
+    rec = state.get(role)
+    req = rec.get("requested") if isinstance(rec, dict) else None
+    out = {n for n in (req if isinstance(req, list) else [])
+           if isinstance(n, int) and not isinstance(n, bool) and n > 0}
+    pending = state.get("dispatch_requests")
+    out |= {r["number"] for r in (pending if isinstance(pending, list) else [])
+            if tick.request_ok(r) and r["role"] == role}
+    return sorted(out)
 
 
 def _add_requested(gh, cfg, items, requested):
