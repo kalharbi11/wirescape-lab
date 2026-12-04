@@ -1204,7 +1204,7 @@ def render_workflow_readme(w, reason, model):
            "`.lab-out/`:",
            "- `.lab-out/actions.json`: a JSON list of actions (below). A script validates each one; an invalid action "
            "is skipped and reported. Leave it out for no actions.",
-           "- `.lab-out/report.md`: your run report, at most 60 lines; it is posted on the board.",
+           "- `.lab-out/report.md`: your run report, at most 30 lines; it is posted on the board.",
            "- `.lab-out/summary.md`: one line.", "",
            "Do not edit files in the tree: this role opens no docs PR, and edits are ignored.", "",
            "## Actions", "", actions_workflow(hi), "",
