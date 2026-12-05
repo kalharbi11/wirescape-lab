@@ -189,3 +189,41 @@ test('base vs base stays strict: identical hashes do not excuse a differing card
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /DIFF/);
 });
+
+// A255, CARD-4: basis "studio" is judged by the @studio line (Studio source hash), not by the panel/row hash.
+const studio = id => ({ ...entry(id), basis: 'studio' });
+test('studio basis with differing @studio lines passes as DECLARED, panel hash unchanged', () => {
+  const r = runDeclared([studio('x.one')], 'x.one aaa\n@studio s1\n', 'x.one aaa\n@studio s2\n');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /DECLARED light\/x\.one\.png \(#931, expires \d{4}-\d{2}-\d{2}\)/);
+  assert.match(r.out, /0 differences/);
+});
+test('studio basis with equal @studio lines refused, even when the panel hash changed', () => {
+  const r = runDeclared([studio('x.one')], 'x.one aaa\n@studio s1\n', 'x.one bbb\n@studio s1\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF light\/x\.one\.png/);
+});
+test('studio basis with no @studio line on either side refused', () => {
+  const r = runDeclared([studio('x.one')], 'x.one aaa\n', 'x.one bbb\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF light\/x\.one\.png/);
+});
+test('studio basis with an @studio line on one side only refused', () => {
+  for (const [bh, hh] of [['x.one aaa\n', 'x.one aaa\n@studio s2\n'], ['x.one aaa\n@studio s1\n', 'x.one aaa\n']]) {
+    const r = runDeclared([studio('x.one')], bh, hh);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /DIFF light\/x\.one\.png/);
+  }
+});
+test('unknown basis is a bad list', () => {
+  for (const basis of ['panel', 'Studio', '', null, 1]) {
+    const r = runDeclared([{ ...entry('x.one'), basis }], 'x.one aaa\n@studio s1\n', 'x.one bbb\n@studio s2\n');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /BAD LIST/);
+  }
+});
+test('an entry without basis ignores @studio lines and keeps the panel rule', () => {
+  const r = runDeclared([entry('x.one')], 'x.one aaa\n@studio s1\n', 'x.one aaa\n@studio s2\n');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /DIFF light\/x\.one\.png/);
+});
