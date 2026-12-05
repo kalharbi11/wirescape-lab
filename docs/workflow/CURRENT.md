@@ -10,6 +10,13 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-05 ~21:20Z (automated, reason `item`; #1516, #1518)
+- **#1516 MIX-DEMO-T at `193737a`:** this head only merges `main`, so the C++17 fix is still missing (`std::span` at qt_free_patch_coverage_tests.cpp:275). The 21:07Z change request stands. Fixer round 2 is underway, so `needs/lead` was removed.
+- **#1518 W1 QFILL → `needs/architect`:** the 22 failures are in 6 old test files outside `paths` (checked by re-running the suite on a branch snapshot). That is over the SR7 cap of 3 files, so the Architect widens `paths`. My fixture recommendation is in the comment; it is non-binding.
+- **Queue (LEAD step 4, 0039 §3.2):** 8 open tasks against 18. Filed the M1 LOGIC-design issue. I1, I2 and F6 are already merged, S1 conflicts with A123, and F7, I3 and I4 are cloud or Windows rows (see the TASKS note).
+
+Signed: claude-lead, 2026-12-05
+
 ## Lead run — 2026-12-05 ~18:25Z (automated, reason `item`; #1512)
 - **#1512 MIX-DEMO at `df6846d`** (held: handoff `partial`, fix rounds used up, CI pending). The fixer found the real load error: double-fed compressor inputs (`engine/build.cpp:417`); it summed the sources through two stock mixers. **Split under SR21(b):** the `qt_free_patch_coverage_tests` load case is a new feature test, which SR7 does not grant. It moves to the new task **MIX-DEMO-T** (`host/document/qt_free_patch_coverage_tests.cpp`, `CMakeLists.txt`; `depends: #1469`), following the owner's review option (17:28Z, item 2). #1469 block: golden `must_pass` added (A272), a not-dual-mono stereo clause added (owner item 3), re-tiered to `standard`. Attempts reset; `request_changes` covers merge `main`, golden at the exact head, L/R mixer levels and an exact-head handoff.
 - **Queue:** only the split task filed. `queue_exhausted` stands (A262, owner question #1473).
