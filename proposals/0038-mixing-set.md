@@ -99,7 +99,9 @@ shaper.
 | `drive` Drive 0–36 dB, 6 | `shape` Shape 0–2, 0, stepped | `tone` Tone −1–1, 0 | `output` Output −24–12 dB, 0 | `mix` Mix 0–1, 1 |
 |---|---|---|---|---|
 
-Tests: a 5 kHz sine at 36 dB drive (48 kHz) puts no non-harmonic component above −60 dBFS; shape 2 has
+Tests: a 5 kHz sine at 36 dB drive (48 kHz) and a 0.01 (−40 dBFS) input peak puts no non-harmonic
+component above −60 dBFS in any shape; at full-scale input none is above −20 dBFS, and the README states that
+limit (A264(2): 2× oversampling cannot meet −60 dBFS at full scale; 4× or ADAA is a later quality row); shape 2 has
 no DC at the output; mix 0 is the dry signal delayed by the oversampler's latency, which the README states.
 
 ### 3.6 `essentials.stereo_tool`: Stereo Tool (Utility). Passthrough at defaults.
