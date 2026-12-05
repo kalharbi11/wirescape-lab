@@ -21,8 +21,8 @@
     {"id": 17, "module": "essentials.envelope_follower", "version": 1, "parameters": {"attack": 5, "release": 200, "gain": 6, "threshold": 0.1, "mode": 0}},
     {"id": 18, "module": "essentials.output", "version": 2, "parameters": {}},
     {"id": 19, "module": "essentials.output", "version": 2, "parameters": {}},
-    {"id": 20, "module": "essentials.mixer", "version": 2, "parameters": {"level_a": 0.7, "level_b": 0.7}},
-    {"id": 21, "module": "essentials.mixer", "version": 2, "parameters": {"level_a": 0.7, "level_b": 0.7}}
+    {"id": 20, "module": "essentials.mixer", "version": 2, "parameters": {"level_a": 0.8, "level_b": 0.45}},
+    {"id": 21, "module": "essentials.mixer", "version": 2, "parameters": {"level_a": 0.45, "level_b": 0.8}}
   ],
   "connections": [
     {"kind": "signal", "from": {"module": 1, "port": "audio"}, "to": {"module": 4, "port": "audio"}},
