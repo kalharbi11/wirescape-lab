@@ -4,13 +4,9 @@
   "format": 1,
   "changes": [
     {"id": "essentials.lfo", "task": 1042, "expires": "2026-12-18", "why": "PROMO LFO override (A125, A240, A248): card gains clock/reset inputs and shape, width, division, clock_ppq, seed; catalogue row Motion to Native"},
-    {"id": "essentials.quantizer", "task": 1427, "expires": "2026-12-12", "basis": "studio", "why": "BIN-TOGGLE (A252, A255): n0-n11 render as toggles"},
-    {"id": "essentials.chord", "task": 1427, "expires": "2026-12-12", "basis": "studio", "why": "BIN-TOGGLE (A252, A255): enable1-enable4 render as toggles"},
-    {"id": "essentials.cv_to_notes", "task": 1427, "expires": "2026-12-12", "basis": "studio", "why": "BIN-TOGGLE (A252, A255): legato renders as a toggle"},
-    {"id": "fx.reverb", "task": 1427, "expires": "2026-12-12", "basis": "studio", "why": "BIN-TOGGLE (A252, A255): freeze renders as a toggle"},
-    {"id": "essentials.gate_delay", "task": 1427, "expires": "2026-12-12", "basis": "studio", "why": "BIN-TOGGLE (A252, A255): mode renders as a toggle"},
     {"id": "fx.delay", "task": 1451, "expires": "2026-12-19", "why": "P7 flag batch B (A257(4), A258): division, mode modulatable; catalogue row changes"},
     {"id": "essentials.quad_vca", "task": 1451, "expires": "2026-12-19", "why": "P7 flag batch B (A257(4), A258): mode1-mode4 modulatable; catalogue row changes"},
-    {"id": "sound.spectral", "task": 1451, "expires": "2026-12-19", "why": "P7 flag batch B (A257(4), A258): curve, pitch, phase modulatable; catalogue row changes"}
+    {"id": "sound.spectral", "task": 1451, "expires": "2026-12-19", "why": "P7 flag batch B (A257(4), A258): curve, pitch, phase modulatable; catalogue row changes"},
+    {"id": "fx.reverb", "task": 1451, "expires": "2026-12-19", "why": "P7 flag batch B (A257(4), A258(2), A259): flipped parameters modulatable; catalogue row changes"}
   ]
 }
