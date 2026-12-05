@@ -269,7 +269,7 @@ def check_action(a, role, pack, ctx, done):
             if TASK_HEADING.search(body):
                 return None, "create_issue: the reviewer cannot file a task block"
         else:
-            if not all(x in ("status/queued", "status/ready") or x.startswith("needs/") or x in ARCHITECT_CREATE_EXTRA
+            if not all(x in ("status/queued", "status/ready", "status/blocked") or x.startswith("needs/") or x in ARCHITECT_CREATE_EXTRA
                        for x in labels):
                 return None, "create_issue: label not allowed"
             if len([x for x in labels if x.startswith("status/")]) > 1:
