@@ -2137,6 +2137,21 @@ class _Decider:
             model = got[0]
         return model or model_select.lead_model(cfg=self.cfg)[0]
 
+    def queue_key(self) -> str | None:
+        """`queue:<bucket>`: the current time over `lead.queue_refill_minutes`, so a refill wake is once a window."""
+        window = max(1, int((self.cfg.get("lead") or {}).get("queue_refill_minutes", 180)))
+        return f"queue:{int(self.now.timestamp() // 60 // window)}"
+
+    def queue_wake_keys(self, qkey: str | None) -> set[str]:
+        """The queue wake key (0039 §3.2) while the Lead is live, the queue is not exhausted and the open task
+        count (ready, queued, in progress) is below `queue_low`. Pause, hold and cooldown are lead_wake's."""
+        if not qkey or not self.lead_live() or "agents/paused" in self.labels[self.board]:
+            return set()
+        if (self.state.get("flags") or {}).get("queue_exhausted"):
+            return set()
+        open_n = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
+        return {qkey} if open_n < self.cfg["queue_low"] else set()
+
     def lead_wake(self, blocked: bool) -> None:
         cfg = self.cfg.get("lead") or {}
         if not cfg.get("enabled"):
@@ -2148,12 +2163,14 @@ class _Decider:
         held = {f"{prefix}-" for key, _, prefix in SURFACES if self.scan.get(key) != "ok"} if surfaces_on(self.cfg) \
             else set()
         live_keys = {item_key(i) for i in items}
+        qkey = self.queue_key()
         seen = [k for k in lead.get("seen") or [] if isinstance(k, str) and (
-            (k.split(":", 1)[0].isdigit() and int(k.split(":", 1)[0]) in open_n)
+            (k == qkey and qkey is not None)
+            or (k.split(":", 1)[0].isdigit() and int(k.split(":", 1)[0]) in open_n)
             or (k.split(":", 1)[0].split("-")[0] in ("IB", "WA") and (k in live_keys or k[:3] in held)))]
         if seen != lead.get("seen"):
             lead["seen"] = seen
-        keys = sorted({item_key(i) for i in items} | set(self.lead_recovery_keys()))
+        keys = sorted({item_key(i) for i in items} | set(self.lead_recovery_keys()) | self.queue_wake_keys(qkey))
         fresh = [k for k in keys if k not in seen]
         # A trusted `escalate: opus` newer than the last lead dispatch wakes an already-seen item once: the
         # dispatch moves `dispatched_at` past it, and a failed dispatch restores it (so the retry still sees it).
@@ -2170,7 +2187,8 @@ class _Decider:
         undo = {"what": "Lead run", "post": [],
                 "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
                           {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
-        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": self.lead_pack_model(items, asked)},
+        reason = "queue" if qkey in fresh else "item"
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": reason, "model": self.lead_pack_model(items, asked)},
                       undo=undo)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))

@@ -809,7 +809,7 @@ PREFIX_RULE = ("Bodies are capped at 20 000 characters. Comments must not start 
 
 
 def render_readme(role, items, gates, reason, *, paused=False, recovery=None, reviewer_needs_lead=False,
-                  entries=False, recent=None, mode=None):
+                  entries=False, recent=None, mode=None, queue_line=None):
     """`recent`: the lines of render_recent_runs, shown first; none (the pack unchanged) when empty.
     `mode`: `mode_lines` for an urgent or full-review Architect run (WH3), after `recent`; none otherwise."""
     lead = role == "lead"
@@ -836,6 +836,7 @@ def render_readme(role, items, gates, reason, *, paused=False, recovery=None, re
     if mode:
         files.append(mode["file"])
     out = [f"# Pack for the Claude {role}", "", f"Reason for this run: {reason}", "",
+           *([queue_line, ""] if queue_line else []),
            *([*recent, ""] if recent else []), *([*mode["lines"], ""] if mode else []), "## Files", "", *files, "",
            "## Items", ""]
     out += [f"- #{i['number']} ({i['kind']})" + (" — **gate**: the merge waits for your review" if i["number"] in gates
@@ -1584,9 +1585,15 @@ def main(argv=None):
                                              if os.environ.get("APP_SLUG", "").strip() else None)
         write("lead_approvals.md", render_lead_approvals(gather_lead_approvals(gh, since, app_login)))
     paused = args.role == "lead" and "agents/paused" in [lb["name"] for lb in board.get("labels", [])]
+    queue_line = None
+    if args.role == "lead" and reason == "queue":  # 0039 §3.2: woken to refill the queue
+        n = sum(1 for i in issues if "pull_request" not in i
+                and {lb["name"] for lb in i.get("labels", [])} & set(tick.STATUSES[:3]))
+        queue_line = (f"Queue low: {n} of {cfg['queue_low']} open. File from TASKS 'Not filed yet' and "
+                      "proposals/0039 §4 (SR27), two tasks ahead per lane.")
     write("README.md", render_readme(args.role, items, gates, reason, paused=paused, recovery=recovery, entries=show_entries,
                                      reviewer_needs_lead=bool(cfg.get("reviewer_needs_lead", False)), recent=recent,
-                                     mode=mode_doc))
+                                     mode=mode_doc, queue_line=queue_line))
     with open(os.path.join(args.out, "prompt.md"), "w", encoding="utf-8") as handle:
         handle.write(prompt_text(args.role, args.work, os.path.abspath(args.out), reason) + "\n")
     settings = role_settings(cfg, args.role, args.model)

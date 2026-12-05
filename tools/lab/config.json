@@ -5,7 +5,7 @@
   "codex_issue": 857,
   "slots": 8,
   "surfaces": {"enabled": true, "inbox_issue": 265, "assessment_issue": 1195},
-  "lead": {"enabled": true, "model": "sonnet", "escalation_model": "opus", "opus_after": 2, "min_gap_minutes": 10, "lock_minutes": 90, "max_turns": 100, "budget_usd": 10, "max_failed_launches": 2},
+  "lead": {"enabled": true, "model": "sonnet", "escalation_model": "opus", "opus_after": 2, "min_gap_minutes": 10, "lock_minutes": 90, "queue_refill_minutes": 180, "max_turns": 100, "budget_usd": 10, "max_failed_launches": 2},
   "owner_answers": {"enabled": true, "close_window_seconds": 120},
   "snapshot_shadow": {"enabled": false, "every_n_ticks": 6},
   "merge_check": {"enabled": true},
