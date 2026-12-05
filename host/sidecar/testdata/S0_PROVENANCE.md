@@ -86,4 +86,9 @@ carries their GPL-3.0-only SPDX statement.
   (essentials.eq, compressor, limiter, gate, saturator, stereo_tool, envelope_follower,
   mix_filter, transient_shaper). A260, no other change.
 
+- P7b chaos_lite promotion (#1472, A257/A251): `s0_catalogue.ndjson` 92090 -> 92085 bytes, sha256
+  `40f85fa6f13fe8f1d7870e14cb51eae0875b9bd704f912d508f840489aa209c8`; 5 parameter
+  `modulatable` false -> true flips (essentials.chaos_lite: octave_a, octave_b, route,
+  lfo_target, lfo_shape). No `category` change. A251, no other byte.
+
 Signed: gpt-builder4, 2026-11-16
