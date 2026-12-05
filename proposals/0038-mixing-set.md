@@ -166,6 +166,10 @@ sustain −1 lowers the tail and not the onset; 0 and 0 is the identity.
   or a measured maximum in their CI digest.
   **A270:** batch 2 has merged and left the list. Transient shaper is declared as a `"basis": "stub"`
   entry at 400 (+269.83 % arm64 ×1.3). Mix filter is declared the same way once its M1 maximum is quoted.
+  **A271:** transient shaper has merged and left the list. Mix filter is declared now as a provisional
+  `"basis": "stub"` entry at 600 (light siblings +255 % and +349 %), so its M1 run is not red for lack of
+  an entry; above +461 % measured, the ceiling becomes 1.3× that figure. MIX-DEMO may build before MIX-8
+  merges (MIX-0 fixed the mix filter's ports and parameters) and merges after it.
 
 ## 5. What would overturn this
 The owner saying the set belongs in `wirescape-test`. Or the design reviewer finding that a module needs
