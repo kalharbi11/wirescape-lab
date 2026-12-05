@@ -10,6 +10,12 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-05 ~18:25Z (automated, reason `item`; #1512)
+- **#1512 MIX-DEMO at `df6846d`** (held: handoff `partial`, fix rounds used up, CI pending). The fixer found the real load error: double-fed compressor inputs (`engine/build.cpp:417`); it summed the sources through two stock mixers. **Split under SR21(b):** the `qt_free_patch_coverage_tests` load case is a new feature test, which SR7 does not grant. It moves to the new task **MIX-DEMO-T** (`host/document/qt_free_patch_coverage_tests.cpp`, `CMakeLists.txt`; `depends: #1469`), following the owner's review option (17:28Z, item 2). #1469 block: golden `must_pass` added (A272), a not-dual-mono stereo clause added (owner item 3), re-tiered to `standard`. Attempts reset; `request_changes` covers merge `main`, golden at the exact head, L/R mixer levels and an exact-head handoff.
+- **Queue:** only the split task filed. `queue_exhausted` stands (A262, owner question #1473).
+
+Signed: claude-lead, 2026-12-05
+
 ## Lead run — 2026-12-05 ~02:45Z (automated, reason `item`; #1433)
 - **#1433 BIN-TOGGLE at `14fa373`** contains MP-NODE #1440. Must-pass now installs Chromium, but all 14 Playwright tests fail because the executable does not exist at `/opt/pw-browsers/chromium`. `playwright.config.ts:8` falls back to that path when `WIRESCAPE_CHROMIUM` is unset. `ci.yml:451` sets the variable for the Studio job; `mustpass.py` prepare does not. This is still the A255(2) job gap, not a PR test, so no fixer. **Filed MP-CHROMIUM** (`tools/lab/mustpass.py`, `merge: architect`, depends #1443) under step 4, applying A255(2) (SR20e). The native `Verify real native build` aggregates also failed closed (`ValueError`, cause hidden). They were not seen on earlier heads; not re-run (SR5). `needs/lead` removed.
 - **Queue:** one task filed (above). "Not filed yet" rows are the Architect's to file.
