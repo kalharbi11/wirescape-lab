@@ -99,7 +99,9 @@ shaper.
 | `drive` Drive 0–36 dB, 6 | `shape` Shape 0–2, 0, stepped | `tone` Tone −1–1, 0 | `output` Output −24–12 dB, 0 | `mix` Mix 0–1, 1 |
 |---|---|---|---|---|
 
-Tests: a 5 kHz sine at 36 dB drive (48 kHz) puts no non-harmonic component above −60 dBFS; shape 2 has
+Tests: a 5 kHz sine at 36 dB drive (48 kHz) and a 0.01 (−40 dBFS) input peak puts no non-harmonic
+component above −60 dBFS in any shape; at full-scale input none is above −20 dBFS, and the README states that
+limit (A264(2): 2× oversampling cannot meet −60 dBFS at full scale; 4× or ADAA is a later quality row); shape 2 has
 no DC at the output; mix 0 is the dry signal delayed by the oversampler's latency, which the README states.
 
 ### 3.6 `essentials.stereo_tool`: Stereo Tool (Utility). Passthrough at defaults.
@@ -153,6 +155,9 @@ sustain −1 lowers the tail and not the onset; 0 and 0 is the identity.
 - **MIX-DEMO**: one host example patch, a small mix bus through all nine, after MIX-1 to MIX-9.
 - **Not measured.** CPU on the Pi for this set stays unmeasured until the owner runs it
   (MODULE_BUILD_GUIDE:81). No speed claim is made.
+- **M1 paired (A265).** The base for MIX-1 to MIX-9 is the MIX-0 stub, so each module's own
+  `module/<id>/*` rows are declared in `docs/workflow/m1-declared-changes.json` at 1.3× the measured
+  maximum, three at a time. Graph and fixed rows stay strict at +1 %.
 
 ## 5. What would overturn this
 The owner saying the set belongs in `wirescape-test`. Or the design reviewer finding that a module needs
