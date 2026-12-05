@@ -26,10 +26,15 @@ def green_pr(n=10, task=1, changed=("docs/notes/x.md",), head=None, labels=()):
     return p
 
 
+def filler(c):
+    """Queued tasks up to `queue_low`, so the Lead's own queue wake (W1 QFILL) stays quiet."""
+    return [issue(900 + i, status="status/queued") for i in range(c["queue_low"])]
+
+
 def run(c, prs, state=None, flight_=()):
     state = dict(state or {})
     state.setdefault("architect", {"last_run_at": t(60)})
-    snap = snapshot(issues=[issue(1, "status/review", merge="architect", paths="tools/lab/**")],
+    snap = snapshot(issues=[issue(1, "status/review", merge="architect", paths="tools/lab/**")] + filler(c),
                     prs=list(prs), state=state, flight=list(flight_))
     return tick.decide(snap, c, NOW)
 
