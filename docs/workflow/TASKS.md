@@ -217,6 +217,17 @@ All `merge: architect`. The `tick.py` tasks share paths, so they run one after a
 Held (A233): RB-8, RB-9a, RB-9b, RB-10b need D2 design rows (changelog location, `registry.json` schema and drift targets, `milestones` item fields, a Headless section name) before filing. M6-2 is filed when #976 merges. Runner `cloud`/`local`/`windows` tasks stay blocked (Q6): #1272 (S5 #1086 and S6 #1087 were built in an owner-started session on 2026-12-04). **2026-12-05 (A253):** S1e #1419 merged, so #1272 goes to the label-triggered cloud Architect (`needs/cloud-architect`, A239).
 
 
+## Mixing set (owner 2026-12-05, A260, [0038](../../proposals/0038-mixing-set.md))
+MIX-0 registers all nine modules. After it merges, MIX-1 to MIX-9 run in parallel, each in its own folder.
+Filed in order; the board has the live state.
+| Order | Task | What | Tier | Merge | Depends |
+|---|---|---|---|---|---|
+| 600 | [#1456](https://github.com/kalharbi11/wirescape-lab/issues/1456) TICK-EV | Tick red checks count only the head's own runs (A254) | standard | architect | — |
+| 610 | [#1457](https://github.com/kalharbi11/wirescape-lab/issues/1457) GUIDE-FIX | MODULE_BUILD_GUIDE: folder catalogue steps, the lab-native exception | light | lead | — |
+| 620 | MIX-0 | Scaffold and register the nine modules | standard | architect | — |
+| 630–710 | MIX-1 to MIX-9 | EQ, compressor, limiter, gate, saturator, stereo tool, envelope follower, mix filter, transient shaper (`review: design`) | per 0038 §4 | lead | MIX-0 |
+| 720 | MIX-DEMO | Mix bus example patch through all nine (`review: design`) | light | lead | MIX-1 to MIX-9 |
+
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
 |---|---|
