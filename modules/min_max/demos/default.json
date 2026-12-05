@@ -1,0 +1,131 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Min/Max default LFOs",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 16,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Min/Max default LFOs",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.lfo",
+        "version": 2,
+        "parameters": {
+          "rate": 1
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.lfo",
+        "version": 2,
+        "parameters": {
+          "rate": 0.3
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.min_max",
+        "version": 1,
+        "parameters": {}
+      },
+      {
+        "id": 4,
+        "module": "monitor",
+        "version": 1,
+        "parameters": {}
+      },
+      {
+        "id": 5,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "control"
+        },
+        "to": {
+          "module": 3,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "control"
+        },
+        "to": {
+          "module": 3,
+          "port": "b"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "min"
+        },
+        "to": {
+          "module": 4,
+          "port": "in1"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "max"
+        },
+        "to": {
+          "module": 4,
+          "port": "in2"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "min"
+        },
+        "to": {
+          "module": 5,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 0,
+      "end": 192000
+    }
+  ],
+  "frequencies": []
+}
