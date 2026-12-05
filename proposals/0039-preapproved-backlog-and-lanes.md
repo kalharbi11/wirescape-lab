@@ -129,7 +129,7 @@ H heavy (Opus). Merge: `lead` unless marked `arch` (`merge: architect`).
 ### Lane M (modules)
 | Order | ID | Row | Guards | Tier | Merge | Depends |
 |---|---|---|---|---|---|---|
-| 1200 | M1 LOGIC-design **D** | M11 K1 Logic and Math as one set built in the lab the 0038 way (one scaffold that registers every ID, then one folder per task): the module list from 0014:115, IDs, ports, parameters, test rows. M11's "M8 H4a" is not a gate: the set uses `module2.h` as the mixing set did | G1 | — | — | — |
+| 1200 | M1 LOGIC-design **D** (written: §8.1, A274) | M11 K1 Logic and Math as one set built in the lab the 0038 way (one scaffold that registers every ID, then one folder per task): the module list from 0014:115, IDs, ports, parameters, test rows. M11's "M8 H4a" is not a gate: the set uses `module2.h` as the mixing set did | G1 | — | — | — |
 | 1201 | M2 LOGIC-0 / LOGIC-n | Scaffold (`arch`), then one task per module, parallel | G1 | S | arch / lead | M1 |
 | 1202 | M3 PROMO LFO | #1042, already filed; runs when wirescape-test #106 merges (§5) | G1 | S | arch | test #106 |
 | 1203 | M4 SCOPE | M11 K4 Scope module and its Studio pane binding, on M8-1 readouts | G1, G6 | S | lead | S3 |
@@ -185,8 +185,79 @@ classes; Macro as the one knob surface; a licence on every module, collected on 
 reopens §6. It is written when XV1, XL1 and XE1 have findings, or earlier if the owner asks.
 
 ## 8. Design sections written under §3.3
-(empty; the Architect appends one subsection per design-first row, or writes it in the named contract and
+(the Architect appends one subsection per design-first row, or writes it in the named contract and
 links it here.)
+
+### 8.1 M1 LOGIC: the Logic and Math set (A274, 2026-12-05)
+Six small modules from 0014 §5 ("compare, AND / OR / XOR / NOT, min / max, add, multiply, sample and hold,
+switch"), built the 0038 way: **LOGIC-0** registers all six with final IDs, ports and parameters and stub
+DSP; **LOGIC-1 to LOGIC-6** each change only their own folder and run in parallel. The 0014 line is grouped
+into six modules (the four gates in one, add and multiply in one) because a patch needs them together and
+six IDs keep the catalogue small. IDs are permanent once LOGIC-0 merges.
+
+**Shared rules (all six).**
+- Built in the lab under the same exception and guide rules as 0038 §1 (test matrix, realtime, no heap, no
+  SDK, engine, sidecar or protocol edits). Generic panels only. Category `Utility`. Tier: portable.
+- **G1 in practice.** Per-voice state is sized `WS2_MAX_CHANNELS`, never `16`. State is `float`. No `double`
+  libm call. The maths sits in `modules/<name>/core.h`: plain C++17, includes only `<cmath>`, `<cstdint>`,
+  `<algorithm>`, no `ws::` type and no SDK header; `dsp.h` only adapts ports to it. `tests.cpp` tests
+  `core.h` directly as well as through the descriptor.
+- **Ports.** CV inputs `WS2_CV_BI`, `WS2_POLY`, unpatched 0. Gate inputs `WS2_GATE`, `WS2_POLY`, unpatched 0,
+  **high when ≥ 0.5** (as `modules/gate_delay/dsp.h:209`), except where a module has its own threshold.
+  Outputs are `WS2_POLY` with the block's channel count (as `modules/scale_offset/dsp.h:12`). Gate outputs
+  are exactly 0.0 or 1.0.
+- **Edges.** A rising edge is a gate going from low to high between two samples. After `reset()` the
+  previous value is low, so an input already high on the first sample is an edge.
+- **Extremes.** A non-finite input reads as 0. CV outputs are clamped to ±16. State recovers after
+  `reset()`.
+- **State.** Nothing is saved beyond the parameters (0038 §2); `save_state` writes a version word only.
+- Stepped parameters: `WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE`, step 1, labels in
+  `presentation.json`. Continuous: `WS2_MODULATABLE | WS2_AUTOMATABLE`, read per sample (no smoothing:
+  these are control maths, except the switch fade).
+- A module with no parameters uses `std::array<ws2_param, 0> params{}` (as `modules/poly_merge/dsp.h:23`).
+- Demo: `modules/<name>/demos/default.json`, one patch using stock sources that shows the module working
+  on Monitor or audibly.
+
+**The modules** (parameters: ID, name, range, default, taper).
+1. **`essentials.compare` Compare.** In `a`, `b` (CV). Out `greater`, `less` (gate). Params `threshold`
+   Threshold −1–1, 0, linear; `hysteresis` Hysteresis 0–0.5, 0.01, linear. `greater` turns on when
+   a − b > threshold + h/2 and off when a − b < threshold − h/2; `less` is always its complement. Tests:
+   the band holds state both ways; h = 0 is strict `>`; complement on every sample.
+2. **`essentials.logic` Logic.** In `a`, `b` (gate, with this module's threshold). Out `and`, `or`, `xor`,
+   `not_a` (gate). Param `threshold` Threshold 0.1–0.9, 0.5, linear (an input is high when ≥ threshold).
+   Tests: the full truth table on every channel; threshold edges at exactly the threshold value.
+3. **`essentials.min_max` Min/Max.** In `a`, `b` (CV). Out `min`, `max` (CV). No parameters. Tests:
+   against `std::min`/`std::max` on a sweep; `min ≤ max` on every sample; a NaN input reads 0.
+4. **`essentials.arithmetic` Arithmetic.** In `a`, `b` (CV). Out `sum` (a + b), `difference` (a − b),
+   `product` (a × b, where an unconnected `b` (no `WS2_CONNECTED`) counts as 1, so the product passes `a`).
+   No parameters. All outputs clamped to ±16. Tests: exact results against reference maths; the clamp; the
+   unconnected-`b` product is bit-identical to `a`.
+5. **`essentials.sample_hold` Sample & Hold.** In `in` (CV), `trigger` (gate). Out `out` (CV). Param `mode`
+   Mode 0–1, 0, stepped, labels `Sample`, `Track`. Sample: on each rising edge `out` takes `in` and holds
+   it. Track: `out` follows `in` while `trigger` is high and holds while it is low. Held value 0 after
+   `reset()`. Tests: the sampled value is the input at the edge sample, at every block boundary position;
+   track mode on a ramp; per-channel independence.
+6. **`essentials.ab_switch` A/B Switch.** In `a`, `b` (`WS2_ANY`, unpatched 0), `select` (gate). Out `out`
+   (`WS2_ANY`). Params `mode` Mode 0–1, 0, stepped, labels `Gate`, `Toggle`; `fade` Fade 0–50 ms, 1,
+   linear. Gate: `select` high chooses `b`. Toggle: each rising edge flips; `reset()` chooses `a`. The
+   switch crossfades linearly over `fade` (0 switches on the sample). At rest the output is
+   **bit-identical** to the chosen input (`==`, not a tolerance). Tests: the fade length in samples at four
+   rates; at-rest identity; toggle on edges only.
+
+**Tasks** (TASKS "Logic set").
+- **LOGIC-0**, standard, `merge: architect`: the six folders (`dsp.h` with the final descriptor and stub
+  DSP: every output 0; `core.h` stub; `module.cpp`, `CMakeLists.txt`, `presentation.json`, a `tests.cpp`
+  covering the descriptor, stub output and no allocation, a contract `README.md`, `DESIGN.md` saying
+  "scaffold: DSP in LOGIC-n"), the A260 registration list, the folder-order pin in
+  `tools/foundation/tests/test_ui_catalogue.py` (A264(1)), and one "Logic set" section in
+  `docs/PATCH_DESIGNER_GUIDE.md`.
+- **LOGIC-1 to LOGIC-6**, one per module in the order above, `depends:` LOGIC-0, `merge: lead`,
+  `review: none` (control maths, not sound). Light: logic, min/max, arithmetic. Standard: compare,
+  sample & hold, A/B switch. Each changes only `modules/<name>/` and never the descriptor.
+- **M1 paired.** The LOGIC-n base is a stub, so each PR's `module/essentials.<id>/*` rows are declared as
+  `"basis": "stub"` entries at 1.3× its measured maximum (A268), all six at once if needed.
+- Overturned if a module needs a widget or an SDK field the app lacks (it moves to its own row and the
+  others go on), or the owner moves the set to `wirescape-test`.
 
 ## 9. What would overturn this
 - A §4 row that turns out to need a held decision (§6): the row moves to §6 with one line, and nothing else
