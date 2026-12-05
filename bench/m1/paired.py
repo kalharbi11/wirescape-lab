@@ -23,6 +23,8 @@ CHORD = {"module/essentials.chord/voices1", "module/essentials.chord/voices8"}
 REASON = "exit 2: module_cpu_probe: create/prepare failed"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 MAX_DECLARED = 3
+MAX_STUB_DECLARED = 9  # A268: stub-base M1 entries (no real baseline yet), counted separately
+MAX_STUB_DAYS = 14
 FIELDS = ("schema", "machine", "architecture", "valgrind_version", "method",
           "configuration", "sample_rate_hz", "measurement_block_frames",
           "lengths_blocks", "note_source")
@@ -73,6 +75,8 @@ def load_declared():
               and isinstance(c.get("expires"), str) and DATE.fullmatch(c["expires"])
               and _number(c.get("max_percent")) and c["max_percent"] > 1
               and isinstance(c.get("why"), str) and c["why"])
+        if ok and "basis" in c and not (isinstance(c["basis"], str) and c["basis"] == "stub"):
+            ok = False
         if ok:
             try:
                 datetime.strptime(c["expires"], "%Y-%m-%d")
@@ -80,9 +84,20 @@ def load_declared():
                 ok = False
         if not ok:
             return [], [f"declared list: bad entry {json.dumps(c)}"]
-    if len(entries) > MAX_DECLARED:
-        return [], [f"declared list: too many entries {len(entries)} (max {MAX_DECLARED})"]
+    stub = [c for c in entries if c.get("basis") == "stub"]
+    plain = [c for c in entries if c.get("basis") != "stub"]
+    if len(plain) > MAX_DECLARED:
+        return [], [f"declared list: too many entries {len(plain)} (max {MAX_DECLARED})"]
+    if len(stub) > MAX_STUB_DECLARED:
+        return [], [f"declared list: too many stub entries {len(stub)} (max {MAX_STUB_DECLARED})"]
     today = _today_new_york()
+    today_date = datetime.strptime(today, "%Y-%m-%d")
+    too_far = [c for c in stub
+               if datetime.strptime(c["expires"], "%Y-%m-%d") - today_date
+               > timedelta(days=MAX_STUB_DAYS)]
+    if too_far:
+        return [], [f"declared list: stub entry {c['id']} expires too far ({c['expires']}, "
+                    f"max {MAX_STUB_DAYS} days)" for c in too_far]
     expired = [c for c in entries if today > c["expires"]]
     if expired:
         return [], [f"declared list: expired {c['id']} (#{c['task']}, expired {c['expires']})"

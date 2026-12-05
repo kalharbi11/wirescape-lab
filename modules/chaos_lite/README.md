@@ -1,8 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # CHAOS-lite
 
-Original stereo instability instrument; up to eight voices.
-
 An original stereo instrument: two morphing saw/square/sine oscillators, coupling,
 three damped combs per side, seeded instability, roughness AM and self-modulated LFO.
 It is not a Surge port and does not reproduce the legacy CHAOS sound.
@@ -21,7 +19,7 @@ frequency-dependent level compensation; the sine endpoint and phase advance are 
 This reduces discontinuity aliasing rather than promising a brick-wall band limit.
 Gate amplitude is immediate; patch an envelope externally when a release is desired.
 
-Parameter slots, ranges and defaults are stable and listed in the
+Parameter slots are stable and listed in `module.json`; ranges/defaults are in the
 SDK descriptor in `dsp.h`. Shapes span saw 0 → square 1 → sine 2. A/B octave is −3..3,
 B detune −60..60 cents, A/B level 0..1, pan −1..1. Route is 0 parallel, 1 ring/AM,
 2 delay-bend (3.5 ± 2.5 ms). Depth, mix, roughness, drift, jitter, fall and LFO depth
@@ -48,5 +46,20 @@ rejected without changing the current state. Jitter advances on an internal fixe
 `abi2_chaos_lite_tests --benchmark` measures a real engine graph with two instances ×
 four voices, 48 kHz/128, 10,000 timed blocks after warmup, without opening a device.
 
-The eight Studio presets are module data in `presets.json` in this folder (A154). Each lists only the
-parameters it changes; unlisted ones keep their defaults. Names stay UI-only and are never saved in patches.
+## MOD-9 stepped modulation
+
+The existing integer-step controls now accept modulation, with no changes to IDs,
+slots, defaults, ranges or DSP cadence:
+
+| ID | Slot | Range | Default | Meaning |
+|---|---:|---|---:|---|
+| `octave_a` | 3 | -3..3 oct | 0 | Oscillator A octave |
+| `octave_b` | 4 | -3..3 oct | -1 | Oscillator B octave |
+| `route` | 9 | 0..2 | 0 | Direct / Multiply / Delay |
+| `lfo_target` | 22 | 0..2 | 0 | A pitch / body tuning / filter cutoff |
+| `lfo_shape` | 26 | 0..3 | 0 | Sine / triangle / sample & hold / smooth random |
+
+All are STEPPED, AUTOMATABLE and MODULATABLE; none is structural. The existing
+10 ms LFO waveform transition remains. State v2 preserves random LFO state and
+transition progress; legacy v1 remains readable. Default offline demo sums both
+stereo outputs to mono for the pinned render evidence checker (LR-7).
