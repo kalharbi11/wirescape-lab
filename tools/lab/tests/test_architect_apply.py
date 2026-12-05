@@ -101,6 +101,13 @@ class ValidateTest(unittest.TestCase):
         self.bad({"op": "create_issue", "title": "Design proposal: x", "body": "x", "labels": ["status/queued"]},
                  role="reviewer", text="not allowed")
 
+    def test_create_issue_status_blocked(self):
+        self.ok({"op": "create_issue", "title": "Task", "body": BLOCK, "labels": ["status/blocked"]})
+        self.bad({"op": "create_issue", "title": "Task", "body": "no block", "labels": ["status/blocked"]},
+                 text="invalid task block")
+        self.bad({"op": "create_issue", "title": "Task", "body": BLOCK,
+                  "labels": ["status/blocked", "status/queued"]}, text="more than one status")
+
     def test_update_close_reset_flag(self):
         self.ok({"op": "update_issue", "number": 12, "body": BLOCK})
         self.bad({"op": "update_issue", "number": 12, "body": "lost the block"}, text="valid task block")
