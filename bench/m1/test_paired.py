@@ -234,6 +234,53 @@ class DeclaredChangeTests(StrictPairedTests):
         b, h = fixture()
         self.assertEqual(self.run_pair(b, h)["declared_count"], 0)
 
+    @staticmethod
+    def stub(id, expires=None, **extra):
+        e = entry(id, expires or day(7))
+        e["basis"] = "stub"
+        e.update(extra)
+        return e
+
+    def load(self, changes):
+        self.declare(changes)
+        return paired.load_declared()
+
+    def test_stub_entries_load_beside_plain(self):
+        changes = [entry(f"p.{i}") for i in range(3)] + [self.stub(f"s.{i}") for i in range(6)]
+        entries, failures = self.load(changes)
+        self.assertEqual(failures, [])
+        self.assertEqual(len(entries), 9)
+
+    def test_four_plain_still_fail_with_stubs_present(self):
+        changes = [entry(f"p.{i}") for i in range(4)] + [self.stub("s.0")]
+        entries, failures = self.load(changes)
+        self.assertEqual(entries, [])
+        self.assertTrue(any("too many entries 4 (max 3)" in f for f in failures), failures)
+
+    def test_ten_stub_entries_fail(self):
+        changes = [self.stub(f"s.{i}") for i in range(10)]
+        entries, failures = self.load(changes)
+        self.assertEqual(entries, [])
+        self.assertEqual(failures, ["declared list: too many stub entries 10 (max 9)"])
+
+    def test_other_basis_values_fail(self):
+        for basis in ("other", "", 1, None, ["stub"]):
+            with self.subTest(basis=basis):
+                e = entry("p.0")
+                e["basis"] = basis
+                entries, failures = self.load([e])
+                self.assertEqual(entries, [])
+                self.assertTrue(any("bad entry" in f for f in failures), failures)
+
+    def test_stub_expiry_limit_is_fourteen_days(self):
+        entries, failures = self.load([self.stub("s.0", day(14))])
+        self.assertEqual(failures, [])
+        self.assertEqual(len(entries), 1)
+        entries, failures = self.load([self.stub("s.0", day(15))])
+        self.assertEqual(entries, [])
+        self.assertEqual(failures, ["declared list: stub entry s.0 expires too far "
+                                    f"({day(15)}, max 14 days)"])
+
 
 for _name in [n for n in dir(StrictPairedTests) if n.startswith("test_")]:
     setattr(DeclaredChangeTests, _name, None)  # do not repeat the strict suite
