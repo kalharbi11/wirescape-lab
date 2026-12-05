@@ -164,6 +164,8 @@ sustain −1 lowers the tail and not the onset; 0 and 0 is the identity.
   **A269:** batch 1 (compressor, limiter, gate) has merged and left the list. Batch 2 holds the freed slots:
   saturator 2450, stereo tool 350, envelope follower 500. Transient shaper and mix filter wait for M1-STUB
   or a measured maximum in their CI digest.
+  **A270:** batch 2 has merged and left the list. Transient shaper is declared as a `"basis": "stub"`
+  entry at 400 (+269.83 % arm64 ×1.3). Mix filter is declared the same way once its M1 maximum is quoted.
 
 ## 5. What would overturn this
 The owner saying the set belongs in `wirescape-test`. Or the design reviewer finding that a module needs
