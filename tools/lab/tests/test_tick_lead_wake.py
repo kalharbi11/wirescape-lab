@@ -28,11 +28,16 @@ def arch_dispatches(actions):
     return [a for a in ops(actions, "dispatch") if a["inputs"].get("role") == "architect"]
 
 
+def filler(c):
+    """Queued tasks up to `queue_low`, so the Lead's own queue wake (W1 QFILL) stays quiet."""
+    return [issue(900 + i, status="status/queued") for i in range(c["queue_low"])]
+
+
 def run(c, issues=(), state=None, flight_=()):
     """An Architect run an hour ago: no daily or queue wake, the 30-minute gap has passed."""
     state = dict(state or {})
     state.setdefault("architect", {"last_run_at": t(60)})
-    return tick.decide(snapshot(issues=list(issues), state=state, flight=list(flight_)), c, NOW)
+    return tick.decide(snapshot(issues=list(issues) + filler(c), state=state, flight=list(flight_)), c, NOW)
 
 
 def fail(c, actions, new_state):
@@ -294,7 +299,7 @@ class LeadEntryWakeTest(unittest.TestCase):
         from test_tick_surfaces import raw, surf, with_surfaces
         state = dict(state or {})
         state.setdefault("architect", {"last_run_at": t(60)})
-        snap = with_surfaces(snapshot(state=state), surf([raw(10, text, minutes_ago)], scan=scan))
+        snap = with_surfaces(snapshot(issues=filler(c), state=state), surf([raw(10, text, minutes_ago)], scan=scan))
         return tick.decide(snap, c, NOW)
 
     def test_live_entry_wakes_lead_once_not_architect(self):
