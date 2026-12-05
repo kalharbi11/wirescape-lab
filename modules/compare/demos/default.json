@@ -1,0 +1,127 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Compare: LFO gates a tone",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7,
+      "feedback_block": 16
+    },
+    "name": "Compare: LFO gates a tone",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 220
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.lfo",
+        "version": 2,
+        "parameters": {
+          "rate": 2
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.compare",
+        "version": 1,
+        "parameters": {
+          "threshold": 0,
+          "hysteresis": 0.1
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.vca",
+        "version": 1,
+        "parameters": {
+          "gain": 1
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "control"
+        },
+        "to": {
+          "module": 3,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "greater"
+        },
+        "to": {
+          "module": 4,
+          "port": "gain_cv"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 4,
+          "port": "audio"
+        },
+        "to": {
+          "module": 5,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 0,
+      "type": "noteOn",
+      "node": 1,
+      "key": 57
+    }
+  ],
+  "windows": [],
+  "frequencies": []
+}
