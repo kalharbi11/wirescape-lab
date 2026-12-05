@@ -308,6 +308,20 @@ def appr(body_role, sha="abcdef1234", mins=30, login=APP_LOGIN, lead=True):
     return {"body": body, "user": {"login": login}, "created_at": t(mins)}
 
 
+class CommentHeaderTest(unittest.TestCase):
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"OWNER_LOGIN": "owner"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_header_carries_the_comment_id_only_when_there_is_one(self):
+        item = {"number": 5, "kind": "issue", "labels": [], "author": "owner", "title": "x", "body": "b"}
+        mk = lambda **kw: {"user": {"login": "owner"}, "created_at": "2026-12-01T00:00:00Z", "body": "hi", **kw}
+        text = ap.render_item(item, {"comments": [mk(id=777), mk()]})
+        self.assertIn("### owner, 2026-12-01T00:00:00Z, comment 777\n", text)
+        self.assertEqual(text.count(", comment "), 1)
+
+
 class LeadApprovalsTest(unittest.TestCase):
     SINCE = ap.tick.ts(t(60))
 

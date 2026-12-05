@@ -285,7 +285,8 @@ def _timeline(gh, n: int) -> tuple[dict, list[dict]]:
             since[(ev.get("label") or {}).get("name", "")] = ev.get("created_at")
         elif ev.get("event") == "commented":
             who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
-            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at")})
+            comments.append({"id": ev.get("id"), "author": who, "body": ev.get("body") or "",
+                             "created_at": ev.get("created_at")})
     return since, comments
 
 
