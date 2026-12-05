@@ -1,6 +1,6 @@
 {
   "SPDX-License-Identifier": "GPL-3.0-only",
-  "note": "Architect-owned (A237). Declared M1 paired Instruction changes for a promotion that overrides an existing module: module ID, task, expiry (YYYY-MM-DD, ET), max_percent. Only rows module/<id>/... may exceed +1 %, up to max_percent; every other row stays strict. At most 3 entries; an expired or malformed entry fails the gate. Read by bench/m1/paired.py once M1-D (A237) merges.",
+  "note": "Architect-owned (A237). Declared M1 paired Instruction changes for a promotion that overrides an existing module: module ID, task, expiry (YYYY-MM-DD, ET), max_percent. Only rows module/<id>/... may exceed +1 %, up to max_percent; every other row stays strict. At most 3 entries; an expired or malformed entry fails the gate. A268: once M1-STUB merges, entries with \"basis\": \"stub\" (a new module replacing a stub base) do not count toward the 3 (at most 9, expiring no more than 14 days ahead). Read by bench/m1/paired.py once M1-D (A237) merges.",
   "format": 1,
   "changes": [
     {
