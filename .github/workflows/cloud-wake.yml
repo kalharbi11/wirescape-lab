@@ -5,19 +5,20 @@
 #   CLOUD_ROUTINE_FIRE_URL  https://api.anthropic.com/v1/claude_code/routines/<trig_id>/fire
 #   CLOUD_ROUTINE_TOKEN     the routine's API token (claude.ai/code/routines -> the routine -> Trigger -> API)
 # The cloud session removes the label when the ask is met, so each label add fires once.
+# Issues only (A254): GitHub blocks pull_request_target on public repositories by default, so every PR
+# label event ended in startup_failure, and Tick read that red run on the PR head. Put a PR's cloud ask on
+# its task issue.
 name: Cloud wake
-run-name: cloud wake (#${{ github.event.issue.number || github.event.pull_request.number }})
+run-name: cloud wake (#${{ github.event.issue.number }})
 
 on:
   issues:
-    types: [labeled]
-  pull_request_target:
     types: [labeled]
 
 permissions: {}
 
 concurrency:
-  group: cloud-wake-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: cloud-wake-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +31,7 @@ jobs:
         env:
           FIRE_URL: ${{ secrets.CLOUD_ROUTINE_FIRE_URL }}
           FIRE_TOKEN: ${{ secrets.CLOUD_ROUTINE_TOKEN }}
-          ITEM: ${{ github.event.issue.number || github.event.pull_request.number }}
+          ITEM: ${{ github.event.issue.number }}
           REPO: ${{ github.repository }}
           SENDER: ${{ github.event.sender.login }}
         run: |
