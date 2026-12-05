@@ -2,6 +2,24 @@
  "modules": [
   {
    "abi_version": 2,
+   "id": "essentials.ab_switch",
+   "inputs": {
+    "a": "signal",
+    "b": "signal",
+    "select": "signal"
+   },
+   "name": "A/B Switch",
+   "outputs": {
+    "out": "signal"
+   },
+   "parameters": {
+    "fade": 1,
+    "mode": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.adsr",
    "inputs": {
     "gate": "signal",
@@ -21,6 +39,22 @@
     "sustain": 2
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.arithmetic",
+   "inputs": {
+    "a": "signal",
+    "b": "signal"
+   },
+   "name": "Arithmetic",
+   "outputs": {
+    "difference": "signal",
+    "product": "signal",
+    "sum": "signal"
+   },
+   "parameters": {},
+   "version": 1
   },
   {
    "abi_version": 2,
@@ -128,6 +162,24 @@
     "ratio3": 2,
     "ratio4": 3,
     "width": 4
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.compare",
+   "inputs": {
+    "a": "signal",
+    "b": "signal"
+   },
+   "name": "Compare",
+   "outputs": {
+    "greater": "signal",
+    "less": "signal"
+   },
+   "parameters": {
+    "hysteresis": 1,
+    "threshold": 0
    },
    "version": 1
   },
@@ -341,6 +393,25 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.logic",
+   "inputs": {
+    "a": "signal",
+    "b": "signal"
+   },
+   "name": "Logic",
+   "outputs": {
+    "and": "signal",
+    "not_a": "signal",
+    "or": "signal",
+    "xor": "signal"
+   },
+   "parameters": {
+    "threshold": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.macro",
    "inputs": {},
    "name": "Macros",
@@ -364,6 +435,21 @@
     "knob7": 6,
     "knob8": 7
    },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.min_max",
+   "inputs": {
+    "a": "signal",
+    "b": "signal"
+   },
+   "name": "Min/Max",
+   "outputs": {
+    "max": "signal",
+    "min": "signal"
+   },
+   "parameters": {},
    "version": 1
   },
   {
@@ -595,6 +681,22 @@
     "strike_tone": 4,
     "structure": 1,
     "tune": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.sample_hold",
+   "inputs": {
+    "in": "signal",
+    "trigger": "signal"
+   },
+   "name": "Sample & Hold",
+   "outputs": {
+    "out": "signal"
+   },
+   "parameters": {
+    "mode": 0
    },
    "version": 1
   },
