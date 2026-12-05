@@ -1,0 +1,140 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "A/B Switch alternates two tones",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "A/B Switch alternates two tones",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 220
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 330
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 120,
+          "ticks_per_beat": 1,
+          "duty": 0.5
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.ab_switch",
+        "version": 1,
+        "parameters": {
+          "mode": 0,
+          "fade": 5
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 4,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "audio"
+        },
+        "to": {
+          "module": 4,
+          "port": "b"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "clock"
+        },
+        "to": {
+          "module": 4,
+          "port": "select"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 4,
+          "port": "out"
+        },
+        "to": {
+          "module": 5,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 0,
+      "type": "noteOn",
+      "node": 1,
+      "key": 57
+    },
+    {
+      "frame": 0,
+      "type": "noteOn",
+      "node": 2,
+      "key": 64
+    }
+  ],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 4000,
+      "end": 180000
+    }
+  ],
+  "frequencies": []
+}
