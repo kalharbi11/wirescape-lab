@@ -2149,6 +2149,10 @@ class _Decider:
             return set()
         if (self.state.get("flags") or {}).get("queue_exhausted"):
             return set()
+        # `lead.queue_bucket` is the window a refill wake was sent for. A Lead run's completion rewrites
+        # `lead.seen` from its pack items alone, so the window is kept here, where completion leaves it.
+        if (self.state.get("lead") or {}).get("queue_bucket") == qkey:
+            return set()
         open_n = sum(1 for n in self.issues if self.status(n) in STATUSES[:3])
         return {qkey} if open_n < self.cfg["queue_low"] else set()
 
@@ -2188,10 +2192,14 @@ class _Decider:
                 "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
                           {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
         reason = "queue" if qkey in fresh else "item"
+        if qkey in fresh:
+            undo["state"].append(self.was("lead", "queue_bucket"))
         self.dispatch(ARCH_WF, {"role": "lead", "reason": reason, "model": self.lead_pack_model(items, asked)},
                       undo=undo)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))
+        if qkey in fresh:
+            lead["queue_bucket"] = qkey
         self.lead_sent = {i["number"] for i in items if i.get("number") in self.prs}
 
     def lead_line(self) -> list[str]:

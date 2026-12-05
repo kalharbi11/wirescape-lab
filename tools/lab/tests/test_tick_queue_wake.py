@@ -64,6 +64,50 @@ class QueueWakeTest(unittest.TestCase):
         self.assertEqual(lead_dispatches(self.wake(c, queued(c["queue_low"]))[0]), [])
 
 
+class QueueCompletionTest(unittest.TestCase):
+    """Dispatch, the real Lead completion (architect_apply.update_board), then the next ticks."""
+    def complete(self, st, seen):
+        from state import read_state, render_body
+        import architect_apply
+
+        class Gh:
+            body = render_body("board", st)
+
+            def get(self, path):
+                return {"body": self.body}
+
+            def patch(self, path, payload):
+                self.body = payload["body"]
+
+        gh = Gh()
+        architect_apply.update_board(gh, {"board_issue": BOARD}, "lead", seen, {}, False)
+        done = read_state(gh.body)
+        done["lead"]["last_run_at"] = t(55)
+        return done
+
+    def check(self, seen):
+        c = on_cfg()
+        state = {"architect": {"last_run_at": t(60)}}
+        first, _, st = tick.decide(snapshot(state=state), c, NOW)
+        self.assertEqual(len(lead_dispatches(first)), 1)
+        st = self.complete(st, seen)
+        st["lead"]["dispatched_at"] = t(60)  # past the minimum gap
+        bucket = int(NOW.timestamp() // 60 // 180)
+        same = NOW + timedelta(minutes=1)
+        self.assertEqual(int(same.timestamp() // 60 // 180), bucket)
+        self.assertEqual(lead_dispatches(tick.decide(snapshot(state=st), c, same)[0]), [])
+        nxt = NOW + timedelta(minutes=181)
+        self.assertNotEqual(int(nxt.timestamp() // 60 // 180), bucket)
+        st["lead"]["last_run_at"] = t(55)
+        self.assertEqual(len(lead_dispatches(tick.decide(snapshot(state=st), c, nxt)[0])), 1)
+
+    def test_queue_only_survives_completion(self):
+        self.check([])
+
+    def test_mixed_survives_completion(self):
+        self.check(["999:abc"])
+
+
 class QueuePackLineTest(unittest.TestCase):
     LINE = "Queue low: 3 of 18 open. File from TASKS 'Not filed yet' and proposals/0039 §4 (SR27), two tasks ahead per lane."
 
