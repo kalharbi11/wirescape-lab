@@ -114,5 +114,57 @@ class MustPassTest(unittest.TestCase):
         self.assertIn("| timeout |", text)
 
 
+class PrepareTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.studio = os.path.join(self.tmp.name, "apps", "studio")
+        os.makedirs(self.studio)
+        open(os.path.join(self.studio, "package-lock.json"), "w").close()
+        p = mock.patch.dict(os.environ, {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def go(self, lines, fail=None):
+        calls = []
+
+        def fake(cmd, cwd, timeout):
+            calls.append((cmd, cwd))
+            return (False, "a\nbad\n") if cmd == fail else (True, "")
+
+        with mock.patch.object(mustpass, "run_line", fake):
+            code, text = mustpass.execute(FakeGH(lines=lines), "task/5-x", self.tmp.name, 30)
+        return code, text, calls
+
+    def test_npm_ci_once(self):
+        code, _, calls = self.go(["cd apps/studio && npm run typecheck", "cd apps/studio && npm test"])
+        self.assertEqual(code, 0)
+        self.assertEqual([c for c, _ in calls].count("npm ci"), 1)
+        self.assertEqual(calls[0], ("npm ci", self.studio))
+        self.assertFalse(any("playwright install" in c for c, _ in calls))
+
+    def test_skipped_when_node_modules(self):
+        os.makedirs(os.path.join(self.studio, "node_modules"))
+        _, _, calls = self.go(["cd apps/studio && npm test"])
+        self.assertNotIn("npm ci", [c for c, _ in calls])
+
+    def test_playwright_only_when_named(self):
+        _, _, calls = self.go(["cd apps/studio && npx playwright test", "cd apps/studio && npm test"])
+        cmds = [c for c, _ in calls]
+        self.assertEqual(cmds.count("npx playwright install --with-deps chromium"), 1)
+        self.assertLess(cmds.index("npm ci"), cmds.index("npx playwright install --with-deps chromium"))
+
+    def test_prepare_failure(self):
+        code, text, calls = self.go(["cd apps/studio && npm test"], fail="npm ci")
+        self.assertEqual(code, 1)
+        self.assertIn("`prepare: npm ci`", text)
+        self.assertIn("bad", text)
+        self.assertEqual([c for c, _ in calls], ["npm ci"])
+
+    def test_outside_tree_refused(self):
+        _, _, calls = self.go(["cd /abs && npx playwright test", "cd ../x && npm test", "cd a/../.. && true"])
+        self.assertEqual([c for c, _ in calls if c.startswith("npm ci") or "install" in c], [])
+
+
 if __name__ == "__main__":
     unittest.main()

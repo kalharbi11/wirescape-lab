@@ -57,6 +57,53 @@ def run_line(line: str, tree: str, timeout: float) -> tuple[bool, str]:
     return proc.returncode == 0, out or ""
 
 
+_CD = re.compile(r"^\s*cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*&&")
+
+
+def leading_dir(line: str) -> str | None:
+    """The directory of a leading `cd <dir> &&`, or None."""
+    m = _CD.match(line)
+    return m.group(1).strip("\"'") if m else None
+
+
+def inside_tree(d: str, tree: str) -> bool:
+    """False for an absolute directory or one with a `..` part (or a symlink out of the tree)."""
+    if not d or os.path.isabs(d) or ".." in d.replace("\\", "/").split("/"):
+        return False
+    root = os.path.realpath(tree)
+    return os.path.realpath(os.path.join(root, d)).startswith(root + os.sep)
+
+
+def prepare(lines: list[str], tree: str, timeout: float) -> tuple[list[tuple], set[str]]:
+    """Install Node deps / Chromium for the directories the runnable lines `cd` into.
+
+    Returns the failure rows and the set of directories whose preparation failed."""
+    dirs: dict[str, bool] = {}
+    for line in lines:
+        d = leading_dir(line)
+        if d is None or needs_path(line) or not inside_tree(d, tree):
+            continue
+        dirs[d] = dirs.get(d, False) or "playwright" in line
+    rows, bad = [], set()
+    for d, wants_browser in dirs.items():
+        path = os.path.join(tree, d)
+        steps = []
+        if os.path.isfile(os.path.join(path, "package-lock.json")) and \
+                not os.path.exists(os.path.join(path, "node_modules")):
+            steps.append("npm ci")
+        if wants_browser and os.path.isdir(path):
+            steps.append("npx playwright install --with-deps chromium")
+        for cmd in steps:
+            start = time.monotonic()
+            ok, out = run_line(cmd, path, timeout)
+            if not ok:
+                rows.append((f"prepare: {cmd}", "fail", time.monotonic() - start,
+                             "\n".join(out.splitlines()[-TAIL:])))
+                bad.add(d)
+                break
+    return rows, bad
+
+
 def trusted_block(client, n: int) -> tuple[list[str] | None, str]:
     issue = client.get(f"/repos/{{repo}}/issues/{n}")
     login = ((issue or {}).get("user") or {}).get("login")
@@ -92,11 +139,15 @@ def execute(client, head_ref: str, tree: str, timeout: float = TIMEOUT) -> tuple
     lines, note = trusted_block(client, int(m.group(1)))
     if lines is None:
         return 0, render([], note + "; nothing run")
-    rows, failed = [], False
+    rows, bad = prepare(lines, tree, timeout)
+    failed = bool(rows)
     for line in lines:
         missing = needs_path(line)
         if missing:
             rows.append((line, f"skipped: needs {missing}", 0.0, ""))
+            continue
+        if leading_dir(line) in bad:
+            rows.append((line, "skipped: prepare failed", 0.0, ""))
             continue
         start = time.monotonic()
         ok, out = run_line(line, tree, timeout)
