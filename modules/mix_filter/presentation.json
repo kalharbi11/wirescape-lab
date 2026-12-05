@@ -1,0 +1,92 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.mix_filter",
+  "name": "Mix Filter",
+  "category": "Filter",
+  "ports": [
+    {
+      "id": "left",
+      "name": "In L",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "In R",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "left",
+      "name": "Out L",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "Out R",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "hp_freq",
+      "name": "HP Freq",
+      "minimum": 20,
+      "maximum": 2000,
+      "default": 20,
+      "unit": "Hz",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "lp_freq",
+      "name": "LP Freq",
+      "minimum": 1000,
+      "maximum": 20000,
+      "default": 20000,
+      "unit": "Hz",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "slope",
+      "name": "Slope",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "12 dB"
+        },
+        {
+          "value": 1,
+          "label": "24 dB"
+        }
+      ]
+    }
+  ]
+}
