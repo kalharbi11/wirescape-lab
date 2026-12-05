@@ -46,6 +46,15 @@
   "guttr",
   "essentials.random",
   "essentials.clock_divmult",
-  "sequencing.rhythm_lanes"
+  "sequencing.rhythm_lanes",
+  "essentials.eq",
+  "essentials.compressor",
+  "essentials.limiter",
+  "essentials.gate",
+  "essentials.saturator",
+  "essentials.stereo_tool",
+  "essentials.envelope_follower",
+  "essentials.mix_filter",
+  "essentials.transient_shaper"
  ]
 }

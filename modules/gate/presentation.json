@@ -1,0 +1,124 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.gate",
+  "name": "Gate",
+  "category": "Dynamics",
+  "ports": [
+    {
+      "id": "left",
+      "name": "In L",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "In R",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "sidechain",
+      "name": "Sidechain",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": null
+    },
+    {
+      "id": "left",
+      "name": "Out L",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "Out R",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly",
+      "stereo_pair": null
+    }
+  ],
+  "parameters": [
+    {
+      "id": "threshold",
+      "name": "Threshold",
+      "minimum": -80,
+      "maximum": 0,
+      "default": -50,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "range",
+      "name": "Range",
+      "minimum": 0,
+      "maximum": 80,
+      "default": 80,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "attack",
+      "name": "Attack",
+      "minimum": 0.1,
+      "maximum": 50,
+      "default": 1,
+      "unit": "ms",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "hold",
+      "name": "Hold",
+      "minimum": 0,
+      "maximum": 500,
+      "default": 20,
+      "unit": "ms",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "release",
+      "name": "Release",
+      "minimum": 5,
+      "maximum": 2000,
+      "default": 100,
+      "unit": "ms",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

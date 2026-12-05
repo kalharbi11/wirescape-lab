@@ -133,6 +133,31 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.compressor",
+   "inputs": {
+    "left": "signal",
+    "right": "signal",
+    "sidechain": "signal"
+   },
+   "name": "Compressor",
+   "outputs": {
+    "gain_reduction": "signal",
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "attack": 2,
+    "knee": 4,
+    "makeup": 5,
+    "mix": 6,
+    "ratio": 1,
+    "release": 3,
+    "threshold": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.cv_to_notes",
    "inputs": {
     "gate": "signal",
@@ -145,6 +170,50 @@
    },
    "parameters": {
     "legato": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.envelope_follower",
+   "inputs": {
+    "in": "signal"
+   },
+   "name": "Envelope Follower",
+   "outputs": {
+    "envelope": "signal",
+    "gate": "signal"
+   },
+   "parameters": {
+    "attack": 0,
+    "gain": 2,
+    "mode": 4,
+    "release": 1,
+    "threshold": 3
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.eq",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "EQ",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "high_freq": 5,
+    "high_gain": 6,
+    "low_freq": 0,
+    "low_gain": 1,
+    "mid_freq": 2,
+    "mid_gain": 3,
+    "mid_q": 4,
+    "output": 7
    },
    "version": 1
   },
@@ -167,6 +236,29 @@
     "rise": 0
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.gate",
+   "inputs": {
+    "left": "signal",
+    "right": "signal",
+    "sidechain": "signal"
+   },
+   "name": "Gate",
+   "outputs": {
+    "gate": "signal",
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "attack": 2,
+    "hold": 3,
+    "range": 1,
+    "release": 4,
+    "threshold": 0
+   },
+   "version": 1
   },
   {
    "abi_version": 2,
@@ -229,6 +321,26 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.limiter",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Limiter",
+   "outputs": {
+    "gain_reduction": "signal",
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "ceiling": 1,
+    "input_gain": 0,
+    "release": 2
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.macro",
    "inputs": {},
    "name": "Macros",
@@ -251,6 +363,25 @@
     "knob6": 5,
     "knob7": 6,
     "knob8": 7
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.mix_filter",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Mix Filter",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "hp_freq": 0,
+    "lp_freq": 1,
+    "slope": 2
    },
    "version": 1
   },
@@ -469,6 +600,27 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.saturator",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Saturator",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "drive": 0,
+    "mix": 4,
+    "output": 3,
+    "shape": 1,
+    "tone": 2
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.scale_offset",
    "inputs": {
     "control": "signal"
@@ -498,6 +650,47 @@
     "rise": 0
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.stereo_tool",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Stereo Tool",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "balance": 1,
+    "gain": 0,
+    "invert_left": 4,
+    "invert_right": 5,
+    "mono": 3,
+    "width": 2
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.transient_shaper",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Transient Shaper",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "attack": 0,
+    "output": 2,
+    "sustain": 1
+   },
+   "version": 1
   },
   {
    "abi_version": 2,
