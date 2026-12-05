@@ -146,6 +146,12 @@ struct MixFilter {
 
     // Both stages of each filter always run, so their state stays warm; the outputs select them.
     float run_channel(Channel &c, double x, double hp_mix, double lp_mix, bool two) {
+        // Fully bypassed (default settings): the output is the dry input, so skip the eight biquads. Their state is
+        // cleared, so a filter that enters later starts from rest.
+        if (hp_mix <= 0.0 && lp_mix <= 0.0) {
+            c = {};
+            return float(x);
+        }
         const double h0 = biquad(hp_[0], c.stage[0], x);
         const double h1 = biquad(hp_[1], c.stage[1], h0);
         const double y1 = mix(x, two ? h1 : h0, hp_mix);
