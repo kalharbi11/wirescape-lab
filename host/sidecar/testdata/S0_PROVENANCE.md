@@ -90,5 +90,8 @@ carries their GPL-3.0-only SPDX statement.
   `40f85fa6f13fe8f1d7870e14cb51eae0875b9bd704f912d508f840489aa209c8`; 5 parameter
   `modulatable` false -> true flips (essentials.chaos_lite: octave_a, octave_b, route,
   lfo_target, lfo_shape). No `category` change. A251, no other byte.
+- LOGIC-0 logic set scaffold (#1531, A274): `s0_catalogue.ndjson` 92085 -> 96437 bytes, sha256
+  `55dc21b2c49947b1af6a8e01bc2e076b68f262ba7d49613f2a774adea64a9f19`; six IDs added
+  (essentials.compare, logic, min_max, arithmetic, sample_hold, ab_switch). A274, no other change.
 
 Signed: gpt-builder4, 2026-11-16

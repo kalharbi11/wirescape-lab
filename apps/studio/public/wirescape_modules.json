@@ -2919,6 +2919,86 @@
    }
   },
   {
+   "id": "essentials.ab_switch",
+   "name": "A/B Switch",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "a",
+     "name": "A",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "any",
+     "poly": "poly"
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "any",
+     "poly": "poly"
+    },
+    {
+     "id": "select",
+     "name": "Select",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "out",
+     "name": "Out",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "any",
+     "poly": "poly"
+    }
+   ],
+   "parameters": [
+    {
+     "id": "mode",
+     "name": "Mode",
+     "minimum": 0,
+     "maximum": 1,
+     "default": 0,
+     "unit": "",
+     "taper": "linear",
+     "step": 1,
+     "decimals": 3,
+     "modulatable": true,
+     "choices": [
+      {
+       "value": 0,
+       "label": "Gate"
+      },
+      {
+       "value": 1,
+       "label": "Toggle"
+      }
+     ]
+    },
+    {
+     "id": "fade",
+     "name": "Fade",
+     "minimum": 0,
+     "maximum": 50,
+     "default": 1,
+     "unit": "ms",
+     "taper": "linear",
+     "step": 0,
+     "decimals": 3,
+     "modulatable": true
+    }
+   ],
+   "version": 1,
+   "legacy_parameters": {
+    "mode": 0,
+    "fade": 1
+   }
+  },
+  {
    "id": "essentials.adsr",
    "name": "ADSR",
    "category": "Envelope",
@@ -3057,6 +3137,56 @@
     "hold": 5,
     "delay": 6
    }
+  },
+  {
+   "id": "essentials.arithmetic",
+   "name": "Arithmetic",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "a",
+     "name": "A",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "sum",
+     "name": "Sum",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "difference",
+     "name": "Difference",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "product",
+     "name": "Product",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    }
+   ],
+   "parameters": [],
+   "version": 1,
+   "legacy_parameters": {}
   },
   {
    "id": "essentials.chaos_lite",
@@ -4099,6 +4229,76 @@
    }
   },
   {
+   "id": "essentials.compare",
+   "name": "Compare",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "a",
+     "name": "A",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "greater",
+     "name": "Greater",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "less",
+     "name": "Less",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    }
+   ],
+   "parameters": [
+    {
+     "id": "threshold",
+     "name": "Threshold",
+     "minimum": -1,
+     "maximum": 1,
+     "default": 0,
+     "unit": "",
+     "taper": "linear",
+     "step": 0,
+     "decimals": 3,
+     "modulatable": true
+    },
+    {
+     "id": "hysteresis",
+     "name": "Hysteresis",
+     "minimum": 0,
+     "maximum": 0.5,
+     "default": 0.01,
+     "unit": "",
+     "taper": "linear",
+     "step": 0,
+     "decimals": 3,
+     "modulatable": true
+    }
+   ],
+   "version": 1,
+   "legacy_parameters": {
+    "threshold": 0,
+    "hysteresis": 1
+   }
+  },
+  {
    "id": "essentials.compressor",
    "name": "Compressor",
    "category": "Dynamics",
@@ -4928,6 +5128,79 @@
    }
   },
   {
+   "id": "essentials.logic",
+   "name": "Logic",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "a",
+     "name": "A",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "and",
+     "name": "AND",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "or",
+     "name": "OR",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "xor",
+     "name": "XOR",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "not_a",
+     "name": "NOT A",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    }
+   ],
+   "parameters": [
+    {
+     "id": "threshold",
+     "name": "Threshold",
+     "minimum": 0.1,
+     "maximum": 0.9,
+     "default": 0.5,
+     "unit": "",
+     "taper": "linear",
+     "step": 0,
+     "decimals": 3,
+     "modulatable": true
+    }
+   ],
+   "version": 1,
+   "legacy_parameters": {
+    "threshold": 0
+   }
+  },
+  {
    "id": "essentials.macro",
    "name": "Macros",
    "category": "Utility",
@@ -5114,6 +5387,48 @@
     "knob7": 6,
     "knob8": 7
    }
+  },
+  {
+   "id": "essentials.min_max",
+   "name": "Min/Max",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "a",
+     "name": "A",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "min",
+     "name": "Min",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "max",
+     "name": "Max",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    }
+   ],
+   "parameters": [],
+   "version": 1,
+   "legacy_parameters": {}
   },
   {
    "id": "essentials.mix_filter",
@@ -6124,6 +6439,65 @@
     "slew": 2,
     "seed": 3,
     "clock_ppq": 4
+   }
+  },
+  {
+   "id": "essentials.sample_hold",
+   "name": "Sample & Hold",
+   "category": "Utility",
+   "ports": [
+    {
+     "id": "in",
+     "name": "In",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    },
+    {
+     "id": "trigger",
+     "name": "Trigger",
+     "direction": "input",
+     "kind": "signal",
+     "hint": "gate",
+     "poly": "poly"
+    },
+    {
+     "id": "out",
+     "name": "Out",
+     "direction": "output",
+     "kind": "signal",
+     "hint": "cv_bi",
+     "poly": "poly"
+    }
+   ],
+   "parameters": [
+    {
+     "id": "mode",
+     "name": "Mode",
+     "minimum": 0,
+     "maximum": 1,
+     "default": 0,
+     "unit": "",
+     "taper": "linear",
+     "step": 1,
+     "decimals": 3,
+     "modulatable": true,
+     "choices": [
+      {
+       "value": 0,
+       "label": "Sample"
+      },
+      {
+       "value": 1,
+       "label": "Track"
+      }
+     ]
+    }
+   ],
+   "version": 1,
+   "legacy_parameters": {
+    "mode": 0
    }
   },
   {

@@ -1,0 +1,76 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.ab_switch",
+  "name": "A/B Switch",
+  "category": "Utility",
+  "ports": [
+    {
+      "id": "a",
+      "name": "A",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "any",
+      "poly": "poly"
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "any",
+      "poly": "poly"
+    },
+    {
+      "id": "select",
+      "name": "Select",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "out",
+      "name": "Out",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "any",
+      "poly": "poly"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "mode",
+      "name": "Mode",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Gate"
+        },
+        {
+          "value": 1,
+          "label": "Toggle"
+        }
+      ]
+    },
+    {
+      "id": "fade",
+      "name": "Fade",
+      "minimum": 0,
+      "maximum": 50,
+      "default": 1,
+      "unit": "ms",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}
