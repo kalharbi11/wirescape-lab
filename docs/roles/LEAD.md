@@ -57,6 +57,10 @@ items, and whether a pause is in force. In a session, read the board first.
    one Sonnet job (about 300 changed lines, one concern); `merge: architect` for control paths and
    contract-review rows; `review: design` when a player sees, touches or hears the result. When the
    plan holds nothing more, set the flag `queue_exhausted`.
+   **Filing check (A277):** before filing three or more siblings of one plan, write in the scaffold
+   issue, for each check the sibling paths trigger: does a correct PR pass it without another role, and
+   does every `must_pass` line run on the hosted builder? Fix or get a ruling on every "no" before the
+   siblings are filed.
 5. **Docs.** You may change `docs/workflow/TASKS.md`, `docs/workflow/CURRENT.md` and `facts/**`. When
    you act under an SR, record its number in the PR and in CURRENT.
 6. **Report:** `.lab-out/report.md`, 30 lines at most: what you settled, what you handed over and to
@@ -77,7 +81,9 @@ filing a task; you do not build in a hosted run.
 - **To the design reviewer:** `needs/design-review`. **To the owner:** `needs/owner`, with a question
   the owner can answer in one line.
 - **`escalate: opus`:** when an item is beyond a Sonnet run, write that line in your comment on it and
-  end. Tick starts the next lead run for it on Opus.
+  end. Tick starts the next lead run for it on Opus. Apart from `effort: heavy` items, this is the only
+  way a lead run gets Opus (A275); repeated attempts, fix rounds and stale items stay on Sonnet. Say in
+  the same comment why Sonnet is not enough.
 
 ## Venue notes
 - **Hosted job:** as above; you have no network, no `gh` and no push.

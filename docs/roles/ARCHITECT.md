@@ -40,7 +40,9 @@ full git authority (2026-11-17); you still follow contracts, gates and the SR ru
 4. **What the Lead settled.** If the Lead settled something wrongly, undo it and say why in one line.
    During the pilot the pack lists the Lead's approvals; read that list.
 5. **Lead items and the queue**, only when the pack gives them to you: do them as
-   [LEAD](LEAD.md) says. A design row that blocks several tasks is worth writing in this run.
+   [LEAD](LEAD.md) says. A design row that blocks several tasks is worth writing in this run. A plan
+   that fans out three or more siblings gets the filing check (LEAD step 4, A277) in its scaffold
+   issue before the siblings are filed.
 6. **Docs.** Update only what your decisions touch: state cells in TASKS, the contract, STANDING, and a
    ruling row in RULINGS. No per-run CURRENT entry (owner R5, 2026-12-01, `01_DECISION_LOG.md:53`).
    Never leave a decision only in the report.

@@ -241,6 +241,16 @@ def item_key(item: dict) -> str:
     return f"{item['number']}:{ident}:{','.join(needs)}"
 
 
+def content_item_key(item: dict, state: dict | None) -> str:
+    """`item_key` with a PR's content head (0040 §3 step 5, A279) while the board state's `content_head` record
+    still sees this head, so a pack's keys match the wake keys Tick writes for a carried merge-of-main head."""
+    rec = ((state or {}).get("content_head") or {}).get(str(item.get("number")))
+    head = item.get("head_sha")
+    if head and isinstance(rec, dict) and rec.get("seen") == head and isinstance(rec.get("head"), str):
+        return item_key({**item, "head_sha": rec["head"]})
+    return item_key(item)
+
+
 def record_sightings(st: dict, keys, when: str, run: str | None = None) -> None:
     """Record that an Architect run saw these wake keys (`architect_hist` in the board state).
 
@@ -1015,10 +1025,45 @@ class _Decider:
             cur = pr.get("verdict") or {}
             if (cur.get("state"), cur.get("description")) != (state, desc):
                 self.act("set_status", sha=pr["head_sha"], state=state, description=desc, target_url=url)
+            self.update_content_head(pr, state)
             if state == "pending":
-                pending_seen[pr["head_sha"]] = (self.state.get("pending_seen") or {}).get(
-                    pr["head_sha"], self.nowiso)
+                ch = self.content_head(pr["number"])
+                pending_seen[ch] = (self.state.get("pending_seen") or {}).get(ch, self.nowiso)
         self.state["pending_seen"] = pending_seen
+
+    def update_content_head(self, pr: dict, state: str) -> None:
+        """0040 section 3 step 5: track the PR's content head in `state["content_head"][<n>]`
+        (`head`: the content head, `seen`: the last head seen, `verdict`: the last terminal verdict of the
+        era). A head reached only by web-flow merges of main (the snapshot's `content_carry`, one compare per
+        new head) keeps the content head while the verdict is pending or the era's terminal verdict;
+        anything else resets it to the current head."""
+        n, head = str(pr["number"]), pr["head_sha"]
+        recs = self.state.setdefault("content_head", {})
+        rec = recs.get(n) if isinstance(recs.get(n), dict) else None
+        term = state if state in ("success", "failure") else None
+        fresh = {"head": head, "seen": head, "verdict": None, "at": self.nowiso}  # `at`: first seen (A280)
+        if rec is None or not isinstance(rec.get("head"), str):
+            recs[n] = {**fresh, "verdict": term}
+            return
+        if rec.get("seen") != head:
+            if pr.get("content_carry") is True and rec["head"] != head and (
+                    term is None or rec.get("verdict") in (None, term)):
+                rec["seen"] = head
+            else:
+                recs[n] = rec = fresh
+        elif term and rec.get("verdict") not in (None, term):  # the verdict changed on the same head
+            recs[n] = rec = fresh
+        if term:
+            rec["verdict"] = term
+
+    def content_head(self, n: int) -> str:
+        """The PR's content head (0040 section 3 step 5): the earliest head reached from the current one by
+        web-flow merges of main alone with no change of verdict, else the current head."""
+        head = (self.prs.get(n) or {}).get("head_sha") or ""
+        rec = (self.state.get("content_head") or {}).get(str(n))
+        if isinstance(rec, dict) and rec.get("seen") == head and isinstance(rec.get("head"), str):
+            return rec["head"]
+        return head
 
     def pending_run_since(self, pr: dict) -> str | None:
         """Creation time of the oldest still-pending run among the workflows the verdict considers (the latest
@@ -1037,7 +1082,12 @@ class _Decider:
             if self.pr_verdict[pr["number"]] != "pending":
                 continue
             run_since = self.pending_run_since(pr)
-            since = run_since or pr.get("head_pushed_at") or (self.state.get("pending_seen") or {}).get(pr["head_sha"])
+            ch = self.content_head(pr["number"])
+            since = run_since or pr.get("head_pushed_at") or (self.state.get("pending_seen") or {}).get(ch)
+            if ch != pr["head_sha"]:  # a carried merge of main does not restart the timer
+                seen = (self.state.get("pending_seen") or {}).get(ch)
+                if seen and (ts(since) is None or (ts(seen) and ts(seen) < ts(since))):
+                    since = seen
             if since is None or (minutes(self.now, since) or 0) <= self.cfg["verdict_stuck_minutes"]:
                 continue
             if run_since:
@@ -1231,7 +1281,7 @@ class _Decider:
                     seen[str(n)] = latest["created_at"]
                 self.pr_next[n] = "lead: unrelated failure"
                 continue
-            if "changes-requested" in labels:
+            if "changes-requested" in labels or self.review_request_pending(pr):
                 self.fixer(pr, issue, b, "review", latest, can_dispatch)
                 continue
             if v == "failure":
@@ -1299,9 +1349,27 @@ class _Decider:
             else:
                 self.pr_next[n] = f"mergeable state {state}"
 
+    def review_request_pending(self, pr: dict) -> bool:
+        """0040 §1.7: a trusted `Changes requested:` comment with no `changes-requested` label still reaches the
+        review fixer when it is newer than the head's push and than the PR's last fixer dispatch
+        (`fix_dispatched_at`), and no later approval exists (A261 decides those: `Answers changes <id>:` answers it, else the Lead is asked)."""
+        sent_t = ts((self.state.get("fix_dispatched_at") or {}).get(str(pr["number"])))
+        pushed = pr.get("head_pushed_at") or ""
+        a = self.approval_comment(pr)
+        for c in self.comments(pr):
+            if not c["body"].startswith("Changes requested:") or c["created_at"] < pushed:
+                continue
+            if sent_t is not None and (ts(c["created_at"]) or sent_t) <= sent_t:
+                continue
+            if a and c["created_at"] < a["created_at"]:
+                continue  # a later approval is A261's: it answers the request, or the Lead is asked why not
+            return True
+        return False
+
     def main_moved(self, pr: dict) -> bool:
-        """A red head whose branch is behind main, where main's head commit is newer than the head's latest
-        checks, and no update was made yet for this main SHA. Not while a fixer or a `Merge main:` update runs."""
+        """A red head whose branch is behind main (main has commits the head does not contain, whatever the
+        timestamps; 0040 §1.7), and no update was made yet for this main SHA. Not while a fixer or a `Merge main:`
+        update runs."""
         main, n = self.snap.get("main") or {}, pr["number"]
         if not main.get("sha") or not (pr.get("behind_by") or 0) > 0:
             return False
@@ -1310,9 +1378,7 @@ class _Decider:
         mm = (self.state.get("merge_main") or {}).get(str(n))
         if mm and mm.get("head") == pr["head_sha"] and (minutes(self.now, mm.get("at")) or 0) <= self.cfg["claim_grace_minutes"]:
             return False
-        checked = max((r.get("created_at") or "" for r in verdict.latest_runs(pr.get("runs", [])).values()), default="")
-        main_t, checked_t = ts(main.get("date")), ts(checked)
-        return main_t is not None and (checked_t is None or main_t > checked_t)
+        return True
 
     def auto_update(self, n: int) -> dict:
         """W3e's automatic branch update of PR n as {main, head, at} (#1369). `main_update` keeps the main SHA (the
@@ -1357,6 +1423,7 @@ class _Decider:
 
     def fixer(self, pr, issue, b, reason, latest, can_dispatch) -> None:
         n, head, st = pr["number"], pr["head_sha"], self.state
+        ch = self.content_head(n)  # the no-push guard keys on the content head (0040 section 3 step 5)
         if issue is None:  # architect/* PRs have no task block to build a fixer from
             self.add(n, NL, f"Needs a fix ({reason}); no task issue to send a fixer to.")
             self.pr_next[n] = "lead"
@@ -1428,7 +1495,7 @@ class _Decider:
         new_review = reason == "review" and any(
             c["body"].startswith("Changes requested:") and (sent_t is None or (ts(c["created_at"]) or sent_t) > sent_t)
             for c in self.comments(pr))
-        if sent.get(str(n)) == head and not new_review:
+        if sent.get(str(n)) == ch and not new_review:
             # The fixer ran on this head and changed nothing: hand the PR to the lead.
             age = minutes(self.now, sent_at)
             if age is None or age > self.cfg["claim_grace_minutes"]:
@@ -1463,7 +1530,7 @@ class _Decider:
                                                            "labels": ["changes-requested"]}})
         self.dispatch(BUILD_WF, {"issue": issue, "mode": "fix", "tier": tier, "attempt": rounds + 1,
                                  "pr": n, "reason": reason}, needs_prev=True, undo=undo)
-        sent[str(n)] = head
+        sent[str(n)] = ch
         st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
         self.pr_next[n] = f"fixer round {rounds + 1} ({reason}, {tier})"
 
@@ -1793,7 +1860,7 @@ class _Decider:
         if rounds >= cap and (st.get("dispatch_over_cap") or {}).get(str(n)) == head:
             return f"fix rounds used up ({cap}) and the one extra round was already used on head {head[:7]}"
         sent_m = minutes(self.now, (st.get("fix_dispatched_at") or {}).get(str(n)))
-        if (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_m is not None \
+        if (st.get("fix_dispatched") or {}).get(str(n)) == self.content_head(n) and sent_m is not None \
                 and sent_m <= self.cfg["claim_grace_minutes"]:  # sent, not yet seen in flight
             return f"a fixer was sent on head {head[:7]} {int(sent_m)} min ago (within `claim_grace_minutes`)"
         k = min(rounds, cap) + 1  # past the cap: one extra round, once per head
@@ -1812,7 +1879,7 @@ class _Decider:
                                                            "labels": ["changes-requested"]}})
         self.dispatch(BUILD_WF, {"issue": issue, "mode": "fix", "tier": tier, "attempt": k, "pr": n,
                                  "reason": reason}, needs_prev=True, undo=undo)
-        st.setdefault("fix_dispatched", {})[str(n)] = head
+        st.setdefault("fix_dispatched", {})[str(n)] = self.content_head(n)
         st.setdefault("fix_dispatched_at", {})[str(n)] = self.nowiso
         if k > cap:
             st.setdefault("dispatch_over_cap", {})[str(n)] = head
@@ -1830,10 +1897,12 @@ class _Decider:
         if self.runs("lead") or (sent and not (last and last >= sent)
                                  and (self.now - sent).total_seconds() / 60 < self.cfg["lead"]["lock_minutes"]):
             return "a Lead run is queued or running"
-        self.dispatch(ARCH_WF, {"role": "lead", "reason": "dispatch",
-                                "model": self.lead_pack_model(self.lead_items(), [])},
+        choice = self.lead_pack_choice(self.lead_items(), [])
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "dispatch", "model": choice[0]},
                       undo={"what": "Lead run (dispatch request)", "post": [],
-                            "state": [self.was("lead", "dispatched_at"), self.request_back(r)]})
+                            "state": [self.was("lead", "dispatched_at"), self.was("lead", "last_dispatch"),
+                                      self.request_back(r)]})
+        self.lead_record(choice, "dispatch", [])
         lead["dispatched_at"] = self.nowiso
         return None
 
@@ -1947,7 +2016,8 @@ class _Decider:
         out = []
         for n, item in list(self.issues.items()) + list(self.prs.items()):
             if label in self.labels[n]:
-                out.append({"number": n, "head_sha": item.get("head_sha"), "body": item.get("body"),
+                out.append({"number": n, "head_sha": self.content_head(n) if n in self.prs else item.get("head_sha"),
+                            "body": item.get("body"),
                             "labels": sorted(self.labels[n]), "title": item.get("title", ""),
                             "since": (item.get("label_since") or {}).get(label) or self.nowiso})
         return out
@@ -2033,7 +2103,7 @@ class _Decider:
         for n in self.lead_prs:
             if not any(lb.startswith("needs/") for lb in self.labels[n]):
                 p = self.prs[n]
-                out.append({"number": n, "head_sha": p["head_sha"], "body": p.get("body"),
+                out.append({"number": n, "head_sha": self.content_head(n), "body": p.get("body"),
                             "labels": sorted(self.labels[n]), "title": p.get("title", ""), "since": self.nowiso})
         if self.lead_live():  # open role:lead entries are the Lead's while it is live (P13); a failed scan adds none
             out += [i for i in self.entry_items("lead") if self.scan.get(i["surface"]) == "ok"]
@@ -2069,7 +2139,12 @@ class _Decider:
         `lab/verdict` status `updated_at`, else `created_at`. None when the status is not pending or has no
         timestamp: that is not stale (explicit fallback)."""
         cur = pr.get("verdict") or {}
-        return cur.get("since") if cur.get("state") == "pending" else None
+        since = cur.get("since") if cur.get("state") == "pending" else None
+        ch = self.content_head(pr["number"])
+        seen = (self.state.get("pending_seen") or {}).get(ch) if ch != pr["head_sha"] else None
+        if since is not None and seen and ts(seen) and ts(since) and ts(seen) < ts(since):
+            return seen  # a carried merge of main keeps the era's stamp, so the stale key stays the same
+        return since
 
     def lead_item_state(self, n: int) -> tuple[str, str] | None:
         """(class, stamp) of a recovery item, or None. `failed`: the task's latest trusted comment is a failed
@@ -2117,25 +2192,29 @@ class _Decider:
         nums |= {n for n in [*self.issues, *self.prs] if n != self.board and self.lead_item_class(n)}
         return sorted(nums)
 
-    def lead_pack_model(self, items: list[dict], asked: list[dict]) -> str:
-        """The model for a lead run (0034 §6.4): Opus when any item in the pack calls for it, else the base.
-        Fresh keys only decide whether to wake the Lead; the pack holds every current item."""
+    def lead_pack_choice(self, items: list[dict], asked: list[dict]) -> tuple[str, str | None, int | None]:
+        """(model, reason, item) for a lead run (0034 §6.4; 0040 §3 step 3, A275): Opus when any item in the
+        pack is heavy or carries a trusted `escalate: opus`, else the base. Fresh keys only decide whether to
+        wake the Lead; the pack holds every current item."""
         wanted = {i["number"] for i in asked}
-        model = None
         for n in self.lead_pack_numbers(items):
             tn = n if n in self.issues else (self.prs.get(n) or {}).get("task_issue")
             b = self.task(tn) if tn in self.issues else None
-            names = set(self.labels.get(n, ())) | (set(self.labels[tn]) if tn in self.issues else set())
-            rounds = sum(1 for k in range(1, self.cfg["max_fix_rounds"] + 1) if f"fix-round/{k}" in names)
-            got = model_select.lead_model(
-                attempts=self.claims(tn)[1] if tn in self.issues else 0, fix_rounds=rounds,
-                effort=b.effort if b else None, escalate=n in wanted,
-                item_class=self.lead_item_class(n) or (self.lead_item_class(tn) if tn in self.issues else None),
-                cfg=self.cfg)
+            got = model_select.lead_model(effort=b.effort if b else None, escalate=n in wanted, cfg=self.cfg)
             if got[1]:
-                return got[0]
-            model = got[0]
-        return model or model_select.lead_model(cfg=self.cfg)[0]
+                return got[0], got[1], n
+        return model_select.lead_model(cfg=self.cfg)[0], None, None
+
+    def lead_pack_model(self, items: list[dict], asked: list[dict]) -> str:
+        return self.lead_pack_choice(items, asked)[0]
+
+    def lead_record(self, choice: tuple, wake: str, fresh: list[str]) -> None:
+        """0040 §3 steps 3 and 5: keep why the last Lead run was started and on which model, so the next
+        review can count wakes and Opus runs by cause (`lead.last_dispatch` in the board state)."""
+        model, reason, item = choice
+        self.state.setdefault("lead", {})["last_dispatch"] = {
+            "at": self.nowiso, "model": model, "model_reason": reason, "model_item": item, "wake": wake,
+            "fresh": sorted(fresh)[:20], "fresh_count": len(fresh)}
 
     def lead_wake(self, blocked: bool) -> None:
         cfg = self.cfg.get("lead") or {}
@@ -2168,10 +2247,11 @@ class _Decider:
             if not (last and last >= sent) and since < cfg["lock_minutes"]:
                 return  # the lock: dispatched, no lead run seen yet
         undo = {"what": "Lead run", "post": [],
-                "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"),
+                "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"), self.was("lead", "last_dispatch"),
                           {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
-        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": self.lead_pack_model(items, asked)},
-                      undo=undo)
+        choice = self.lead_pack_choice(items, asked)
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": choice[0]}, undo=undo)
+        self.lead_record(choice, "fresh" if fresh else "escalate", fresh)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))
         self.lead_sent = {i["number"] for i in items if i.get("number") in self.prs}
@@ -2183,7 +2263,10 @@ class _Decider:
         fails = lead.get("failed_launches", 0)
         mode = "on" if self.lead_live() else "fallback"
         last = et_label(lead["last_run_at"]) if lead.get("last_run_at") else "never"
-        return [f"**Lead:** {mode} ({fails} failed launches); last run {last}"]
+        d = lead.get("last_dispatch") if isinstance(lead.get("last_dispatch"), dict) else {}
+        why = (f"; last start: {d.get('wake')}, {d.get('model')}"
+               + (f" ({d['model_reason']} on #{d.get('model_item')})" if d.get("model_reason") else "")) if d else ""
+        return [f"**Lead:** {mode} ({fails} failed launches); last run {last}{why}"]
 
     def architect_wake(self, blocked: bool, starved_ok: bool) -> None:
         cfg, st = self.cfg, self.state
@@ -2479,7 +2562,7 @@ class _Decider:
                 state = self.review_state(pr)
                 if state.startswith("reviewed ok") or state == "changes requested":
                     continue
-            elif head_reviewed(head, pushed, self.comments(pr), reviews):
+            elif head_reviewed(head, pushed, self.comments(pr), reviews) or self.content_reviewed(pr, reviews):
                 continue
             labels = sorted(self.labels[n])
             out.append({"number": n, "head_sha": head, "body": pr.get("body"), "labels": labels,
@@ -2493,6 +2576,17 @@ class _Decider:
                     continue
                 out.append(i)
         return out
+
+    def content_reviewed(self, pr: dict, reviews: list[dict]) -> bool:
+        """0040 §3 step 6 (A280): a merge-of-main head whose content head (step 5) was reviewed needs no new
+        review. The content head's evidence counts from when Tick first saw it. Never for `tools/lab/**` PRs:
+        the caller keeps those exact-head (A256)."""
+        n, head = pr["number"], pr["head_sha"]
+        ch = self.content_head(n)
+        if ch == head:
+            return False
+        rec = (self.state.get("content_head") or {}).get(str(n)) or {}
+        return head_reviewed(ch, rec.get("at") or "", self.comments(pr), reviews)
 
     def review_wake(self) -> None:
         cfg, st = self.cfg, self.state
@@ -2753,7 +2847,7 @@ class _Decider:
             return "changes requested"
         grace = self.cfg["claim_grace_minutes"]
         if n in self.run_target("fix") or (
-                (st.get("fix_dispatched") or {}).get(str(n)) == head and sent_t
+                (st.get("fix_dispatched") or {}).get(str(n)) == self.content_head(n) and sent_t
                 and (minutes(self.now, sent_at) or 0) <= grace):
             return "correction underway"
         if nxt in ("Architect approval", "Lead approval", "design review (gate)"):
@@ -2912,7 +3006,7 @@ class _Decider:
         # Per-PR records of closed PRs: dropped, or the state outgrows the board body (65536 characters)
         # and every later board write fails, losing probe, fixer and day records each tick.
         for key in ("fix_dispatched", "fix_dispatched_at", "merge_failures", "unrelated_seen",
-                    "merge_main"):
+                    "merge_main", "content_head"):
             if isinstance(self.state.get(key), dict):
                 self.state[key] = {k: v for k, v in self.state[key].items() if k.isdigit() and int(k) in self.prs}
         md = self.board_md(paused, hold)
@@ -3135,7 +3229,8 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
               "same_repo": ((raw["head"].get("repo") or {}).get("full_name") or "").lower() == gh.repo.lower(),
               "updated_at": raw["updated_at"], "task_issue": int(m.group(1)) if m else None,
               "comments": [], "label_since": {}, "last_comment": None, "runs": [], "head_pushed_at": None,
-              "verdict": None, "mergeable_state": None, "approval_carry": None, "changed_paths": None}
+              "verdict": None, "mergeable_state": None, "approval_carry": None, "changed_paths": None,
+              "content_carry": None}
         tracked = ghmod.is_trusted(author) and pr["same_repo"] and ref.startswith(("task/", "architect/", "lead/"))
         verdict_only = ghmod.is_trusted(author) and pr["same_repo"] and not tracked
         events = list(gh.get_all(f"/repos/{{repo}}/issues/{raw['number']}/timeline")) if (tracked or verdict_only) else None
@@ -3165,6 +3260,15 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
                         if e.status not in (404, 422):
                             raise
                         pr["approval_carry"] = False
+            # 0040 section 3 step 5: one compare per new head, from the content head, only when the head moved.
+            rec = (st.get("content_head") or {}).get(str(raw["number"]))
+            if isinstance(rec, dict) and rec.get("seen") != sha and isinstance(rec.get("head"), str) \
+                    and rec["head"] != sha:
+                try:
+                    pr["content_carry"] = approval_carries(
+                        gh.get(f"/repos/{{repo}}/compare/{rec['head']}...{sha}"), sha, rec["head"])
+                except Exception:  # never raises: an API error is no carry
+                    pr["content_carry"] = False
         prs.append(pr)
     main = _main_facts(gh, prs)
     # WH1 (#1382): main's head and each red run's failing job and first error line; never raises.

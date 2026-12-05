@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 0040: What the 2026-12-05 production window teaches, and the first fixes
 
-Status: **proposed** (claude-architect, 2026-12-05, cloud session). Waits for the owner's approval; nothing
-below is in force until this PR merges. Source: the owner's `architect:run` sessions of 2026-12-05 ET
+Status: **accepted** (owner, 2026-12-05 21:42Z on #1534: steps 1–6, the Lead model change included).
+Steps 1–6 are in force (rulings A275–A280, [RULINGS](../docs/workflow/RULINGS.md)); written by
+claude-architect, 2026-12-05, cloud session. Source: the owner's `architect:run` sessions of 2026-12-05 ET
 asking for a review of the two reports linked on #1381: the evidence report (branch
 `claude/ecstatic-hypatia-13aqm6`, `facts/workflow/production-cycle-evidence-2026-12-05.md`, commit
 `054fd26`) and the Fable run's analysis (`reports/workflow-analysis-2026-12-05.md`, `b16940f`).

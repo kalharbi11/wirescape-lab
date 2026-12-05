@@ -233,6 +233,11 @@ Filed in order; the board has the live state.
 
 ## Logic set (0039 lane M, row M1; design [0039 §8.1](../../proposals/0039-preapproved-backlog-and-lanes.md), A274)
 LOGIC-0 registers all six modules. After it merges, LOGIC-1 to LOGIC-6 run in parallel, each in its own folder.
+**Filing check and M1 (A277, 0040 §3 step 1):** each LOGIC-1 to LOGIC-6 PR replaces a LOGIC-0 stub, so its
+`module/essentials.<id>/*` M1 rows go red against the stub; that is expected and is no fixer's work. Once all six
+PRs have an M1 number, one Architect run declares all six (A268 `basis: stub`, 1.3 × measured, rounded up to
+50) in one docs PR. Native builders get `build/deps-cache` (A276), so no `inputs: wirescape-test` stopgap is
+needed. Overturned if a graph or fixed row is red on a LOGIC PR.
 | Order | Task | What | Tier | Merge | Depends |
 |---|---|---|---|---|---|
 | 1200 | LOGIC-0 (filed by the Architect, A274) | Scaffold and register compare, logic, min_max, arithmetic, sample_hold, ab_switch | standard | architect | — |

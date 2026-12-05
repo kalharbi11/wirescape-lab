@@ -117,7 +117,8 @@ class LeadWakeTest(unittest.TestCase):
         self.assertEqual(st["lead"]["seen"], [tick.item_key(lead_item())])
         undo = got[0]["undo"]
         self.assertEqual({tuple(e["path"]) for e in undo["state"]},
-                         {("lead", "dispatched_at"), ("lead", "seen"), ("lead", "failed_launches")})
+                         {("lead", "dispatched_at"), ("lead", "seen"), ("lead", "last_dispatch"),
+                          ("lead", "failed_launches")})
         self.assertIn("**Lead:** on", md)
         lines = md.splitlines()
         arch = next(i for i, x in enumerate(lines) if x.startswith("**Last Architect run:**"))

@@ -208,6 +208,15 @@ def load(gh, cfg, mode, issue_no, pr_no, tier, attempt, reason):
     return plan(cfg, mode, issue, comments, pr, tier, attempt, reason), issue, comments, pr
 
 
+NATIVE_PREFIXES = ("native/", "engine/", "host/", "modules/", "sdk/", "tests/native")
+
+
+def native_task(task) -> bool:
+    """0040 §3 step 2 (A276): a task whose allowed paths reach native code gets the staged native build
+    dependencies (`build/deps-cache`), so its builder can run the native build offline."""
+    return any(isinstance(p, str) and p.lstrip("./").startswith(NATIVE_PREFIXES) for p in task.get("paths") or ())
+
+
 def write_output(pairs):
     path = os.environ.get("GITHUB_OUTPUT")
     if not path:
@@ -248,7 +257,7 @@ def main(argv=None):
         handle.write(build_prompt(args.mode, issue, extras))
     write_output({"model": task["model"], "max_turns": task["max_turns"], "budget_usd": task["budget_usd"],
                   "branch": task["branch"], "branch_exists": str(extras["branch_exists"]).lower(),
-                  "inputs": ",".join(task["inputs"])})
+                  "inputs": ",".join(task["inputs"]), "native": str(native_task(task)).lower()})
     summary(f"prepare: {args.mode} #{task['issue']} tier {task['tier']} model {task['model']} "
             f"branch {task['branch'] or '-'} (exists: {str(extras['branch_exists']).lower()})")
     return 0
