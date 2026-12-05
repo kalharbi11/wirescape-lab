@@ -101,6 +101,14 @@ class LeadModelTest(unittest.TestCase):
         d = st["lead"]["last_dispatch"]
         self.assertEqual((d["model"], d["model_reason"], d["model_item"]), ("sonnet", None, None))
 
+    def test_ledger_op_keeps_model_reason_and_wake(self):
+        """A281: the dispatch's ledger op carries the model, its reason and the wake; the inputs do not."""
+        actions = run(on_cfg(), [item(51, effort="heavy")])[0]
+        got = lead_dispatches(actions)[0]
+        self.assertEqual(got["inputs"], {"role": "lead", "reason": "item", "model": "opus"})
+        op = tick._compact(got)
+        self.assertEqual((op["model"], op["model_reason"], op["wake"]), ("opus", "heavy", "fresh"))
+
     def test_stale_untrusted_and_old_escalation_ignored(self):
         old = comment("escalate: opus", 500)
         stranger = comment("escalate: opus", 5, author="stranger")
