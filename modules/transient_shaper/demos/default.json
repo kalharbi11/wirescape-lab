@@ -1,0 +1,212 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Transient Shaper punch",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7,
+      "feedback_block": 16
+    },
+    "name": "Transient Shaper punch",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 220
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.adsr",
+        "version": 2,
+        "parameters": {
+          "attack": 0.002,
+          "decay": 0.15,
+          "sustain": 0.2,
+          "release": 0.1
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.quad_vca",
+        "version": 1,
+        "parameters": {
+          "level1": 0.8
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.transient_shaper",
+        "version": 1,
+        "parameters": {
+          "attack": 0.8,
+          "sustain": -0.4
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 3,
+          "port": "in1"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "envelope"
+        },
+        "to": {
+          "module": 3,
+          "port": "cv1"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "out1"
+        },
+        "to": {
+          "module": 5,
+          "port": "left"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 5,
+          "port": "left"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 4,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 4,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 24000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 24000,
+      "type": "noteOn",
+      "node": 2,
+      "key": 60
+    },
+    {
+      "frame": 48000,
+      "type": "noteOff",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 48000,
+      "type": "noteOff",
+      "node": 2,
+      "key": 60
+    },
+    {
+      "frame": 72000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 72000,
+      "type": "noteOn",
+      "node": 2,
+      "key": 60
+    },
+    {
+      "frame": 96000,
+      "type": "noteOff",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 96000,
+      "type": "noteOff",
+      "node": 2,
+      "key": 60
+    },
+    {
+      "frame": 120000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 120000,
+      "type": "noteOn",
+      "node": 2,
+      "key": 60
+    },
+    {
+      "frame": 144000,
+      "type": "noteOff",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 144000,
+      "type": "noteOff",
+      "node": 2,
+      "key": 60
+    }
+  ],
+  "windows": [
+    {
+      "kind": "silent",
+      "start": 0,
+      "end": 16000
+    },
+    {
+      "kind": "active",
+      "start": 24500,
+      "end": 48000
+    },
+    {
+      "kind": "active",
+      "start": 72500,
+      "end": 96000
+    }
+  ],
+  "frequencies": []
+}
