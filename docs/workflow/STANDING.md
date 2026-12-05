@@ -95,6 +95,14 @@ checks pass; it never leaves it for the owner. The owner is asked only for big w
 activation, caps, required checks, new automation), "Fixed" CONSTRAINTS items, `release: owner`, and sound
 by ear. Overturned only by the owner.
 
+**SR27 Pre-approved backlog (owner, 2026-12-05, A273, [0039](../../proposals/0039-preapproved-backlog-and-lanes.md)).**
+Every row in 0039 §4 is approved by the owner with its guards (0039 §2). The Lead files them in lane order
+without asking, two tasks ahead in each open lane, each issue quoting its row and copying its guards into
+"Not allowed". A design-first row becomes a `Design row:` issue with `needs/architect`; the Architect writes
+its section, and the build rows it names are pre-approved within the same guards. A row that needs a held
+item (0039 §6) or crosses a guard stops at `needs/architect`, and only that row waits (SR19).
+`queue_exhausted` is set only when 0039 §4 is used up. Bounds B1–B6 hold.
+
 **SR20 Fewer stops (amended 2026-11-28, 0027; Architect, 2026-11-24, run 29, A57; owner: "move forward without many stops
 until merge-ready").** (a) **Self-release:** Tick releases the next task when every `depends:` issue is closed
 (`release: auto`); if the issue does not exist the Architect files it quoting the contract row.

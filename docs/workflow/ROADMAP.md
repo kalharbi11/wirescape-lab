@@ -48,6 +48,9 @@ experiments XU1 UI flexibility, XD1 Daisy build, XP1 patch compiler, XC1 CLAP, 0
 `wirescape-headless` (Player v1: gates PG1–PG10, [0025](../../proposals/0025-player-osc-scripts-tools.md) §2.10)
 run from their own task pools.
 
+## Open again (A273, 2026-12-05)
+The owner's pre-approved backlog [0039](../../proposals/0039-preapproved-backlog-and-lanes.md) reopens the safe rows of M10 (R1, facts), M11 (K1, K2, K4, K5, K8, K9), M12 (P0–P3, developer mode) and SC5c/d in lanes, and holds the rest (0039 §6). Where a row below conflicts, 0039 wins.
+
 ## Parked or cut (0026 §6)
 | Item | State | Reopens when |
 |---|---|---|
