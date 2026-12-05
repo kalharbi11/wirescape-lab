@@ -5,7 +5,7 @@ Module ID: `essentials.compare` (ABI 2, version 1). Category: Utility. Proposal 
 
 **Status: scaffold (LOGIC-0).** The ports and parameters below are the permanent contract. The DSP is a stub (every output is 0) until LOGIC-1.
 
-Compares `a` with `b` plus `threshold`. `greater` goes high when A is above B + threshold and `less` when A is below B - threshold; `hysteresis` is the dead band that stops chatter near the edge.
+`greater` turns on when a - b > `threshold` + `hysteresis`/2 and turns off when a - b < `threshold` - `hysteresis`/2; between the two it holds its state. `hysteresis` is the total band width, centred on `threshold`. `less` is always the complement of `greater`, so exactly one of the two is high on every sample. With `hysteresis` 0, `greater` is strict `>`. Gate outputs are exactly 0.0 or 1.0. A non-finite input reads as 0. Details: proposal 0039 section 8.1.
 
 | Port | Direction | Hint | Poly | Unpatched |
 |---|---|---|---|---|

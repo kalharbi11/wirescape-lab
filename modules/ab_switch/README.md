@@ -5,7 +5,7 @@ Module ID: `essentials.ab_switch` (ABI 2, version 1). Category: Utility. Proposa
 
 **Status: scaffold (LOGIC-0).** The ports and parameters below are the permanent contract. The DSP is a stub (every output is 0) until LOGIC-6.
 
-Passes `a` or `b` to `out`. Mode Gate: `select` low gives A, high gives B. Mode Toggle: each rising edge of `select` swaps. `fade` (ms) crossfades the change so it does not click.
+Passes `a` or `b` to `out`. Mode Gate: `select` low chooses A, high (>= 0.5) chooses B. Mode Toggle: each rising edge of `select` flips the choice; after `reset()` the previous `select` is low, so an input already high on the first sample counts as an edge, and `reset()` chooses A. `fade` (ms, 0 switches on the sample) crossfades linearly. At rest the output is bit-identical to the chosen input. A non-finite input reads as 0. Details: proposal 0039 section 8.1.
 
 | Port | Direction | Hint | Poly | Unpatched |
 |---|---|---|---|---|

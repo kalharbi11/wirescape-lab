@@ -5,7 +5,7 @@ Module ID: `essentials.logic` (ABI 2, version 1). Category: Utility. Proposal 00
 
 **Status: scaffold (LOGIC-0).** The ports and parameters below are the permanent contract. The DSP is a stub (every output is 0) until LOGIC-2.
 
-Reads `a` and `b` as gates (high above `threshold`) and outputs AND, OR, XOR and NOT A as gates.
+Reads `a` and `b` as gates (an input is high when >= `threshold`) and outputs AND, OR, XOR and NOT A as gates, exactly 0.0 or 1.0. A non-finite input reads as 0. Details: proposal 0039 section 8.1.
 
 | Port | Direction | Hint | Poly | Unpatched |
 |---|---|---|---|---|

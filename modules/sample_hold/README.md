@@ -5,7 +5,7 @@ Module ID: `essentials.sample_hold` (ABI 2, version 1). Category: Utility. Propo
 
 **Status: scaffold (LOGIC-0).** The ports and parameters below are the permanent contract. The DSP is a stub (every output is 0) until LOGIC-5.
 
-On a rising edge of `trigger`, `out` takes the value of `in` and holds it. Mode Sample holds until the next trigger; Track follows `in` while the trigger is high and holds when it falls.
+Mode Sample: on each rising edge of `trigger`, `out` takes the value of `in` and holds it until the next edge. Mode Track: `out` follows `in` while `trigger` is high and holds while it is low. `trigger` is high at >= 0.5. After `reset()` the previous trigger is low, so a trigger already high on the first sample counts as a rising edge, and the held value is 0. A non-finite input reads as 0. `out` is clamped to +-16. Details: proposal 0039 section 8.1.
 
 | Port | Direction | Hint | Poly | Unpatched |
 |---|---|---|---|---|
