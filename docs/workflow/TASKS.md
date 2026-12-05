@@ -250,6 +250,18 @@ needed. Overturned if a graph or fixed row is red on a LOGIC PR.
 - S1 P1-rest waits for an Architect note: A123 freezes the stock panels, and lane M owns `modules/*/panel.json`.
 - F7, I3 and I4 need the cloud or Windows and stay unfiled until a venue is up.
 
+## Engine lane E: `wire/rt` (0039 lane E, M10 R1; design [0039 §8.2](../../proposals/0039-preapproved-backlog-and-lanes.md), A282)
+E1 design row #1546 is done. The Lead files E2a–E2d as one chain: E2a `status/ready`, the others
+`status/queued`, each `depends:` on the row before it. All four share `engine/render.cpp`, so they never run in
+parallel (A277 check, written in §8.2). Each must pass Golden patch renders (three platforms) and M1 paired
+(graph and fixed rows within +1 %) at its exact head. No A237 declaration exists for these rows.
+| Order | Task | What | Tier | Merge | Depends |
+|---|---|---|---|---|---|
+| 1001a | E2a rt core (not filed) | rt `ramp.h`, `taper.h`, `amount.h`, `gain.h`; frozen reference; `abi2_rt_tests`, `abi2_rt_standalone`; delete `linear_ramp.h` | heavy | architect | — (E1 done) |
+| 1001b | E2b parameter path (not filed) | `Parameter` on rt; `parameter.h`; `to_normal` calls | heavy | architect | E2a |
+| 1001c | E2c modulation and edge state (not filed) | `modulation.h`; `ModAmount`/`EdgeGain` from rt | heavy | architect | E2b |
+| 1001d | E2d ports, poly, delay, buses (not filed) | `signal.h`, `delay.h`; `gather_inputs`, feedback, buses | heavy | architect | E2c |
+
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 
 **Backlog (A273, owner 2026-12-05):** the pre-approved backlog is [0039](../../proposals/0039-preapproved-backlog-and-lanes.md) §4, in lanes W, F, I, E, S, M and H (SR27). The Lead files from it, two tasks ahead per lane. The rows below are history and the items 0039 does not cover.
