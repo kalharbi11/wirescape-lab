@@ -1,0 +1,107 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.envelope_follower",
+  "name": "Envelope Follower",
+  "category": "Dynamics",
+  "ports": [
+    {
+      "id": "in",
+      "name": "In",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": null
+    },
+    {
+      "id": "envelope",
+      "name": "Envelope",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_uni",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly",
+      "stereo_pair": null
+    }
+  ],
+  "parameters": [
+    {
+      "id": "attack",
+      "name": "Attack",
+      "minimum": 0.1,
+      "maximum": 500,
+      "default": 5,
+      "unit": "ms",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "release",
+      "name": "Release",
+      "minimum": 1,
+      "maximum": 5000,
+      "default": 200,
+      "unit": "ms",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "gain",
+      "name": "Gain",
+      "minimum": -24,
+      "maximum": 24,
+      "default": 0,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "threshold",
+      "name": "Threshold",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.1,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Peak"
+        },
+        {
+          "value": 1,
+          "label": "RMS"
+        }
+      ]
+    }
+  ]
+}

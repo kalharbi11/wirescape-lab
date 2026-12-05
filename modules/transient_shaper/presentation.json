@@ -1,0 +1,82 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.transient_shaper",
+  "name": "Transient Shaper",
+  "category": "Dynamics",
+  "ports": [
+    {
+      "id": "left",
+      "name": "In L",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "In R",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "left",
+      "name": "Out L",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "Out R",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "attack",
+      "name": "Attack",
+      "minimum": -1,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "sustain",
+      "name": "Sustain",
+      "minimum": -1,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "output",
+      "name": "Output",
+      "minimum": -24,
+      "maximum": 24,
+      "default": 0,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

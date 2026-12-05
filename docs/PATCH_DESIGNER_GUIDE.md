@@ -885,3 +885,26 @@ Test native WAV, real WASM catalogue, old patch/state migration
 and CPU before calling this feature released. The 27th parameter
 must appear in generated catalogue and grouped panel. Device/Pi
 listening remains an owner step.
+
+
+## Mixing set (A260, proposal 0038; DSP lands in MIX-1 to MIX-9)
+
+Nine stereo mixing modules, all with `left`/`right` buses (an unpatched `right` input reads `left`, so a mono source gives dual mono). Their IDs, ports and parameters are fixed; until each module's MIX task merges, the module passes its input straight through and its CV and gate outputs read 0.
+
+EQ (Filter) is a three-band equaliser: a low shelf, a peaking mid band with adjustable Q, and a high shelf, then an output gain. A band whose gain is exactly 0 dB is bypassed, so the default settings pass the signal through unchanged. Patch a stereo pair into `left` and `right`, or only `left` for dual mono.
+
+Compressor (Dynamics) is a feed-forward stereo compressor with a soft knee. Both channels share one gain, so the stereo image holds. Patch a signal into `sidechain` to make another source trigger the compression. The `gain_reduction` output is a CV from 0 to 1 for 0 to 24 dB of reduction; patch it into Monitor or into another module.
+
+Limiter (Dynamics) is a look-ahead peak limiter that guarantees no output sample goes above the ceiling. Raise `input_gain` to push the signal into it. Look-ahead is 1 ms, so the output is delayed by about 1 ms and the engine does not compensate for that. `gain_reduction` is a CV output, 0 to 1 for 0 to 24 dB.
+
+Gate (Dynamics) is a noise gate and downward expander. It opens at `threshold` and closes 6 dB lower, with attack, hold and release; `range` sets how far it turns the signal down when closed (80 dB is a full gate, small values give an expander). Patch `sidechain` to key it from another source. The `gate` output is 1 while it is open and can trigger other modules.
+
+Saturator (Effects) adds harmonics with a 2x oversampled waveshaper. `shape` picks Soft (tanh), Hard (clip) or Warm (asymmetric, with a DC blocker); `drive` sets how hard it is pushed, `tone` tilts the brightness around 1 kHz after the shaper, and `mix` blends in the dry signal.
+
+Stereo Tool (Utility) handles the stereo picture: gain, balance, width (0 is mono, 1 unchanged, 2 doubles the side signal), a mono switch and a polarity invert for each channel. At default settings the signal passes through unchanged.
+
+Envelope Follower (Dynamics) turns the loudness of an audio signal into a control voltage. `envelope` follows the amplitude (Peak or RMS, with its own attack and release) and `gate` goes high while the envelope is above `threshold`. Use it to make a drum loop duck a pad or open a filter.
+
+Mix Filter (Filter) is a high-pass and a low-pass in series for cleaning up a track: cut rumble below `hp_freq` and hiss above `lp_freq`, at 12 or 24 dB per octave. With the high-pass at 20 Hz and the low-pass at 20 kHz both are bypassed, so the defaults pass the signal through unchanged.
+
+Transient Shaper (Dynamics) reshapes the attack and sustain of a sound without a threshold. Raise `attack` to make drums snappier, lower `sustain` to dry out a ringing tail. Each control spans plus or minus 12 dB, and at 0 and 0 the signal passes through unchanged.
