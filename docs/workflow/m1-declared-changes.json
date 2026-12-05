@@ -2,5 +2,27 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "note": "Architect-owned (A237). Declared M1 paired Instruction changes for a promotion that overrides an existing module: module ID, task, expiry (YYYY-MM-DD, ET), max_percent. Only rows module/<id>/... may exceed +1 %, up to max_percent; every other row stays strict. At most 3 entries; an expired or malformed entry fails the gate. Read by bench/m1/paired.py once M1-D (A237) merges.",
   "format": 1,
-  "changes": []
+  "changes": [
+    {
+      "id": "essentials.compressor",
+      "task": 1461,
+      "expires": "2026-12-12",
+      "max_percent": 550,
+      "why": "MIX-2 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); graph and fixed rows stay strict"
+    },
+    {
+      "id": "essentials.limiter",
+      "task": 1462,
+      "expires": "2026-12-12",
+      "max_percent": 250,
+      "why": "MIX-3 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); graph and fixed rows stay strict"
+    },
+    {
+      "id": "essentials.gate",
+      "task": 1463,
+      "expires": "2026-12-12",
+      "max_percent": 300,
+      "why": "MIX-4 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); graph and fixed rows stay strict"
+    }
+  ]
 }
