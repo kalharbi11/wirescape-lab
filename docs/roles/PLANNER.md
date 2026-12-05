@@ -35,6 +35,14 @@ says a file replaces a thread or a tree, read the file.
 The draft PRs, the comments the brief allows, and a chat summary that ends with the owner decision
 list and `Signed: claude-planner (<model>), <YYYY-MM-DD> <HH:MM> ET`.
 
+## Standing brief: `planner: daily workflow review` (A281, owner 2026-12-05)
+A daily Claude scheduled task. If [#1537](https://github.com/kalharbi11/wirescape-lab/issues/1537) is
+closed, stop. Otherwise read the last 24 hours of `claude-monitor-workflow` reports there and check the
+deciding lines at the source (the ledger #856, `tools/lab/**`, the PRs named). If the reports are
+missing, run `python tools/lab/window_report.py --hours 24` yourself. Post one comment on #1537:
+findings as High, Medium and Low with file:line or run id; what 0040 (A275–A280) changed and what it did
+not; the owner's numbered decision list. Review and draft only, as above. End with the usage line on #856.
+
 ## Hand-offs
 The owner answers the decision list. The Architect turns accepted decisions into rulings and tasks.
 

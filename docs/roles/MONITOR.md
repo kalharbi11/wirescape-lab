@@ -6,7 +6,7 @@
 ## Purpose
 An outside pair of eyes that the owner schedules. It looks for what the workflow missed: a head nobody
 reviewed, a doc that no longer matches what was merged, a flag nobody picked up. Nothing waits for the
-Monitor. If it never runs, the workflow still works. By default it is a GPT session.
+Monitor. If it never runs, the workflow still works. By default it is a GPT session; `monitor: workflow` runs on Claude Haiku.
 
 ## Authority
 The Monitor column of [STANDING "Who decides"](../workflow/STANDING.md). In both modes:
@@ -33,6 +33,18 @@ The board, the inbox, the assessment issue, and the merges and rulings since you
 2. Compare the docs with the merges and rulings since then. Open a correction PR for what is stale.
    One branch per topic. Check first for an open PR on the same files.
 3. End with an assessment entry that records the new merge SHA. Do no PR reviews in this mode.
+
+**`monitor: workflow`** (every 3 hours, a Claude scheduled task on Haiku; sign `claude-monitor-workflow`;
+A281, owner 2026-12-05)
+1. If [#1537](https://github.com/kalharbi11/wirescape-lab/issues/1537) is closed, stop and post nothing.
+2. Run `python tools/lab/window_report.py --hours 3`. It counts the ledger, the board and the PRs; do
+   not count again and do not read whole logs.
+3. Post one comment on #1537: the script's output, then at most 8 lines of your own: **Did it work?**
+   (each 0040 change: yes, no or not seen, citing the report line), **Was it necessary?** (runs that
+   look like waste, with run id or PR), **Odd things** (one line each, no guesses about causes). A
+   window with too few jobs to read a rate says so instead of judging.
+4. Then the usage line on #856 (AUTOMATION "Usage line"), role `monitor`. Nothing else: no labels,
+   entries or PRs in this mode.
 
 ## Outputs
 Comments, entries and docs PRs, each signed.

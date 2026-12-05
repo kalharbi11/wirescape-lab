@@ -642,9 +642,12 @@ class _Decider:
         self.labels[n] = {lb for lb in self.labels[n] if not lb.startswith("status/")} | {to}
         self.act("swap_status", number=n, to=to, **({"needs_prev": True} if needs_prev else {}))
 
-    def dispatch(self, workflow: str, inputs: dict, needs_prev: bool = False, undo: dict | None = None) -> None:
+    def dispatch(self, workflow: str, inputs: dict, needs_prev: bool = False, undo: dict | None = None,
+                 why: dict | None = None) -> None:
+        """`why` (A281): fields the ledger keeps with the dispatch op (`model_reason`, `wake`); never sent as inputs."""
         self.act("dispatch", workflow=workflow, inputs={k: str(v) for k, v in inputs.items()},
-                 **({"needs_prev": True} if needs_prev else {}), **({"undo": undo} if undo else {}))
+                 **({"needs_prev": True} if needs_prev else {}), **({"undo": undo} if undo else {}),
+                 **({"why": why} if why else {}))
         if workflow == BUILD_WF and inputs.get("mode") != "probe":
             self.dispatched += 1
 
@@ -1901,7 +1904,8 @@ class _Decider:
         self.dispatch(ARCH_WF, {"role": "lead", "reason": "dispatch", "model": choice[0]},
                       undo={"what": "Lead run (dispatch request)", "post": [],
                             "state": [self.was("lead", "dispatched_at"), self.was("lead", "last_dispatch"),
-                                      self.request_back(r)]})
+                                      self.request_back(r)]},
+                      why={"model_reason": choice[1], "wake": "dispatch"})
         self.lead_record(choice, "dispatch", [])
         lead["dispatched_at"] = self.nowiso
         return None
@@ -2249,9 +2253,10 @@ class _Decider:
         undo = {"what": "Lead run", "post": [],
                 "state": [self.was("lead", "dispatched_at"), self.was("lead", "seen"), self.was("lead", "last_dispatch"),
                           {"path": ["lead", "failed_launches"], "value": lead.get("failed_launches", 0) + 1}]}
-        choice = self.lead_pack_choice(items, asked)
-        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": choice[0]}, undo=undo)
-        self.lead_record(choice, "fresh" if fresh else "escalate", fresh)
+        choice, wake = self.lead_pack_choice(items, asked), "fresh" if fresh else "escalate"
+        self.dispatch(ARCH_WF, {"role": "lead", "reason": "item", "model": choice[0]}, undo=undo,
+                      why={"model_reason": choice[1], "wake": wake})
+        self.lead_record(choice, wake, fresh)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))
         self.lead_sent = {i["number"] for i in items if i.get("number") in self.prs}
@@ -3380,9 +3385,11 @@ def _compact(a: dict) -> dict:
     for k in ("number", "pr", "label", "labels", "to", "state", "run_id", "workflow", "text"):
         if k in a:
             out[k] = a[k]
-    for k in ("issue", "mode", "role", "reason"):
+    for k in ("issue", "mode", "role", "reason", "model"):
         if k in a.get("inputs", {}):
             out[k] = a["inputs"][k]
+    for k, v in (a.get("why") or {}).items():  # A281: why a Lead run started, for the window report
+        out[k] = v
     return out
 
 
