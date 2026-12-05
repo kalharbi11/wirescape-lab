@@ -310,7 +310,7 @@ class FolderPresentationTests(unittest.TestCase):
         # Folder entries trail the stock ones, sorted by ID. Pinned explicitly (#1453 review item 2): a stock ID
         # that drifted into the folder block must fail here, so this list is not derived from the generator's output.
         folder_ids = (
-            'essentials.adsr', 'essentials.chord', 'essentials.clock_divmult', 'essentials.compressor',
+            'essentials.adsr', 'essentials.chaos_lite', 'essentials.chord', 'essentials.clock_divmult', 'essentials.compressor',
             'essentials.cv_to_notes', 'essentials.envelope_follower', 'essentials.eq',
             'essentials.function_envelope', 'essentials.gate', 'essentials.limiter', 'essentials.macro',
             'essentials.mix_filter', 'essentials.notes_to_cv', 'essentials.quad_vca', 'essentials.quantizer',
