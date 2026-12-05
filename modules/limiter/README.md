@@ -3,9 +3,11 @@
 
 Module ID: `essentials.limiter` (ABI 2, version 1). Category: Dynamics. Proposal 0038 (A260), section 3.3.
 
-**Status: scaffold (MIX-0).** The ports and parameters below are the permanent contract. The DSP is a stub (bus outputs equal the inputs, CV and gate outputs are 0) until MIX-3.
+The ports and parameters below are the permanent contract.
 
-Look-ahead peak limiter that links both channels. Look-ahead is fixed at 1 ms (latency round(0.001 x rate) samples; the fixed buffers are sized for 192 kHz). The gain is the running minimum over the look-ahead window, then smoothed, so no output sample exceeds the ceiling. The engine has no latency compensation. In this scaffold the latency is 0; MIX-3 adds it. `gain_reduction` is a unipolar CV output, 0 to 1 for 0 to 24 dB of reduction.
+Look-ahead peak limiter that links both channels (one gain for both). Look-ahead is fixed at 1 ms. **Latency: `round(0.001 x rate)` samples** (44 at 44.1 kHz, 48 at 48 kHz, 96 at 96 kHz, 192 at 192 kHz; capped at 192, so above 192 kHz the look-ahead is shorter than 1 ms). The engine has no latency compensation, so parallel paths need their own delay. The gain is the running minimum over the look-ahead window, averaged over the same window, so **no output sample exceeds the ceiling**: this is a hard guarantee and there is no final clip. A signal that stays under the ceiling comes out exactly the input delayed by the latency. `gain_reduction` is a unipolar CV output, 0 to 1 for 0 to 24 dB of reduction (linear in dB, clamped), 0 while the gain is 1.
+
+Input Gain is applied before the limiter (0 to 24 dB, glides over about 5 ms). Ceiling is the peak limit (-24 to 0 dB, glides the same way). Release is the time constant of the exponential recovery (1 to 1000 ms); attack is the fixed 1 ms ramp. Non-finite input samples are treated as 0 and samples beyond +-1e6 are clamped.
 
 | Port | Direction | Hint | Poly | Unpatched |
 |---|---|---|---|---|
@@ -23,6 +25,6 @@ Parameters (continuous ones are modulatable and automatable; stepped ones use st
 | `ceiling` | Ceiling | -24 to 0 | -0.3 | dB | linear |  |
 | `release` | Release | 1 to 1000 | 50 | ms | log |  |
 
-Tests to land with MIX-3: with +24 dB input gain, sine, noise and impulse trains never exceed the ceiling (every sample, four rates); a signal below the ceiling comes out exactly delayed by the latency; `gain_reduction` is 0 then.
+Tests: with +24 dB input gain, sine, noise and impulse trains never exceed the ceiling (every sample, four rates); a signal below the ceiling comes out exactly delayed by the latency with `gain_reduction` 0. See `DESIGN.md` for the method.
 
 No state is saved beyond the parameters.
