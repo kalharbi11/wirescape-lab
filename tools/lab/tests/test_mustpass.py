@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -164,6 +165,55 @@ class PrepareTest(unittest.TestCase):
     def test_outside_tree_refused(self):
         _, _, calls = self.go(["cd /abs && npx playwright test", "cd ../x && npm test", "cd a/../.. && true"])
         self.assertEqual([c for c, _ in calls if c.startswith("npm ci") or "install" in c], [])
+
+    def test_tree_root_accepted(self):
+        open(os.path.join(self.tmp.name, "package-lock.json"), "w").close()
+        code, _, calls = self.go(["cd . && npm test"])
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[0], ("npm ci", self.tmp.name))
+        self.assertIn(("cd . && npm test", self.tmp.name), calls)
+
+    def test_directory_aliases_prepared_once(self):
+        code, _, calls = self.go(["cd apps/studio && npm test", "cd ./apps/studio && npm run lint",
+                                  "cd apps/studio/ && npm run typecheck"])
+        self.assertEqual(code, 0)
+        self.assertEqual([c for c, _ in calls].count("npm ci"), 1)
+
+    def test_outside_lockfile_never_prepared(self):
+        # a real directory outside the tree (a sibling of it), reached by a symlink inside the tree
+        outside = self.tmp.name + "-outside"
+        os.makedirs(outside)
+        self.addCleanup(shutil.rmtree, outside, True)
+        open(os.path.join(outside, "package-lock.json"), "w").close()
+        os.symlink(outside, os.path.join(self.tmp.name, "link"))
+        sibling = "../" + os.path.basename(outside)
+        lines = [f"cd {sibling} && npm test", "cd link && npm test"]
+        code, text, calls = self.go(lines)
+        self.assertEqual([c for c, _ in calls if c == "npm ci"], [])
+        self.assertEqual([c for c, _ in calls], lines)  # the lines themselves still run
+        self.assertEqual(code, 0)
+
+    def test_playwright_install_failure(self):
+        code, text, calls = self.go(["cd apps/studio && npx playwright test", "cd apps/studio && npm test"],
+                                    fail="npx playwright install --with-deps chromium")
+        self.assertEqual(code, 1)
+        self.assertIn("`prepare: npx playwright install --with-deps chromium`", text)
+        self.assertEqual([c for c, _ in calls], ["npm ci", "npx playwright install --with-deps chromium"])
+        self.assertEqual(text.count("| skipped: prepare failed |"), 2)
+
+    def test_needs_path_line_not_prepared(self):
+        code, text, calls = self.go(["cd apps/studio && npx playwright test /opt/inputs/x"])
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])  # no npm ci, no playwright install, and the line is skipped
+        self.assertIn("skipped: needs /opt/inputs/x", text)
+
+    def test_prepare_failure_one_row_per_line(self):
+        lines = ["cd apps/studio && npm test", "cd ./apps/studio && npm run lint",
+                 "cd apps/studio/ && npm run typecheck", "cd apps/studio && npx playwright test"]
+        code, text, calls = self.go(lines, fail="npm ci")
+        self.assertEqual(code, 1)
+        self.assertEqual([c for c, _ in calls], ["npm ci"])
+        self.assertEqual(text.count("| skipped: prepare failed |"), len(lines))
 
 
 if __name__ == "__main__":
