@@ -310,9 +310,12 @@ class FolderPresentationTests(unittest.TestCase):
         # Folder entries trail the stock ones, sorted by ID. Pinned explicitly (#1453 review item 2): a stock ID
         # that drifted into the folder block must fail here, so this list is not derived from the generator's output.
         folder_ids = (
-            'essentials.adsr', 'essentials.chord', 'essentials.clock_divmult', 'essentials.cv_to_notes',
-            'essentials.function_envelope', 'essentials.macro', 'essentials.notes_to_cv', 'essentials.quad_vca',
-            'essentials.quantizer', 'essentials.random', 'fx.delay', 'fx.reverb', 'guttr', 'host.keyboard',
+            'essentials.adsr', 'essentials.chord', 'essentials.clock_divmult', 'essentials.compressor',
+            'essentials.cv_to_notes', 'essentials.envelope_follower', 'essentials.eq',
+            'essentials.function_envelope', 'essentials.gate', 'essentials.limiter', 'essentials.macro',
+            'essentials.mix_filter', 'essentials.notes_to_cv', 'essentials.quad_vca', 'essentials.quantizer',
+            'essentials.random', 'essentials.saturator', 'essentials.stereo_tool', 'essentials.transient_shaper',
+            'fx.delay', 'fx.reverb', 'guttr', 'host.keyboard',
             'midi.in', 'midi.to_cv', 'monitor', 'osc.out', 'sequencing.groove', 'sequencing.rhythm_lanes',
             'sound.spectral',
         )
