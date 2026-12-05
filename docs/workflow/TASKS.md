@@ -224,9 +224,9 @@ Filed in order; the board has the live state.
 |---|---|---|---|---|---|
 | 600 | [#1456](https://github.com/kalharbi11/wirescape-lab/issues/1456) TICK-EV | Tick red checks count only the head's own runs (A254) | standard | architect | — |
 | 610 | [#1457](https://github.com/kalharbi11/wirescape-lab/issues/1457) GUIDE-FIX | MODULE_BUILD_GUIDE: folder catalogue steps, the lab-native exception | light | lead | — |
-| 620 | MIX-0 | Scaffold and register the nine modules | standard | architect | — |
-| 630–710 | MIX-1 to MIX-9 | EQ, compressor, limiter, gate, saturator, stereo tool, envelope follower, mix filter, transient shaper (`review: design`) | per 0038 §4 | lead | MIX-0 |
-| 720 | MIX-DEMO | Mix bus example patch through all nine (`review: design`) | light | lead | MIX-1 to MIX-9 |
+| 620 | [#1459](https://github.com/kalharbi11/wirescape-lab/issues/1459) MIX-0 | Scaffold and register the nine modules | standard | architect | — |
+| 630–710 | MIX-1 to MIX-9: [#1460](https://github.com/kalharbi11/wirescape-lab/issues/1460) to [#1468](https://github.com/kalharbi11/wirescape-lab/issues/1468) | EQ, compressor, limiter, gate, saturator, stereo tool, envelope follower, mix filter, transient shaper (`review: design`) | per 0038 §4 | lead | #1459 |
+| 720 | [#1469](https://github.com/kalharbi11/wirescape-lab/issues/1469) MIX-DEMO | Mix bus example patch through all nine (`review: design`) | light | lead | MIX-1 to MIX-9 |
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 | Item | Why it waits |
