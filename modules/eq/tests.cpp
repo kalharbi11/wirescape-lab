@@ -295,6 +295,37 @@ void test_constant_input() {
     }
 }
 
+void test_settled_fast_path_matches_loop() {
+    // At settled defaults the DSP copies whole blocks. A twin rig whose Output parameter arrives as a
+    // per-sample row (not CONSTANT) always takes the per-sample loop. Both must agree bit for bit,
+    // including the history left behind when a band switches on after a bypassed stretch.
+    for (double fs : kRates)
+        for (uint32_t block : {1u, 7u, 64u, 256u}) {
+            Rig fast(fs), slow(fs);
+            slow.param_rows[OUTPUT] = slow.data->param_rows[OUTPUT];
+            slow.params[OUTPUT].flags = 0;
+            for (Rig *r : {&fast, &slow}) {
+                r->connect(0);
+                r->connect(1);
+            }
+            // 50 ms bypassed, 50 ms with the mid band on, then 200 ms to smooth back to exact bypass.
+            const uint64_t on = uint64_t(.05 * fs), off = uint64_t(.1 * fs), total = uint64_t(.3 * fs);
+            for (uint64_t n = 0; n < total; n += block) {
+                const float mid = n >= on && n < off ? 9.f : 0.f;
+                for (Rig *r : {&fast, &slow}) {
+                    r->set(MID_GAIN, mid);
+                    for (uint32_t i = 0; i < block; ++i) {
+                        r->data->param_rows[OUTPUT][i] = 0.f;
+                        for (uint32_t p = 0; p < IN; ++p) r->data->input[p][i] = sine(700. * (p + 1), fs, .5, n + i);
+                    }
+                    r->run(block);
+                }
+                for (uint32_t i = 0; i < block; ++i)
+                    for (uint32_t p = 0; p < OUT; ++p) REQUIRE(fast.out(p, i) == slow.out(p, i));
+            }
+        }
+}
+
 void test_blocks_agree() {
     // Sample-wise processing: the block size cannot change a single bit.
     const Setting s{150.f, 7.f, 800.f, -5.f, 1.3f, 6000.f, 4.f, -2.f};
@@ -515,6 +546,7 @@ int main() {
     test_band_landmarks();
     test_constant_input();
     test_blocks_agree();
+    test_settled_fast_path_matches_loop();
     test_right_channel();
     test_extremes();
     test_non_finite_input_and_reset();

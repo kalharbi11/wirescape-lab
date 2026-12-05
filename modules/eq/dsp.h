@@ -55,6 +55,12 @@ struct Eq {
         const bool right_connected = b.in(1).connected();
         float *const ol = lout.ch(0);
         float *const orr = rout.ch(0);
+        if (settled(b)) { // every band at exactly 0 dB, output 0 dB, nothing moving: exact passthrough
+            bypass(0, b.in(0).ch(0), ol, b.frames());
+            if (right_connected) bypass(1, b.in(1).ch(0), orr, b.frames());
+            else bypass(1, b.in(0).ch(0), orr, b.frames());
+            return;
+        }
         for (uint32_t i = 0; i < b.frames(); ++i) {
             bool dirty[4] = {!primed_, !primed_, !primed_, !primed_};
             for (uint32_t k = 0; k < COUNT; ++k) {
@@ -92,6 +98,30 @@ struct Eq {
     static constexpr double kPi = 3.14159265358979323846;
 
     static float finite(float x) { return std::isfinite(x) ? x : 0.f; }
+
+    // True when the whole block is an exact bypass: primed, every parameter block-constant and equal
+    // to the raw value already applied, smoothing finished, every band off and unity output gain.
+    // The per-sample loop would then only copy the input, so the block takes the cheap path instead.
+    bool settled(ws::Block &b) const {
+        if (!primed_ || gain_ != 1.0 || band_[0].active || band_[1].active || band_[2].active) return false;
+        for (uint32_t k = 0; k < COUNT; ++k) {
+            const auto p = b.param(k);
+            if (!p.constant() || !(p.value(0, 0) == raw_[k]) || cur_[k] != target_[k]) return false;
+        }
+        return true;
+    }
+    // Bypassed copy of one channel. The history ends exactly as the per-sample loop leaves it: in
+    // bypass every band's input and output equal the channel input, so switching a band on stays seamless.
+    void bypass(uint32_t ch, ws::Channel in, float *out, uint32_t frames) {
+        for (uint32_t i = 0; i < frames; ++i) out[i] = finite(in[i]);
+        if (!frames) return;
+        const double last = out[frames - 1];
+        for (auto &z : chan_[ch]) {
+            if (frames > 1) z.x2 = z.y2 = out[frames - 2];
+            else z.x2 = z.x1, z.y2 = z.y1;
+            z.x1 = z.y1 = last;
+        }
+    }
     static uint32_t band_of(uint32_t k) { return k <= LOW_GAIN ? 0 : k <= MID_Q ? 1 : k <= HIGH_GAIN ? 2 : 3; }
     // Smoothing domain: log frequency, dB gain, log Q. Non-finite or out-of-range values clamp to the range.
     static double to_domain(uint32_t k, float raw) {
