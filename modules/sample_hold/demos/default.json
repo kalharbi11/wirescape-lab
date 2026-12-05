@@ -1,0 +1,24 @@
+{
+  "SPDX-License-Identifier":"GPL-3.0-only","name":"LOGIC-5: Sample & Hold turns a slow LFO into a stepped melody, one new pitch per clock tick","rate":48000,"block":128,"seconds":4,"seed":7,"peak_limit":1.2,
+  "patch":{"format":"wirescape.native.patch","version":2,"settings":{"seed":7},"name":"Demo: Sample & Hold stepped melody",
+    "modules":[
+      {"id":1,"module":"essentials.clock","version":2,"parameters":{"bpm":240,"ticks_per_beat":2,"duty":0.5}},
+      {"id":2,"module":"essentials.lfo","version":2,"parameters":{"rate":0.37,"depth":1,"offset":0}},
+      {"id":3,"module":"essentials.sample_hold","version":1,"parameters":{"mode":0}},
+      {"id":4,"module":"essentials.vco","version":2,"parameters":{"frequency":220}},
+      {"id":5,"module":"essentials.vca","version":2,"parameters":{"gain":0.3}},
+      {"id":6,"module":"essentials.output","version":2,"parameters":{}}
+    ],
+    "connections":[
+      {"kind":"signal","from":{"module":2,"port":"control"},"to":{"module":3,"port":"in"}},
+      {"kind":"signal","from":{"module":1,"port":"clock"},"to":{"module":3,"port":"trigger"}},
+      {"kind":"signal","from":{"module":3,"port":"out"},"to":{"module":4,"port":"pitch"}},
+      {"kind":"signal","from":{"module":4,"port":"audio"},"to":{"module":5,"port":"audio"}},
+      {"kind":"signal","from":{"module":5,"port":"audio"},"to":{"module":6,"port":"audio"}}
+    ],
+    "outputs":[{"module":6,"port":"audio","bus_channel":0},{"module":6,"port":"audio","bus_channel":1}]
+  },
+  "events":[],
+  "windows":[{"kind":"active","start":1000,"end":190000}],
+  "frequencies":[]
+}
