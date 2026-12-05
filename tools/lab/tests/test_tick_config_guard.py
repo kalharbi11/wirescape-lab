@@ -28,8 +28,13 @@ def green_pr(changed):
     return p
 
 
+def filler(c):
+    """Queued tasks up to `queue_low`, so the Lead's own queue wake (W1 QFILL) stays quiet."""
+    return [issue(900 + i, status="status/queued") for i in range(c["queue_low"])]
+
+
 def route(c, prs):
-    return tick.decide(snapshot(issues=[issue(1, "status/review", merge="architect", paths="tools/lab/**")],
+    return tick.decide(snapshot(issues=[issue(1, "status/review", merge="architect", paths="tools/lab/**")] + filler(c),
                                 prs=list(prs), state={"architect": {"last_run_at": "2026-11-25T14:00:00Z"}}),
                        c, NOW)
 
