@@ -80,3 +80,5 @@ sweeps, renders 0.5 s after note-off, and requires changed audio, catching unuse
 controls and release behavior. Release is heard when a note ends; attack is
 heard on a fresh note. Real M8 listening checks for all 24 mappings remain with
 the owner in `docs/DEMO_CLASS.md`.
+
+Mixing_Bus_Demo.json is a mix bus through all nine mixing modules: two stock sources (noise drum with envelope and VCO voice) pass through mix filter and EQ, a compressor keyed from the drum, then saturator, gate, stereo tool and limiter into two Output buses. The envelope follower drives saturator drive.
