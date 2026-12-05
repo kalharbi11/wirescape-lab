@@ -31,6 +31,7 @@ TEST_REPO = "kalharbi11/wirescape-test"
 EXCLUDED = ("module.json",)  # A124: the only exclusion, until wirescape-test drops it
 SIDECAR = "apps/studio/public/catalogue-presentation.json"
 PINS = "tools/foundation/fixtures/promotion_pins.json"
+DESCRIPTIONS = "tools/mb1/manifest_descriptions.json"
 S0 = "host/sidecar/testdata/s0_catalogue.ndjson"
 GENERATED = ("apps/studio/public/wirescape_modules.json", "tools/foundation/fixtures/known_module_ids.txt",
              "tools/mb1/descriptor_inventory.json", "apps/studio/public/panels/")
@@ -207,6 +208,40 @@ def migrate_pins(root, folder):
     return edits
 
 
+def descriptions_text(data):
+    """The bytes of manifest_descriptions.json: round-trips the committed file byte for byte."""
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def migrate_descriptions(root, folder):
+    """A97 migration (A260(3)), run after the byte copy. Returns the list of edits made (empty: none).
+
+    When DESCRIPTIONS has the key modules/<folder>, its value becomes the first non-empty line after the first
+    '# ' title line of modules/<folder>/README.md (the rule of test_a97_manifest_descriptions_survive). Keys are
+    never added or removed; the file is written only when the value changes."""
+    root = Path(root)
+    path = root / DESCRIPTIONS
+    readme = root / "modules" / folder / "README.md"
+    key = f"modules/{folder}"
+    if not path.is_file() or not readme.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if key not in data:
+        return []
+    lines = readme.read_text(encoding="utf-8").splitlines()
+    title = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
+    if title is None:
+        raise Refused(f"{key}/README.md has no '# ' title line")
+    description = next((line for line in lines[title + 1:] if line.strip()), None)
+    if description is None:
+        raise Refused(f"{key}/README.md has no description line after its title")
+    if data[key] == description:
+        return []
+    data[key] = description
+    path.write_bytes(descriptions_text(data).encode("utf-8"))
+    return [f"A97 description of `{key}` follows README"]
+
+
 def stock_panels(root):
     path = Path(root) / "tools/gen_ui_catalogue.py"
     found = re.search(r"STOCK_PANELS = \((.*?)\n\)", path.read_text(encoding="utf-8"), re.S) if path.is_file() else None
@@ -336,7 +371,7 @@ def main(argv=None):
         if not args.source:
             parser.error("copy mode needs --source <wirescape-test checkout>")
         files, removed = copy_module(args.root, args.source.resolve(), args.commit, args.module)
-        migration = migrate_pins(args.root, args.module)
+        migration = migrate_pins(args.root, args.module) + migrate_descriptions(args.root, args.module)
         regenerate(args.root, args.describe, args.build_dir)
         print(pr_block(args.commit, args.module, files, removed, generated_changes(args.root), s0_change(args.root),
                        migration))
