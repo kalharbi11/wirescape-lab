@@ -240,8 +240,15 @@ PRs have an M1 number, one Architect run declares all six (A268 `basis: stub`, 1
 needed. Overturned if a graph or fixed row is red on a LOGIC PR.
 | Order | Task | What | Tier | Merge | Depends |
 |---|---|---|---|---|---|
-| 1200 | LOGIC-0 (filed by the Architect, A274) | Scaffold and register compare, logic, min_max, arithmetic, sample_hold, ab_switch | standard | architect | — |
-| 1201–1206 | LOGIC-1 to LOGIC-6 (the Lead files them, `status/queued`, `depends:` LOGIC-0) | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
+| 1200 | LOGIC-0 #1531 / PR #1533 (filed by the Architect, A274) | Scaffold and register compare, logic, min_max, arithmetic, sample_hold, ab_switch | standard | architect | — |
+| 1201–1206 | LOGIC-1 to LOGIC-6: filed #1540–#1545 (`status/queued`, `depends:` #1531; Architect, 2026-12-05) | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
+
+**Queue state, 2026-12-05 ~22:15Z (Architect, cloud session):**
+- W1 QFILL #1518 is released after the path grant.
+- E1 R1-design is filed as design row #1546 (F5 #1525 merged).
+- The M1 design row #1528 is done (0039 §8.1).
+- S1 P1-rest waits for an Architect note: A123 freezes the stock panels, and lane M owns `modules/*/panel.json`.
+- F7, I3 and I4 need the cloud or Windows and stay unfiled until a venue is up.
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 
