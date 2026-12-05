@@ -158,6 +158,12 @@ sustain −1 lowers the tail and not the onset; 0 and 0 is the identity.
 - **M1 paired (A265).** The base for MIX-1 to MIX-9 is the MIX-0 stub, so each module's own
   `module/<id>/*` rows are declared in `docs/workflow/m1-declared-changes.json` at 1.3× the measured
   maximum, three at a time. Graph and fixed rows stay strict at +1 %.
+  **A268:** three at a time holds back five PRs and sends a fixer that cannot fix anything every time
+  `main` moves. M1-STUB lets entries marked `"basis": "stub"` sit outside the cap of 3 (at most 9,
+  expiring no more than 14 days ahead). Once it merges, the Architect declares every open MIX PR at once.
+  **A269:** batch 1 (compressor, limiter, gate) has merged and left the list. Batch 2 holds the freed slots:
+  saturator 2450, stereo tool 350, envelope follower 500. Transient shaper and mix filter wait for M1-STUB
+  or a measured maximum in their CI digest.
 
 ## 5. What would overturn this
 The owner saying the set belongs in `wirescape-test`. Or the design reviewer finding that a module needs

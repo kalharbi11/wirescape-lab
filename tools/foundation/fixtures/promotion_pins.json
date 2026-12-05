@@ -1,7 +1,6 @@
 {
   "SPDX-License-Identifier": "GPL-3.0-only",
   "frozen_stock_ids": [
-    "essentials.chaos_lite",
     "essentials.resonator",
     "essentials.clock",
     "essentials.ladder",
@@ -28,6 +27,7 @@
   ],
   "promoted_presentation": [
     "adsr",
+    "chaos_lite",
     "chord",
     "clock_divmult",
     "compressor",
