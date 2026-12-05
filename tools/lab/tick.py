@@ -644,7 +644,7 @@ class _Decider:
 
     def dispatch(self, workflow: str, inputs: dict, needs_prev: bool = False, undo: dict | None = None,
                  why: dict | None = None) -> None:
-        """`why` (A281): fields the ledger keeps with the dispatch op (`model_reason`, `wake`); never sent as inputs."""
+        """`why` (A282): fields the ledger keeps with the dispatch op (`model_reason`, `wake`); never sent as inputs."""
         self.act("dispatch", workflow=workflow, inputs={k: str(v) for k, v in inputs.items()},
                  **({"needs_prev": True} if needs_prev else {}), **({"undo": undo} if undo else {}),
                  **({"why": why} if why else {}))
@@ -3388,7 +3388,7 @@ def _compact(a: dict) -> dict:
     for k in ("issue", "mode", "role", "reason", "model"):
         if k in a.get("inputs", {}):
             out[k] = a["inputs"][k]
-    for k, v in (a.get("why") or {}).items():  # A281: why a Lead run started, for the window report
+    for k, v in (a.get("why") or {}).items():  # A282: why a Lead run started, for the window report
         out[k] = v
     return out
 

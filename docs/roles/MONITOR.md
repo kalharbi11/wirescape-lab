@@ -35,7 +35,7 @@ The board, the inbox, the assessment issue, and the merges and rulings since you
 3. End with an assessment entry that records the new merge SHA. Do no PR reviews in this mode.
 
 **`monitor: workflow`** (every 3 hours, a Claude scheduled task on Haiku; sign `claude-monitor-workflow`;
-A281, owner 2026-12-05)
+A282, owner 2026-12-05)
 1. If [#1537](https://github.com/kalharbi11/wirescape-lab/issues/1537) is closed, stop and post nothing.
 2. Run `python tools/lab/window_report.py --hours 3`. It counts the ledger, the board and the PRs; do
    not count again and do not read whole logs.

@@ -102,7 +102,7 @@ class LeadModelTest(unittest.TestCase):
         self.assertEqual((d["model"], d["model_reason"], d["model_item"]), ("sonnet", None, None))
 
     def test_ledger_op_keeps_model_reason_and_wake(self):
-        """A281: the dispatch's ledger op carries the model, its reason and the wake; the inputs do not."""
+        """A282: the dispatch's ledger op carries the model, its reason and the wake; the inputs do not."""
         actions = run(on_cfg(), [item(51, effort="heavy")])[0]
         got = lead_dispatches(actions)[0]
         self.assertEqual(got["inputs"], {"role": "lead", "reason": "item", "model": "opus"})

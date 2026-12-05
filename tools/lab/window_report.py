@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Window report for `monitor: workflow` (MONITOR.md, A281): what the workflow did in the last N hours,
+"""Window report for `monitor: workflow` (MONITOR.md, A282): what the workflow did in the last N hours,
 counted from the ledger (#856), the board state (#855) and the PRs, set against 0040 §4's targets.
 
 Read-only: it prints markdown and changes nothing. The model that runs it only reads and lists the numbers.

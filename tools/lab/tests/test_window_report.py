@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""A281: the `monitor: workflow` window report counts the ledger and sets it against 0040 §4."""
+"""A282: the `monitor: workflow` window report counts the ledger and sets it against 0040 §4."""
 import os
 import sys
 import unittest

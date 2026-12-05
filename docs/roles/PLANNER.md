@@ -35,7 +35,7 @@ says a file replaces a thread or a tree, read the file.
 The draft PRs, the comments the brief allows, and a chat summary that ends with the owner decision
 list and `Signed: claude-planner (<model>), <YYYY-MM-DD> <HH:MM> ET`.
 
-## Standing brief: `planner: daily workflow review` (A281, owner 2026-12-05)
+## Standing brief: `planner: daily workflow review` (A282, owner 2026-12-05)
 A daily Claude scheduled task. If [#1537](https://github.com/kalharbi11/wirescape-lab/issues/1537) is
 closed, stop. Otherwise read the last 24 hours of `claude-monitor-workflow` reports there and check the
 deciding lines at the source (the ledger #856, `tools/lab/**`, the PRs named). If the reports are
