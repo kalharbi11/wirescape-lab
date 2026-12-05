@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Scaffold tests (LOGIC-0): descriptor, stub outputs 0 and no allocation. LOGIC-5 adds the DSP tests.
+// Tests: descriptor (LOGIC-0) and the 0039 8.1 behaviour (LOGIC-5).
 #include "../../sdk/examples/test_support.h"
 #include "../../tests/native/abi2/allocation_watch.h"
 #include "dsp.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
+#include <vector>
 #include <memory>
 
 namespace {
@@ -79,7 +81,7 @@ struct Rig {
         for (uint32_t p = 0; p < OUT; ++p) {
             for (uint32_t c = 0; c < kMaxCh; ++c) {
                 output_rows[p][c] = data->output[p][c];
-                for (uint32_t i = 0; i < kFrames; ++i) data->output[p][c][i] = 7.f; // proves the stub writes
+                for (uint32_t i = 0; i < kFrames; ++i) data->output[p][c][i] = 7.f; // proves process writes
             }
             outputs[p] = {sizeof(ws2_signal_out), output_rows[p], 1, 0, kMaxCh};
         }
@@ -112,23 +114,125 @@ struct Rig {
     }
 };
 
-void test_stub_outputs_zero() {
-    for (uint32_t channels : {1u, 2u, 8u, kMaxCh}) {
-        Rig r(channels);
-        r.run(kFrames);
-        for (uint32_t k = 0; k < OUT; ++k) {
-            REQUIRE(r.outputs[k].channels >= 1 && r.outputs[k].channels <= kMaxCh);
-            for (uint32_t c = 0; c < r.outputs[k].channels; ++c)
-                for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(r.data->output[k][c][i] == 0.f);
-        }
-        r.descriptor->reset(r.state);
-        r.run(kFrames / 2);
+using sample_hold::SampleHoldCore;
+constexpr float kNaN = std::numeric_limits<float>::quiet_NaN(), kInf = std::numeric_limits<float>::infinity();
+
+// Reference-free helpers: signal for channel c at frame i.
+float in_at(uint32_t c, uint32_t i) { return .5f * std::sin(.07f * float(i) + float(c)) + .1f * float(c); }
+bool trig_at(uint32_t c, uint32_t i) { return ((i + 3 * c) % 37) < 5; } // rising edges at i = 37k - 3c
+
+void core_run(SampleHoldCore &core, uint32_t channels, bool track, std::vector<float> &out) {
+    out.assign(size_t(channels) * kFrames, 0.f);
+    for (uint32_t c = 0; c < channels; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i)
+            out[size_t(c) * kFrames + i] = core.step(c, in_at(c, i), trig_at(c, i) ? 1.f : 0.f, track);
+}
+
+float expected(uint32_t c, uint32_t i, bool track) {
+    float held = 0.f;
+    bool prev = false;
+    for (uint32_t k = 0; k <= i; ++k) {
+        const bool h = trig_at(c, k);
+        if (track ? h : (h && !prev)) held = in_at(c, k);
+        prev = h;
     }
+    return held;
+}
+
+void test_core_sample_and_track() {
+    for (uint32_t channels : {1u, 2u, 8u, kMaxCh})
+        for (bool track : {false, true}) {
+            SampleHoldCore core;
+            std::vector<float> out;
+            core_run(core, channels, track, out);
+            for (uint32_t c = 0; c < channels; ++c)
+                for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(out[size_t(c) * kFrames + i] == expected(c, i, track));
+        }
+}
+
+void test_core_rules() {
+    SampleHoldCore core;
+    REQUIRE(core.step(0, .5f, 0.f, false) == 0.f); // held value 0 after reset
+    REQUIRE(core.step(0, .7f, .49f, false) == 0.f); // below threshold: low
+    REQUIRE(core.step(0, .7f, .5f, false) == .7f);  // threshold is high
+    REQUIRE(core.step(0, .2f, 1.f, false) == .7f);  // still high: no new edge
+    REQUIRE(core.step(0, .2f, 0.f, false) == .7f);
+    REQUIRE(core.step(0, -.3f, 1.f, false) == -.3f);
+    // reset: held 0 and previous trigger low, so a trigger already high is an edge
+    core.reset();
+    REQUIRE(core.step(0, .4f, 1.f, false) == .4f);
+    core.reset();
+    REQUIRE(core.step(0, .4f, 0.f, false) == 0.f);
+    // non-finite input reads as 0; non-finite trigger is low
+    core.reset();
+    REQUIRE(core.step(1, .9f, 1.f, false) == .9f);
+    REQUIRE(core.step(1, kNaN, 0.f, false) == .9f);
+    REQUIRE(core.step(1, kNaN, 1.f, false) == 0.f);
+    REQUIRE(core.step(1, .6f, 0.f, false) == 0.f);
+    REQUIRE(core.step(1, kInf, 1.f, false) == 0.f);
+    REQUIRE(core.step(1, .6f, 0.f, false) == 0.f);
+    REQUIRE(core.step(1, .6f, kNaN, false) == 0.f);
+    REQUIRE(core.step(1, .6f, 1.f, false) == .6f);
+    // clamp
+    REQUIRE(core.step(2, 100.f, 1.f, false) == 16.f);
+    REQUIRE(core.step(2, -100.f, 0.f, false) == 16.f);
+    REQUIRE(core.step(2, -100.f, 1.f, false) == -16.f);
+    // track: ramp follows while high, holds while low
+    core.reset();
+    float last = 0.f;
+    for (uint32_t i = 0; i < 100; ++i) {
+        const bool high = (i / 10) % 2 == 0;
+        const float x = .01f * float(i), o = core.step(3, x, high ? 1.f : 0.f, true);
+        if (high) { REQUIRE(o == x); last = x; } else REQUIRE(o == last);
+    }
+}
+
+// Run the descriptor with block splits; every split position is a block boundary.
+void test_descriptor_dsp() {
+    for (uint32_t channels : {1u, 2u, 8u, kMaxCh})
+        for (float mode : {0.f, 1.f})
+            for (uint32_t split : {1u, 2u, 3u, 5u, 36u, 37u, 38u, 64u, 127u, 255u}) {
+                Rig r(channels);
+                r.values[0] = mode;
+                for (uint32_t c = 0; c < kMaxCh; ++c)
+                    for (uint32_t i = 0; i < kFrames; ++i) {
+                        r.data->input[0][c][i] = in_at(c, i);
+                        r.data->input[1][c][i] = trig_at(c, i) ? 1.f : 0.f;
+                    }
+                // the rig points each port at the row starts; advance them per block
+                std::vector<float> got[kMaxCh];
+                uint32_t pos = 0;
+                while (pos < kFrames) {
+                    const uint32_t n = std::min(pos == 0 ? split : kFrames - pos, kFrames - pos);
+                    for (uint32_t p = 0; p < IN; ++p)
+                        for (uint32_t c = 0; c < kMaxCh; ++c) r.input_rows[p][c] = r.data->input[p][c] + pos;
+                    for (uint32_t c = 0; c < kMaxCh; ++c) r.output_rows[0][c] = r.data->output[0][c] + pos;
+                    r.run(n);
+                    pos += n;
+                }
+                REQUIRE(r.outputs[0].channels == channels);
+                for (uint32_t c = 0; c < channels; ++c)
+                    for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(r.data->output[0][c][i] == expected(c, i, mode >= .5f));
+            }
+}
+
+void test_descriptor_reset_and_state() {
+    Rig r(2);
+    r.run(kFrames);
+    r.descriptor->reset(r.state);
+    for (uint32_t c = 0; c < 2; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i) { r.data->input[0][c][i] = .5f; r.data->input[1][c][i] = 0.f; }
+    r.run(32);
+    for (uint32_t c = 0; c < 2; ++c)
+        for (uint32_t i = 0; i < 32; ++i) REQUIRE(r.data->output[0][c][i] == 0.f);
 }
 } // namespace
 
 int main() {
     test_descriptor();
-    test_stub_outputs_zero();
-    std::puts("Sample & Hold scaffold: descriptor, stub outputs 0 and no allocations PASS");
+    test_core_sample_and_track();
+    test_core_rules();
+    test_descriptor_dsp();
+    test_descriptor_reset_and_state();
+    std::puts("Sample & Hold: descriptor, core, descriptor DSP at block splits, rules and no allocations PASS");
 }
