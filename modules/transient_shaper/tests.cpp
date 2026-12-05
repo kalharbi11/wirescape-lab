@@ -14,6 +14,7 @@
 namespace {
 using Mod = transient_shaper::TransientShaper;
 constexpr uint32_t kFrames = 256, IN = 2, OUT = 2, PARAMS = 3;
+constexpr double kPi = 3.14159265358979323846; // M_PI is not standard C++ (MSVC needs _USE_MATH_DEFINES)
 struct PortExpect { const char *id; uint32_t hint, poly; float unpatched; const char *pair; };
 struct ParamExpect { const char *id; float minimum, maximum, initial; uint32_t taper; float step; uint32_t flags; };
 constexpr PortExpect kIn[IN] = {
@@ -78,7 +79,7 @@ struct Rig {
     ws2_process ctx{};
 
     explicit Rig(uint32_t rate = 48000) {
-        const ws2_config cfg{sizeof(cfg), rate, kFrames, 1, 123, nullptr, 0};
+        const ws2_config cfg{sizeof(cfg), double(rate), kFrames, 1, 123, nullptr, 0};
         state = descriptor->create(&host);
         REQUIRE(state && descriptor->prepare(state, &cfg, &host) == WS2_OK);
         for (uint32_t p = 0; p < IN; ++p) {
@@ -159,7 +160,7 @@ std::vector<float> burst(uint32_t rate, double seconds = 1.0) {
     const size_t start = rate / 10;
     for (size_t i = start; i < x.size(); ++i) {
         const double t = double(i - start) / rate;
-        x[i] = float(.8 * std::exp(-t / .12) * std::sin(2. * M_PI * 180. * t));
+        x[i] = float(.8 * std::exp(-t / .12) * std::sin(2. * kPi * 180. * t));
     }
     return x;
 }
