@@ -439,7 +439,8 @@ def render_item(item, data):
         out += ["", "## Latest handoff", "", data["handoff"]]
     out += ["", "## Last trusted comments (newest last, each cut to 40 lines)"]
     for c in data.get("comments", []):
-        out += ["", f"### {c['user']['login']}, {c.get('created_at')}", "", _cut(c.get("body"), 40)]
+        cid = f", comment {c['id']}" if c.get("id") is not None else ""
+        out += ["", f"### {c['user']['login']}, {c.get('created_at')}{cid}", "", _cut(c.get("body"), 40)]
     return "\n".join(out) + "\n"
 
 

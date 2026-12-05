@@ -36,6 +36,7 @@ PR_PREFIXES = ("Approved for merge", "Changes requested:", "INFRA:", "UNRELATED:
 MERGEABLE = {"clean", "unstable", "has_hooks"}
 _REVIEWED = re.compile(r"^Reviewed ([0-9a-f]{7,40})\b", re.M)
 _APPROVAL = re.compile(r"^Approved for merge ([0-9a-f]{7,40})\b")
+ANSWER_MISSING = "approval does not answer the change request"
 _ANSWERS = re.compile(r"^Answers changes (\S+?):[ \t]*(\S.*)$", re.M)
 _CLAIM = re.compile(r"^Claimed:\s*builder/(\w+);\s*([^;]+);\s*expires\s+([^;]+)"
                     r"(?:;\s*branch:\s*([^;\s]+))?(?:;\s*attempt:\s*(\d+))?")
@@ -1069,13 +1070,17 @@ class _Decider:
         for c in sorted(self.comments(pr), key=lambda c: c["created_at"]):
             if not c["body"].startswith("Changes requested:") or c["created_at"] < pushed:
                 continue
-            if c["created_at"] >= a["created_at"] or str(c.get("id")) not in answered:
-                return str(c.get("id"))
+            if c.get("id") is None:
+                return ""  # no id: unanswerable
+            if c["created_at"] >= a["created_at"] or str(c["id"]) not in answered:
+                return str(c["id"])
         return None
 
     def answer_missing(self, pr: dict) -> str | None:
         rid = self.unanswered_request(pr)
-        return f"approval does not answer the change request {rid}" if rid is not None else None
+        if rid is None:
+            return None
+        return f"{ANSWER_MISSING} (request has no id)" if rid == "" else f"{ANSWER_MISSING} {rid}"
 
     def approval_missing(self, pr: dict) -> str | None:
         """The role-marked approval part of the merge check (W2d), or None."""
@@ -1127,8 +1132,9 @@ class _Decider:
         P8 (the approved head is the merged head) is `approval()`, checked before this. Every class gets the
         path fence by its actual paths; `architect` always needs a role-marked approval, and a `lead` PR whose
         diff touches `tools/lab/**` is lab tooling and needs one too."""
-        if self.answer_missing(pr):
-            return self.answer_missing(pr)
+        missing = self.answer_missing(pr)
+        if missing:
+            return missing
         lab = (cls == "lead" and not pr["head_ref"].startswith(("architect/run-", "lead/run-"))
                and any(block.glob_match(f, "tools/lab/**") for f in pr.get("changed_paths") or []))
         if cls == "architect" or lab:
@@ -1260,7 +1266,7 @@ class _Decider:
                 continue
             missing = self.answer_missing(pr) or (self.merge_check(pr, cls) if merge_check_on(self.cfg) else None)
             if missing:
-                if missing.startswith("approval does not answer"):  # A261
+                if missing.startswith(ANSWER_MISSING):  # A261
                     self.add(n, NL, f"Tick: {missing}.")
                 if missing.startswith("protected path"):
                     asked = st.setdefault("owner_merge_asked", {})
@@ -2955,8 +2961,8 @@ def _timeline(gh, n: int, events: list[dict] | None = None) -> tuple[dict, list[
                 ready_actor = (ev.get("actor") or {}).get("login")
         elif ev.get("event") == "commented":
             who = (ev.get("user") or ev.get("actor") or {}).get("login", "")
-            comments.append({"author": who, "body": ev.get("body") or "", "created_at": ev.get("created_at"),
-                             "performed_via_github_app": app_slug(ev)})
+            comments.append({"id": ev.get("id"), "author": who, "body": ev.get("body") or "",
+                             "created_at": ev.get("created_at"), "performed_via_github_app": app_slug(ev)})
     last = {"author": comments[-1]["author"], "created_at": comments[-1]["created_at"],
             "performed_via_github_app": comments[-1]["performed_via_github_app"]} if comments else None
     trusted = [c for c in comments if ghmod.is_trusted(c["author"])]

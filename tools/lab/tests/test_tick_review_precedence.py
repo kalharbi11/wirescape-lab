@@ -87,6 +87,45 @@ class Precedence(unittest.TestCase):
         self.assertIn("approval does not answer the change request 101", md)
 
 
+class FakeGH:
+    def __init__(self, events):
+        self.events = events
+
+    def get_all(self, path, **kw):
+        return self.events
+
+
+def events(*notes):
+    return [{"event": "commented", "id": n.get("id"), "user": {"login": n["author"]}, "body": n["body"],
+             "created_at": n["created_at"]} for n in notes]
+
+
+class ThroughTimeline(unittest.TestCase):
+    """Comments built by snapshot._timeline, as a live run supplies them, reach decide with their ids."""
+
+    def built(self, *notes):
+        import snapshot as snapmod
+        return snapmod._timeline(FakeGH(events(*notes)), 10)[1]
+
+    def test_answers_line_merges_through_the_timeline(self):
+        self.assertEqual(merged(decide(cfg(), green_pr(*self.built(request(), approval(answers=[101]))))[0]), 1)
+
+    def test_missing_answers_line_does_not_merge(self):
+        self.assertEqual(merged(decide(cfg(), green_pr(*self.built(request(), approval())))[0]), 0)
+
+    def test_request_without_an_id_is_unanswerable(self):
+        for ev_id in (None,):
+            req = request()
+            req.pop("id")
+            actions, md, _ = decide(cfg(), green_pr(*self.built(req, approval(answers=["None"]))))
+            self.assertEqual(merged(actions), 0)
+            bodies = [a.get("body", "") for a in ops(actions, "comment")]
+            self.assertTrue(any("approval does not answer the change request (request has no id)" in b
+                                for b in bodies), bodies)
+            self.assertFalse(any("None" in b for b in bodies))
+            self.assertIn(NL, labels_added(actions, 10))
+
+
 class SamePass(unittest.TestCase):
     def test_lead_and_review_not_dispatched_together(self):
         c = cfg()
