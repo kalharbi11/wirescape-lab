@@ -227,7 +227,7 @@ Filed in order; the board has the live state.
 | 610 | [#1457](https://github.com/kalharbi11/wirescape-lab/issues/1457) GUIDE-FIX | MODULE_BUILD_GUIDE: folder catalogue steps, the lab-native exception | light | lead | — |
 | 90 | M1-STUB (A268) | `bench/m1/paired.py`: declared entries with `"basis": "stub"` do not count toward the cap of 3 (at most 9, expiry ≤ 14 days); the Architect then declares MIX-5 to MIX-9 at once. Filed 2026-12-05 | light | architect | — |
 | 620 | [#1459](https://github.com/kalharbi11/wirescape-lab/issues/1459) MIX-0 | Scaffold and register the nine modules | standard | architect | — |
-| 630–710 | MIX-1 to MIX-9: [#1460](https://github.com/kalharbi11/wirescape-lab/issues/1460) to [#1468](https://github.com/kalharbi11/wirescape-lab/issues/1468) | EQ, compressor, limiter, gate, saturator, stereo tool, envelope follower, mix filter, transient shaper (`review: design`) | per 0038 §4 | lead | #1459 |
+| 630–710 | MIX-1 to MIX-9: [#1460](https://github.com/kalharbi11/wirescape-lab/issues/1460) to [#1468](https://github.com/kalharbi11/wirescape-lab/issues/1468) | EQ, compressor, limiter, gate, saturator, stereo tool, envelope follower, mix filter, transient shaper (`review: design`). Merged: MIX-1 to MIX-4. M1 declared (A269): MIX-5, MIX-6, MIX-7; MIX-8 and MIX-9 wait for M1-STUB | per 0038 §4 | lead | #1459 |
 | 720 | [#1469](https://github.com/kalharbi11/wirescape-lab/issues/1469) MIX-DEMO | Mix bus example patch through all nine (`review: design`) | light | lead | MIX-1 to MIX-9 |
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
