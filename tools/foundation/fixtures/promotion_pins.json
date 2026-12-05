@@ -13,16 +13,12 @@
     "essentials.output",
     "essentials.scale_offset",
     "essentials.slew",
-    "essentials.quad_vca",
     "essentials.vca",
     "essentials.vcf",
     "essentials.vco",
     "example.random_source",
     "example.step_sequencer",
     "sound.blend",
-    "sound.spectral",
-    "fx.delay",
-    "fx.reverb",
     "osc.in",
     "osc.out",
     "monitor",
@@ -35,6 +31,7 @@
     "chord",
     "clock_divmult",
     "cv_to_notes",
+    "delay",
     "function_envelope",
     "groove",
     "guttr",
@@ -43,8 +40,11 @@
     "midi_in",
     "midi_to_cv",
     "notes_to_cv",
+    "quad_vca",
     "quantizer",
     "random",
-    "rhythm_lanes"
+    "reverb",
+    "rhythm_lanes",
+    "spectral"
   ]
 }

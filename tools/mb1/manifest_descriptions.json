@@ -4,7 +4,7 @@
   "modules/chord": "Connect an event-note source (`host.keyboard.notes` or a sequencer `notes`) to Chord's `notes` input. Its `notes` output emits the incoming root plus up to four enabled signed semitone shifts, at the **same sample offset and velocity**. Defaults: root, +4 and +7 (major triad). `enable1..4` select additional voices; `shift1..4` each span -24..+24 semitones. Shifted notes outside MIDI 0..127 are omitted; duplicate pitches deliberately remain independent voices.",
   "modules/clock": "Sample-rate patchable control pulse oscillator",
   "modules/cv_to_notes": "Polyphonic CV-to-note-event adapter, inverse to `essentials.notes_to_cv`.",
-  "modules/delay": "Stereo delay with clock sync, a tone control and a limiter in the feedback loop, and ping-pong mode.",
+  "modules/delay": "Module ID `fx.delay` (library `ws2_delay`, category Effects). A clean stereo delay: echoes that follow a patched",
   "modules/function_envelope": "Double held/start/end levels, edge-latched curve and exact expm1 shaping are retained. Gate changes start a rounded sample-count segment from the current level, including falling from a held nonzero level. No note-event or transport semantics are added.",
   "modules/gate_delay": "Experimental 16-lane gate-edge and 1 kHz CV delay, with strum, seeded humanization and repeats.",
   "modules/groove": "`sequencing.groove` is a two-track sixteenth-note sequencer with independent",
@@ -18,10 +18,10 @@
   "modules/poly_split": "Experimental poly CV splitter with eight mono outputs. Missing channels output zero.",
   "modules/quantizer": "Snaps a pitch to the nearest note of a scale and says when the note changes. Pitch is 1.0 per octave, 0 = C4.",
   "modules/resonator": "Three-comb polyphonic resonant body with deterministic internal strike exciter; eight active voices.",
-  "modules/reverb": "Original eight-line stereo FDN reverb with freeze.",
+  "modules/reverb": "Original stereo **8-line feedback delay network** (FDN) reverb for rooms through halls. Two allpass stages per channel diffuse the input, the feedback matrix is orthonormal, and the wet outputs use orthogonal projections. Audio and feedback history are processed continuously even at Mix 0.",
   "modules/scale_offset": "Control output equals control input times Scale plus Offset; an unpatched input is zero.",
   "modules/slew": "Linear rise and fall slew limiter",
-  "modules/spectral": "Two-source STFT processes: morph, cross-synthesis, max, mean, min, A minus B, interleave, vocoder.",
+  "modules/spectral": "Joins two sources, **A** and **B**, in the frequency domain. One streaming STFT engine (Hann windows, hop N/4) is shared by every mode. Switching modes crossfades over four frames, so it never clicks, and `mode` can be driven by a CV.",
   "sdk/examples/random_source": "Clocked sample and hold of random values with a smoothed twin output",
   "sdk/examples/step_sequencer": "Sixteen-step pitch, gate and velocity sequencer with note events"
 }
