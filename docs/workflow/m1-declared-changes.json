@@ -4,12 +4,12 @@
   "format": 1,
   "changes": [
     {
-      "id": "essentials.transient_shaper",
-      "task": 1468,
+      "id": "essentials.mix_filter",
+      "task": 1467,
       "expires": "2026-12-12",
-      "max_percent": 400,
+      "max_percent": 600,
       "basis": "stub",
-      "why": "MIX-9 replaces the MIX-0 stub DSP (#1483); measured max +269.83 % arm64 (run 47523207094) x1.3 rounded up to 50; stub basis (A268, A270); graph and fixed rows stay strict"
+      "why": "MIX-8 replaces the MIX-0 stub DSP (#1483); provisional ceiling (A271): no M1 maximum quoted yet, light siblings measured +255 % and +349 %; raised to 1.3x the measured maximum if it reports above +461 %; stub basis (A268); graph and fixed rows stay strict"
     }
   ]
 }
