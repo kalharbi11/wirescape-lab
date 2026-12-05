@@ -24,7 +24,9 @@ not read whole trees or old workflow docs. If the branch already has commits, re
    only what the task needs: `python tools/dev.py build --headless`, `python tools/dev.py test`,
    `cd apps/studio && npm ci && npm test`. Devices off. In a hosted job you have no network and need
    none: dependencies (`apps/studio` `node_modules`, the Playwright browser) are already installed, so
-   skip `npm ci`. For an `inputs: wirescape-test` task they are staged in `build/deps-cache` (A181). A
+   skip `npm ci`. For a native task (paths under `native/`, `engine/`, `host/`, `modules/`, `sdk/` or
+   `tests/native`) and an `inputs: wirescape-test` task, the native build's sources are staged in
+   `build/deps-cache` (A181, A276), so run the native `must_pass` lines and hand off `done` when they pass. A
    command that needs a host you cannot reach fails: do not retry it, say so under "Not verified".
 4. **Commit** on the branch you are on: `git add <files>` then `git commit -m "<task>: <what>"`.
    Commit sound work as you go. A later attempt continues from your commits.

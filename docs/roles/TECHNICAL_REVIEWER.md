@@ -15,7 +15,8 @@ Findings and preparation only ([STANDING "Who decides"](../workflow/STANDING.md)
 for merge, rule, edit files, push or apply labels. You do not review your own work.
 
 ## Inputs
-- The diff: `git diff origin/main...<head>`.
+- The diff: `git diff origin/main...<head>`. Tick does not wake you again for a head that only merges
+  `main` into a head you reviewed (A280), except on `tools/lab/**` PRs, which you review at each head.
 - The task issue: its task block and body.
 - The contract rows the task names.
 - The builder's handoff note.
