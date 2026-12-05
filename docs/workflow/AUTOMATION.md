@@ -110,6 +110,9 @@ A question about one item stays on that item; the inbox links to it.
   path overlap (SR16), `needs/owner` and `owner-decides` items, `never_dispatch_paths`, `runner: any` builds
   only (devices off), the budget hold (weekly token cap, daily job cap) and `agents/paused`. Tick's other
   rules leave a served item alone for the rest of that pass.
+  **No same-pass pair (A261).** Tick never dispatches the Lead and the `review` or `reviewer` role for one PR in
+  the same pass: the Lead's dispatch comes first and the review roles skip every item it carries. The approver
+  goes on the next pass, after the review has posted or its job has ended.
   One fixer per PR: none while one runs, was served this pass, or was sent on the same head within
   `claim_grace_minutes`. The daily role caps hold (`*_max_runs_per_day`, A246); a Lead in fallback is refused.
   A `review` (or `reviewer`) dispatch reviews its named item: Tick records it in `<role>.requested`, the pack adds
@@ -150,9 +153,10 @@ A question about one item stays on that item; the inbox links to it.
 1. **Role-marked approval (P7).** The latest valid `Approved for merge <sha7>` is by the App with the last line `Lab role: architect` or `Lab role: lead`, or by the owner's login. A `lead` approval does not count on a PR with `needs/architect`, one that touches the design record, or one that touches `architect_only_paths` (config and gate code; W2p, A227); Tick then adds `needs/architect`.
 2. **No protected path (P9).** No changed path matches `owner_merge_paths` (`.github/**`, `.claude/**`, `docs/roles/**`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`). Such a PR gets `needs/owner` with `Protected path: the owner merges.`, once per head; the owner merges it. Unknown changed paths also block.
 3. **Lab tooling reviewed (P10).** A PR touching `tools/lab/**` (alone or mixed with other paths) also needs an independent `Reviewed <sha7>: ok` at its head.
-4. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
-5. **Every tracked PR (W2g, #1232).** The path part of 2 and 3 applies to every PR Tick tracks, whatever its class or branch says: the class is the strictest one of its actual paths (STANDING "Path classes"). A run's own docs PR passes only when every file is inside its role's doc paths.
-6. **Flags agree (W2p, D6).** While `merge_check.enabled` and `approval_role_marker` differ, Tick merges nothing and the board says `**Merges paused:**`.
+4. **An approval answers every change request (A261, #1453).** Always on, whatever the flag. When the head carries a trusted `Changes requested:` comment, the latest `Approved for merge <sha7>` counts only if it is newer than that comment **and** its body has a line `Answers changes <comment id>: <one-line reason>` for each such request (the id is the request comment's id). Otherwise Tick does not merge: it adds `needs/lead` with "approval does not answer the change request <id>", and the merge check reports the same reason. A later trusted `Changes requested:` voids an earlier approval on the same head. Requests older than the head push do not count. Role-file wording for LEAD.md and ARCHITECT.md is an owner-merged follow-up.
+5. **Approved head is the merged head (P8, unchanged).** A verified merge of `main` keeps the approval.
+6. **Every tracked PR (W2g, #1232).** The path part of 2 and 3 applies to every PR Tick tracks, whatever its class or branch says: the class is the strictest one of its actual paths (STANDING "Path classes"). A run's own docs PR passes only when every file is inside its role's doc paths.
+7. **Flags agree (W2p, D6).** While `merge_check.enabled` and `approval_role_marker` differ, Tick merges nothing and the board says `**Merges paused:**`.
 
 **Non-`done` handoffs (W2p, A227, A230).** Independent of the flag: when a builder's or fixer's handoff Status is not `done`, the publish step holds the PR with `needs/lead`. An existing PR is labelled before the push; a new PR opens as a draft, is labelled and commented, then is marked ready last, so any failure leaves a held draft. The hold lifts only when the Lead removes `needs/lead`.
 

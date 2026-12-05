@@ -36,6 +36,7 @@ PR_PREFIXES = ("Approved for merge", "Changes requested:", "INFRA:", "UNRELATED:
 MERGEABLE = {"clean", "unstable", "has_hooks"}
 _REVIEWED = re.compile(r"^Reviewed ([0-9a-f]{7,40})\b", re.M)
 _APPROVAL = re.compile(r"^Approved for merge ([0-9a-f]{7,40})\b")
+_ANSWERS = re.compile(r"^Answers changes (\S+?):[ \t]*(\S.*)$", re.M)
 _CLAIM = re.compile(r"^Claimed:\s*builder/(\w+);\s*([^;]+);\s*expires\s+([^;]+)"
                     r"(?:;\s*branch:\s*([^;\s]+))?(?:;\s*attempt:\s*(\d+))?")
 _CLOSES = re.compile(r"(?i)\bcloses\s+#(\d+)\b")
@@ -588,6 +589,7 @@ class _Decider:
         self.dispatched = 0
         self.dispatchable = 0
         self.pr_next: dict[int, str] = {}
+        self.lead_sent: set[int] = set()  # A261: PRs in this pass's Lead dispatch; the review roles skip them
         self.lead_prs: list[int] = []  # green merge: architect PRs routed to the live Lead this tick (W2c)
         self.pr_verdict: dict[int, str] = {}
         self.ready_note: dict[int, str] = {}
@@ -1055,6 +1057,26 @@ class _Decider:
         cands = [c for c in self.comments(pr) if _APPROVAL.match(c["body"])]
         return max(cands, key=lambda c: c["created_at"]) if cands else None
 
+    def unanswered_request(self, pr: dict) -> str | None:
+        """A261: the id of a trusted `Changes requested:` comment on this head that the latest approval does not
+        answer, or None. An approval answers a request only if it is newer and has a line
+        `Answers changes <comment id>: <reason>` for it. No approval comment: None (nothing to override)."""
+        a = self.approval_comment(pr)
+        if not a:
+            return None
+        pushed = pr.get("head_pushed_at") or ""
+        answered = {m.group(1) for m in _ANSWERS.finditer(a["body"])}
+        for c in sorted(self.comments(pr), key=lambda c: c["created_at"]):
+            if not c["body"].startswith("Changes requested:") or c["created_at"] < pushed:
+                continue
+            if c["created_at"] >= a["created_at"] or str(c.get("id")) not in answered:
+                return str(c.get("id"))
+        return None
+
+    def answer_missing(self, pr: dict) -> str | None:
+        rid = self.unanswered_request(pr)
+        return f"approval does not answer the change request {rid}" if rid is not None else None
+
     def approval_missing(self, pr: dict) -> str | None:
         """The role-marked approval part of the merge check (W2d), or None."""
         c = self.approval_comment(pr)  # trusted only: the owner's login or the App
@@ -1105,6 +1127,8 @@ class _Decider:
         P8 (the approved head is the merged head) is `approval()`, checked before this. Every class gets the
         path fence by its actual paths; `architect` always needs a role-marked approval, and a `lead` PR whose
         diff touches `tools/lab/**` is lab tooling and needs one too."""
+        if self.answer_missing(pr):
+            return self.answer_missing(pr)
         lab = (cls == "lead" and not pr["head_ref"].startswith(("architect/run-", "lead/run-"))
                and any(block.glob_match(f, "tools/lab/**") for f in pr.get("changed_paths") or []))
         if cls == "architect" or lab:
@@ -1234,8 +1258,10 @@ class _Decider:
             if pr.get("draft") or labels & set(HOLD_LABELS):
                 self.pr_next[n] = "held (draft or needs label)"
                 continue
-            missing = self.merge_check(pr, cls) if merge_check_on(self.cfg) else None
+            missing = self.answer_missing(pr) or (self.merge_check(pr, cls) if merge_check_on(self.cfg) else None)
             if missing:
+                if missing.startswith("approval does not answer"):  # A261
+                    self.add(n, NL, f"Tick: {missing}.")
                 if missing.startswith("protected path"):
                     asked = st.setdefault("owner_merge_asked", {})
                     if asked.get(str(n)) != head:  # once per head: the owner may remove the label
@@ -2142,6 +2168,7 @@ class _Decider:
                       undo=undo)
         lead["dispatched_at"] = self.nowiso
         lead["seen"] = sorted(set(seen) | set(keys))
+        self.lead_sent = {i["number"] for i in items if i.get("number") in self.prs}
 
     def lead_line(self) -> list[str]:
         if not lead_on(self.cfg):
@@ -2408,7 +2435,7 @@ class _Decider:
     def reviewer_wake(self) -> None:
         cfg, st = self.cfg, self.state
         rev = st.setdefault("reviewer", {})
-        D = self.items(ND)
+        D = [i for i in self.items(ND) if i["number"] not in self.lead_sent]  # A261
         gate = False
         for i in D:
             b = self.pr_task(self.prs[i["number"]])[3] if i["number"] in self.prs else None
@@ -2466,7 +2493,7 @@ class _Decider:
         if not cfg.get("review_enabled"):
             return
         rev = st.setdefault("review", {})
-        R = self.review_items()
+        R = [i for i in self.review_items() if i["number"] not in self.lead_sent]  # A261: next pass
         if not R or self.runs("review") or st["day"].get("review_runs", 0) >= cfg["review_max_runs_per_day"]:
             return
         if age(self.now, rev.get("dispatched_at"), 1e9) < cfg["architect_lock_minutes"]:
