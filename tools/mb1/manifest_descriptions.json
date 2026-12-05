@@ -1,6 +1,6 @@
 {
   "modules/blend": "Two-source equal-power crossfade and splice.",
-  "modules/chaos_lite": "Original stereo instability instrument; up to eight voices.",
+  "modules/chaos_lite": "An original stereo instrument: two morphing saw/square/sine oscillators, coupling,",
   "modules/chord": "Connect an event-note source (`host.keyboard.notes` or a sequencer `notes`) to Chord's `notes` input. Its `notes` output emits the incoming root plus up to four enabled signed semitone shifts, at the **same sample offset and velocity**. Defaults: root, +4 and +7 (major triad). `enable1..4` select additional voices; `shift1..4` each span -24..+24 semitones. Shifted notes outside MIDI 0..127 are omitted; duplicate pitches deliberately remain independent voices.",
   "modules/clock": "Sample-rate patchable control pulse oscillator",
   "modules/cv_to_notes": "Polyphonic CV-to-note-event adapter, inverse to `essentials.notes_to_cv`.",
