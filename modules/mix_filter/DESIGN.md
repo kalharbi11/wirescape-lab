@@ -21,8 +21,10 @@ Two cascaded Butterworth-type filters, high-pass then low-pass, each built from 
   These follow from H(s) = s^2/D(s) or wc^2/D(s) with D(s) = s^2 + (wc/q) s + wc^2, substituted with
   s = c (1 - z^-1)/(1 + z^-1), c = wc / K, and normalised.
 - **Cutoff clamp:** f is clamped to 0.45 x fs before K is computed.
-- **Structure:** transposed direct form II, one biquad per section. Each filter always runs both of its
-  sections, so their state stays warm when `slope` switches. The outputs select the section outputs.
+- **Structure:** transposed direct form II, one biquad per section. While either filter is
+  active, each filter runs both of its sections, so their state stays warm when `slope` switches; the outputs
+  select the section outputs. While both filters are bypassed (both mixes 0) the eight biquads are skipped and
+  all their state is cleared, so a filter that enters starts from rest.
 
 ## Bypass, entry band and smoothing
 
@@ -31,7 +33,8 @@ Two cascaded Butterworth-type filters, high-pass then low-pass, each built from 
 - Bypass: the high-pass is exact (dry, bit-identical) when its smoothed log frequency is at or below
   log(20); the low-pass is exact at or above log(20000). Within the entry band, 5% above 20 Hz and below
   20 kHz (kFade = ln 1.05), the wet output is mixed in linearly in log frequency:
-  `mix = clamp((log f - log f_min) / ln 1.05, 0, 1)`. Reason: without the band, a 20 kHz low-pass (20 degrees
+  `mix = clamp((log f - log f_min) / ln 1.05, 0, 1)`. The entry band scales the start-up transient of a filter
+  entering from rest (`test_bypass_entry_is_quiet`). Reason: without the band, a 20 kHz low-pass (20 degrees
   of phase at 5 kHz) would step the output when it switches in; the test `test_sweep_has_no_steps` checks this.
 - Coefficients are redesigned only when a smoothed frequency or `slope` changes. A constant patch
   computes them once.

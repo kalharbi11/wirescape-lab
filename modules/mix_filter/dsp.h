@@ -144,7 +144,8 @@ struct MixFilter {
         return y;
     }
 
-    // Both stages of each filter always run, so their state stays warm; the outputs select them.
+    // Both stages of each filter run while either is active; the outputs select them. While both filters are
+    // bypassed their state is cleared (below), so a filter that enters starts from rest.
     float run_channel(Channel &c, double x, double hp_mix, double lp_mix, bool two) {
         // Fully bypassed (default settings): the output is the dry input, so skip the eight biquads. Their state is
         // cleared, so a filter that enters later starts from rest.

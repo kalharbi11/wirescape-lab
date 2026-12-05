@@ -10,6 +10,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -585,6 +586,45 @@ void test_no_allocation_across_paths(double fs) {
     }
     r.reset();
 }
+
+// Row: bypass clears filter state. Both filters are active on a DC input (hp 1 kHz, lp 1 kHz), then return to
+// defaults (bypass, state cleared) while the input stays at DC 1.0, then a 1 kHz sine at 0.5 starts. hp_freq
+// jumps 20 -> 100 Hz, later lp_freq 20 kHz -> 15 kHz, and the largest sample-to-sample output step must stay
+// within kEntryBound x the dry step. Measured 1.0000-1.0030 at the four rates; with the state clear removed
+// (stale state kept) the ratio exceeds the bound, so this fails.
+constexpr double kEntryBound = 1.05;
+void test_bypass_entry_is_quiet(double fs) {
+    Rig r(fs);
+    r.wire(false, false);
+    r.hold(0, kHpMin);
+    r.hold(1, kLpMax);
+    r.hold(2, 0.f);
+    const size_t total = size_t(fs * 1.0);
+    double max_dx = 0, max_dy = 0, px = 0, py = 0;
+    for (size_t at = 0; at < total;) {
+        const uint32_t m = uint32_t(std::min<size_t>(kMaxFrames, total - at));
+        r.pconst[0] = r.pconst[1] = false;
+        for (uint32_t i = 0; i < m; ++i) {
+            const double t = double(at + i) / fs;
+            r.in[0][i] = float(t < .5 ? 1.0 : .5 * std::sin(2.0 * kPi * 1000.0 * t));
+            r.par[0][i] = float(t < .1 ? 1000.0 : t < .55 ? 20.0 : 100.0);
+            r.par[1][i] = float(t < .1 ? 1000.0 : t < .7 ? 20000.0 : 15000.0);
+        }
+        r.run(m);
+        for (uint32_t i = 0; i < m; ++i) {
+            const double x = r.in[0][i], y = r.out[0][i];
+            if (double(at + i) / fs >= .55) {
+                max_dx = std::max(max_dx, std::fabs(x - px));
+                max_dy = std::max(max_dy, std::fabs(y - py));
+            }
+            px = x;
+            py = y;
+        }
+        at += m;
+    }
+    if (std::getenv("MF_PRINT")) std::printf("entry ratio %.4f\n", max_dy / max_dx);
+    REQUIRE(max_dy <= kEntryBound * max_dx);
+}
 } // namespace
 
 int main() {
@@ -600,6 +640,7 @@ int main() {
         test_extremes(fs);
         test_non_finite(fs);
         test_sweep_has_no_steps(fs);
+        test_bypass_entry_is_quiet(fs);
         test_no_allocation_across_paths(fs);
     }
     std::puts("Mix Filter: descriptor, defaults, right normalling, reference, corners, octaves, frames, reset, CONSTANT, extremes, non-finite, sweep and no allocation PASS at 44.1/48/96/192 kHz");
