@@ -224,7 +224,7 @@ Each module type keeps its own size (no grid), but the size comes from data.
 **Roles.** Roles are `hero | primary | secondary | trim | mode | toggle | fader | number | readout | select`. When `roles` has no entry, the role is inferred in this order, per parameter:
 
 1. has choices but is not a real choice (one choice) → `readout`
-2. stepped 0/1 off/on → `toggle`
+2. minimum 0, maximum 1, step 1, with no choices or an Off/On (Stop/Run) pair → `toggle`, modulatable or not (A252). Integer stepped parameters with a wider range stay knobs. A patched toggle's LED shows the live value (`data-live`); the button shows and sets the stored value
 3. choices: up to 4 → `mode` (segmented), more → `select` (dropdown)
 4. unit dB → `fader`
 5. unit BPM, or step ≥ 1 and not modulatable → `number`

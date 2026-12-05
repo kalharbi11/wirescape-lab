@@ -58,8 +58,8 @@ test('Quantizer Custom notes retain saved values through scale changes and reloa
   const scale = page.getByTestId('select-1-scale');
   const expectNotes = async (visible: boolean) => {
     for (let i = 0; i < 12; ++i) {
-      const note = page.getByTestId(`knob-1-n${i}`);
-      if (visible) await expect(note).toBeVisible();
+      const note = page.getByTestId(`toggle-1-n${i}`);
+      if (visible) { await expect(note).toBeVisible(); await expect(note).toHaveAttribute('aria-pressed', String(Boolean(i % 2))); }
       else await expect(note).toBeHidden();
     }
   };
