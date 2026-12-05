@@ -125,17 +125,32 @@ class PrepareTest(unittest.TestCase):
         p = mock.patch.dict(os.environ, {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-app"})
         p.start()
         self.addCleanup(p.stop)
+        os.environ.pop("WIRESCAPE_CHROMIUM", None)  # a CI host may set it; each test sets it itself
+        # Playwright's Chromium: a real executable file the fake lookup reports by default
+        self.exe = os.path.join(self.tmp.name, "chromium")
+        with open(self.exe, "w"):
+            pass
+        os.chmod(self.exe, 0o755)
+        self.lookup = (True, self.exe + "\n")
+        self.envs = []
 
     def go(self, lines, fail=None):
         calls = []
+        self.envs = []
 
-        def fake(cmd, cwd, timeout):
+        def fake(cmd, cwd, timeout, env=None):
             calls.append((cmd, cwd))
+            self.envs.append((cmd, env))
+            if cmd.startswith("node -e"):
+                return self.lookup
             return (False, "a\nbad\n") if cmd == fail else (True, "")
 
         with mock.patch.object(mustpass, "run_line", fake):
             code, text = mustpass.execute(FakeGH(lines=lines), "task/5-x", self.tmp.name, 30)
         return code, text, calls
+
+    def env_of(self, line):
+        return [env for cmd, env in self.envs if cmd == line]
 
     def test_npm_ci_once(self):
         code, _, calls = self.go(["cd apps/studio && npm run typecheck", "cd apps/studio && npm test"])
@@ -161,6 +176,56 @@ class PrepareTest(unittest.TestCase):
         self.assertIn("`prepare: npm ci`", text)
         self.assertIn("bad", text)
         self.assertEqual([c for c, _ in calls], ["npm ci"])
+
+    def test_browser_path_passed_to_playwright_dir_lines(self):
+        lines = ["cd apps/studio && npx playwright test", "cd apps/studio && npm test"]
+        code, _, calls = self.go(lines)
+        self.assertEqual(code, 0)
+        self.assertIn(("node -e \"console.log(require('playwright').chromium.executablePath())\"", self.studio),
+                      calls)  # the lookup runs in the prepared directory, after the install
+        for line in lines:
+            self.assertEqual(self.env_of(line), [{"WIRESCAPE_CHROMIUM": self.exe}])
+
+    def test_browser_path_not_given_to_other_lines(self):
+        lines = ["cd apps/studio && npx playwright test", "cd apps/other && npm test", "npm test"]
+        code, _, _ = self.go(lines)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.env_of("cd apps/other && npm test"), [None])
+        self.assertEqual(self.env_of("npm test"), [None])
+
+    def test_preset_browser_path_kept(self):
+        with mock.patch.dict(os.environ, {"WIRESCAPE_CHROMIUM": "/preset/chromium"}):
+            code, _, _ = self.go(["cd apps/studio && npx playwright test"])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.env_of("cd apps/studio && npx playwright test"), [None])  # inherited unchanged
+
+    def test_browser_lookup_failure(self):
+        self.lookup = (False, "Error: Cannot find module 'playwright'\n")
+        lines = ["cd apps/studio && npx playwright test", "cd apps/studio && npm test"]
+        code, text, calls = self.go(lines)
+        self.assertEqual(code, 1)
+        self.assertIn("`prepare: playwright executablePath`", text)
+        self.assertIn("Cannot find module", text)
+        self.assertEqual(text.count("| skipped: prepare failed |"), 2)
+        self.assertEqual([c for c, _ in calls if not c.startswith("node -e")], ["npm ci", "npx playwright install --with-deps chromium"])
+        self.assertEqual([c for c, _ in calls if c in lines], [])  # neither line runs
+
+    def test_browser_path_not_an_executable_file(self):
+        plain = os.path.join(self.tmp.name, "plain")
+        with open(plain, "w"):
+            pass
+        os.chmod(plain, 0o644)
+        for bad in (os.path.join(self.tmp.name, "missing"), plain):
+            self.lookup = (True, bad + "\n")
+            code, text, calls = self.go(["cd apps/studio && npx playwright test"])
+            self.assertEqual(code, 1, bad)
+            self.assertIn("`prepare: playwright executablePath`", text)
+            self.assertIn("| skipped: prepare failed |", text)
+            self.assertFalse(any(c == "cd apps/studio && npx playwright test" for c, _ in calls))
+
+    def test_no_browser_lookup_without_playwright(self):
+        _, _, calls = self.go(["cd apps/studio && npm test"])
+        self.assertFalse(any(c.startswith("node -e") for c, _ in calls))
 
     def test_outside_tree_refused(self):
         _, _, calls = self.go(["cd /abs && npx playwright test", "cd ../x && npm test", "cd a/../.. && true"])
