@@ -1,8 +1,14 @@
 {
   "SPDX-License-Identifier": "GPL-3.0-only",
-  "note": "Architect-owned (A158). Declared stock-card changes the stock-cards gate accepts: module ID, task, expiry (YYYY-MM-DD, ET). At most 3 entries (A251: at most 3 distinct tasks once CARD-3 merges); an expired entry fails the gate.",
+  "note": "Architect-owned (A158). Declared stock-card changes the stock-cards gate accepts: module ID, task, expiry (YYYY-MM-DD, ET). At most 3 distinct tasks (A251, CARD-3 #1425); an expired entry fails the gate.",
   "format": 1,
   "changes": [
-    { "id": "essentials.lfo", "task": 1042, "expires": "2026-12-18", "why": "PROMO LFO override (A125, A240, A248): card gains clock/reset inputs and shape, width, division, clock_ppq, seed; catalogue row Motion to Native" }
+    {"id": "essentials.lfo", "task": 1042, "expires": "2026-12-18", "why": "PROMO LFO override (A125, A240, A248): card gains clock/reset inputs and shape, width, division, clock_ppq, seed; catalogue row Motion to Native"},
+    {"id": "essentials.chord", "task": 1414, "expires": "2026-12-18", "why": "P6 flag batch A, A251"},
+    {"id": "essentials.cv_to_notes", "task": 1414, "expires": "2026-12-18", "why": "P6 flag batch A, A251"},
+    {"id": "sequencing.groove", "task": 1414, "expires": "2026-12-18", "why": "P6 flag batch A, A251"},
+    {"id": "host.keyboard", "task": 1414, "expires": "2026-12-18", "why": "P6 flag batch A, A251"},
+    {"id": "midi.to_cv", "task": 1414, "expires": "2026-12-18", "why": "P6 flag batch A, A251"},
+    {"id": "essentials.quantizer", "task": 1414, "expires": "2026-12-18", "why": "P6 flag batch A, A251"}
   ]
 }
