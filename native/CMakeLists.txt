@@ -127,14 +127,22 @@ set_tests_properties(abi2_ob_c_buffer_change_tests PROPERTIES TIMEOUT 60)
 
 add_executable(wirescape_engine_sidecar ../host/sidecar/main.cpp ../host/sidecar/protocol.cpp ../host/sidecar/session.cpp ../host/sidecar/devices.cpp)
 set_target_properties(wirescape_engine_sidecar PROPERTIES OUTPUT_NAME wirescape-engine)
-# Compile native catalogue categories from the same presentation source as
-# tools/gen_ui_catalogue.py. No source-tree lookup is needed at runtime.
+# Compile native catalogue categories from the same presentation sources as
+# tools/gen_ui_catalogue.py: each module folder's presentation.json first, then the
+# stock sidecar, then "Native" (A251). No source-tree lookup is needed at runtime.
 set(_sidecar_presentation "${CMAKE_CURRENT_SOURCE_DIR}/../apps/studio/public/catalogue-presentation.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_sidecar_presentation}")
+file(GLOB _sidecar_folder_presentations CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/presentation.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_sidecar_folder_presentations} "${_sidecar_presentation}")
 file(READ "${_sidecar_presentation}" _sidecar_presentation_json)
 string(JSON _sidecar_count LENGTH "${_sidecar_presentation_json}" modules)
 math(EXPR _sidecar_last "${_sidecar_count} - 1")
 set(_sidecar_category_header "// SPDX-License-Identifier: GPL-3.0-only\n#pragma once\n#include <string>\ninline const char *wirescape_sidecar_category(const std::string &id) {\n")
+foreach(_folder_file IN LISTS _sidecar_folder_presentations)
+  file(READ "${_folder_file}" _folder_json)
+  string(JSON _id GET "${_folder_json}" id)
+  string(JSON _category GET "${_folder_json}" category)
+  string(APPEND _sidecar_category_header "  if (id == \"${_id}\") return \"${_category}\";\n")
+endforeach()
 foreach(_i RANGE 0 ${_sidecar_last})
   string(JSON _id GET "${_sidecar_presentation_json}" modules ${_i} id)
   string(JSON _category GET "${_sidecar_presentation_json}" modules ${_i} category)

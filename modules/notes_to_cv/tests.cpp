@@ -2,6 +2,7 @@
 #include "../../engine/engine2.h"
 #include "../../sdk/examples/test_support.h"
 #include "../../tests/native/abi2/allocation_watch.h"
+#include "../../tests/native/abi2/test_modules.h"
 #include "../adsr/dsp.h"
 #include "../chord/dsp.h"
 #include "../host_keyboard/dsp.h"
@@ -389,7 +390,133 @@ static void trigger_pulse_voice_routing_and_reset() {
     }
 }
 
+
+static void audit_voices_exclusion() {
+    const auto *d = ws::Module<NotesToCv>::descriptor();
+    REQUIRE(d->param_count == 1 && d->input_count == 1 && d->output_count == 4);
+    REQUIRE(std::strcmp(d->inputs[0].id, "notes") == 0 && d->inputs[0].kind == WS2_EVENT);
+    const char *ids[]{"pitch","gate","velocity","trig"};
+    for (uint32_t p = 0; p < 4; ++p)
+        REQUIRE(std::strcmp(d->outputs[p].id, ids[p]) == 0 && d->outputs[p].kind == WS2_SIGNAL);
+    const auto &p = d->params[0];
+    REQUIRE(std::strcmp(p.id, "voices") == 0 && p.legacy_index == 0);
+    REQUIRE(p.flags == (WS2_STEPPED | WS2_AUTOMATABLE));
+    REQUIRE(p.minimum == 1 && p.maximum == 16 && p.initial == 4 && p.step == 1);
+    wirescape::engine2::Engine engine(wirescape::engine2::Config{});
+    REQUIRE(engine.add_node(1, ws::Module<ws2test::Rows>::descriptor()));
+    REQUIRE(engine.add_node(2, d));
+    REQUIRE(engine.set_parameter(2, 0, 16.f));
+    REQUIRE(!engine.modulate(1, 0, 2, 0, 1.f)); // structural count is not a modulation target
+
+    Rig r;
+    r.voice_param = 16;
+    {
+        allocation_watch::Scope watch;
+        r.run({note({WS2_NOTE_ON, 60, 0, 7, 0, 3}),
+           note({WS2_NOTE_ON, 61, 1, 7, 0, 3}),
+           note({WS2_NOTE_ON, 62, 2, 7, 0, 3}),
+           note({WS2_NOTE_ON, 63, 3, 7, 0, 3}),
+           note({WS2_NOTE_ON, 64, 4, 7, 0, 3}),
+           note({WS2_NOTE_ON, 65, 5, 7, 0, 3}),
+           note({WS2_NOTE_ON, 66, 6, 7, 0, 3}),
+           note({WS2_NOTE_ON, 67, 7, 7, 0, 3}),
+           note({WS2_NOTE_ON, 68, 8, 7, 0, 3}),
+           note({WS2_NOTE_ON, 69, 9, 7, 0, 3}),
+           note({WS2_NOTE_ON, 70, 10, 7, 0, 3}),
+           note({WS2_NOTE_ON, 71, 11, 7, 0, 3}),
+           note({WS2_NOTE_ON, 72, 12, 7, 0, 3}),
+           note({WS2_NOTE_ON, 73, 13, 7, 0, 3}),
+           note({WS2_NOTE_ON, 74, 14, 7, 0, 3}),
+           note({WS2_NOTE_ON, 75, 15, 7, 0, 3})}, 32);
+        for (const auto &out : r.outs) REQUIRE(out.channels == 16);
+        for (uint32_t c = 0; c < 16; ++c) {
+            REQUIRE(r.value(1,c,2) == 0.f && r.value(1,c,3) == 1.f);
+            REQUIRE(r.value(0,c,31) == float(c) / 12.f && r.value(3,c,31) == 1.f);
+        }
+        // A host value change resizes before processing events in the block.
+        // Retired lane's late Note Off must not release the retained lane.
+        r.voice_param = 1;
+        r.run({note({WS2_NOTE_OFF, 75, 15, 7, 0, 17})}, 32);
+        for (const auto &out : r.outs) REQUIRE(out.channels == 1);
+        for (uint32_t i = 0; i < 32; ++i)
+            REQUIRE(r.value(0,0,i) == 0.f && r.value(1,0,i) == 1.f && r.value(2,0,i) == .75f);
+
+        // Expand on the no-event/no-pulse path; retired notes and triggers
+        // must not reappear. The still-owned lane must survive.
+        r.voice_param = 16;
+        r.run({}, 32);
+        for (const auto &out : r.outs) REQUIRE(out.channels == 16);
+        REQUIRE(r.outs[3].flags & WS2_CONSTANT);
+        for (uint32_t c = 0; c < 16; ++c) {
+            REQUIRE(r.value(1,c,31) == (c == 0 ? 1.f : 0.f));
+            REQUIRE(r.value(3,c,0) == 0.f);
+        }
+        REQUIRE(watch.allocations() == 0);
+    }
+    Bytes bytes{};
+    ws2_writer writer{sizeof(writer), &bytes, sink};
+    REQUIRE(r.desc->save_state(r.state, &writer) == WS2_OK && bytes.size() == 4);
+    Source src{&bytes, 0};
+    ws2_reader reader{sizeof(reader), &src, source, uint32_t(bytes.size())};
+    {
+        allocation_watch::Scope watch;
+        REQUIRE(r.desc->load_state(r.state, &reader) == WS2_OK);
+        r.run({}, 32);
+        REQUIRE(r.outs[0].channels == 16);
+        for (uint32_t c = 0; c < 16; ++c)
+            REQUIRE(r.value(1,c,0) == 0.f && r.value(3,c,0) == 0.f);
+        r.desc->reset(r.state);
+        REQUIRE(watch.allocations() == 0);
+    }
+    std::puts("PASS MOD-7 Notes to CV setParam-only voices, 16-to-1-to-16 resize, state and allocation");
+}
+
+// Direct callback probe of the read site, not a supported modulation cable.
+static void voice_count_frame_zero_audit() {
+    Rig r;
+    std::array<float, kFrames> stream{};
+    stream.fill(16.f);
+    stream[0] = 1.f;
+    r.voice_rows[0] = stream.data();
+    r.params[0].flags = 0;
+    allocation_watch::Scope watch;
+    r.run({note({WS2_NOTE_ON, 60, 1, 7, 0, 17})}, 64);
+    for (const auto &out : r.outs) REQUIRE(out.channels == 1);
+    REQUIRE(r.value(1,0,16) == 0.f && r.value(1,0,17) == 1.f);
+    REQUIRE(r.value(3,0,63) == 1.f);
+    stream.fill(1.f);
+    stream[0] = 16.f;
+    r.run({}, 64); // live trigger tail path, resize at frame zero
+    for (const auto &out : r.outs) REQUIRE(out.channels == 16);
+    REQUIRE(r.value(3,0,0) == 1.f && r.value(3,0,1) == 0.f);
+    for (uint32_t c = 1; c < 16; ++c) REQUIRE(r.value(1,c,63) == 0.f);
+    stream.fill(16.f);
+    stream[0] = 1.f;
+    r.run({}, 64); // idle/no-trigger fast path, same read cadence
+    for (const auto &out : r.outs) REQUIRE(out.channels == 1);
+    REQUIRE(r.outs[3].flags & WS2_CONSTANT);
+    REQUIRE(r.value(1,0,63) == 1.f && r.value(3,0,0) == 0.f);
+    REQUIRE(watch.allocations() == 0);
+}
+
+static void one_channel_host_voice_cap_audit() {
+    Rig r(48000, 1);
+    r.voice_param = 16;
+    allocation_watch::Scope watch;
+    r.run({note({WS2_NOTE_ON, 64, 1, 7, 0, 17})}, 64);
+    for (const auto &out : r.outs) REQUIRE(out.channels == 1);
+    REQUIRE(r.value(0,0,17) == 4.f / 12.f && r.value(1,0,17) == 1.f);
+    r.voice_param = 1;
+    r.run({}, 64);
+    for (const auto &out : r.outs) REQUIRE(out.channels == 1);
+    REQUIRE(r.value(1,0,63) == 1.f);
+    REQUIRE(watch.allocations() == 0);
+}
+
 int main() {
+    audit_voices_exclusion();
+    voice_count_frame_zero_audit();
+    one_channel_host_voice_cap_audit();
     trigger_pulse_voice_routing_and_reset();
     poly_triads_and_offs();
     source_identity_and_choke();

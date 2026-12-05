@@ -4,6 +4,9 @@
 #include "../../sdk/examples/test_support.h"
 #include "../../tests/native/abi2/allocation_watch.h"
 #include "dsp.h"
+#include "../../engine/engine2.h"
+#include "../../tests/native/abi2/test_modules.h"
+#include <cstring>
 #include <vector>
 
 using quantizer::Quantizer;
@@ -461,7 +464,80 @@ static void test_no_allocation() {
     std::puts("PASS no allocation in process/reset");
 }
 
+
+static void test_mod7_effective_block_settings() {
+    const auto *d = ws::Module<Quantizer>::descriptor();
+    REQUIRE(d->param_count == 16 && d->input_count == 2 && d->output_count == 2);
+    const char *ids[]{"scale","root","shift","octave","n0","n1","n2","n3","n4","n5","n6","n7","n8","n9","n10","n11"};
+    const float lo[]{0,0,-7,-3,0,0,0,0,0,0,0,0,0,0,0,0};
+    const float hi[]{13,11,7,3,1,1,1,1,1,1,1,1,1,1,1,1};
+    const float def[]{1,0,0,0,1,0,1,0,1,1,0,1,0,1,0,1};
+    for (uint32_t p = 0; p < 16; ++p) {
+        REQUIRE(std::strcmp(d->params[p].id, ids[p]) == 0 && d->params[p].legacy_index == p);
+        REQUIRE(d->params[p].flags == (WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE));
+        REQUIRE(d->params[p].minimum == lo[p] && d->params[p].maximum == hi[p] &&
+                d->params[p].initial == def[p] && d->params[p].step == 1);
+    }
+    // The effective stream changes at sample 17, but configuration is latched
+    // at frame zero, even when a later trigger samples a new pitch.
+    struct Case { uint32_t slot; float from, to; double pitch; int before, after; };
+    for (uint32_t voices : {1u,16u})
+        for (bool gated : {false,true})
+            for (uint32_t p = 0; p < 16; ++p) {
+                const int note = static_cast<int>(p) - 4;
+                const Case cases[]{{0,1,0,1.2,2,1},{1,0,2,1.2,2,1},
+                                   {2,0,1,0,0,2},{3,0,-1,0,0,-12}};
+                const Case c = p < 4 ? cases[p] : Case{p,0,1,double(note),note+5,note};
+                Rig r(48000, {voices});
+                r.in_channels[0] = voices;
+                if (p >= 4) {
+                    r.values[kScale] = 13;
+                    r.set_notes(1u << ((note + 5) % 12));
+                }
+                if (gated) r.connect_trigger();
+                else r.in_flags[0] |= WS2_CONSTANT;
+                constexpr uint32_t frames = 64;
+                float effective[frames]{};
+                for (uint32_t i = 0; i < frames; ++i) effective[i] = i < 17 ? c.from : c.to;
+                r.value_rows[p] = effective;
+                r.params[p].flags = 0; // host's effective, nonconstant modulation stream
+                for (uint32_t v = 0; v < voices; ++v)
+                    for (uint32_t i = 0; i < frames; ++i)
+                        r.in[0][v][i] = in_pitch(c.pitch + 12 * int(v % 3));
+                if (gated)
+                    for (uint32_t i = 0; i < frames; ++i) r.in[1][0][i] = i >= 17 && i < 20 ? 1.f : 0.f;
+                allocation_watch::Scope watch;
+                REQUIRE(r.run(frames) == WS2_OK);
+                REQUIRE(r.outs[0].channels == voices);
+                for (uint32_t v = 0; v < voices; ++v)
+                    for (uint32_t i = 0; i < frames; ++i) {
+                        REQUIRE(r.pitch(v,i) == pitch_of(c.before + 12 * int(v % 3)));
+                        REQUIRE(r.changed(v,i) == 0.f);
+                    }
+                // At the next block boundary the new value is latched. A gated
+                // voice holds until its edge; a continuous voice updates at 0.
+                effective[0] = c.to;
+                for (uint32_t i = 1; i < frames; ++i) effective[i] = c.from;
+                REQUIRE(r.run(frames) == WS2_OK);
+                const uint32_t edge = gated ? 17u : 0u;
+                for (uint32_t v = 0; v < voices; ++v)
+                    for (uint32_t i = 0; i < frames; ++i) {
+                        REQUIRE(r.pitch(v,i) == pitch_of((i < edge ? c.before : c.after) + 12 * int(v % 3)));
+                        REQUIRE(r.changed(v,i) == (i >= edge && i < edge + 48 ? 1.f : 0.f));
+                    }
+                r.d->reset(r.state);
+                REQUIRE(watch.allocations() == 0);
+            }
+    // Descriptor flags also have to permit real engine modulation cables.
+    wirescape::engine2::Engine engine(wirescape::engine2::Config{});
+    REQUIRE(engine.add_node(1, ws::Module<ws2test::Rows>::descriptor()));
+    REQUIRE(engine.add_node(2, d));
+    for (uint32_t p = 0; p < 16; ++p) REQUIRE(engine.modulate(1, 0, 2, p, 1.f));
+    std::puts("PASS MOD-7 exact flags, effective block config, trigger cadence, 1/16 voices and engine cables");
+}
+
 int main() {
+    test_mod7_effective_block_settings();
     test_sweep_all_scales();
     test_ties_go_down();
     test_hysteresis();

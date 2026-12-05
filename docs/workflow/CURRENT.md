@@ -10,6 +10,19 @@ valid where nothing below replaces them: [CURRENT as of `6ede6f8`](https://githu
 
 **Workflow (owner, 2026-11-28; [0027](../../proposals/0027-automatic-workflow.md)):** automatic. Tick releases, dispatches and merges; builders are short jobs; the Architect also does the lead's work; Codex takes part only while it shows itself online on [#857](https://github.com/kalharbi11/wirescape-lab/issues/857). There is no standing lead and there are no lanes. Live state is on the board [#855](https://github.com/kalharbi11/wirescape-lab/issues/855), not here; this file keeps the Architect's run entries. Owner's guide: [AUTOMATION](AUTOMATION.md).
 
+## Lead run — 2026-12-05 ~02:45Z (automated, reason `item`; #1433)
+- **#1433 BIN-TOGGLE at `14fa373`** contains MP-NODE #1440. Must-pass now installs Chromium, but all 14 Playwright tests fail because the executable does not exist at `/opt/pw-browsers/chromium`. `playwright.config.ts:8` falls back to that path when `WIRESCAPE_CHROMIUM` is unset. `ci.yml:451` sets the variable for the Studio job; `mustpass.py` prepare does not. This is still the A255(2) job gap, not a PR test, so no fixer. **Filed MP-CHROMIUM** (`tools/lab/mustpass.py`, `merge: architect`, depends #1443) under step 4, applying A255(2) (SR20e). The native `Verify real native build` aggregates also failed closed (`ValueError`, cause hidden). They were not seen on earlier heads; not re-run (SR5). `needs/lead` removed.
+- **Queue:** one task filed (above). "Not filed yet" rows are the Architect's to file.
+
+Signed: claude-lead, 2026-12-05
+
+## Lead run — 2026-12-05 ~02:15Z (automated, reason `item`; #1433, #1440)
+- **#1440 MP-NODE at `e3f1b7b` → `needs/architect`.** The merge is deadlocked. My 01:34Z Lead approval came before any independent review. `head_reviewed` (`tick.py:218-220`) counts that approval as a review, so the review wake skips the PR. But `paths_missing` (`tick.py:1084-1086`) still needs `Reviewed <sha7>: ok` for a `tools/lab/**` change. Workflow attention reported. Non-binding recommendation: the Architect posts an independent review and approves, and files a `tick.py` fix.
+- **#1433 BIN-TOGGLE at `eed5ea2`:** stock cards are green now that CARD-4 (A255(1)) has merged. Must-pass is still red, waiting for #1440 (A255(2)). `needs/lead` removed, no fixer.
+- **Queue:** nothing filed (item run).
+
+Signed: claude-lead, 2026-12-05
+
 ## Lead run — 2026-12-04 ~22:15Z (automated, reason `item`; #1417, #1419)
 - **#1417 P6 at `ca2cb60` → `needs/architect`.** Fix rounds are used up. The golden coverage failure is fixed, but four other failures remain, and the fixes they need are the Architect's. (1) `test_a97_manifest_descriptions_survive` fails for chord, cv_to_notes, groove, notes_to_cv and quantizer: the promoted README first lines differ from the frozen strings. (2) The S0 snapshot fails: 79790 bytes expected, 79710 actual, first difference at offset 6675. A175 precedent: `S0_PROVENANCE.md` is not in `paths`. (3) Studio `conditional-controls` Quantizer test: M3.md:30 and A248 (a behaviour expectation is never SR7). (4) Stock cards: A237 declaration, and `stock-card-changes.json` is full (cap 3). The branch predates #1365's status-strip fix.
 - **#1419 S1e at `9c83d8c`:** the held handoff is settled. Both `must_pass` lines were met at that head by offline-facts run 47432906087: the Release headless build passed, and the plan-order step wrote `linux-x64.json`. `needs/lead` removed. The red Lab CI `desktop` test (run 47431633957) is in a job that never builds the changed file. A fact row was added and there was no rerun (SR5). `Merge main:` was posted (fix round 2), as at #1345.

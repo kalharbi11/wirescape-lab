@@ -1,8 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Groove playable v1 — native G1/G4a/G5a config v2 (#496, #526)
 
-Two synchronized 32-step tracks, pitch/gate/notes, two sample-and-hold modulation lanes, and queued transport
-
 `sequencing.groove` is a two-track sixteenth-note sequencer with independent
 8/16/32/64-step lengths. **Persisted patch JSON**, not the native transient
 POD, defines its behavior. Existing authored `config.version:1` patches keep
@@ -65,9 +63,11 @@ The runtime adapter parses off the render thread. Stopping this module
 does **not** authorize mutating a graph whose render callback is active.
 The G3 native authoritative STOP/playhead observation is appended as
 ports 10–17 and routed through the current-generation telemetry snapshot;
-the G2 editor is separate application work. No live-edit, seamless Apply or physical listening is claimed.
+the G2 editor is separate application work. The stopped workflow below describes the legacy configuration path.
+The integration base also supports typed live pattern data (see below). Physical
+listening acceptance is not claimed.
 
-## Stopped configuration workflow (manual S0 / S1 UI contract)
+## Legacy stopped configuration workflow (manual S0 / S1 UI contract)
 
 **Confirm global sequencer STOP has completed**, not merely been requested
 or queued. Edit an **authored draft** `module.config` while stopped; never
@@ -85,4 +85,23 @@ Version-1 transient layout is accepted and upgraded with length32/full gate;
 module-state version 2 saves loop/RNG counters and version-1 state defaults them
 to loop 1 and the deterministic seed. The patch format remains JSON, and a
 v1-authored patch does not gain v2-only fields on load.
-Live per-step DSP editing remains deferred to S2.
+## Live pattern data (lab #545; PIN-next)
+
+The new pin exposes the typed `pattern` data slot (track lengths, row counts,
+tempo source and bounded step arrays). The host migrates legacy config to
+live data and validates edits off the render thread. The DSP borrows the
+current block's record and observes serial changes without restarting the
+transport. Construction-time config remains the fallback for legacy direct
+callers. The workshop override preserves this upstream implementation and
+changes only the ten modulation flags described below.
+
+## MOD-7 — effective modulation (0024 §4.6)
+
+All ten existing controls are now `STEPPED | AUTOMATABLE | MODULATABLE`.
+Their IDs, slot numbers, names, ranges (0–1), default (0) and step (1) are unchanged.
+Cable-derived effective values are read at each sample on channel 0; the
+first sample establishes the baseline, and only a transition from <= 0.5
+to > 0.5 issues a command. Held high values do not repeat commands. Global
+and track start/stop/mute and reset retain the precedence and quantization
+above. No parameter or port has been added. The offline gate demo uses
+ordinary setParam so it can also be rendered by the pristine pin.

@@ -60,5 +60,26 @@ carries their GPL-3.0-only SPDX statement.
   `ad04a00e540412934c5cb24214cd36b4561e9de3ae06f636291b92e33e833a76`; pure
   insertion of the seven-entry `readouts` array in `guttr`, no other byte
   changes. Architect ruling A175.
+- P6 flag batch A (#1414, A251): `s0_catalogue.ndjson` 79790 -> 79710 bytes, sha256
+  `265fad2bff10f29cc417f97ff2a265f8bbe6774eedd75d0985c1ccbe49540db8`; 39 parameter
+  `modulatable` false -> true flips (0024 §4.6; chord 8, cv_to_notes 1, groove 10,
+  midi.to_cv 3, notes_to_cv 0, quantizer 16, host.keyboard 1, midi.in 0) and 8 `category`
+  values falling back to `"Native"` (chord, cv_to_notes, groove, host.keyboard, midi.in,
+  midi.to_cv, notes_to_cv, quantizer). A251, no other byte.
+- SIDECAR-CAT (#1422, A251): `s0_catalogue.ndjson` 79710 -> 79770 bytes, sha256
+  `cf0832f1a739bc4d8123f7f32203861158f2fe8891796d23e22035458f1a382f`; the 15 `category`
+  values that were `"Native"` now come from each module folder's `presentation.json`
+  (`native/CMakeLists.txt` reads them first, then the stock sidecar): essentials.adsr
+  Native -> Envelope, essentials.chord -> Pitch, essentials.clock_divmult -> Timing,
+  essentials.cv_to_notes -> MIDI / control, essentials.function_envelope -> Envelope,
+  essentials.macro -> Utility, essentials.notes_to_cv -> MIDI / control,
+  essentials.quantizer -> Pitch, essentials.random -> Random / control, guttr -> Instrument,
+  host.keyboard -> MIDI / control, midi.in -> MIDI / control, midi.to_cv -> MIDI / control,
+  sequencing.groove -> Sequencer, sequencing.rhythm_lanes -> Timing. No other byte changes.
+- P7 flag batch B (#1451, A257): `s0_catalogue.ndjson` 79770 -> 79760 bytes, sha256
+  `ce8559a1e651db2eebcfe5e62f2401d32cceaced023bda607ef408cd71611f04`; 10 parameter
+  `modulatable` false -> true flips (essentials.quad_vca 4: mode1-mode4; fx.delay 2: division,
+  mode; fx.reverb 1: freeze; sound.spectral 3: curve, pitch, phase). No `category` change.
+  A257, no other byte.
 
 Signed: gpt-builder4, 2026-11-16

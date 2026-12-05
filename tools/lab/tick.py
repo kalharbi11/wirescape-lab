@@ -2439,7 +2439,13 @@ class _Decider:
                 continue
             pushed = pr.get("head_pushed_at") or ""
             reviews = [r for r in (pr.get("review_evidence") or {}).get("reviews", []) if self.is_trusted(r.get("author"))]
-            if head_reviewed(head, pushed, self.comments(pr), reviews):
+            if any(block.glob_match(f, "tools/lab/**") for f in pr.get("changed_paths") or []):
+                # A256: the merge check needs `Reviewed <sha7>: ok` here (paths_missing), so a Lead approval
+                # must not suppress the wake; only a review outcome at the head does.
+                state = self.review_state(pr)
+                if state.startswith("reviewed ok") or state == "changes requested":
+                    continue
+            elif head_reviewed(head, pushed, self.comments(pr), reviews):
                 continue
             labels = sorted(self.labels[n])
             out.append({"number": n, "head_sha": head, "body": pr.get("body"), "labels": labels,

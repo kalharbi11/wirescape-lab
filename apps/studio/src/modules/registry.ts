@@ -122,6 +122,10 @@ export function isToggle(p: ModuleParam): boolean {
     || (labels.includes('stop') && labels.includes('run'));
 }
 
+/** A 0/1 stepped parameter with no choices: binary whatever its modulatability (A252). */
+export const isBinaryStep = (p: ModuleParam): boolean =>
+  p.minimum === 0 && p.maximum === 1 && p.step === 1 && !hasChoices(p);
+
 /**
  * Value formatting by unit. Keeps bounds tidy — "20 Hz – 20 kHz", never
  * "20.000000 Hz". Returns the number and its suffix separately so the

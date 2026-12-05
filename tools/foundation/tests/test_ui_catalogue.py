@@ -307,8 +307,9 @@ class FolderPresentationTests(unittest.TestCase):
         self.move_to_folder('monitor', 'monitor')
         modules = json.loads(generator.generate(self.root))['modules']
         ids = [m['id'] for m in modules]
-        # Folder entries trail the stock ones, sorted by ID; promoted folders (rhythm_lanes) already sit there.
-        folder_ids = ('osc.out', 'monitor', 'sequencing.rhythm_lanes')
+        # Folder entries trail the stock ones, sorted by ID; promoted folders (groove, rhythm_lanes) already sit there.
+        # P7 (#1451) promoted four more, so the folder block is every entry from essentials.adsr on, plus the two moved here.
+        folder_ids = ('osc.out', 'monitor', *before[before.index('essentials.adsr'):])
         self.assertEqual(ids, [i for i in before if i not in folder_ids] + sorted(folder_ids))
         generated = next(m for m in modules if m['id'] == 'osc.out')
         self.assertNotIn('SPDX-License-Identifier', generated)
