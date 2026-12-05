@@ -202,8 +202,8 @@ PROMOTED_PANELS = ['guttr']
 PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
 PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
 GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
-             'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
-             'host/sidecar/testdata/s0_catalogue.ndjson')
+            'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
+            'host/sidecar/testdata/s0_catalogue.ndjson')
 
 
 class FrozenStockSidecarTests(unittest.TestCase):
@@ -310,14 +310,14 @@ class FolderPresentationTests(unittest.TestCase):
         # Folder entries trail the stock ones, sorted by ID. Pinned explicitly (#1453 review item 2): a stock ID
         # that drifted into the folder block must fail here, so this list is not derived from the generator's output.
         folder_ids = (
-            'essentials.adsr', 'essentials.chaos_lite', 'essentials.chord', 'essentials.clock_divmult', 'essentials.compressor',
-            'essentials.cv_to_notes', 'essentials.envelope_follower', 'essentials.eq',
-            'essentials.function_envelope', 'essentials.gate', 'essentials.limiter', 'essentials.macro',
+            'essentials.ab_switch', 'essentials.adsr', 'essentials.arithmetic', 'essentials.chaos_lite',
+            'essentials.chord', 'essentials.clock_divmult', 'essentials.compare', 'essentials.compressor',
+            'essentials.cv_to_notes', 'essentials.envelope_follower', 'essentials.eq', 'essentials.function_envelope',
+            'essentials.gate', 'essentials.limiter', 'essentials.logic', 'essentials.macro', 'essentials.min_max',
             'essentials.mix_filter', 'essentials.notes_to_cv', 'essentials.quad_vca', 'essentials.quantizer',
-            'essentials.random', 'essentials.saturator', 'essentials.stereo_tool', 'essentials.transient_shaper',
-            'fx.delay', 'fx.reverb', 'guttr', 'host.keyboard',
-            'midi.in', 'midi.to_cv', 'monitor', 'osc.out', 'sequencing.groove', 'sequencing.rhythm_lanes',
-            'sound.spectral',
+            'essentials.random', 'essentials.sample_hold', 'essentials.saturator', 'essentials.stereo_tool',
+            'essentials.transient_shaper', 'fx.delay', 'fx.reverb', 'guttr', 'host.keyboard', 'midi.in', 'midi.to_cv',
+            'monitor', 'osc.out', 'sequencing.groove', 'sequencing.rhythm_lanes', 'sound.spectral',
         )
         self.assertEqual(ids, [i for i in before if i not in folder_ids] + sorted(folder_ids))
         generated = next(m for m in modules if m['id'] == 'osc.out')

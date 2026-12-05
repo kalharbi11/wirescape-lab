@@ -239,8 +239,8 @@ jobs:
       # pinned module dependencies) cannot download once the model runs offline. The trusted copy of
       # git_deps.py clones the pinned sources now, as the runner user; the tree gets a copy with its own paths,
       # which `tools/dev.py build` and `tools/promote.py` pass to cmake with -C.
-      - name: Native dependency sources (tasks with read-only inputs)
-        if: inputs.mode != 'probe' && contains(steps.prep.outputs.inputs, 'wirescape-test')
+      - name: Native dependency sources (native tasks and tasks with read-only inputs; 0040 step 2)
+        if: inputs.mode != 'probe' && (steps.prep.outputs.native == 'true' || contains(steps.prep.outputs.inputs, 'wirescape-test'))
         run: |
           set -euo pipefail
           python trusted/tools/cloud/git_deps.py --force

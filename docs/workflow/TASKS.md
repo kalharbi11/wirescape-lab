@@ -231,9 +231,29 @@ Filed in order; the board has the live state.
 | 720 | [#1469](https://github.com/kalharbi11/wirescape-lab/issues/1469) MIX-DEMO | Mix bus example patch through all nine (`review: design`). A271: may build now; merges after MIX-8. MIX-8 merged (#1496). PR #1512 red on `golden_render_hashes`; A272: fixer round 2 dispatched. Lead 2026-12-05 18:25Z: attempts reset, re-tiered standard, golden must_pass and stereo clause added | standard | lead | MIX-1 to MIX-9 |
 | 725 | MIX-DEMO-T (SR21(b) split from #1469) | `qt_free_patch_coverage_tests` loads and renders Mixing_Bus_Demo (finite, non-silent, peak < 1.0 on both buses) | light | lead | #1469 |
 
+## Logic set (0039 lane M, row M1; design [0039 §8.1](../../proposals/0039-preapproved-backlog-and-lanes.md), A274)
+LOGIC-0 registers all six modules. After it merges, LOGIC-1 to LOGIC-6 run in parallel, each in its own folder.
+**Filing check and M1 (A277, 0040 §3 step 1):** each LOGIC-1 to LOGIC-6 PR replaces a LOGIC-0 stub, so its
+`module/essentials.<id>/*` M1 rows go red against the stub; that is expected and is no fixer's work. Once all six
+PRs have an M1 number, one Architect run declares all six (A268 `basis: stub`, 1.3 × measured, rounded up to
+50) in one docs PR. Native builders get `build/deps-cache` (A276), so no `inputs: wirescape-test` stopgap is
+needed. Overturned if a graph or fixed row is red on a LOGIC PR.
+| Order | Task | What | Tier | Merge | Depends |
+|---|---|---|---|---|---|
+| 1200 | LOGIC-0 #1531 / PR #1533 (filed by the Architect, A274) | Scaffold and register compare, logic, min_max, arithmetic, sample_hold, ab_switch | standard | architect | — |
+| 1201–1206 | LOGIC-1 to LOGIC-6: filed #1540–#1545 (`status/queued`, `depends:` #1531; Architect, 2026-12-05) | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
+
+**Queue state, 2026-12-05 ~22:15Z (Architect, cloud session):**
+- W1 QFILL #1518 is released after the path grant.
+- E1 R1-design is filed as design row #1546 (F5 #1525 merged).
+- The M1 design row #1528 is done (0039 §8.1).
+- S1 P1-rest waits for an Architect note: A123 freezes the stock panels, and lane M owns `modules/*/panel.json`.
+- F7, I3 and I4 need the cloud or Windows and stay unfiled until a venue is up.
+
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 
 **Backlog (A273, owner 2026-12-05):** the pre-approved backlog is [0039](../../proposals/0039-preapproved-backlog-and-lanes.md) §4, in lanes W, F, I, E, S, M and H (SR27). The Lead files from it, two tasks ahead per lane. The rows below are history and the items 0039 does not cover.
+**Lead, 2026-12-05 ~21:20Z (0039 §4 check):** some rows are already done. I1 is #884 and I2 is #1003 (T-SHARED Pi and Windows halves). F6 is #1004 (`bench/panel_frames/`, `facts/app/panel_frames.md`). The Lead does not file them again. S1 P1-rest moves the stock panels out of `apps/studio/public/panels/`, but those are frozen by A123 (`tools/gen_ui_catalogue.py:71`). It also writes `modules/*/panel.json`, which is lane M's path. So S1 waits for an Architect note. F7 needs a cloud run, and I3 and I4 need the cloud or Windows (Codex offline). Filed: the M1 LOGIC-design issue (`needs/architect`).
 
 | Item | Why it waits |
 |---|---|
