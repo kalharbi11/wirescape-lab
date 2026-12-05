@@ -81,5 +81,9 @@ carries their GPL-3.0-only SPDX statement.
   `modulatable` false -> true flips (essentials.quad_vca 4: mode1-mode4; fx.delay 2: division,
   mode; fx.reverb 1: freeze; sound.spectral 3: curve, pitch, phase). No `category` change.
   A257, no other byte.
+- MIX-0 mixing set scaffold (#1459, A260): `s0_catalogue.ndjson` 79760 -> 92090 bytes, sha256
+  `250a731d83455258db4eebef8bdbd609fcae0a3a53c89cf926f4e0782fa38d4f`; nine IDs added
+  (essentials.eq, compressor, limiter, gate, saturator, stereo_tool, envelope_follower,
+  mix_filter, transient_shaper). A260, no other change.
 
 Signed: gpt-builder4, 2026-11-16

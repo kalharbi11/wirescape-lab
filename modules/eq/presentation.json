@@ -1,0 +1,142 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.eq",
+  "name": "EQ",
+  "category": "Filter",
+  "ports": [
+    {
+      "id": "left",
+      "name": "In L",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "In R",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "left",
+      "name": "Out L",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "Out R",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "low_freq",
+      "name": "Low Freq",
+      "minimum": 20,
+      "maximum": 1000,
+      "default": 100,
+      "unit": "Hz",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "low_gain",
+      "name": "Low Gain",
+      "minimum": -18,
+      "maximum": 18,
+      "default": 0,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "mid_freq",
+      "name": "Mid Freq",
+      "minimum": 100,
+      "maximum": 10000,
+      "default": 1000,
+      "unit": "Hz",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "mid_gain",
+      "name": "Mid Gain",
+      "minimum": -18,
+      "maximum": 18,
+      "default": 0,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "mid_q",
+      "name": "Mid Q",
+      "minimum": 0.3,
+      "maximum": 8,
+      "default": 0.7,
+      "unit": "",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "high_freq",
+      "name": "High Freq",
+      "minimum": 1000,
+      "maximum": 20000,
+      "default": 8000,
+      "unit": "Hz",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "high_gain",
+      "name": "High Gain",
+      "minimum": -18,
+      "maximum": 18,
+      "default": 0,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "output",
+      "name": "Output",
+      "minimum": -24,
+      "maximum": 24,
+      "default": 0,
+      "unit": "dB",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

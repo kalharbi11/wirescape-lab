@@ -307,9 +307,18 @@ class FolderPresentationTests(unittest.TestCase):
         self.move_to_folder('monitor', 'monitor')
         modules = json.loads(generator.generate(self.root))['modules']
         ids = [m['id'] for m in modules]
-        # Folder entries trail the stock ones, sorted by ID; promoted folders (groove, rhythm_lanes) already sit there.
-        # P7 (#1451) promoted four more, so the folder block is every entry from essentials.adsr on, plus the two moved here.
-        folder_ids = ('osc.out', 'monitor', *before[before.index('essentials.adsr'):])
+        # Folder entries trail the stock ones, sorted by ID. Pinned explicitly (#1453 review item 2): a stock ID
+        # that drifted into the folder block must fail here, so this list is not derived from the generator's output.
+        folder_ids = (
+            'essentials.adsr', 'essentials.chord', 'essentials.clock_divmult', 'essentials.compressor',
+            'essentials.cv_to_notes', 'essentials.envelope_follower', 'essentials.eq',
+            'essentials.function_envelope', 'essentials.gate', 'essentials.limiter', 'essentials.macro',
+            'essentials.mix_filter', 'essentials.notes_to_cv', 'essentials.quad_vca', 'essentials.quantizer',
+            'essentials.random', 'essentials.saturator', 'essentials.stereo_tool', 'essentials.transient_shaper',
+            'fx.delay', 'fx.reverb', 'guttr', 'host.keyboard',
+            'midi.in', 'midi.to_cv', 'monitor', 'osc.out', 'sequencing.groove', 'sequencing.rhythm_lanes',
+            'sound.spectral',
+        )
         self.assertEqual(ids, [i for i in before if i not in folder_ids] + sorted(folder_ids))
         generated = next(m for m in modules if m['id'] == 'osc.out')
         self.assertNotIn('SPDX-License-Identifier', generated)

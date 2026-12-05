@@ -285,5 +285,54 @@ class MigrationTests(PromoteTests):
         self.assertIn('Migration: ' + '; '.join(edits), block.splitlines())
 
 
+DESCRIPTIONS_TEXT = ('{\n  "modules/fixture": "Old fixture description.",\n'
+                     '  "modules/other": "Other description, untouched.",\n'
+                     '  "modules/café": "Café text, written as UTF-8."\n}\n').encode('utf-8')
+
+
+class DescriptionMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.path = self.root / promote.DESCRIPTIONS
+        self.path.parent.mkdir(parents=True)
+        self.path.write_bytes(DESCRIPTIONS_TEXT)
+        readme = self.root / 'modules/fixture/README.md'
+        readme.parent.mkdir(parents=True)
+        readme.write_bytes('<!-- SPDX -->\n# Fixture\n\nNew promoted description.\n\nBody.\n'.encode('utf-8'))
+
+    def migrate(self, folder='fixture'):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return promote.migrate_descriptions(self.root, folder)
+
+    def test_entry_follows_the_promoted_readme_and_only_that_value_changes(self):
+        self.assertEqual(self.migrate(), ['A97 description of `modules/fixture` follows README'])
+        self.assertEqual(self.path.read_bytes(), DESCRIPTIONS_TEXT.replace(
+            b'"Old fixture description."', b'"New promoted description."'))
+        self.assertEqual(len(json.loads(self.path.read_text(encoding='utf-8'))), 3)
+
+    def test_key_order_and_count_are_kept(self):
+        self.migrate()
+        self.assertEqual(list(json.loads(self.path.read_text(encoding='utf-8'))),
+                         ['modules/fixture', 'modules/other', 'modules/café'])
+
+    def test_missing_key_writes_nothing_and_reports_nothing(self):
+        self.path.write_bytes(DESCRIPTIONS_TEXT.replace(b'modules/fixture', b'modules/absent'))
+        before = self.path.read_bytes()
+        self.assertEqual(self.migrate(), [])
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_value_already_equal_writes_nothing_and_reports_nothing(self):
+        self.path.write_bytes(DESCRIPTIONS_TEXT.replace(b'Old fixture description.', b'New promoted description.'))
+        before = self.path.read_bytes()
+        self.assertEqual(self.migrate(), [])
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_committed_file_round_trips_byte_identical(self):
+        committed = (ROOT / promote.DESCRIPTIONS).read_bytes()
+        self.assertEqual(promote.descriptions_text(json.loads(committed.decode('utf-8'))).encode('utf-8'), committed)
+
+
 if __name__ == '__main__':
     unittest.main()
