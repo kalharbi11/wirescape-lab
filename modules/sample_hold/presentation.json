@@ -1,0 +1,56 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.sample_hold",
+  "name": "Sample & Hold",
+  "category": "Utility",
+  "ports": [
+    {
+      "id": "in",
+      "name": "In",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "trigger",
+      "name": "Trigger",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "out",
+      "name": "Out",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "mode",
+      "name": "Mode",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Sample"
+        },
+        {
+          "value": 1,
+          "label": "Track"
+        }
+      ]
+    }
+  ]
+}

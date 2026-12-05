@@ -1,0 +1,70 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.logic",
+  "name": "Logic",
+  "category": "Utility",
+  "ports": [
+    {
+      "id": "a",
+      "name": "A",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "and",
+      "name": "AND",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "or",
+      "name": "OR",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "xor",
+      "name": "XOR",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "not_a",
+      "name": "NOT A",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "threshold",
+      "name": "Threshold",
+      "minimum": 0.1,
+      "maximum": 0.9,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

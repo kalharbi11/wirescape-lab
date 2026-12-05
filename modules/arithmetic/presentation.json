@@ -1,0 +1,49 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.arithmetic",
+  "name": "Arithmetic",
+  "category": "Utility",
+  "ports": [
+    {
+      "id": "a",
+      "name": "A",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "sum",
+      "name": "Sum",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "difference",
+      "name": "Difference",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "product",
+      "name": "Product",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    }
+  ],
+  "parameters": []
+}
