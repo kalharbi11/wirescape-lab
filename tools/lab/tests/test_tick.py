@@ -2392,3 +2392,24 @@ class CostShareCacheTierTest(unittest.TestCase):
                                                  "cache_read": 328592, "cost_usd": 0.40962240000000005}}}
         total = sum(tick._type_costs(line).values())
         self.assertAlmostEqual(total / 0.4096224, 1.0, delta=0.02)
+
+
+class LabReviewWakeTest(unittest.TestCase):
+    """A256: on a `tools/lab/**` PR only a review outcome at the head suppresses the review wake."""
+
+    def items(self, changed, reviewed):
+        from test_tick_merge_check import approved_pr, on_cfg
+        p = approved_pr(changed=changed, reviewed=reviewed)
+        snap = snapshot(issues=[issue(1, "status/review", merge="architect", paths="tools/lab/**")], prs=[p])
+        tk = tick._Decider(snap, dict(on_cfg(), review_enabled=True), NOW)
+        tk.verdicts()
+        return [i["number"] for i in tk.review_items()]
+
+    def test_approval_alone_still_listed_on_lab_pr(self):
+        self.assertEqual(self.items(("tools/lab/tick.py",), False), [10])
+
+    def test_review_marker_leaves_lab_pr_out(self):
+        self.assertEqual(self.items(("tools/lab/tick.py",), True), [])
+
+    def test_non_lab_pr_with_approval_only_left_out(self):
+        self.assertEqual(self.items(("engine/a/x.cpp",), False), [])
