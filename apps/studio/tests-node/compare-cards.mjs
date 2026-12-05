@@ -7,6 +7,8 @@
 // docs/workflow/stock-card-changes.json (at most 3 distinct tasks, compared as strings; unexpired, ET date) whose hash differs between the two
 // panel-hashes.txt files. That hash covers the module's panel file bytes (or `none`) and its catalogue row as
 // rendered (stock-cards.spec.mjs), so an override that changes only the catalogue row is declarable too.
+// A255, CARD-4: an entry with "basis":"studio" is judged instead by the `@studio` line of panel-hashes.txt (a hash of
+// apps/studio/src/**): accepted only when both trees have that line and the two differ. Any other basis is a bad list.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,7 +34,8 @@ if (existsSync(listPath)) {
     const ok = c && typeof c === 'object' && typeof c.id === 'string' && c.id
       && (typeof c.task === 'number' || (typeof c.task === 'string' && c.task))
       && typeof c.expires === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.expires)
-      && !Number.isNaN(Date.parse(c.expires)) && typeof c.why === 'string' && c.why;
+      && !Number.isNaN(Date.parse(c.expires)) && typeof c.why === 'string' && c.why
+      && (c.basis === undefined || c.basis === 'studio');
     if (!ok) badList(`bad entry ${JSON.stringify(c)}`);
   }
   const tasks = new Set(list.changes.map(c => String(c.task)));
@@ -61,7 +64,11 @@ for (const f of new Set([...fa, ...fb])) {
   }
   if (!readFileSync(pa).equals(readFileSync(pb))) {
     const d = declared.find(c => c.id === cardId(f));
-    if (d && hashA && hashB && hashA.get(d.id) !== undefined && hashA.get(d.id) !== hashB.get(d.id)) {
+    const declaredChange = !d || !hashA || !hashB ? false
+      : d.basis === 'studio'
+        ? hashA.has('@studio') && hashB.has('@studio') && hashA.get('@studio') !== hashB.get('@studio')
+        : hashA.get(d.id) !== undefined && hashA.get(d.id) !== hashB.get(d.id);
+    if (declaredChange) {
       console.log(`DECLARED ${f} (#${d.task}, expires ${d.expires})`); continue;
     }
     console.log(`DIFF ${f}`); diff++;

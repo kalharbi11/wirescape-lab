@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { boot, settle } from './helpers.ts';
 
 // UI-1 (#784): evidence that stock panels are pixel-identical. Renders every catalogue
@@ -61,8 +62,21 @@ for (const theme of ['light', 'dark']) {
       h.update(canon(catalogue.modules.find(c => c.id === id)));
       return h.digest('hex');
     };
+    // A255/CARD-4: one hash over apps/studio/src/** of the tree this spec runs in (per file: relative path, NUL,
+    // bytes, NUL; files sorted by path), so compare-cards.mjs can accept a ruled Studio renderer change (basis "studio").
+    const srcDir = fileURLToPath(new URL('../src', import.meta.url));
+    const studioHash = () => {
+      const h = createHash('sha256');
+      const files = readdirSync(srcDir, { recursive: true }).map(String)
+        .filter(f => statSync(join(srcDir, f)).isFile()).sort();
+      for (const f of files) {
+        h.update(f); h.update('\0'); h.update(readFileSync(join(srcDir, f))); h.update('\0');
+      }
+      return h.digest('hex');
+    };
     writeFileSync(join(OUT, 'panel-hashes.txt'),
-      rendered.map(c => c.id).sort().map(id => `${id} ${panelHash(id)}`).join('\n') + '\n');
+      rendered.map(c => c.id).sort().map(id => `${id} ${panelHash(id)}`).join('\n') + '\n'
+      + `@studio ${studioHash()}\n`);
     for (const m of rendered) {
       const context = await browser.newContext({ baseURL, viewport, userAgent, deviceScaleFactor });
       try {
