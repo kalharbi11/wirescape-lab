@@ -4,25 +4,25 @@
   "format": 1,
   "changes": [
     {
-      "id": "essentials.compressor",
-      "task": 1461,
+      "id": "essentials.saturator",
+      "task": 1464,
       "expires": "2026-12-12",
-      "max_percent": 550,
-      "why": "MIX-2 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); graph and fixed rows stay strict"
+      "max_percent": 2450,
+      "why": "MIX-5 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); batch 2 (A269); graph and fixed rows stay strict"
     },
     {
-      "id": "essentials.limiter",
-      "task": 1462,
+      "id": "essentials.stereo_tool",
+      "task": 1465,
       "expires": "2026-12-12",
-      "max_percent": 250,
-      "why": "MIX-3 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); graph and fixed rows stay strict"
+      "max_percent": 350,
+      "why": "MIX-6 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); batch 2 (A269); graph and fixed rows stay strict"
     },
     {
-      "id": "essentials.gate",
-      "task": 1463,
+      "id": "essentials.envelope_follower",
+      "task": 1466,
       "expires": "2026-12-12",
-      "max_percent": 300,
-      "why": "MIX-4 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); graph and fixed rows stay strict"
+      "max_percent": 500,
+      "why": "MIX-7 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); batch 2 (A269); graph and fixed rows stay strict"
     }
   ]
 }
