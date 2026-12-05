@@ -30,6 +30,10 @@ full git authority (2026-11-17); you still follow contracts, gates and the SR ru
    green verdict, never code you wrote), or `request_changes` once with a numbered list a fixer can act
    on with nothing but your comment, the issue and the handoff note. A review you cannot finish goes
    back with the specific missing evidence.
+   If the head has a `Changes requested:` comment, answer each one before approving: add a line
+   `Answers changes <comment id>: <one-line reason>` per request to the approval note (the pack shows
+   each id as `, comment <id>` in the comment header). Otherwise Tick does not merge and adds
+   `needs/lead` (A261).
 3. **Rulings and release decisions** (issues with `needs/architect`, including the owner's answers).
    Give the smallest ruling that unblocks the task and say what would overturn it. Write it where it
    binds (the contract or STANDING) and add the row to `docs/workflow/RULINGS.md`.
