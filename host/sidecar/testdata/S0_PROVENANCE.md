@@ -60,5 +60,11 @@ carries their GPL-3.0-only SPDX statement.
   `ad04a00e540412934c5cb24214cd36b4561e9de3ae06f636291b92e33e833a76`; pure
   insertion of the seven-entry `readouts` array in `guttr`, no other byte
   changes. Architect ruling A175.
+- P6 flag batch A (#1414, A251): `s0_catalogue.ndjson` 79790 -> 79710 bytes, sha256
+  `265fad2bff10f29cc417f97ff2a265f8bbe6774eedd75d0985c1ccbe49540db8`; 39 parameter
+  `modulatable` false -> true flips (0024 §4.6; chord 8, cv_to_notes 1, groove 10,
+  midi.to_cv 3, notes_to_cv 0, quantizer 16, host.keyboard 1, midi.in 0) and 8 `category`
+  values falling back to `"Native"` (chord, cv_to_notes, groove, host.keyboard, midi.in,
+  midi.to_cv, notes_to_cv, quantizer). A251, no other byte.
 
 Signed: gpt-builder4, 2026-11-16

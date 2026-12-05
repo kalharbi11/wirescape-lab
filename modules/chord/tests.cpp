@@ -365,7 +365,55 @@ static void keyboard_chord_cv_graph() {
         for (uint32_t voice = 0; voice < 3; ++voice) REQUIRE(engine.output_sample(3, 1, voice, frames - 1) == 0);
     }
 }
+
+static void effective_modulation() {
+    const auto *desc = ws::Module<Chord>::descriptor();
+    REQUIRE(desc->param_count == 8);
+    const char *ids[] = {"enable1","shift1","enable2","shift2","enable3","shift3","enable4","shift4"};
+    for (uint32_t i = 0; i < 8; ++i) {
+        REQUIRE(std::strcmp(desc->params[i].id, ids[i]) == 0);
+        REQUIRE(desc->params[i].flags == (WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE));
+    }
+    // Host supplies effective signals, not setParam changes. All four enables
+    // and shifts vary at the event offset; releases must keep attack identities.
+    for (uint32_t channels : {1u, 16u}) {
+        Rig a;
+        a.process.channels = channels;
+        float effective[8][kFrames]{};
+        for (uint32_t i = 0; i < 8; ++i) {
+            a.params_data[i] = effective[i];
+            a.params[i].flags = 0;
+        }
+        const int shifts[] = {-24, -5, 7, 24};
+        for (uint32_t i = 0; i < 4; ++i) {
+            effective[2*i][17] = 1;
+            effective[2*i+1][17] = float(shifts[i]);
+        }
+        allocation_watch::Scope scope;
+        a.run({note(WS2_NOTE_ON, {60, 1, 1, 0, 0}),
+               note(WS2_NOTE_ON, {60, 2, 1, 0, 17})});
+        REQUIRE(a.r.count == 6 && a.r.events[0].key == 60 && a.r.events[1].key == 60);
+        for (uint32_t i = 0; i < 4; ++i)
+            REQUIRE(a.r.events[i+2].key == 60 + shifts[i] && a.r.events[i+2].offset == 17);
+        const auto attacks = a.r.events;
+        a.r.clear();
+        a.run({note(WS2_NOTE_OFF, {60, 1}), note(WS2_NOTE_OFF, {60, 2})});
+        REQUIRE(a.r.count == 6);
+        for (uint32_t i = 0; i < 6; ++i)
+            REQUIRE(a.r.events[i].type == WS2_NOTE_OFF && a.r.events[i].key == attacks[i].key &&
+                    a.r.events[i].note_id == attacks[i].note_id);
+        REQUIRE(scope.allocations() == 0);
+    }
+    // The engine must accept a cable for every declared parameter.
+    wirescape::engine2::Engine engine(wirescape::engine2::Config{});
+    REQUIRE(engine.add_node(1, ws::Module<ws2test::Rows>::descriptor()));
+    REQUIRE(engine.add_node(2, desc, {2, 0, 0, 0}));
+    for (uint32_t i = 0; i < 8; ++i)
+        REQUIRE(engine.modulate(1, 0, 2, i, 1.f));
+}
+
 int main() {
+    effective_modulation();
     major_and_held_edit();
     identity_and_expression();
     anonymous_lifo_and_duplicate();
