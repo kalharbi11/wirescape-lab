@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleParam } from '../../modules/types';
+import type { Ticker } from '../../runtime/Ticker';
 import { el } from '../../app/dom';
 
 export interface ToggleOptions {
@@ -7,6 +8,9 @@ export interface ToggleOptions {
   moduleId: number;
   getValue(): number;
   setValue(v: number): void;
+  /** Live (modulated) values come from the ticker; both are optional. */
+  ticker?: Ticker;
+  getMods?(): readonly unknown[];
 }
 
 /** A two-choice on/off parameter renders as a switch rather than segments. */
@@ -16,6 +20,8 @@ export class Toggle {
   private readonly stateEl: HTMLElement;
   private readonly values: [number, number];
   private readonly labels: [string, string];
+  private unbind: () => void = () => {};
+  private live: number | undefined;
 
   constructor(private readonly o: ToggleOptions) {
     const p = o.param;
@@ -40,6 +46,23 @@ export class Toggle {
     });
     this.root.append(this.sw);
     this.refresh();
+    if (o.ticker) {
+      this.unbind = o.ticker.bind(o.moduleId, t => {
+        const v = o.getMods?.().length ? t.effective?.[o.moduleId]?.[p.id] : undefined;
+        if (v === this.live) return;
+        this.live = v;
+        this.paintLive();
+      });
+    }
+  }
+
+  /** The LED follows the live value while a source is patched; the button keeps the set value. */
+  private paintLive(): void {
+    const modded = !!this.o.getMods?.().length && this.live !== undefined;
+    if (!modded) { delete this.sw.dataset.live; this.sw.classList.remove('live-on'); return; }
+    const on = Math.abs(this.live! - this.values[1]) < 0.5 * Math.abs(this.values[1] - this.values[0]);
+    this.sw.dataset.live = on ? '1' : '0';
+    this.sw.classList.toggle('live-on', on);
   }
 
   private isOn(): boolean {
@@ -52,6 +75,7 @@ export class Toggle {
     this.sw.setAttribute('aria-pressed', String(on));
     this.stateEl.textContent = this.labels[on ? 1 : 0];
     this.sw.title = `${this.o.param.name}: ${this.labels[on ? 1 : 0]}`;
+    this.paintLive();
   }
-  destroy(): void { /* no subscriptions */ }
+  destroy(): void { this.unbind(); }
 }

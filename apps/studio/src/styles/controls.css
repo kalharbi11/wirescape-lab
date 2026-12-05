@@ -47,6 +47,9 @@
   background: transparent; transition: background .12s, border-color .12s;
 }
 .toggle.on .led { background: var(--rust); border-color: var(--rust); }
+/* A patched toggle: the LED shows the live value, the label keeps the set one (A252). */
+.toggle[data-live] .led { background: transparent; border-color: var(--graph); }
+.toggle[data-live].live-on .led { background: var(--rust); border-color: var(--rust); }
 .toggle .toggle-state {
   display: block; width: auto; height: auto; background: none; border-radius: 0;
   transform: none; transition: none;

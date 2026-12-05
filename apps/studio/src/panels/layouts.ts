@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleDescriptor, ModuleParam } from '../modules/types';
-import { inputs, outputs, isChoice, isToggle, hasChoices, SEGMENT_LIMIT } from '../modules/registry';
+import { inputs, outputs, isChoice, isToggle, isBinaryStep, hasChoices, SEGMENT_LIMIT } from '../modules/registry';
 
 /**
  * Parameter roles (DESIGN §4.2). A role says what the parameter is *for*;
@@ -131,7 +131,7 @@ export function inferRoles(params: ModuleParam[]): Record<string, Role> {
   for (const p of params) {
     let r: Role;
     if (hasChoices(p) && !isChoice(p)) r = 'readout';
-    else if (isToggle(p)) r = 'toggle';
+    else if (isBinaryStep(p) || isToggle(p)) r = 'toggle';
     else if (isChoice(p)) r = p.choices!.length > SEGMENT_LIMIT ? 'select' : 'mode';
     else if (p.unit === 'dB') r = 'fader';
     else if (p.unit === 'BPM' || (p.step >= 1 && !p.modulatable)) r = 'number';
