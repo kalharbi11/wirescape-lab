@@ -294,7 +294,10 @@ export class Panel {
     switch (kind) {
       case 'segmented': return new Segmented({ param: named, moduleId, getValue: get, setValue: v => set(v) });
       case 'select': return new Selector({ param: named, moduleId, getValue: get, setValue: v => set(v) });
-      case 'toggle': return new Toggle({ param: named, moduleId, getValue: get, setValue: v => set(v) });
+      case 'toggle': return new Toggle({
+        param: named, moduleId, getValue: get, setValue: v => set(v), ticker: this.host.ticker,
+        getMods: () => this.host.doc.modsInto(moduleId, p.id),
+      });
       case 'number': {
         const nb = new NumberBox({ param: named, moduleId, getValue: get, setValue: set });
         // A number in the hero role (e.g. tempo) is drawn large, like the kit's clock (DESIGN §4.2).
