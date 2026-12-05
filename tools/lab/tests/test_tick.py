@@ -737,11 +737,11 @@ class FixerTest(Base):
         self.assertEqual(len(self.dispatches(actions)), 1)
         self.assertNotIn("main_update", new)
 
-    def test_main_older_than_the_verdict_is_not_an_update(self):
-        # The red run (30 min ago) already saw this main (60 min ago): a fixer as before.
+    def test_main_older_than_the_verdict_still_updates_when_behind(self):
+        # 0040 §1.7: ancestry decides, not dates. Behind main (main's date older than the checks) updates.
         actions, _, _ = self.decide(self.moved(main_minutes_ago=60))
-        self.assertEqual(ops(actions, "update_branch"), [])
-        self.assertEqual(len(self.dispatches(actions)), 1)
+        self.assertEqual(len(ops(actions, "update_branch")), 1)
+        self.assertEqual(self.dispatches(actions), [])
 
     def test_no_update_while_a_fixer_runs(self):
         actions, _, _ = self.decide(self.moved(flight_=[flight("fix #1 pr 10")]))
@@ -1573,7 +1573,8 @@ class BoardReasonsTest(Base):
         # A newer comment than the last dispatch on this head, with an older dispatch outside grace.
         st = {"fix_dispatched": {"10": HEAD}, "fix_dispatched_at": {"10": t(40)}}
         _, md = self.pr_board(comments=[comment("Changes requested: fix x", 5)], state=st, merge="architect")
-        self.assertEqual(self.next_of(md), "changes requested: Architect approval")
+        # 0040 §1.7: the label-less trusted request now reaches the review fixer.
+        self.assertEqual(self.next_of(md), "correction underway: fixer round 1 (review, standard)")
         # Once the dispatch is newer than the request it counts as taken up.
         st["fix_dispatched_at"] = {"10": t(2)}
         _, md = self.pr_board(comments=[comment("Changes requested: fix x", 5)], state=st, merge="architect")

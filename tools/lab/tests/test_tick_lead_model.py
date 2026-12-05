@@ -39,9 +39,11 @@ class LeadModelTest(unittest.TestCase):
             "stale": item(status="status/in-progress", comments=[CLAIM(120)]),
             "escalate": item(comments=[comment("escalate: opus", 5)]),
         }
+        # 0040 §3 step 3 (A275): only heavy and `escalate: opus` pick Opus.
+        want = {"heavy": "opus", "escalate": "opus"}
         for why, it in cases.items():
             with self.subTest(why):
-                self.assertEqual(model_of(run(on_cfg(), [it])[0]), "opus")
+                self.assertEqual(model_of(run(on_cfg(), [it])[0]), want.get(why, "sonnet"))
         self.assertEqual(model_of(run(on_cfg(escalation_model="big"), [cases["heavy"]])[0]), "big")
 
     def test_below_threshold_stays_sonnet(self):
@@ -68,7 +70,7 @@ class LeadModelTest(unittest.TestCase):
                       comments=[comment("Released: dispatch failed; canceled claim x", 5)])
         live = item(72, labels=(), status="status/in-progress",
                     comments=[comment(f"Claimed: builder/claude; {t(10)}; expires {t(-30)}", 10)])
-        for why, extra, want in (("stale", stale, "opus"), ("failed", failed, "opus"), ("live", live, "sonnet")):
+        for why, extra, want in (("stale", stale, "sonnet"), ("failed", failed, "sonnet"), ("live", live, "sonnet")):
             with self.subTest(why):
                 self.assertEqual(model_of(run(on_cfg(), [item(52), extra])[0]), want)
 
@@ -84,9 +86,20 @@ class LeadModelTest(unittest.TestCase):
         return model_of(actions)
 
     def test_pending_verdict_dated_from_status_like_the_pack(self):
-        self.assertEqual(self._pending_pr(200, 10), "opus")    # old status, new run: stale as the pack says
+        self.assertEqual(self._pending_pr(200, 10), "sonnet")  # stale no longer picks Opus (A275)
         self.assertEqual(self._pending_pr(10, 200), "sonnet")  # new status, old run: not stale
         self.assertEqual(self._pending_pr(None, 200), "sonnet")  # no status timestamp: not stale
+
+    def test_dispatch_records_model_and_wake_reason(self):
+        """0040 §3 steps 3 and 5: the dispatch keeps the model, its reason, the item and why the Lead woke."""
+        _, md, st = run(on_cfg(), [item(50), item(51, effort="heavy")])
+        d = st["lead"]["last_dispatch"]
+        self.assertEqual((d["model"], d["model_reason"], d["model_item"], d["wake"]), ("opus", "heavy", 51, "fresh"))
+        self.assertEqual(d["fresh_count"], 2)
+        self.assertIn("last start: fresh, opus (heavy on #51)", md)
+        _, _, st = run(on_cfg(), [item(50)])
+        d = st["lead"]["last_dispatch"]
+        self.assertEqual((d["model"], d["model_reason"], d["model_item"]), ("sonnet", None, None))
 
     def test_stale_untrusted_and_old_escalation_ignored(self):
         old = comment("escalate: opus", 500)
