@@ -43,7 +43,11 @@ items, and whether a pause is in force. In a session, read the board first.
    `request_changes` once, with a numbered list a fixer can act on. Never approve work your own run
    wrote, an Architect-only item, the design record, a change to `architect_only_paths` (config and gate
    code; Tick refuses a Lead approval there, A227), or a protected path: for a protected path post `Reviewed <sha7>: ok`
-   and stop, because the owner merges it.
+   and stop, because the owner merges it. If the head has a `Changes requested:` comment, answer each
+   one before approving: add a line
+   `Answers changes <comment id>: <one-line reason>` per request to the approval note (the pack shows
+   each id as `, comment <id>` in the comment header). Otherwise Tick does not merge and adds
+   `needs/lead` (A261).
 4. **The queue.** While fewer than 18 tasks (`queue_low`) are ready or queued, file the next ones in
    `docs/workflow/TASKS.md` order from written plans (TASKS.md "Not filed yet", contract rows, accepted
    proposals). **A pause comes first:** file nothing while the
