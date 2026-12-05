@@ -4,25 +4,12 @@
   "format": 1,
   "changes": [
     {
-      "id": "essentials.saturator",
-      "task": 1464,
+      "id": "essentials.transient_shaper",
+      "task": 1468,
       "expires": "2026-12-12",
-      "max_percent": 2450,
-      "why": "MIX-5 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); batch 2 (A269); graph and fixed rows stay strict"
-    },
-    {
-      "id": "essentials.stereo_tool",
-      "task": 1465,
-      "expires": "2026-12-12",
-      "max_percent": 350,
-      "why": "MIX-6 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); batch 2 (A269); graph and fixed rows stay strict"
-    },
-    {
-      "id": "essentials.envelope_follower",
-      "task": 1466,
-      "expires": "2026-12-12",
-      "max_percent": 500,
-      "why": "MIX-7 replaces the MIX-0 stub DSP (#1483); a stub base is not a cost baseline (A265); batch 2 (A269); graph and fixed rows stay strict"
+      "max_percent": 400,
+      "basis": "stub",
+      "why": "MIX-9 replaces the MIX-0 stub DSP (#1483); measured max +269.83 % arm64 (run 47523207094) x1.3 rounded up to 50; stub basis (A268, A270); graph and fixed rows stay strict"
     }
   ]
 }
