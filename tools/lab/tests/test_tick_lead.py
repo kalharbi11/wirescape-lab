@@ -46,7 +46,8 @@ class LeadTickTest(unittest.TestCase):
         self.assertIsInstance(lead["enabled"], bool)  # PR-A: type, not value (A227)
         self.assertEqual({k: lead[k] for k in lead if k != "enabled"},
                          {"model": "sonnet", "escalation_model": "opus", "min_gap_minutes": 10,
-                          "lock_minutes": 90, "max_turns": 100, "budget_usd": 10, "max_failed_launches": 2})
+                          "lock_minutes": 90, "max_turns": 100, "budget_usd": 10, "max_failed_launches": 2,
+                          "queue_refill_minutes": 180})
 
     def test_flag_off_output_identical_without_lead_block(self):
         snap = lambda: snapshot(prs=[pr(40, None, ref="architect/run-1", verdict=green_status())],

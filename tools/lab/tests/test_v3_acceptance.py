@@ -58,6 +58,11 @@ def _owner(module, name: str) -> type:
     raise AssertionError(f"{module.__name__} has no test {name}")
 
 
+def filler(c):
+    """Queued tasks up to `queue_low`, so the Lead's own queue wake (W1 QFILL) stays quiet."""
+    return [issue(900 + i, status="status/queued") for i in range(c["queue_low"])]
+
+
 class Fixture(unittest.TestCase):
     def test_fixture_flags_are_on_and_shipped_config_untouched(self):
         c = v3_cfg()
@@ -159,7 +164,7 @@ class Row3Merge(unittest.TestCase):
 
     def test_3_design_reviewer_still_dispatched_on_needs_design_review(self):
         c = v3_cfg()
-        snap = snapshot(issues=[issue(1, "status/review", review="design-gate")],
+        snap = snapshot(issues=[issue(1, "status/review", review="design-gate")] + filler(c),
                         prs=[pr(10, 1, labels=["needs/design-review"])],
                         state={"reviewer": {"last_run_at": t(300)}, "architect": {"last_run_at": t(60)}})
         actions, _, new = tick.decide(snap, c, NOW)
@@ -192,7 +197,7 @@ class Row3StaleWake(unittest.TestCase):
         task = issue(60, status="status/review")
         p = pr(61, 60, runs=[ci_run(status="in_progress", minutes_ago=status_ago)], pushed_minutes_ago=status_ago,
                verdict={"state": "pending", "description": "x", "since": t(status_ago)})
-        return snapshot(issues=[task], prs=[p], state=state)
+        return snapshot(issues=[task] + filler(v3_cfg()), prs=[p], state=state)
 
     @staticmethod
     def lead_runs(actions):
@@ -556,7 +561,7 @@ class RowW2n(unittest.TestCase):
                 "run": "9", "seen": led["seen"]}
 
         def full_tick(state):
-            snap = snapshot(state=state, ledger=[line])
+            snap = snapshot(issues=filler(self.c), state=state, ledger=[line])
             with mock.patch.object(tick.ledger, "read", return_value=[line]):
                 snap["surfaces"] = tick._read_surfaces(gh, self.c, state)
             return tick.decide(snap, self.c, NOW)
