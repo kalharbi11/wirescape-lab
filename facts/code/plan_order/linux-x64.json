@@ -1,0 +1,430 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "what": "component execution order the engine settled on, module IDs in order; hash = SHA-256 of the compact JSON ID list",
+ "commit": "2f1f93c",
+ "date_et": "2026-12-04",
+ "machine": {
+  "platform": "linux-x64",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+ },
+ "patches": [
+  {
+   "patch": "basics-01-first-tone.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "hash": "f5baf0e4336fd53b4c82b453ece859868475160d36f22e9551a0e9b10ac9cc00"
+  },
+  {
+   "patch": "basics-02-fm-filter-lfo.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    6,
+    7,
+    3,
+    4,
+    5,
+    8,
+    9
+   ],
+   "hash": "8605fa9972cc75bf68ed422885a54c5fee5491cadc10ab1e7d37608547d54615"
+  },
+  {
+   "patch": "basics-03-echo-and-reverb.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "hash": "e7dfc785d98b2f40d7a754f5dd4848866b1c5edd3b1079e5b167fc53eb29101a"
+  },
+  {
+   "patch": "basics-04-sequencer-and-quantizer.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    5,
+    8,
+    6,
+    4,
+    7,
+    9,
+    10,
+    11
+   ],
+   "hash": "0a9f83de4a933753333f0d31fa68efa3fe7f60bbfd5fef0b1a86a9dca35c3c30"
+  },
+  {
+   "patch": "basics-05-random-melody.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    10,
+    11,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "hash": "d5817cd287628b73ba437297f5045dd01c4aee76a7aa742d72291afb3050843c"
+  },
+  {
+   "patch": "basics-06-chaos-keys.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "hash": "b2ddd6543011e658aaebc223b42021e89fa9a18bd1f2207f6cb68e73ca5688b3"
+  },
+  {
+   "patch": "basics-07-macro-keys.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    5,
+    3,
+    4,
+    6,
+    8,
+    9
+   ],
+   "hash": "70d9ba0cf8ff3c802655ef621b6333276794d4c50ba54553ca089a472e8e34e2"
+  },
+  {
+   "patch": "basics-08-clocked-groove.json",
+   "status": "ok",
+   "order": [
+    1,
+    10,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "hash": "0da51317c9383cdd62e2f92f949468181a68369a5d4fc1027afcaa7282d31805"
+  },
+  {
+   "patch": "chaos-01-ember-veil-pad.json",
+   "status": "ok",
+   "order": [
+    1,
+    3,
+    9,
+    10,
+    11,
+    12,
+    2,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "hash": "1e0176345239c209343c0b5e91b580e7dbcbbb1aa832aa13889df2943d2c4579"
+  },
+  {
+   "patch": "chaos-02-wireglass-lead.json",
+   "status": "ok",
+   "order": [
+    1,
+    3,
+    10,
+    11,
+    2,
+    4,
+    5,
+    9,
+    6,
+    7,
+    8
+   ],
+   "hash": "517548c52f7ad39a5a69a1d9daadb3610c6765d3368d01b3ae98c9792aeb0787"
+  },
+  {
+   "patch": "chaos-03-orbiting-iron-fx.json",
+   "status": "ok",
+   "order": [
+    1,
+    3,
+    10,
+    11,
+    2,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "hash": "0955dcd4a3b0e30e111fbdb7502868e1b46c458672f9ec6d0528a2fe7357063b"
+  },
+  {
+   "patch": "chaos-04-radio-static-fx.json",
+   "status": "ok",
+   "order": [
+    1,
+    3,
+    2,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "hash": "44c8b7caf73c664e9ce4252c4ed3dcf89da140f48253df31e62aa1de138a5173"
+  },
+  {
+   "patch": "chaos-05-moonlit-drift-pad.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "hash": "b2ddd6543011e658aaebc223b42021e89fa9a18bd1f2207f6cb68e73ca5688b3"
+  },
+  {
+   "patch": "osc-out-01.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "hash": "b2ddd6543011e658aaebc223b42021e89fa9a18bd1f2207f6cb68e73ca5688b3"
+  },
+  {
+   "patch": "quad-vca-01-lpg-plucks.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "hash": "f5baf0e4336fd53b4c82b453ece859868475160d36f22e9551a0e9b10ac9cc00"
+  },
+  {
+   "patch": "quad-vca-02-four-gate-mix.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "hash": "cc9cd81c3110bc37d6c9bfd30bce0267b6cbfc3ffef7fb9abdc8615e42d10575"
+  },
+  {
+   "patch": "scene-01-hollow-chapel.json",
+   "status": "ok",
+   "order": [
+    6,
+    1,
+    7,
+    2,
+    3,
+    4,
+    8,
+    9,
+    12,
+    13,
+    11,
+    5,
+    10
+   ],
+   "hash": "9f45e68ebed96a3e4fc98e2ac7a20073efed01af6919a4c77b171f3bae11d970"
+  },
+  {
+   "patch": "scene-02-breathing-walls.json",
+   "status": "ok",
+   "order": [
+    2,
+    6,
+    8,
+    7,
+    1,
+    3,
+    11,
+    4,
+    9,
+    10,
+    14,
+    15,
+    12,
+    5,
+    13
+   ],
+   "hash": "c31dc1d57ed21e01f7cafc5b421bb4b468e632ef44577738571e62167416011e"
+  },
+  {
+   "patch": "scene-03-black-ice-choir.json",
+   "status": "ok",
+   "order": [
+    1,
+    3,
+    9,
+    10,
+    2,
+    4,
+    5,
+    11,
+    6,
+    7,
+    8
+   ],
+   "hash": "4aabadb30ec838704457595f68da6fce993df841ebce01a3fc343205e2a1345d"
+  },
+  {
+   "patch": "scene-04-vowel-apparitions.json",
+   "status": "ok",
+   "order": [
+    1,
+    5,
+    6,
+    7,
+    8,
+    2,
+    3,
+    4,
+    10,
+    9,
+    11,
+    12
+   ],
+   "hash": "f546df2b6eb189b15ef1f227cc6af72d62a499c8c4d4b770b838c43e77c21805"
+  },
+  {
+   "patch": "scene-05-glass-cathedrals.json",
+   "status": "ok",
+   "order": [
+    1,
+    5,
+    2,
+    3,
+    6,
+    11,
+    4,
+    7,
+    8,
+    9,
+    10
+   ],
+   "hash": "9e8f9b28e1d4c9d157c839e51070ca4e1a42eae0d2ed7dc9b5ec6beab1ef30bc"
+  },
+  {
+   "patch": "scene-06-dust-reactor.json",
+   "status": "ok",
+   "order": [
+    2,
+    7,
+    8,
+    9,
+    1,
+    3,
+    4,
+    5,
+    12,
+    13,
+    14,
+    15,
+    16,
+    21,
+    17,
+    18,
+    19,
+    20
+   ],
+   "hash": "f105475da5d909f134e00afe6398d28e72fc88c509b19613422ac6b6c51f8443"
+  },
+  {
+   "patch": "scene-07-witching-hour.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    5,
+    7,
+    8,
+    6,
+    4,
+    11,
+    9,
+    10,
+    12,
+    13,
+    14,
+    15
+   ],
+   "hash": "58c60ca1bfcca28b95b7f28a9e670bc05184a479db921b3876cc42b3d0138552"
+  },
+  {
+   "patch": "scene-08-neon-elegy.json",
+   "status": "ok",
+   "order": [
+    1,
+    2,
+    3,
+    6,
+    4,
+    5,
+    11,
+    7,
+    10,
+    8,
+    9
+   ],
+   "hash": "c3a23a466117fc9a567dc3f129e135a20e062d88b2286465860547ae1658c03e"
+  }
+ ]
+}
