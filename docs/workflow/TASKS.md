@@ -234,6 +234,7 @@ Filed in order; the board has the live state.
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 
 **Backlog (A273, owner 2026-12-05):** the pre-approved backlog is [0039](../../proposals/0039-preapproved-backlog-and-lanes.md) §4, in lanes W, F, I, E, S, M and H (SR27). The Lead files from it, two tasks ahead per lane. The rows below are history and the items 0039 does not cover.
+**Lead, 2026-12-05 ~21:20Z (0039 §4 check):** some rows are already done. I1 is #884 and I2 is #1003 (T-SHARED Pi and Windows halves). F6 is #1004 (`bench/panel_frames/`, `facts/app/panel_frames.md`). The Lead does not file them again. S1 P1-rest moves the stock panels out of `apps/studio/public/panels/`, but those are frozen by A123 (`tools/gen_ui_catalogue.py:71`). It also writes `modules/*/panel.json`, which is lane M's path. So S1 waits for an Architect note. F7 needs a cloud run, and I3 and I4 need the cloud or Windows (Codex offline). Filed: the M1 LOGIC-design issue (`needs/architect`).
 
 | Item | Why it waits |
 |---|---|
