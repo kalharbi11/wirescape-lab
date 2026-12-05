@@ -76,5 +76,10 @@ carries their GPL-3.0-only SPDX statement.
   essentials.quantizer -> Pitch, essentials.random -> Random / control, guttr -> Instrument,
   host.keyboard -> MIDI / control, midi.in -> MIDI / control, midi.to_cv -> MIDI / control,
   sequencing.groove -> Sequencer, sequencing.rhythm_lanes -> Timing. No other byte changes.
+- P7 flag batch B (#1451, A257): `s0_catalogue.ndjson` 79770 -> 79760 bytes, sha256
+  `ce8559a1e651db2eebcfe5e62f2401d32cceaced023bda607ef408cd71611f04`; 10 parameter
+  `modulatable` false -> true flips (essentials.quad_vca 4: mode1-mode4; fx.delay 2: division,
+  mode; fx.reverb 1: freeze; sound.spectral 3: curve, pitch, phase). No `category` change.
+  A257, no other byte.
 
 Signed: gpt-builder4, 2026-11-16
