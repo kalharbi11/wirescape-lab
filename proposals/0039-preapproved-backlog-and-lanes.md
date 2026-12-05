@@ -109,7 +109,7 @@ H heavy (Opus). Merge: `lead` unless marked `arch` (`merge: architect`).
 ### Lane E (engine and SDK interface; one at a time)
 | Order | ID | Row | Guards | Tier | Merge | Depends |
 |---|---|---|---|---|---|---|
-| 1000 | E1 R1-design **D** | M10 R1 `wire/rt` section: which arithmetic moves (from F5), the library's API, how the engine calls it, the test list. M10's "M8 H3c (engine lane free)" is met by this lane's order; no H3c work is needed | G7 | — | — | F5 |
+| 1000 | E1 R1-design **D** (written: §8.2, A282) | M10 R1 `wire/rt` section: which arithmetic moves (from F5), the library's API, how the engine calls it, the test list. M10's "M8 H3c (engine lane free)" is met by this lane's order; no H3c work is needed | G7 | — | — | F5 |
 | 1001 | E2 R1 build | `wire/rt` library and its unit tests, then the engine calls it, as E1 splits it | G7, G4 | H | arch | E1 |
 | 1002 | E3 H3a-design **D** | M8 H3a bound ports (`audio.out`, `midi.out`, `message.in/out`, `stream.out`) as an append-only `module2.h` field; a module that declares one is desktop tier; the engine refuses one in a compiled patch (rule list of 0013) | G1, G2, G3 | — | — | E2 |
 | 1003 | E4 H3a build | As E3 splits it | G1, G2, G4 | H | arch | E3 |
@@ -258,6 +258,107 @@ six IDs keep the catalogue small. IDs are permanent once LOGIC-0 merges.
   `"basis": "stub"` entries at 1.3× its measured maximum (A268), all six at once if needed.
 - Overturned if a module needs a widget or an SDK field the app lacks (it moves to its own row and the
   others go on), or the owner moves the set to `wirescape-test`.
+
+### 8.2 E1 R1-design: `wire/rt`, one copy of the host arithmetic (A282, 2026-12-05)
+Contract: M10 R1 and X1, 0013 Q3, guard G7. Input: F5 `facts/code/host_arithmetic.md` (source `7049149`).
+Line numbers below are F5's. M10 is parked (0023 §7.1); this row reopens R1 only.
+
+**Path (SR15).** M10 wrote `native/engine2/` and `native/include/wire/rt/`. Those paths are now `engine/` and
+**`engine/include/wirescape/rt/`**, which lane E already owns (§3.1). There is one library, nothing under
+`native/`. It is included as `<wirescape/rt/<file>.h>`, its namespace is `wirescape::rt`, and the name in
+prose stays `wire/rt`. Modules already have `engine/include` on their include path
+(`modules/adsr/CMakeLists.txt:12`, `targets/web/CMakeLists.txt:58`).
+
+**Shape (G7).** Header-only (every call inlines, as `WS_RENDER_INLINE` does today). Each file starts with
+`// SPDX-License-Identifier: MIT`. Files include only `<algorithm>`, `<cmath>`, `<cstddef>`, `<cstdint>` and
+each other by relative `"x.h"`, so CP1 can copy the folder as it is. Nothing from `ws::`, `ws2_*`,
+`module2.h` or the engine is used. No heap, no atomics, no virtuals. Where rt needs an ABI value (taper
+kinds, poly kinds), it declares its own `enum : uint32_t`, and `engine/types.h` checks each value with
+`static_assert` against `WS2_*`. Each kernel that reads a source takes a callable such as `sample(i)`, so
+the graph stays in the engine.
+
+**What moves** (F5 §1 to §3). Precision and the order of operations are **unchanged**. Doubles stay doubles,
+because X1 is bit-identical: this is a structural move. A float version would be a separate measured change
+and is not part of R1.
+| rt file | Contents | Replaces (F5) |
+|---|---|---|
+| `ramp.h` | `LinearRamp`: a copy of `ws::LinearRamp` (`prepare` with `max(1, …)`, `set` snaps before the first `next`, `set` restarts the full length, `jump`, `reset`, `next`, `constant`, `value`). `ramp_frames(rate)` = `uint32_t(rate*.005)`, which can be 0 (no `max`, like `mod_ramp_frames`) | `Parameter::base`, `engine/impl.h:136` |
+| `taper.h` | `Range {taper, minimum, maximum, curve, step}`. `Taper`: `log_min`, `log_ratio` and `exp_curve` are precomputed exactly as in `Parameter`'s constructor, and `plain(x)` keeps `Parameter::plain`'s expression token for token. `to_normal(Range, v)` keeps `ws::to_normal`'s expression | `engine/types.h:122-143`; `ws::to_normal` at `types.h:129`, `render.cpp:527`, `build.cpp:508` |
+| `parameter.h` | `apply_param(LinearRamp&, const Range&, bool stepped, float value)`: `jump` if stepped, else `set`. `parameter_value(const Taper&, double base, float offset, bool modulated, double mod)`: `double e = base + offset; if (modulated) e += mod; return float(plain(e))`. **Rule:** `next()` runs once per sample, before the channel loop | `render.cpp:523-542` |
+| `amount.h` | `AmountRamp`: `ModAmount` without `applied_serial`, with the same `set` and `next` (float state, double fraction) | `engine/types.h:147-166` |
+| `gain.h` | `EdgeGain`: a copy (`current`, `at`, `jump`, `set` from the current value, `advance`, `silent`) | `engine/types.h:168-192` |
+| `modulation.h` | `add_steady(sum, n, amount, sample)`: `sum[i] += amount * sample(i)`, a float product added into a double. `add_ramping(sum, n, ramp, duration, sample)`: steps for `min(n, remaining)` samples, then uses `current`. `add_faded(sum, n, ramp, duration, gain, sample)`: `(amount * gain(i)) * sample(i)`, with `amount = remaining ? next : current`. **Rules, written in the header:** the caller zeroes `sum`; edges are added in edge order; each channel works on a copy of the ramp, and only the last channel writes the copy back, so every channel sees the same amounts | `render.cpp:490-520` |
+| `signal.h` | `Poly` kinds; `edge_read(channel, count, read)`: a mono source broadcasts, and a channel ≥ count reads 0. `port_sample(poly, c, count, sample)`: SUM adds channels 0…count−1 from `0.f` in order, FIRST reads channel 0, otherwise channel `c`. `blend(acc, gain, sample, unpatched)` = `acc + gain * (sample - unpatched)`. `clamp_voices(n, max_channels)`. `bus_add(out, in, constant, n, first)`, and `bus_add_faded` with `gain(i)`; the plain path keeps no gain arithmetic | `render.cpp:377-466` (the arithmetic), `:389-400`, `:719-742` |
+| `delay.h` | `DelayView {float *const *data; uint32_t *channels; uint32_t block;}`: `read(head, i, channel)`, `write(head, length, source rows, source channels, start, max_channels)` (zero above the source's channels), `advance(head, length)` modulo `block` | `render.cpp:378-383`, `:994-1004` |
+
+**What stays in the engine:** the graph walk and edge lists, `Buffer` storage and its allocation,
+`applied_serial` and packet order or revision checks (`render.cpp:101-114`), atomics (`faded_out`,
+`latency`), adoption decisions (`edit.cpp`), `latency_dirty`, the decisions about the `WS2_CONSTANT` flag and
+the param-signal channel count (`render.cpp:473-487`, `:543-546`; PL1 decides whether the plan carries
+them), and transport (`render.cpp:568-577`, `:1018`). Engine types wrap rt types:
+`struct ModAmount : rt::AmountRamp { uint64_t applied_serial = 0; };`, `EdgeState` holds `rt::EdgeGain`, and
+`Parameter` holds `rt::LinearRamp` and `rt::Taper`. The SDK copies (`ws::LinearRamp`, `ws::to_plain`,
+`ws::to_normal`) stay as module API: they are outside lane E, and the engine stops calling them. The dead
+duplicate `engine/include/wirescape/linear_ramp.h` (F5 §6, included nowhere) is deleted.
+
+**How the engine calls it (X1).** Each call site swaps one for one, with no reordering, no new branch per
+sample and no new virtual or out-of-line call. Every engine step is checked at its exact head by **Golden
+patch renders** (same-runner base/head, linux-x64, linux-arm64, windows-x64: byte-identical) and by **M1
+paired** (graph and fixed rows within +1 %). No A237 declaration is available for R1. A red row is
+M10's escalation "R1 costing more than 1 %". It goes to the Architect, who applies 0013 A2 (rt keeps the
+code and the engine keeps its inline copy for that site, as "one source file, two builds"). It is never
+fixed by declaring the row.
+
+**Build rows E2a–E2d** (lane E, `engine/**` only, so they run one at a time and in order; each `tier: heavy`,
+`merge: architect`, guards G7 and G4, about 300 lines). Each task depends on the one before it.
+1. **E2a rt core** (no engine behaviour change). `ramp.h`, `taper.h`, `amount.h`, `gain.h`;
+   `engine/tests/rt_reference.h`, a verbatim frozen copy from the task's base of `ModAmount`, `EdgeGain` and
+   `Parameter::plain` plus the modulation loop of `render.cpp:490-520` (kept as the oracle); CTest
+   `abi2_rt_tests` (`engine/tests/rt_tests.cpp`), and `abi2_rt_standalone`, which compiles each rt header
+   alone at `-std=c++17` with only the rt folder on the include path and fails on a missing MIT header or
+   any `ws::`/`ws2_` token. Delete `linear_ramp.h`. Tests (all bit-equal, `==` on the bits):
+   - `LinearRamp` against `ws::LinearRamp` on a scripted sequence at 44.1, 48 and 96 kHz and at a rate
+     where `prepare` gives a length of 1. The sequence covers: snap before the first `next`, restart in
+     mid-ramp, the no-op `set`, `jump`, `reset`, `constant()` on every sample, and the exact endpoint
+     sample.
+   - `ramp_frames` including 0.
+   - `Taper::plain` against the reference and against `ws::to_plain`, and `to_normal` against
+     `ws::to_normal`: linear, log, exp at curve ±4 and ±1e-9, step > 0, x outside [0, 1],
+     `min == max`, 4 097 points each.
+   - `AmountRamp` and `EdgeGain` against the reference: retarget in mid-ramp, the exact endpoint,
+     `at()` clamping, `silent`.
+   - `static_assert` that the rt types are trivially copyable.
+2. **E2b parameter path.** `Parameter` uses `rt::LinearRamp`, `rt::Taper` and `parameter.h`; the three
+   `ws::to_normal` calls become `rt::to_normal`; the enum `static_assert`s go in `types.h`. Adds
+   `parameter.h` tests and one engine test: a `WS2_PARAM` event at offset k, both stepped (jump) and
+   smooth (5 ms ramp), together with `WS2_PARAM_MOD` all-channel and per-channel offsets. The plain-unit
+   param signal must be bit-equal to a reference sequence built from `rt_reference.h`. Reset
+   (`impl.h:96-101`) and replacement adoption (`render.cpp:826`) must start at the target. Golden and M1
+   paired must be green.
+3. **E2c modulation and edge state.** `modulation.h` plus tests against the frozen loop: a steady edge, a
+   ramp that crosses a block boundary, a restart in mid-ramp, a faded edge with gain, three channels that
+   write back once (each channel sees the same amounts), and edge order kept. `ModAmount` and `EdgeGain`
+   come from rt; `render.cpp:490-520`, `:837-852` and `:1008-1017` switch over. Existing live-edit and
+   feedback CTests unchanged. Golden and M1 paired must be green.
+4. **E2d ports, poly, unpatched, feedback delay, buses.** `signal.h` and `delay.h` plus tests:
+   - SUM, FIRST and per-channel reads; mono broadcast; sample 0 of a constant buffer; reads above the
+     channel count are 0; the transition blend.
+   - Delay write and read across a chunk wrap, with the channel count changing between chunks.
+   - Bus first write against add, with the gain ramp.
+
+   `render.cpp:368-466`, `:719-742` and `:988-1005` switch over. `feedback_tests` unchanged. Golden and M1
+   paired must be green. After E2d, M10 acceptance 3 is met for R1: the engine has one copy of the host
+   arithmetic.
+
+**A277 filing check** (this is a fan-out of four). The rows share `engine/render.cpp` and
+`engine/CMakeLists.txt`, so they are a chain, never parallel. The Lead files E2a `status/ready` and
+E2b–E2d `status/queued` with `depends:` on the previous row. `must_pass` includes `ctest -R abi2` and the
+golden workflow, both green at `main` when filed. E3 (H3a-design) depends on E2d.
+
+**Overturned if:** a red golden or M1 row cannot be cleared without a reordering (then 0013 A2 applies to
+that site); PL1 or CP1 needs rt to take `ws2_*` types directly (then the enum mirror is dropped and rt
+includes `module2.h`, a G7 question for the owner); or the owner wants the SDK copies replaced by aliases
+to rt (a new row outside lane E).
 
 ## 9. What would overturn this
 - A §4 row that turns out to need a held decision (§6): the row moves to §6 with one line, and nothing else
