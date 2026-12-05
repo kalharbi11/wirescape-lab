@@ -1540,7 +1540,8 @@ def main(argv=None):
         if item["kind"] == "pr" and data.get("review") == "design-gate":
             gates.add(item["number"])
         write(os.path.join("items", f"{item['number']}.md"), render_item(item, data))
-        entries.append({"number": item["number"], "kind": item["kind"], "key": tick.item_key(item),
+        key = tick.content_item_key(item, state) if args.role in ("architect", "lead") else tick.item_key(item)
+        entries.append({"number": item["number"], "kind": item["kind"], "key": key,
                         "gate": item["number"] in gates})
     show_entries = tick.surfaces_on(cfg) and args.role in ("architect", "lead")
     scans = gather_entries(gh, cfg, state) if show_entries else None

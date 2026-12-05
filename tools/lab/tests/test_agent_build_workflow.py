@@ -96,5 +96,28 @@ class BrowserTest(unittest.TestCase):
             self.assertIsNone(pattern.fullmatch(bad), bad)
 
 
+
+class NativeDepsTest(unittest.TestCase):
+    """0040 §3 step 2 (A276): every native task gets the staged deps-cache, not only wirescape-test tasks."""
+
+    def test_deps_step_runs_for_native_tasks_and_read_only_inputs(self):
+        i_deps, s = step("Native dependency sources")
+        i_egress, _ = step("Egress limit")
+        self.assertLess(i_deps, i_egress)
+        self.assertIn("steps.prep.outputs.native == 'true'", s["if"])
+        self.assertIn("contains(steps.prep.outputs.inputs, 'wirescape-test')", s["if"])
+        self.assertIn("probe", s["if"])
+
+    def test_prepare_marks_native_paths(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "tools", "lab"))
+        import prepare
+        for paths, want in ((["modules/logic_and/**"], True), (["engine/src/x.cpp"], True), (["host/**"], True),
+                            (["sdk/include/a.h"], True), (["tests/native/t.cpp"], True), (["native/**"], True),
+                            (["docs/**", "apps/studio/**"], False), (["tools/lab/x.py"], False), ([], False)):
+            with self.subTest(paths=paths):
+                self.assertEqual(prepare.native_task({"paths": paths}), want)
+
+
 if __name__ == "__main__":
     unittest.main()
