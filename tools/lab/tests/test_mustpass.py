@@ -114,5 +114,83 @@ class MustPassTest(unittest.TestCase):
         self.assertIn("| timeout |", text)
 
 
+    # --- #1435: app dependencies are installed before the lines that need them ---------------------
+    def app_tree(self, *apps):
+        for app in apps:
+            os.makedirs(os.path.join(self.tmp.name, "apps", app), exist_ok=True)
+            open(os.path.join(self.tmp.name, "apps", app, "package-lock.json"), "w").close()
+
+    def fake_tools(self):
+        """npm, npx and node stand-ins on PATH: they log each call (and whether GH_TOKEN leaked) to calls.log."""
+        bindir = os.path.join(self.tmp.name, "fakebin")
+        os.makedirs(bindir)
+        log = os.path.join(self.tmp.name, "calls.log")
+        for tool in ("npm", "npx", "node"):
+            path = os.path.join(bindir, tool)
+            with open(path, "w") as f:
+                f.write("#!/bin/sh\n"
+                        f'echo "$(basename "$PWD") {tool} $* token=${{GH_TOKEN-unset}}" >> {log}\n'
+                        + ("echo WIRESCAPE_CHROMIUM=/fake/chrome\n" if tool == "node" else ""))
+            os.chmod(path, 0o755)
+        p = mock.patch.dict(os.environ, {"PATH": bindir + os.pathsep + os.environ["PATH"], "GH_TOKEN": "sekrit"})
+        p.start()
+        self.addCleanup(p.stop)
+        return log
+
+    def read(self, log):
+        with open(log) as f:
+            return f.read().splitlines()
+
+    def test_setup_steps_pure(self):
+        self.app_tree("studio", "desktop")
+        t = self.tmp.name
+        self.assertEqual(mustpass.setup_steps(["python tools/dev.py test"], t), [])
+        self.assertEqual(mustpass.setup_steps(["cd apps/studio && npm run typecheck"], t),
+                         ["cd apps/studio && npm ci --no-audit --no-fund"])
+        steps = mustpass.setup_steps(["cd apps/studio && npx playwright test tests/a.spec.ts"], t)
+        self.assertEqual(steps, ["cd apps/studio && npm ci --no-audit --no-fund", mustpass.STUDIO_BROWSER])
+        self.assertEqual(mustpass.setup_steps(["npm test --prefix apps/studio"], t)[-1], mustpass.STUDIO_BROWSER)
+        self.assertEqual(mustpass.setup_steps(["cd apps/desktop && xvfb-run -a npm test"], t),
+                         ["cd apps/studio && npm ci --no-audit --no-fund",
+                          "cd apps/desktop && npm ci --no-audit --no-fund", mustpass.STUDIO_BROWSER])
+        # Named only as a file under another tree, or only in a skipped line: nothing installed.
+        self.assertEqual(mustpass.setup_steps(["grep x docs/apps/studio.md", "ls /opt/inputs/apps/studio"], t), [])
+
+    def test_setup_needs_lockfile(self):
+        self.assertEqual(mustpass.setup_steps(["cd apps/studio && npm run typecheck"], self.tmp.name), [])
+
+    def test_setup_runs_first_without_token_and_hands_chromium(self):
+        self.app_tree("studio")
+        log = self.fake_tools()
+        code, text = self.go(["cd apps/studio && npm run typecheck",
+                              'cd apps/studio && npx playwright test x && test "$WIRESCAPE_CHROMIUM" = /fake/chrome'])
+        self.assertEqual(code, 0, text)
+        calls = self.read(log)
+        self.assertEqual(calls[0], "studio npm ci --no-audit --no-fund token=unset")
+        self.assertEqual(calls[1], "studio npx playwright install --with-deps chromium token=unset")
+        self.assertIn("studio npm run typecheck token=unset", calls)
+        self.assertIn("| `setup: cd apps/studio && npm ci --no-audit --no-fund` | pass |", text)
+        self.assertNotIn("nothing runnable", text)
+
+    def test_setup_failure_is_red_and_lines_still_report(self):
+        self.app_tree("studio")
+        self.fake_tools()
+        bindir = os.path.join(self.tmp.name, "fakebin")
+        with open(os.path.join(bindir, "npm"), "w") as f:
+            f.write('#!/bin/sh\n[ "$1" = ci ] && { echo "npm ERR! lock out of date"; exit 1; }\nexit 0\n')
+        code, text = self.go(["cd apps/studio && npm run typecheck"])
+        self.assertEqual(code, 1)
+        self.assertIn("| `setup: cd apps/studio && npm ci --no-audit --no-fund` | fail |", text)
+        self.assertIn("lock out of date", text)
+        self.assertIn("| `cd apps/studio && npm run typecheck` | pass |", text)
+
+    def test_setup_only_is_not_runnable(self):
+        self.app_tree("studio")
+        self.fake_tools()
+        code, text = self.go(["ls /opt/inputs/x", "true"])
+        self.assertNotIn("setup:", text)
+        self.assertEqual(code, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

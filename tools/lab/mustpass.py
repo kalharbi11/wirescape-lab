@@ -3,6 +3,8 @@
 
 Reads the issue (the only network use), trusts the block only from a trusted author on an issue with
 a status/* label, runs each line with bash -c in --tree without GH_TOKEN. Writes nothing to GitHub.
+When a line names apps/studio or apps/desktop, the app's npm dependencies (and, for Playwright lines, the
+pinned Chromium) are installed first, under the same rules as the lines (#1435).
 """
 import argparse
 import os
@@ -36,12 +38,41 @@ def needs_path(line: str) -> str | None:
     return None
 
 
+_APP = re.compile(r"(?<![\w.-])apps/(studio|desktop)(?![\w.-])")
+_BROWSER = re.compile(r"\bplaywright\b|\bnpm\s+(?:run\s+)?test\b")
+# Printed by the last browser step; its path is handed to the lines as WIRESCAPE_CHROMIUM (playwright.config).
+CHROMIUM_MARK = "WIRESCAPE_CHROMIUM="
+STUDIO_BROWSER = ("cd apps/studio && npx playwright install --with-deps chromium && npx playwright install ffmpeg"
+                  " && node -e \"console.log('" + CHROMIUM_MARK + "' + require('playwright').chromium.executablePath())\"")
+
+
+def setup_steps(lines: list[str], tree: str) -> list[str]:
+    """The install commands the lines need, in order. Desktop tests run Studio's Playwright, so they need Studio too."""
+    apps, browser = set(), False
+    for line in lines:
+        if needs_path(line):
+            continue
+        found = set(_APP.findall(line))
+        if "desktop" in found:
+            found.add("studio")
+        apps |= found
+        browser |= "studio" in found and bool(_BROWSER.search(line))
+    steps = []
+    for app in ("studio", "desktop"):
+        if app in apps and os.path.isfile(os.path.join(tree, "apps", app, "package-lock.json")):
+            steps.append(f"cd apps/{app} && npm ci --no-audit --no-fund")
+    if browser and steps and steps[0].startswith("cd apps/studio "):
+        steps.append(STUDIO_BROWSER)
+    return steps
+
+
 # The trust settings are for this script, not the PR's tree; GH_TOKEN is dropped for the same reason.
 PR_DROP = ("GH_TOKEN", "OWNER_LOGIN", "APP_SLUG", "AGENT_APP_SLUG")
 
 
-def run_line(line: str, tree: str, timeout: float) -> tuple[bool, str]:
+def run_line(line: str, tree: str, timeout: float, extra: dict | None = None) -> tuple[bool, str]:
     env = {k: v for k, v in os.environ.items() if k not in PR_DROP}
+    env.update(extra or {})
     proc = subprocess.Popen(["bash", "-c", line], cwd=tree, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             errors="replace", start_new_session=True)
@@ -92,19 +123,30 @@ def execute(client, head_ref: str, tree: str, timeout: float = TIMEOUT) -> tuple
     lines, note = trusted_block(client, int(m.group(1)))
     if lines is None:
         return 0, render([], note + "; nothing run")
-    rows, failed = [], False
+    rows, failed, extra = [], False, {}
+    for step in setup_steps(lines, tree):
+        start = time.monotonic()
+        ok, out = run_line(step, tree, timeout)
+        secs = time.monotonic() - start
+        failed |= not ok
+        for got in out.splitlines():
+            if ok and got.startswith(CHROMIUM_MARK):
+                extra["WIRESCAPE_CHROMIUM"] = got[len(CHROMIUM_MARK):].strip()
+        tail = "" if ok else "\n".join(out.splitlines()[-TAIL:])
+        result = "pass" if ok else ("timeout" if "\nTIMEOUT after" in out else "fail")
+        rows.append((f"setup: {step}", result, secs, tail))
     for line in lines:
         missing = needs_path(line)
         if missing:
             rows.append((line, f"skipped: needs {missing}", 0.0, ""))
             continue
         start = time.monotonic()
-        ok, out = run_line(line, tree, timeout)
+        ok, out = run_line(line, tree, timeout, extra)
         secs = time.monotonic() - start
         failed |= not ok
         tail = "" if ok else "\n".join(out.splitlines()[-TAIL:])
         rows.append((line, "pass" if ok else ("timeout" if "\nTIMEOUT after" in out else "fail"), secs, tail))
-    if not any(r[1] in ("pass", "fail", "timeout") for r in rows):
+    if not any(r[1] in ("pass", "fail", "timeout") and not r[0].startswith("setup: ") for r in rows):
         note = "nothing runnable"
     return (1 if failed else 0), render(rows, note)
 
