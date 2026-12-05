@@ -1,0 +1,41 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.min_max",
+  "name": "Min/Max",
+  "category": "Utility",
+  "ports": [
+    {
+      "id": "a",
+      "name": "A",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "min",
+      "name": "Min",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "max",
+      "name": "Max",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    }
+  ],
+  "parameters": []
+}

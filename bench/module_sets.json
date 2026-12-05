@@ -55,6 +55,12 @@
   "essentials.stereo_tool",
   "essentials.envelope_follower",
   "essentials.mix_filter",
-  "essentials.transient_shaper"
+  "essentials.transient_shaper",
+  "essentials.compare",
+  "essentials.logic",
+  "essentials.min_max",
+  "essentials.arithmetic",
+  "essentials.sample_hold",
+  "essentials.ab_switch"
  ]
 }

@@ -1,0 +1,66 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.compare",
+  "name": "Compare",
+  "category": "Utility",
+  "ports": [
+    {
+      "id": "a",
+      "name": "A",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    },
+    {
+      "id": "greater",
+      "name": "Greater",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "less",
+      "name": "Less",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "threshold",
+      "name": "Threshold",
+      "minimum": -1,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "hysteresis",
+      "name": "Hysteresis",
+      "minimum": 0,
+      "maximum": 0.5,
+      "default": 0.01,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

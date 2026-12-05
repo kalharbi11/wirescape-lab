@@ -908,3 +908,20 @@ Envelope Follower (Dynamics) turns the loudness of an audio signal into a contro
 Mix Filter (Filter) is a high-pass and a low-pass in series for cleaning up a track: cut rumble below `hp_freq` and hiss above `lp_freq`, at 12 or 24 dB per octave. With the high-pass at 20 Hz and the low-pass at 20 kHz both are bypassed, so the defaults pass the signal through unchanged.
 
 Transient Shaper (Dynamics) reshapes the attack and sustain of a sound without a threshold. Raise `attack` to make drums snappier, lower `sustain` to dry out a ringing tail. Each control spans plus or minus 12 dB, and at 0 and 0 the signal passes through unchanged.
+
+
+## Logic set (A274, proposal 0039; DSP lands in LOGIC-1 to LOGIC-6)
+
+Six small Logic and Math modules (category Utility). Their IDs, ports and parameters are fixed; until each module's LOGIC task merges, every output reads 0. All inputs and outputs are polyphonic: each voice is processed on its own. An unpatched input reads 0.
+
+Compare (`essentials.compare`) has CV inputs `a` and `b` and gate outputs `greater` and `less`. `threshold` (-1 to 1) offsets the comparison and `hysteresis` (0 to 0.5) widens the dead band so a noisy signal does not chatter. Patch an LFO into `a` and a fixed level into `b` to turn the LFO into a pulse.
+
+Logic (`essentials.logic`) reads gates `a` and `b` (high above `threshold`, 0.1 to 0.9) and gives `and`, `or`, `xor` and `not_a` gates. Patch two clock dividers into it for a rhythm that only fires when both agree.
+
+Min/Max (`essentials.min_max`) gives the smaller (`min`) and larger (`max`) of two CVs. Use `min` to cap one control by another.
+
+Arithmetic (`essentials.arithmetic`) gives `sum`, `difference` (A - B) and `product` of two CVs. The product is a ring-style multiply, or a way to scale one control with another.
+
+Sample & Hold (`essentials.sample_hold`) copies `in` on a rising edge of `trigger`. Mode `Sample` holds the value until the next trigger; mode `Track` follows `in` while the trigger is high. Patch noise into `in` and a clock into `trigger` for stepped random voltages.
+
+A/B Switch (`essentials.ab_switch`) passes `a` or `b` to `out`. Mode `Gate` picks B while `select` is high; mode `Toggle` swaps on each rising edge of `select`. `fade` (0 to 50 ms) crossfades the change so it does not click.
