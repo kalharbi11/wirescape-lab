@@ -1,0 +1,98 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Stereo Tool: two detuned saws, widened left",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 0,
+      "end": 192000
+    }
+  ],
+  "frequencies": [],
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Stereo Tool: two detuned saws, widened left",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 220
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 331
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.stereo_tool",
+        "version": 1,
+        "parameters": {
+          "gain": -6,
+          "balance": 0,
+          "width": 1.6,
+          "mono": 0,
+          "invert_left": 0,
+          "invert_right": 0
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 3,
+          "port": "left"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "audio"
+        },
+        "to": {
+          "module": 3,
+          "port": "right"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "left"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      }
+    ]
+  }
+}
