@@ -10,9 +10,9 @@ CLI on the owner's machine.
 → `POST https://api.anthropic.com/v1/claude_code/routines/<trig_id>/fire` with the routine's token →
 one cloud session on the owner's account. It does that ask only and removes the label.
 
-**Issues only (A254, 2026-12-05).** `cloud-wake.yml` listens to issue label events only. GitHub blocks
+**Issues only (A254, 2026-12-04).** `cloud-wake.yml` listens to issue label events only. GitHub blocks
 `pull_request_target` on public repositories by default, so its PR half never started: every PR label
-event left a `startup_failure` run on the PR head (100 of 100 runs to 2026-12-05), and Tick read that red
+event left a `startup_failure` run on the PR head (100 of 100 runs to 2026-12-04), and Tick read that red
 run in `red_on_main` and the INFRA rerun. While the owner's two routines below are live, a label on a PR
 still wakes a session through the PR routine. On the workflow path, put a PR's cloud ask on its task issue.
 
