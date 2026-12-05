@@ -31,6 +31,7 @@ ATTENTION = "workflow/attention"  # a local workflow report (0037 §2, WH5); the
 HOLD_LABELS = (NA, NL, NO)  # a PR carrying one of these waits for a person: never merged or updated
 IN_FLIGHT = {"queued", "in_progress", "requested", "waiting", "pending"}
 BUILD_WF, ARCH_WF = "agent-build.yml", "agent-architect.yml"
+OWN_EVENTS = ("pull_request", "push", "workflow_dispatch")
 PR_PREFIXES = ("Approved for merge", "Changes requested:", "INFRA:", "UNRELATED:")
 MERGEABLE = {"clean", "unstable", "has_hooks"}
 _REVIEWED = re.compile(r"^Reviewed ([0-9a-f]{7,40})\b", re.M)
@@ -1005,7 +1006,7 @@ class _Decider:
                                          pr.get("changed_paths"), self.cfg.get("verdict_optional_paths"))
             self.pr_verdict[pr["number"]] = state
             latest = verdict.latest_runs(pr.get("runs", []))
-            reds = [r for r in latest.values() if r.get("conclusion") in verdict.RED]
+            reds = [r for r in _own_latest(pr.get("runs", [])).values() if r.get("conclusion") in verdict.RED]
             req = latest.get(self.cfg["verdict_required_workflow"])
             url = (reds[0] if reds and state == "failure" else req or {}).get("html_url", "")
             cur = pr.get("verdict") or {}
@@ -1306,7 +1307,7 @@ class _Decider:
         """(workflow, main run) for every failing check on the head, when each one's latest completed run on main
         also failed; [] when any failing check is not red on main (or nothing is known about main)."""
         main_runs = self.snap.get("main_runs") or {}
-        failing = [name for name, r in verdict.latest_runs(pr.get("runs", [])).items()
+        failing = [name for name, r in _own_latest(pr.get("runs", [])).items()
                    if r.get("status") == "completed" and r.get("conclusion") in verdict.RED]
         out = [(name, main_runs.get(name) or {}) for name in failing]
         return out if out and all(r.get("conclusion") in verdict.RED for _, r in out) else []
@@ -1334,7 +1335,7 @@ class _Decider:
         # INFRA comes first: it always follows a fixer dispatched on this same head (SR5: once per head).
         done = st.setdefault("rerun_done", [])
         if reason == "red" and latest and latest["body"].startswith("INFRA:") and head not in done:
-            latest_runs = verdict.latest_runs(pr.get("runs", []))
+            latest_runs = _own_latest(pr.get("runs", []))
             for run in latest_runs.values():
                 if run.get("status") == "completed" and run.get("conclusion") in verdict.RED and run.get("id"):
                     self.act("rerun_failed", run_id=run["id"])
@@ -3177,12 +3178,19 @@ def load_snapshot(gh, cfg: dict, now: datetime) -> dict:
             "health_reads": reads, **({"urgent_label": urgent} if urgent else {})}
 
 
+def _own_latest(runs: list[dict]) -> dict[str, dict]:
+    """TICK-EV (A254 follow-up): latest run per workflow, counting only runs the head's own code produced
+    (event pull_request, push or workflow_dispatch). Foreign runs (a `pull_request_target` wake that ends
+    `startup_failure`) are never red evidence. verdict.compute does not use this."""
+    return verdict.latest_runs([r for r in runs if r.get("event") in OWN_EVENTS])
+
+
 def _main_facts(gh, prs: list[dict]) -> dict:
     """W3e (#1338): for task PRs with a red check, main's head (sha, date), the latest completed run per workflow
     on main, and each such PR's `behind_by`. Nothing is read (and {} returned) when no task PR is red."""
     red = [p for p in prs if p["head_ref"].startswith("task/") and p["runs"] and any(
         r.get("status") == "completed" and r.get("conclusion") in verdict.RED
-        for r in verdict.latest_runs(p["runs"]).values())]
+        for r in _own_latest(p["runs"]).values())]
     if not red:
         return {}
     head = gh.get("/repos/{repo}/commits/main")
