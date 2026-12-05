@@ -67,11 +67,20 @@ def leading_dir(line: str) -> str | None:
 
 
 def inside_tree(d: str, tree: str) -> bool:
-    """False for an absolute directory or one with a `..` part (or a symlink out of the tree)."""
+    """True for the tree root (`.`) or a directory under it; False for an absolute directory, one with
+    a `..` part, or a symlink that resolves outside the tree."""
     if not d or os.path.isabs(d) or ".." in d.replace("\\", "/").split("/"):
         return False
     root = os.path.realpath(tree)
-    return os.path.realpath(os.path.join(root, d)).startswith(root + os.sep)
+    real = os.path.realpath(os.path.join(root, d))
+    return real == root or real.startswith(root + os.sep)
+
+
+def dir_key(line: str) -> str | None:
+    """The prepare key of a line's leading `cd` directory: `apps/studio`, `./apps/studio` and
+    `apps/studio/` all share one key, so each is prepared once."""
+    d = leading_dir(line)
+    return os.path.normpath(d) if d is not None else None
 
 
 def prepare(lines: list[str], tree: str, timeout: float) -> tuple[list[tuple], set[str]]:
@@ -83,10 +92,11 @@ def prepare(lines: list[str], tree: str, timeout: float) -> tuple[list[tuple], s
         d = leading_dir(line)
         if d is None or needs_path(line) or not inside_tree(d, tree):
             continue
-        dirs[d] = dirs.get(d, False) or "playwright" in line
+        key = os.path.normpath(d)
+        dirs[key] = dirs.get(key, False) or "playwright" in line
     rows, bad = [], set()
     for d, wants_browser in dirs.items():
-        path = os.path.join(tree, d)
+        path = os.path.normpath(os.path.join(tree, d))
         steps = []
         if os.path.isfile(os.path.join(path, "package-lock.json")) and \
                 not os.path.exists(os.path.join(path, "node_modules")):
@@ -146,7 +156,7 @@ def execute(client, head_ref: str, tree: str, timeout: float = TIMEOUT) -> tuple
         if missing:
             rows.append((line, f"skipped: needs {missing}", 0.0, ""))
             continue
-        if leading_dir(line) in bad:
+        if dir_key(line) in bad:
             rows.append((line, "skipped: prepare failed", 0.0, ""))
             continue
         start = time.monotonic()
