@@ -3,6 +3,7 @@
   "note": "Architect-owned (A158). Declared stock-card changes the stock-cards gate accepts: module ID, task, expiry (YYYY-MM-DD, ET). At most 3 distinct tasks (A251, CARD-3 #1425); an expired entry fails the gate. \"basis\":\"studio\" (A255, CARD-4) is accepted only once CARD-4 merges, and only when the Studio source hash differs between the trees; until then such an entry passes nothing.",
   "format": 1,
   "changes": [
-    {"id": "essentials.lfo", "task": 1042, "expires": "2026-12-18", "why": "PROMO LFO override (A125, A240, A248): card gains clock/reset inputs and shape, width, division, clock_ppq, seed; catalogue row Motion to Native"}
+    {"id": "essentials.lfo", "task": 1042, "expires": "2026-12-18", "why": "PROMO LFO override (A125, A240, A248): card gains clock/reset inputs and shape, width, division, clock_ppq, seed; catalogue row Motion to Native"},
+    {"id": "essentials.chaos_lite", "task": 1472, "expires": "2026-12-19", "why": "P7b chaos_lite promotion (A257, A264(3)): MOD-9 stepped-modulation flags and the A125 STOCK_PANELS migration change its card"}
   ]
 }
