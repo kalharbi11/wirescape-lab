@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Scaffold tests (LOGIC-0): descriptor, stub outputs 0 and no allocation. LOGIC-1 adds the DSP tests.
+// Compare tests (LOGIC-0 descriptor checks; LOGIC-1 DSP tests, proposal 0039 section 8.1).
 #include "../../sdk/examples/test_support.h"
 #include "../../tests/native/abi2/allocation_watch.h"
+#include "core.h"
 #include "dsp.h"
+#include <limits>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -66,8 +68,8 @@ struct Rig {
     ws2_signal params[PARAMS + 1]{};
     ws2_process ctx{};
 
-    explicit Rig(uint32_t channels) {
-        const ws2_config cfg{sizeof(cfg), 48000, kFrames, kMaxCh, 123, nullptr, 0};
+    explicit Rig(uint32_t channels, uint32_t rate = 48000) {
+        const ws2_config cfg{sizeof(cfg), rate, kFrames, kMaxCh, 123, nullptr, 0};
         state = descriptor->create(&host);
         REQUIRE(state && descriptor->prepare(state, &cfg, &host) == WS2_OK);
         for (uint32_t p = 0; p < IN; ++p) {
@@ -91,7 +93,7 @@ struct Rig {
             params[p] = {sizeof(ws2_signal), &param_rows[p], 1, WS2_CONSTANT};
         }
         ctx.struct_size = sizeof(ctx);
-        ctx.sample_rate = 48000;
+        ctx.sample_rate = rate;
         ctx.channels = channels;
         ctx.input_count = IN;
         ctx.output_count = OUT;
@@ -114,23 +116,166 @@ struct Rig {
     }
 };
 
-void test_stub_outputs_zero() {
-    for (uint32_t channels : {1u, 2u, 8u, kMaxCh}) {
-        Rig r(channels);
-        r.run(kFrames);
-        for (uint32_t k = 0; k < OUT; ++k) {
-            REQUIRE(r.outputs[k].channels >= 1 && r.outputs[k].channels <= kMaxCh);
-            for (uint32_t c = 0; c < r.outputs[k].channels; ++c)
-                for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(r.data->output[k][c][i] == 0.f);
+constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+constexpr float kInf = std::numeric_limits<float>::infinity();
+
+// Drives a/b/threshold/hysteresis from per-sample functions and returns the gates.
+struct Result { float g[kMaxCh][kFrames]; float l[kMaxCh][kFrames]; uint32_t channels; };
+
+template <class A, class B>
+void drive(Rig &r, A fa, B fb, float thr, float hyst, Result &out) {
+    for (uint32_t c = 0; c < kMaxCh; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i) {
+            r.data->input[0][c][i] = fa(c, i);
+            r.data->input[1][c][i] = fb(c, i);
         }
-        r.descriptor->reset(r.state);
-        r.run(kFrames / 2);
-    }
+    r.values[0] = thr;
+    r.values[1] = hyst;
+    r.run(kFrames);
+    REQUIRE(r.outputs[0].channels == r.ctx.channels && r.outputs[1].channels == r.ctx.channels);
+    out.channels = r.outputs[0].channels;
+    for (uint32_t c = 0; c < out.channels; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i) {
+            out.g[c][i] = r.data->output[0][c][i];
+            out.l[c][i] = r.data->output[1][c][i];
+        }
 }
+
+void check_gates(const Result &x) {
+    for (uint32_t c = 0; c < x.channels; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i) {
+            REQUIRE(x.g[c][i] == 0.f || x.g[c][i] == 1.f);
+            REQUIRE(x.l[c][i] == 1.f - x.g[c][i]); // complement on every sample
+        }
+}
+
+void test_core_band() {
+    compare::CompareCore k;
+    // threshold 0.2, hysteresis 0.2: on above 0.3, off below 0.1.
+    REQUIRE(!k.step(0, .25f, 0.f, .2f, .2f));
+    REQUIRE(!k.step(0, .30f, 0.f, .2f, .2f)); // exactly on the edge: not above
+    REQUIRE(k.step(0, .31f, 0.f, .2f, .2f));
+    REQUIRE(k.step(0, .15f, 0.f, .2f, .2f));  // inside the band holds on
+    REQUIRE(k.step(0, .10f, 0.f, .2f, .2f));  // exactly on the lower edge holds
+    REQUIRE(!k.step(0, .09f, 0.f, .2f, .2f));
+    REQUIRE(!k.step(0, .25f, 0.f, .2f, .2f)); // inside the band holds off
+    REQUIRE(!k.step(1, .25f, 0.f, .2f, .2f)); // voices are independent
+    // b is subtracted
+    REQUIRE(k.step(2, 1.f, .5f, 0.f, 0.f));
+    REQUIRE(!k.step(2, .5f, 1.f, 0.f, 0.f));
+}
+
+void test_core_zero_hysteresis_strict() {
+    compare::CompareCore k;
+    REQUIRE(!k.step(0, 0.f, 0.f, 0.f, 0.f)); // equal is not greater
+    REQUIRE(k.step(0, 1e-6f, 0.f, 0.f, 0.f));
+    REQUIRE(!k.step(0, 0.f, 0.f, 0.f, 0.f)); // no hold at h = 0
+    REQUIRE(!k.step(0, .5f, .5f, .5f - .5f, 0.f));
+    REQUIRE(!k.step(0, .3f, 0.f, .3f, 0.f));
+    REQUIRE(k.step(0, .3001f, 0.f, .3f, 0.f));
+    REQUIRE(!k.step(0, .3f, 0.f, .3f, 0.f));
+}
+
+void test_core_nonfinite_and_reset() {
+    compare::CompareCore k;
+    REQUIRE(!k.step(0, kNaN, 0.f, 0.f, 0.f));   // NaN reads as 0: 0 - 0 is not > 0
+    REQUIRE(k.step(0, 1.f, kNaN, 0.f, 0.f));    // b NaN -> 0, so 1 > 0
+    REQUIRE(!k.step(0, kInf, kInf, 0.f, 0.f));  // both 0
+    REQUIRE(k.step(0, 1.f, 0.f, kNaN, kNaN));   // non-finite params read as 0
+    k.reset();
+    REQUIRE(!k.high[0]);
+    k.step(0, 1.f, 0.f, 0.f, .5f);
+    REQUIRE(k.high[0]);
+    k.reset();
+    // after reset the previous value is low: an input inside the band stays low
+    REQUIRE(!k.step(0, .1f, 0.f, 0.f, .5f));
+    // negative hysteresis acts as 0
+    REQUIRE(k.step(0, .1f, 0.f, 0.f, -1.f));
+    REQUIRE(!k.step(0, 0.f, 0.f, 0.f, -1.f));
+}
+
+void test_descriptor_band_and_complement() {
+    for (uint32_t rate : {22050u, 44100u, 48000u, 96000u})
+        for (uint32_t channels : {1u, 2u, 8u, kMaxCh}) {
+            Rig r(channels, rate);
+            Result x{};
+            // a is a ramp from -0.5 to 0.5 over the block; b = 0; threshold 0, hysteresis 0.2.
+            auto ramp = [](uint32_t, uint32_t i) { return -.5f + float(i) / float(kFrames - 1); };
+            auto zero = [](uint32_t, uint32_t) { return 0.f; };
+            drive(r, ramp, zero, 0.f, .2f, x);
+            check_gates(x);
+            for (uint32_t c = 0; c < channels; ++c)
+                for (uint32_t i = 0; i < kFrames; ++i) {
+                    const float v = ramp(c, i);
+                    if (v > .1f) REQUIRE(x.g[c][i] == 1.f);
+                    else REQUIRE(x.g[c][i] == 0.f); // rising: off until above +0.1
+                }
+            // falling ramp, state carries over the block boundary: on at the start holds in the band.
+            auto up = [](uint32_t, uint32_t) { return .5f; };
+            drive(r, up, zero, 0.f, .2f, x);
+            auto fall = [](uint32_t, uint32_t i) { return .5f - float(i) / float(kFrames - 1); };
+            drive(r, fall, zero, 0.f, .2f, x);
+            check_gates(x);
+            for (uint32_t c = 0; c < channels; ++c)
+                for (uint32_t i = 0; i < kFrames; ++i) {
+                    const float v = fall(c, i);
+                    if (v < -.1f) REQUIRE(x.g[c][i] == 0.f);
+                    else if (v > .1f) REQUIRE(x.g[c][i] == 1.f);
+                    else REQUIRE(x.g[c][i] == 1.f); // holds on through the band
+                }
+            REQUIRE(x.g[0][kFrames - 1] == 0.f);
+            // h = 0 is strict
+            auto eq = [](uint32_t, uint32_t) { return .25f; };
+            drive(r, eq, eq, 0.f, 0.f, x);
+            check_gates(x);
+            for (uint32_t c = 0; c < channels; ++c)
+                for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(x.g[c][i] == 0.f);
+            drive(r, eq, eq, -.5f, 0.f, x); // d = 0 > -0.5
+            for (uint32_t c = 0; c < channels; ++c)
+                for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(x.g[c][i] == 1.f);
+            // per-voice independence: voice c gets level c/16 - 0.5 against threshold 0
+            auto lvl = [](uint32_t c, uint32_t) { return float(c) / 16.f - .5f; };
+            drive(r, lvl, zero, 0.f, 0.f, x);
+            for (uint32_t c = 0; c < channels; ++c)
+                REQUIRE(x.g[c][5] == (lvl(c, 0) > 0.f ? 1.f : 0.f));
+            // reset: previous value low
+            drive(r, up, zero, 0.f, .2f, x);
+            REQUIRE(x.g[0][kFrames - 1] == 1.f);
+            r.descriptor->reset(r.state);
+            auto inband = [](uint32_t, uint32_t) { return .05f; };
+            drive(r, inband, zero, 0.f, .2f, x);
+            for (uint32_t c = 0; c < channels; ++c)
+                for (uint32_t i = 0; i < kFrames; ++i) REQUIRE(x.g[c][i] == 0.f);
+        }
+}
+
+void test_descriptor_nonfinite() {
+    Rig r(2);
+    Result x{};
+    auto bad = [](uint32_t c, uint32_t i) {
+        const float v[4] = {kNaN, kInf, -kInf, 1.f};
+        return v[(c + i) & 3];
+    };
+    auto zero = [](uint32_t, uint32_t) { return 0.f; };
+    drive(r, bad, zero, 0.f, 0.f, x);
+    check_gates(x);
+    for (uint32_t c = 0; c < 2; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i)
+            REQUIRE(x.g[c][i] == (((c + i) & 3) == 3 ? 1.f : 0.f));
+    drive(r, zero, bad, 0.f, 0.f, x);
+    for (uint32_t c = 0; c < 2; ++c)
+        for (uint32_t i = 0; i < kFrames; ++i)
+            REQUIRE(x.g[c][i] == 0.f);
+}
+
 } // namespace
 
 int main() {
     test_descriptor();
-    test_stub_outputs_zero();
-    std::puts("Compare scaffold: descriptor, stub outputs 0 and no allocations PASS");
+    test_core_band();
+    test_core_zero_hysteresis_strict();
+    test_core_nonfinite_and_reset();
+    test_descriptor_band_and_complement();
+    test_descriptor_nonfinite();
+    std::puts("Compare: descriptor, band, strict h=0, complement, edge rules and no allocations PASS");
 }
