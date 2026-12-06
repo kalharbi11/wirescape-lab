@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import architect_apply as aa  # noqa: E402
 import architect_pack as ap  # noqa: E402
 import tick  # noqa: E402
-from helpers import NOW, cfg, snapshot, t  # noqa: E402
+from helpers import NOW, cfg, issue, snapshot, t  # noqa: E402
 from test_tick_surfaces import INBOX, WA, raw as entry_raw, surf, with_surfaces  # noqa: E402
 
 ENV = {"OWNER_LOGIN": "owner", "APP_SLUG": "lab-agent", "GITHUB_REPOSITORY": "o/r"}
@@ -121,6 +121,11 @@ class FallbackItemsTest(unittest.TestCase):
         self.assertEqual(ap.load_items(gh, conf(), "architect", FALLBACK, live=True), [])
 
 
+def filler(c):
+    """Queued tasks up to `queue_low`, so the Lead's own queue wake (W1 QFILL) stays quiet."""
+    return [issue(900 + i, status="status/queued") for i in range(c["queue_low"])]
+
+
 class EntryDeliveryTest(unittest.TestCase):
     def setUp(self):
         env = mock.patch.dict(os.environ, ENV)
@@ -137,7 +142,7 @@ class EntryDeliveryTest(unittest.TestCase):
         line = {"_comment_id": 5, "t": t(1), "kind": "architect", "role": "architect", "cost_usd": 1.0,
                 "run": "9", "seen": ledger_seen}
         state = {"architect": {"last_run_at": t(300), "dispatched_at": t(5), "last_dispatch_at": dispatched}}
-        snap = with_surfaces(snapshot(state=state, ledger=[line]),
+        snap = with_surfaces(snapshot(issues=filler(self.c), state=state, ledger=[line]),
                              surf([entry_raw(10, "New: handoff role:architect\nplease", 50)]))
         return tick.decide(snap, self.c, NOW)
 
@@ -182,7 +187,7 @@ class EntryDeliveryTest(unittest.TestCase):
 
     def test_failed_scan_entry_wakes_architect_after_completion(self):
         state = {"architect": {"last_run_at": t(120), "last_dispatch_at": None, "seen": []}}
-        snap = with_surfaces(snapshot(state=state), surf([entry_raw(10, "New: handoff role:architect\nplease", 600)]))
+        snap = with_surfaces(snapshot(issues=filler(self.c), state=state), surf([entry_raw(10, "New: handoff role:architect\nplease", 600)]))
         actions, _, _ = tick.decide(snap, self.c, NOW)
         self.assertEqual(len([a for a in actions if a["op"] == "dispatch"]), 1)
 
