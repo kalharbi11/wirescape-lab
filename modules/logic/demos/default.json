@@ -1,0 +1,182 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Logic: AND of two divided clocks plays a voice",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Logic: AND of two divided clocks",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 120,
+          "ticks_per_beat": 1,
+          "duty": 0.25
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.clock_divmult",
+        "version": 1,
+        "parameters": {
+          "ratio1": 2,
+          "ratio2": 3,
+          "ratio3": 4,
+          "ratio4": 6,
+          "width": 0.3
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.logic",
+        "version": 1,
+        "parameters": {
+          "threshold": 0.5
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.adsr",
+        "version": 2,
+        "parameters": {
+          "attack": 0.002,
+          "decay": 0.05,
+          "sustain": 0.5,
+          "release": 0.03
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 330
+        }
+      },
+      {
+        "id": 6,
+        "module": "essentials.vca",
+        "version": 2,
+        "parameters": {
+          "gain": 0.4
+        }
+      },
+      {
+        "id": 7,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "clock"
+        },
+        "to": {
+          "module": 2,
+          "port": "clock"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "out1"
+        },
+        "to": {
+          "module": 3,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "out2"
+        },
+        "to": {
+          "module": 3,
+          "port": "b"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "and"
+        },
+        "to": {
+          "module": 4,
+          "port": "gate"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 4,
+          "port": "envelope"
+        },
+        "to": {
+          "module": 6,
+          "port": "gain_cv"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 5,
+          "port": "audio"
+        },
+        "to": {
+          "module": 6,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 6,
+          "port": "audio"
+        },
+        "to": {
+          "module": 7,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 7,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 7,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 1000,
+      "end": 190000
+    }
+  ],
+  "frequencies": []
+}
