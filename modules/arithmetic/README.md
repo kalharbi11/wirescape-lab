@@ -3,9 +3,15 @@
 
 Module ID: `essentials.arithmetic` (ABI 2, version 1). Category: Utility. Proposal 0039 (A274), section 8.1.
 
-**Status: scaffold (LOGIC-0).** The ports and parameters below are the permanent contract. The DSP is a stub (every output is 0) until LOGIC-4.
+`sum` is A + B, `difference` is A - B and `product` is A x B, per sample, on every channel of the block.
+Stateless: each output sample depends only on the input samples of that instant.
 
-`sum` is A + B, `difference` is A - B and `product` is A x B, per sample. An unconnected `b` (no `WS2_CONNECTED`) counts as 1 for `product`, so it passes `a` bit-identically. All three outputs are clamped to +-16. A non-finite input reads as 0. Details: proposal 0039 section 8.1.
+- **Unpatched `b`:** `b` has no connection, so `sum` and `difference` use its unpatched value 0. `product` counts
+  `b` as 1, so it passes `a` bit-identically (while `a` is within +-16).
+- **Clamp:** all three outputs are clamped to +-16.
+- **Non-finite input:** a NaN or infinite `a` or `b` reads as 0.
+- **Channels:** outputs carry the block's channel count. A mono input broadcasts across the block's channels.
+- **Reset:** nothing to reset; output after `reset()` matches output before it for the same input.
 
 | Port | Direction | Hint | Poly | Unpatched |
 |---|---|---|---|---|
@@ -17,4 +23,6 @@ Module ID: `essentials.arithmetic` (ABI 2, version 1). Category: Utility. Propos
 
 Parameters: none.
 
-No state is saved beyond the parameters.
+No state is saved beyond the parameters: `save_state` writes a version word (1) only.
+
+Demo: `demos/default.json` multiplies a 220 Hz VCO by a 2 Hz LFO (`product` into `b`) for amplitude modulation.
