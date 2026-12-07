@@ -231,6 +231,16 @@ class FullReviewTest(unittest.TestCase):
     def active(self):
         return [issue(20, "status/ready", paths="host/x/**")]
 
+    def test_a284_no_full_review_when_nothing_changed_since_the_last(self):
+        st = {"full_review": {"last_at": t(181), "sig": ["T20"]}}
+        actions, _, after = decide(snap(issues=self.active(), state=st, health=False), cfg())
+        self.assertEqual(arch(actions, "full-review"), [])
+        self.assertEqual(after["full_review"]["last_at"], t(181))
+        st = {"full_review": {"last_at": t(181), "sig": []}}  # task 20 is new since the last full review
+        actions, _, after = decide(snap(issues=self.active(), state=st, health=False), cfg())
+        self.assertEqual(len(arch(actions, "full-review")), 1)
+        self.assertEqual(after["full_review"]["sig"], ["T20"])
+
     def test_due_right_after_an_ordinary_run_is_dispatched(self):
         st = {"architect": {"last_run_at": t(2), "dispatched_at": None}, "day": day(architect_runs=24),
               "full_review": {"last_at": t(181)}}

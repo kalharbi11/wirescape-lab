@@ -354,7 +354,9 @@ dispatch request is dropped. Role file: [WORKFLOW_REVIEWER](../roles/WORKFLOW_RE
 - **State.** The one `health/<state>` label on the health issue #1381 (`health.issue` overrides the number):
   stable, degraded, critical or recovering. With more than one, the worst counts; with none, stable.
 - **Wake** (`workflow_wake`, each pass before the health pass). By the label's cadence, `every_minutes`
-  (stable 120, degraded 60, critical 30, recovering 30) since the last dispatch. Earlier, on an open item with
+  (stable 120, degraded 60, critical 30, recovering 30) since the last dispatch, and only when something is new
+  since it (A284): the health record (state and incident keys), the open reports, or an open `task/*` PR head or
+  ready/queued task changed (`workflow.sig`). Earlier, on an open item with
   `workflow/attention` that no dispatched run has covered (reason `report`), or when health.py's suggested state
   is worse than the label on two passes in a row (reason `worse`, once per disagreement; recovering ranks with
   degraded, unknown is worse than stable only). Never within `min_gap_minutes` (20) of its last dispatch or run,
@@ -401,7 +403,9 @@ wait while an Architect job runs, and `agents/paused`, the budget hold and the C
   24 h), one starts `full_review.every_minutes` (180) after the last full review started, at most
   `full_review.max_per_day` (8) a day (`day.full_review_runs`; lab-state `full_review`: `last_at`, or `since` when the
   clock started at the first active pass with none on record). A due review waits for a running Architect and starts
-  when it ends; an urgent run goes first. The pack adds `review.md` (`tools/lab/review_pack.py`): merges per ET day by
+  when it ends; an urgent run goes first. A284: it is skipped while nothing is new since the last one (the same
+  open `task/*` PR heads and ready/queued tasks, `full_review.sig`); a task merge counts, Tick's own record merges
+  do not. The pack adds `review.md` (`tools/lab/review_pack.py`): merges per ET day by
   merge class and PR-open-to-merge times (7 days), the queue and why each task cannot start, runs per role in 24 h with
   outcomes, LOOP items, CI red signatures, health history, `needs/owner` items with their wait, the last 10 rulings
   with their overturn conditions, and TASKS "Not filed yet". The README lists the seven 0037 §6 questions as guidance.
