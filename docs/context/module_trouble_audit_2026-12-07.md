@@ -1,253 +1,342 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# Module trouble audit (2026-12-07)
+# Wirescape lab: which modules caused the most trouble, and why
 
-This is a research note for the owner, not a ruling. It answers four questions:
-- Which modules caused the most fixes, rework and failed gates?
-- Why did they?
-- Was the cause in the module or in the core (engine, host, Studio, tooling, process)?
-- Which modules are candidates for a fresh build under a new ID?
-
-It does not choose replacements. Treat it as input for a later Architect or owner decision.
-
-## Sources
-- All 1,564 issues and PRs of this repo, scored per module. The scoring:
-  - Points come from fix words in titles, the `needs/*`, `fix-round/*`, `status/blocked` and `limitation found` labels, closed-unmerged PRs, and comment counts.
-  - An item that names several modules is split between them.
-- A code scan of all 57 module folders and the core tree, at `7028ac4`.
-- The project's own record: proposals 0001, 0011, 0023, 0026, 0038 and 0040; `docs/workflow/RULINGS.md`; `facts/code/*`; `facts/tests/flaky.md`; `docs/context/planner/03_PLANNER_REVIEW.md`.
-- A sequencer deep-dive. It included a fuzz run of the real Groove DSP under ASan+UBSan: 160 runs of 20k blocks, with random pattern swaps, transport edges and clock pulses.
-
-**Caveats:**
-- History covers about three weeks.
-- Name matching is heuristic. Generic names such as gate, clock and output are under-counted.
-- Some label hits are mandatory process gates, not defects. Design review on every MIX PR is one example.
-- Ranks 1-6 rest on real engineering churn: rulings, closed-unmerged PRs and hundreds of comments. They do not rest on label counts.
+**Type:** factual research note. Problems are stated with evidence. Solutions appear only as **suggestions** and are not decisions.
+**Date:** 2026-12-07 (ET) · **Repo state:** `kalharbi11/wirescape-lab` at `7028ac4`
+**Author:** Claude (cloud research session, no lab role). Four research subagents helped; the main session spot-checked key claims.
 
 ---
 
-## 1. Ranking: where the trouble was
+## 1. Summary
 
-Groove ranks first because of the owner's own report and its size, not its history score. Tier A holds the rebuild candidates; tier C needs no rebuild.
+- **The sequencers are the most problematic category.**
+  - Groove does too many jobs in one module.
+  - Musical edits stop it, because many of its settings are construction config rather than live data.
+  - Its Start/Stop buttons are faked with parameters.
+  - Clocked modules use three different clock conventions.
+  - We found **no evidence of crashes**. The tests, a sanitizer fuzz run and the issue history show none (§4).
+- **OSC In, OSC Out and Monitor are problematic mainly because of the core, not the modules.** Their editors and settings logic live inside host and Studio code.
+- **Delay had the most history churn.** That churn came from a click-measurement gate and from keeping state across rebuilds. The module itself is now clean.
+- **The old LFO, CHAOS lite and the old basic ports** (VCO, VCF, Ladder and others) have real module-level problems. Newer modules already overlap them.
+- **The Mixing and Logic sets failed checks for process reasons**, not module reasons.
+- **The biggest shared cause is the core.** The core names specific modules in many places, and the registry and catalogue files are edited by hand. There is no alias table for old module IDs. A changed setting replaces the module.
+  - These costs follow every module, old or new.
+  - Without an alias table, a fresh module ID breaks old saved patches.
 
-| # | Module / family | History score | Core hard-code hits | Main cause | Where the cause lives |
+---
+
+## 2. Method
+
+| Source | What was done |
+|---|---|
+| GitHub history | All 1,564 issues and PRs (about 3 weeks of activity) were scored per module. See the scoring rules below. |
+| Code scan | All 57 module folders: lines of code, ports and params, tests, realtime-safety. The core tree (engine, host, apps, tools, sdk, targets) was searched for module IDs. |
+| Written record | Proposals 0001, 0005, 0011, 0014, 0023, 0026, 0038 and 0040, plus `docs/workflow/RULINGS.md`, `facts/code/*`, `facts/tests/flaky.md`, `docs/sequencer/*` and `docs/context/planner/03_PLANNER_REVIEW.md`. |
+| Groove test | The module tests were built under ASan+UBSan. A fuzz run then drove the real DSP: 160 runs of 20,000 blocks on 1 and 16 channels, with random pattern swaps, start, stop, reset, mute, clock pulses and a refusing event sink. |
+
+The history score used these rules:
+- Fix words in titles count (fix, bug, crash, regression, revert, broken, click).
+- So do the labels `needs/*`, `fix-round/*`, `status/blocked` and `limitation found`, PRs closed without merging, and comment counts.
+- An item that names several modules is split between them.
+
+**Evidence marks used below:**
+- **[V]** The main session checked it directly in the source.
+- **[R]** A subagent reported it with a file or issue reference, and the main session did not re-check it.
+
+**Limits:**
+- History covers only about three weeks.
+- Module-name matching is heuristic. Generic names such as gate, clock and output are under-counted.
+- Some labels are mandatory process gates, not defects. Every MIX PR got design review, for example.
+- The ranking is a guide, not a measurement.
+
+---
+
+## 3. Ranking
+
+| Rank | Module / family | History score* | Core code naming it† | Main problem | Main blame |
 |---|---|---|---|---|---|
-| 1 | **Sequencers: Groove** (+ clock conventions across Clock, Clock Div/Mult, Random, Rhythm Lanes) | 13.4 (3rd), 144 comments | 12 + ~800 host lines + ~2,100 Studio lines | Mega-module; edits restart it; transport faked with params; 3 clock conventions | **Both**, mostly module design |
-| 2 | **OSC In / OSC Out** (+ Monitor) | 18.7 (2nd) / 7.0 | **49 / 46 / 36** (57% of all core hits) | Editors and config live in core; gate-edge and message-loss bugs | **Core** |
-| 3 | **Delay** | **22.6 (1st)**, 236 comments on #314 | 0 | M7 switch-click floor rulings; state across rebuilds | Gate metric + core state hand-off; module now clean |
-| 4 | **LFO** (old essentials.lfo) | 5.9; promotion closed unmerged twice | 4 + phase tap | Upgraded LFO broke legacy tests and cost (+123-190%); sent back (A248) | Module (per-sample param reads) + legacy tests |
-| 5 | **CHAOS lite** | 12.2 | 0 | Naive saw/square aliasing (S7.3), 27 params, overlaps LFO family | Module |
-| 6 | **GUTTR** | 11.0 | 0 | SDK gaps (4 "limitation found"), prepare-scratch, CPU budget | **Core/SDK + harness** |
-| 7 | **ADSR / Function Envelope** | 10.7 / 2.6 | 3 / 3 | Fixtures hard-code 6 params; stock-card gate; CHOKE click | **Harness/process** |
-| 8 | **Old essentials ports** (vco, vcf, ladder, vca, mixer, noise, slew, scale_offset, clock) | vco 6.4, vca 6.0, vcf 2.5 | vco 9, vca 4, others 1 | Bit-frozen ABI1 goldens blocked sound fixes; core special cases; tests only central | Mixed; old decisions |
-| 9 | **MIDI / note chain** (midi_to_cv, notes_to_cv, host_keyboard, midi_in, midi_cc_to_cv, chord) | host_keyboard 3.1, chord 6.8 | 2 / 0 / 7 / 8 / 11 / 1 | Duplicate voice allocators; Windows pitch/gate #724; CPU-probe could not drive Chord | Core (device/host) + overlap |
-| 10 | **Mixing set** (compressor, limiter, gate, eq, …) and **Logic set** | MIX 3.5-5.3; Logic ~0 | 0 | Reds came from process: stub baselines, declared-slot cap, `main` red, no network for fixers | **Process**; modules are fine |
+| 1 | **Sequencers**: Groove, plus clock conventions across Clock, Clock Div/Mult, Random and Rhythm Lanes | 13.4, 144 comments | 12, plus about 800 host lines and 2,100 Studio lines | Scope; edits stop it; faked transport; clock mismatch | **Module design**, then core |
+| 2 | **OSC In / OSC Out**, plus Monitor | 18.7 / 7.0 | 49 / 46 / 36 | Editors and config inside core; gate and message bugs | **Core and Studio** |
+| 3 | **Delay** | 22.6 (highest); #314 alone has 236 comments | 0 | Click-floor rulings; state across rebuilds | **Test gate and core state hand-off** |
+| 4 | **LFO** (old `essentials.lfo`) | 5.9; promotion closed twice | 4, plus phase tap | Upgrade cost +123–190%; broke legacy tests | **Module** (new build); legacy tests |
+| 5 | **CHAOS lite** | 12.2 | 0 | Aliasing waveforms; 27 params; overlaps LFOs | **Module** |
+| 6 | **GUTTR** | 11.0 | 0 | Missing SDK features; CPU budget; probe harness | **SDK and test tools** |
+| 7 | **ADSR / Function Envelope** | 10.7 / 2.6 | 3 / 3 | Test fixture too small; card-change gate; CHOKE click | **Test tools and process** |
+| 8 | **Old basic ports**: VCO, VCF, Ladder, VCA, Mixer, Noise, Slew, Scale Offset, Clock | VCO 6.4, VCA 6.0, VCF 2.5 | VCO 9, VCA 4, others 1 | Sound fixes blocked by frozen references; known sound defects | **Old core decision (ABI1)**, then module |
+| 9 | **MIDI / note chain**: MIDI to CV, Notes to CV, Host Keyboard, MIDI In, MIDI CC to CV, Chord | 3.1 to 6.8 | 2 / 0 / 7 / 8 / 11 / 1 | Duplicate voice allocators; device-path bugs | **Core (device and host)** |
+| 10 | **Mixing set and Logic set** | 3.5 to 5.3, and about 0 | 0 | Red checks during the build-out | **Process** |
 
-**Least trouble:** blend, poly_split/merge, resonator, ab_switch, sample_hold, macro_oscillator, and the new CV-logic set. They are not rebuild candidates.
+\* The weighted score described in §2. It is a relative guide only.
 
----
+† "Core code naming it" counts places in production code outside the module folder that refer to this module's ID [R]. Tests, JSON data and docs are excluded. The total across all modules is 228.
 
-## 2. Sequencers in detail
-
-**Crash claim.** No crash evidence was found:
-- The Groove module tests pass under ASan+UBSan.
-- The fuzz run found no faults and no non-finite outputs.
-- None of the 67 Groove issues is a crash report.
-
-The likely sources are the host or Studio path, or a case the fuzz run did not reach. **A repro is needed:** OS, patch, and what was pressed. Until then, the evidence shows the failures below ("feels broken"), not crashes.
-
-### What goes wrong
-1. **Edits restart or stop it.**
-   - `bpm`, per-track speed, armed, mute and track count are construction config, not live data (`apps/studio/src/groove/livePattern.ts:254-265`).
-   - Under 0005, a config change means a new instance, which needs a stopped Apply and a graph reload.
-   - `save_state` keeps only loop count and RNG (`modules/groove/dsp.h:154`). Play position, phase and gates cannot survive a hand-off.
-   - This is a direct hit on M4.
-2. **Transport is faked with parameters.**
-   - Start, stop, reset and mute are 10 params read as rising edges.
-   - Studio sends 1, waits 60 ms with `setTimeout`, then sends 0 (`apps/studio/src/app/App.ts:~1607-1625`). It silently drops the press while a document is busy or a draft is visible.
-   - This is the root of #771 (laggy, dropped and bunched stop presses). A146 then added a 400 ms double-STOP on top.
-3. **Three clock conventions.**
-   - Groove treats one pulse as a sixteenth, with no ppq setting.
-   - Clock Div/Mult, Random and Rhythm Lanes treat one pulse as a beat, with `clock_ppq`.
-   - Clock has its own BPM and `sync`. Groove has internal BPM, host tempo or external clock.
-   - With an external clock, gate length comes from the last pulse period, so jitter changes gate lengths.
-   - A host locate does not move the step position.
-4. **Chord and pitch split.**
-   - Pitch CV carries only the root. Chords exist only on the note-event port.
-   - `notes_to_cv` defaults to 4 voices, but Groove chords have up to 5 notes.
-   - A refused NOTE_OFF blocks the next NOTE_ON (`dsp.h:335`).
-5. **Strict schema.**
-   - Any unknown Groove key rejects the whole graph load (`host/document/runtime_module_config.h:102-215`).
-   - There are two data models: a 12 KB Config and a 6 KB LivePattern. A legacy v1 POD and a UI projection sit between them.
-6. **Scope creep.**
-   - One module does two tracks, steps 8-64, speeds, ties, velocity, two S&H mods, gate lengths, chords, conditions, RNG, three tempo sources, queued bar-boundary commands, v1/v2 compatibility and telemetry.
-   - It has 18 outputs, 8 of which are fake ports used only to draw the playhead.
-   - GROOVE.md said not to add chords and conditions in S1. They were added anyway.
-7. **Cost spread.**
-   - About 920 module lines, about 800 host lines (parser, migration, validator, taps), about 2,100 Studio lines (`GroovePane.ts` alone is 1,141) and about 1,900 lines of Studio tests.
-   - The real behaviour tests live in `host/document/`, not in the module folder.
-
-**Rhythm Lanes** is a CV modulator, not a note sequencer. **There is no piano-roll module.** The "roll" is a Studio view of Groove's steps (`GroovePane.renderRoll`).
-
-### Module vs core, for sequencers
-- **Module-local:**
-  - mega-scope;
-  - the musical fields that stayed in config;
-  - `save_state` that omits playback position;
-  - commands built as params;
-  - fake playhead ports;
-  - the pulse = sixteenth convention;
-  - the v1 compatibility rules.
-- **Core:**
-  - the only command path is `setParam`, so there is no momentary command or event input;
-  - a config change replaces the module (0005);
-  - the host parser, migration and validator are keyed by module ID;
-  - the Groove editor is hard-wired into `App.ts` instead of a module-owned panel;
-  - transport arrived late (TR1/TR3);
-  - test fixtures are too small for many params.
-
-### What the evidence points to (not new research)
-- Split by job, each module small and fully live-editable:
-  - a note step sequencer;
-  - a clip / piano-roll player;
-  - a trigger / drum sequencer;
-  - per-module probability and condition add-ons, or a separate modifier module.
-- Every musical field goes in live data. Nothing that changes while playing stays in config.
-- One clock convention for every clocked module, for example pulses plus a `ppq` param.
-- Transport as momentary controls or event inputs, not 1-then-0 params.
-- Playhead from readouts (0029), not fake ports.
-- Editors as module-owned panels (0015 / M12), not Studio code.
-
-`docs/sequencer/README.md:16` forbids a "universal sequencer framework now". A split into focused modules does not conflict with that, but a shared clock and command convention needs an Architect ruling.
+**Least trouble:** blend, poly split/merge, resonator, A/B switch, sample & hold, macro oscillator, and the new CV-logic modules (compare, arithmetic, min/max, logic).
 
 ---
 
-## 3. Other top modules: what kept going wrong
+## 4. Sequencers (rank 1)
 
-- **OSC In / Out, Monitor.**
-  - Studio editor churn: SC6/C-2b went through #1094 and #1104 with design review and two fix rounds.
-  - Row labels and defaults were Architect-held (#685, #721).
-  - Message loss in the `loadGraph` commit window (#841), and a stuck gate (#326).
-  - OSC Out raises an extra gate edge after `applyGraph` (#631, #635, #842).
-  - Almost all of it sits in core: `runtime_module_config.h`, `io_data_migration.h`, `session.cpp` (about 10 sites), `ModuleCard.ts`, `App.ts`, `mappings.ts`, desktop IPC. **A new module ID alone fixes nothing here. The core has to stop special-casing them.**
-- **Delay.**
-  - M7 S7.6 switch crossfades: #314, #449, #456. #456 was blocked on an exact-row ruling and closed.
-  - State hooks so a rebuild keeps the sound: #503, #520, #551, #554.
-  - The module is now 818 clean lines with no core hits. The churn came from the click metric and state hand-off. **Low rebuild value.**
-- **LFO.**
-  - The new LFO reads params and rounds `clock_ppq` and `seed` every sample: +123% to +190% cost (#1396, A248).
-  - It broke the legacy `port_behavior`, `runtime_patch` and `protocol` tests.
-  - The old LFO is sine-only and has a core phase tap.
-  - **Strong candidate for a fresh ID.** Keep the old one frozen for old patches.
-- **CHAOS lite.** Aliasing (#428, #432, S7.3), blocked on a full capture. It has 27 params and overlaps the LFO family.
-- **GUTTR.**
-  - Telemetry channel, presets, accent colour and prepare-time allocation were all missing SDK features (#797-#800).
-  - The CPU probe called `prepare` with no scratch (A177, #1051), which burned both fix rounds.
-  - Its worst block is 2,261 µs against a 2,667 µs period.
-  - Most of the trouble was **SDK/harness**.
-- **ADSR.**
-  - `dsp_fixture.h` holds 6 params, but ADSR has 7 (#664).
-  - The stock-card gate failed on an undeclared card change (#1354, A240).
-  - Patches without `feedback_block` failed below block size 32 (#663).
-  - CHOKE click (#440, #444).
-  - Mostly **harness and process**.
-- **Old essentials ports.**
-  - 13 modules were bit-compared against frozen ABI1 samples, so VCF, Ladder, ADSR, VCO and LFO fixes "are not module-local" (0011:14-19).
-  - Known sound defects from 0001:
-    - VCF loses up to 12 dB and cannot self-oscillate;
-    - the Ladder peak sits at 527 Hz for a 1 kHz cutoff;
-    - Reverb has +15.6 dB makeup into a hard clamp;
-    - Macro Oscillator runs at 48 kHz only.
-  - Several were fixed through S7.x rows.
-  - `essentials.clock` has no presentation.json or demo, and its README says "no transport sync" while the code syncs.
-- **MIDI / note chain.**
-  - `midi_to_cv` has its own voice allocator alongside `notes_to_cv`.
-  - Owner Windows pitch/gate issue #724.
-  - The MIDI renderer UMP gap and singleton rejection (#719, #722).
+### 4.1 What exists
+- **Groove (`sequencing.groove`)** is the only note sequencer.
+  - **Module code:** about 920 lines. Its surface is 3 inputs, 18 outputs, 10 params and 1 data slot [R].
+  - **Code outside the module:** about 800 host lines (config parser, data migration, validator, telemetry taps) and about 2,100 Studio lines. `GroovePane.ts` alone is 1,141 lines [R].
+- **Rhythm Lanes** has four Euclidean CV lanes. It outputs CV only, so it is a modulator, not a note sequencer [R].
+- **Clock** and **Clock Div/Mult** are clock sources.
+- **No piano-roll module exists.** The "roll" is a Studio view of Groove's own steps [R].
 
----
+### 4.2 Problems found
 
-## 4. Root causes: module build vs core
+**P-S1. Crashes are not confirmed.** [R]
+- The module tests pass under ASan+UBSan.
+- The fuzz run (§2) produced no sanitizer faults and no non-finite outputs.
+- None of the 67 Groove-related issues or PRs is a crash report.
+- The only defect tickets are #368 (mouse wheel), #771 (stop lag) and #1249 (flaky Studio test).
+- If crashes happen, they are most likely in the host or Studio path. A reproduction is needed.
 
-### Core, engine, tooling and process (a new module does not escape these)
-1. **Module IDs in core code.** There are 228 logic hits; 0009 counted 38 on 2026-11-16, so the count has grown. 77% of them belong to 7 modules: osc_in, osc_out, monitor, output, groove, midi_cc_to_cv and vco. Hotspots:
-   - `host/document/runtime_module_config.h` (546 lines of per-ID adapters);
-   - `io_data_migration.h`;
-   - `telemetry_taps.h:119-129`;
-   - `host/sidecar/session.cpp`;
-   - `engine/control/app_engine.cpp:147,260`;
-   - `targets/web/web_engine.cpp` (a duplicate of session logic);
-   - Studio `ModuleCard.ts`, `App.ts`, `mappings.ts`, `PanelBuilder.ts`, `PatchDoc.ts`;
-   - `tools/gen_ui_catalogue.py:74-79`.
-2. **A config change creates a new instance (0005).** Any module with musical settings in config restarts on edit. Groove steps, CC rows and OSC rows were all config blobs. Live data slots came later, and only part of the data moved.
-3. **No alias table.** 0014:100 planned one, but none exists in host, engine or Studio. **A fresh ID for an existing module breaks every saved patch that uses the old ID** unless an alias or migration is built first. This is the most important prerequisite for the "new ID instead of fix" plan.
-4. **Hand-kept registry and catalogue.** A new module still touches about 7 files:
-   - `module_sets.json`;
-   - `promotion_pins.json`;
-   - `s0_catalogue.ndjson` and its provenance;
-   - `known_module_ids.txt`;
-   - `descriptor_inventory.json`;
-   - the Studio catalogue;
-   - `PATCH_DESIGNER_GUIDE.md`.
+**P-S2. Musical edits stop the sequencer.** [V]
+- BPM, per-track speed ("divisor"), armed, mute and track count are *construction* edits (`apps/studio/src/groove/livePattern.ts:254-265`).
+- Under the core rule in proposal 0005, a changed config means a new module instance. The edit therefore needs a stopped Apply and a graph reload, and the new Groove starts stopped.
+- Groove's `save_state` saves only the loop count and RNG per track (`modules/groove/dsp.h:154-159`). Play position, phase and open gates cannot survive a hand-off.
+- This conflicts with the owner's top goal: edits that never restart the patch (M4).
+- **Blame:** the module design, which left musical fields in config, and the core, where a config change replaces the module.
 
-   A rename touches all of those, plus starters, `curated.ts`, `FakeEngine.ts` (a second TypeScript implementation of module behaviour), the bench sets, example patches and goldens.
-5. **Frozen goldens.**
-   - ABI1 bit-compare blocked sound fixes until the owner relaxed it on 2026-11-16.
-   - Structural PRs still treat any golden difference as a defect.
-6. **Commands only through `setParam`.** There are no momentary or event controls. This hits every sequencer and transport-style button.
-7. **Editors built into Studio** (Groove, OSC) instead of module-owned panels. A closed set of pane kinds means each new kind edits three TypeScript places.
-8. **Test harness limits.**
-   - The fixture holds 6 params.
-   - The CPU probe had no prepare scratch.
-   - Catalogue-sync CTests drift by construction, so every new module turned T2 red (#652).
-   - Flaky tests: `groove-stop-presses`, `abi2_sidecar_audio_recovery` on Windows, the protocol edit soak.
-9. **Process.**
-   - The stub-scaffold-then-compare plan (MIX-0, LOGIC-0) produced +174% to +1,858% "regressions" and about 35% of 51 PR-hours spent waiting.
-   - Hosted fixers could not build natively.
-   - 72% of commits were process-only (0023 H6).
+**P-S3. Start, Stop, Reset and Mute are faked with parameters.** [V]
+- Studio sets a param to 1, waits 60 ms with `setTimeout`, then sets it to 0, and queues repeats.
+- It silently refuses the press while a document is busy or a draft is visible (`apps/studio/src/app/App.ts:1607-1625`).
+- This is the structural cause of #771: stop presses were laggy, dropped or bunched together.
+- A later fix added a 400 ms double-STOP inside the module (A146). Its Studio test then needed a flake fix (#1249) [R].
+- **Blame:** the core and Studio, because the only command path is `setParam` and there is no momentary or event control. The module design is also to blame for building on it.
 
-### Module build (a fresh build fixes these)
-1. **Scope too wide in one module** (Groove, CHAOS lite with 27 params, GUTTR with its own voice handling and clock).
-2. **Per-sample parameter reads and per-sample double libm calls** (LFO A248; 78 sites in `facts/code/per_sample_math.md`).
-3. **Naive DSP in old ports:** unbandlimited CHAOS waves, VCF/Ladder response, the Reverb makeup clamp, rate hard-coding.
-4. **25 copied DSP helpers** instead of shared ones:
-   - tan prewarp in 6 places;
-   - xorshift copied while `ws::Random` exists;
-   - 5 ms smoothing in about 10 modules;
-   - private `beat_clock.h` copies.
+**P-S3a. An unapplied draft never plays.** [R]
+- Studio keeps an editing draft separate from the applied pattern (`GrooveSession.ts:20-24`).
+- **Blame:** Studio design.
 
-   `ws::LinearRamp` and `tan_small` have no users.
-5. **Inconsistent conventions between sibling modules:** clock ppq, and voice counts.
-6. **Musical state kept in config, and `save_state` that leaves out playback state.**
+**P-S4. Three incompatible clock conventions.** [R]
+- In Groove, one clock pulse means one sixteenth note, and there is no ppq setting.
+- Clock Div/Mult, Random and Rhythm Lanes treat a pulse as a beat and have a `clock_ppq` param.
+- Clock has its own BPM and `sync`. Groove can also use its internal BPM or host tempo.
+- Groove derives gate length from the last measured pulse period, so clock jitter changes gate lengths.
+- A host locate does not move Groove's step position.
+- **Blame:** the module builds. No shared convention was set.
+
+**P-S5. Chords and pitch are split.** [V/R]
+- Pitch CV and gate carry only the chord root. The full chord exists only on the note-event output [R].
+- `notes_to_cv` defaults to 4 voices (`modules/notes_to_cv/dsp.h:21`) [V], but a Groove chord can hold 5 notes.
+- If the event sink refuses a NOTE_OFF, the next NOTE_ON is not sent [R].
+- **Blame:** the module design.
+
+**P-S6. Too much in one module.** [R]
+- Groove's features: 2 tracks, 8–64 steps, speeds, ties, velocity, two sample-and-hold mods, gate lengths, chords, conditions, an RNG, three tempo sources, bar-quantised queued commands, v1/v2 compatibility and telemetry.
+- 8 of the 18 outputs exist only to draw the playhead in the UI.
+- Its own plan (`docs/sequencer/GROOVE.md`) said not to add chords or probabilities at that stage. They were added anyway.
+- **Blame:** the module design, plus scope decisions.
+
+**P-S7. Strict schema and two data models.** [R]
+- The host parser for Groove config rejects unknown keys, so a patch can fail to load.
+- There are two data models: a 12 KB config and a 6 KB live pattern. A legacy v1 layout and a Studio projection sit between them.
+- **Blame:** the module design and core coupling.
+
+**P-S8. Tests sit in the wrong place.** [R]
+- The module folder's own test covers little. The real behaviour tests are in `host/document/`, which needs the whole app engine.
+- **Blame:** the test tools, because the module-level fixture is too limited.
+
+### 4.3 Module vs core, for sequencers
+
+| Module design | Core / Studio / tools |
+|---|---|
+| Mega-scope; fake playhead ports | Only `setParam` for commands |
+| Musical fields kept in config | A config change replaces the module (0005) |
+| `save_state` without play position | Host parser, migration, validator and taps keyed by Groove's ID |
+| Pulse = sixteenth vs ppq elsewhere | Groove editor hard-wired into Studio (`App.ts`, `GroovePane.ts`) |
+| v1 compatibility rules | Transport arrived late (TR1/TR3) |
+| Chord-size vs voice-count mismatch | Module test fixture too small |
 
 ---
 
-## 5. Overlap: fresh modules could replace, not fix
+## 5. Other top modules
 
-| Old | Newer or overlapping | Note |
+### 5.1 OSC In / OSC Out / Monitor (rank 2). Blame: core and Studio
+- **Studio editor churn.**
+  - The OSC In editor went through two fix rounds and design review (#1094, #1104).
+  - Row labels and defaults were held for rulings (#685, #721).
+- **Message loss.**
+  - OSC In messages may drop in the `loadGraph` commit window (#841).
+  - There was a stuck gate (#326) and enqueue refusals (#494).
+- **Extra gate edge.** OSC Out raises an extra gate after `applyGraph` (#631, #635, #842).
+- **Core code naming these three: 131 of the 228 references.** [R] They appear in:
+  - the host config adapters and data migrations;
+  - `host/sidecar/session.cpp`, at about 10 sites;
+  - Studio `ModuleCard.ts`, `App.ts` and `mappings.ts`;
+  - desktop IPC.
+- A new module with a new ID would not avoid any of this while the core keeps the special cases.
+
+### 5.2 Delay (rank 3). Blame: the test gate and the core state hand-off
+- **Switch-click crossfades** (#314, #449, #456) needed rulings on the click floor. #456 was blocked and closed unmerged.
+- **State hooks** that keep the sound across a rebuild (#503, #520, #551, #554).
+- **Current code:** 818 lines, no core references, no realtime-safety issues found [R].
+
+### 5.3 LFO (rank 4). Blame: the module build and the legacy tests
+- **Cost.** [V] The upgraded LFO reads parameters and rounds `clock_ppq` and `seed` every sample. Its cost rose +123% to +190%, and 16 graph rows rose by up to +71% (`docs/workflow/RULINGS.md` A248).
+- **Legacy tests.** It changed sync behaviour, which broke tests in `port_behavior_tests`, `runtime_patch_tests` and `protocol_tests`.
+- **Outcome.** The promotion PRs #1042 and #1396 were closed, and the work went back to the test repo.
+- **The old LFO** is sine-only and has a core telemetry phase tap.
+
+### 5.4 CHAOS lite (rank 5). Blame: the module
+- Its saw and square waves were not band-limited (proposal 0001; #428, #432; fix row S7.3, blocked until a full capture passed).
+- It has 27 params and overlaps the LFO family.
+
+### 5.5 GUTTR (rank 6). Blame: the SDK and test tools
+- **Missing SDK features**, filed as four "limitation found" issues (#797–#800): telemetry channel, presets, panel accent colour and prepare-time allocation.
+- **CPU probe harness.** The probe called `prepare` with no scratch memory, so GUTTR's correct refusal failed the check. This burned both fix rounds (#1051, A177).
+- **CPU budget.** Its worst block is 2,261 µs against a 2,667 µs period at 16 voices (proposal 0001).
+
+### 5.6 ADSR / Function Envelope (rank 7). Blame: test tools and process
+- **Fixture size.** `dsp_fixture.h` held 6 params, and ADSR has 7 (#664).
+- **Card gate.** The stock-card gate failed on an undeclared card change (#1354, A240), and the fixer pushed nothing.
+- **Small blocks.** Patches without `feedback_block` could not prepare below block size 32 (#663).
+- **CHOKE click** (#440, #444).
+
+### 5.7 Old basic ports (rank 8). Blame: an old core decision, then the modules
+- **Frozen references.** [V] 13 modules were compared bit-for-bit against frozen ABI1 samples, so "VCF, Ladder, ADSR CHOKE, VCO and LFO fixes are not module-local" (`proposals/0011-sound-quality-order.md:14-19`). The 13 are vco, lfo, vcf, adsr, vca, clock, function_envelope, ladder, mixer, noise, output, scale_offset and slew.
+- **Known sound defects** in proposal 0001 [R]. Several were later fixed through S7.x rows.
+  - VCF loses up to 12 dB at high resonance and cannot self-oscillate.
+  - The Ladder resonance peak sits at 527 Hz for a 1 kHz cutoff.
+  - Reverb has +15.6 dB wet makeup into a hard clamp.
+  - Macro Oscillator runs at 48 kHz only.
+- **Clock module.** It has no presentation file or demo, and its README says "no transport sync" while the code syncs [R].
+
+### 5.8 MIDI / note chain (rank 9). Blame: the core device path, then overlap
+- `midi_to_cv` has its own voice allocator alongside `notes_to_cv` [R].
+- **Device-path bugs:** an owner Windows pitch/gate issue (#724), a MIDI renderer UMP gap and singleton rejection (#719, #722).
+- **CPU probe:** it could not drive Chord without a unique graph config (#718).
+
+### 5.9 Mixing set and Logic set (rank 10). Blame: process
+- **Stub baselines.** Nine stub modules were merged first. Each real DSP PR was then compared with its own stub, which showed +174% to +1,858% "regressions". About 35% of 51 PR-hours went to waiting (`proposals/0040-production-window-review.md`).
+- **Other reds:**
+  - `main` turned red from a folder-order pin;
+  - the declared-slot cap held only 3 modules;
+  - hosted fixers had no network for a dependency, so they could not build (#1381, #1498, #1500).
+- **No module bugs** were found to explain the red checks.
+
+---
+
+## 6. Causes that affect many modules
+
+### 6.1 Core and engine
+| # | Problem | Evidence | Effect |
+|---|---|---|---|
+| C1 | Core code names specific modules: 228 production references [R], against 38 counted on 2026-11-16 in proposal 0009. 77% come from 7 modules: osc_in, osc_out, monitor, output, groove, midi_cc_to_cv and vco. | Hotspots listed below this table | Fixing or replacing those modules means editing the core |
+| C2 | A changed config makes a new module instance | proposal 0005; proposal 0001 "Too much is config" | Edits restart sequencers, envelopes and held notes |
+| C3 | **No alias table for retired or renamed module IDs.** It was planned in proposal 0014 [R]. [V] No alias code was found in host, engine control or Studio source. | proposal 0014; code search | A fresh ID for an existing module breaks every saved patch that uses the old ID |
+| C4 | Commands can only be parameters | `App.ts:1607-1625` [V] | Buttons are fragile (sequencers) |
+| C5 | Frozen ABI1 bit-compare | 0011:14-19 [V] | Sound fixes were blocked in 13 modules. The owner relaxed the rule for bundled patches on 2026-11-16 |
+
+The hotspots for C1 [R]:
+- `host/document/runtime_module_config.h` (546 lines of per-module adapters);
+- `host/document/io_data_migration.h`;
+- `host/document/telemetry_taps.h:119-129`;
+- `host/sidecar/session.cpp`;
+- `engine/control/app_engine.cpp:147,260`;
+- `targets/web/web_engine.cpp`, which duplicates session logic.
+
+### 6.2 Studio app
+| # | Problem | Evidence | Effect |
+|---|---|---|---|
+| U1 | Module editors live in Studio code: Groove, OSC In/Out, Monitor | `GroovePane.ts` (1,141 lines); `ModuleCard.ts`; `App.ts`; `mappings.ts` [R] | UI work for a module means editing the app |
+| U2 | A closed set of pane kinds: each new kind edits three TypeScript places | proposal 0001 [R] | Panel cost per module |
+| U3 | `FakeEngine.ts` copies module behaviour in TypeScript | code scan [R] | A second implementation to keep in step |
+
+### 6.3 Registry and catalogue tooling
+| # | Problem | Evidence | Effect |
+|---|---|---|---|
+| T1 | A new module edits about 7 hand-kept files (listed below) | `docs/MODULE_BUILD_GUIDE.md` step 3 [R] | Merge conflicts; a catalogue PR blocked every other one; a rename is very costly |
+| T2 | Hand-edited `catalogue-presentation.json` | proposal 0026 [R] | Two promotion PRs always conflicted |
+
+The hand-kept files for T1: module sets, promotion pins, S0 catalogue and its provenance, known IDs, the descriptor inventory, the Studio catalogue and the patch guide.
+
+### 6.4 Test tools
+| # | Problem | Evidence | Effect |
+|---|---|---|---|
+| H1 | The test fixture had room for 6 params only | #664; Rhythm Lanes needed its own fixture | Red checks for larger modules |
+| H2 | Catalogue-sync tests drift by construction | #652; planner review | Every new module turned the full suite red |
+| H3 | The CPU probe gave no prepare scratch | #1051, A177 | GUTTR failed for a correct behaviour |
+| H4 | Chronic flaky tests: `groove-stop-presses`, Windows `abi2_sidecar_audio_recovery`, the protocol edit soak | `facts/tests/flaky.md` [R] | Unrelated red on many PRs |
+
+### 6.5 Module builds
+| # | Problem | Evidence |
 |---|---|---|
-| lfo (48 lines, sine) | new complex LFO, function_envelope, chaos_lite | Freeze the old one for old patches |
-| scale_offset (19 lines) | quantizer, scale module | The old port is trivial |
-| random / noise | sample_hold, new random | Merge the jobs |
-| vca / mixer | quad_vca, blend, mix_filter | Four gain and mix stages |
-| vcf / ladder | mix_filter, eq, resonator | Old ABI1 ports with known response bugs |
-| clock | clock_divmult, transport | Pick one clock convention |
-| midi_to_cv | notes_to_cv + midi_in | Duplicate voice allocator |
-| macro / midi_cc_to_cv / osc_in | — | All three are mapping sources, hand-listed in `mappings.ts:13` |
+| M1 | Too much in one module: Groove, CHAOS lite (27 params), GUTTR (its own voice handling and clock) | §4, §5 |
+| M2 | Per-sample parameter reads and double-precision math | LFO (A248); 78 per-sample libm sites (`facts/code/per_sample_math.md`) [R] |
+| M3 | 25 copied DSP helpers instead of shared ones (listed below) | `facts/code/module_coupling.md` [R] |
+| M4 | No shared conventions between sibling modules: clock ppq, voice counts | §4 P-S4, P-S5 |
+| M5 | Musical state in config; `save_state` that omits playback position | §4 P-S2 |
+
+The copied helpers in M3 include tan prewarp in 6 places, xorshift copied while `ws::Random` exists, 5 ms smoothing in about 10 modules, and private `beat_clock.h` copies.
+
+### 6.6 Process
+| # | Problem | Evidence |
+|---|---|---|
+| W1 | Stub-first scaffolding, then comparing against the stub | 0040 |
+| W2 | Hosted builders and fixers could not build natively; fixers were started on reds they could not fix within their paths | 0040, #1381, #1496 |
+| W3 | Heavy process share: 72% of commits were process-only at one review | proposal 0023 H6 [R] |
+
+### 6.7 Overall blame (qualitative)
+- **Core, Studio and tools (C1–C4, U1–U3, T1–T2, H1–H3)** explain most of the *repeated* cost. They hit old and new modules alike, and they are why fixes spread outside the module folder.
+- **Module builds (M1–M5)** explain the *behaviour* problems users notice: sequencer stops, aliasing, LFO cost, sound defects.
+- **Process (W1–W3)** explains most of the red checks on the Mixing and Logic sets.
 
 ---
 
-## 6. Suggested order before rebuilding (for a later decision)
+## 7. Overlap between old and new modules
 
-1. **Core prerequisites, so that new IDs are cheap and safe:**
-   - an alias and migration table for retired IDs;
-   - generated registration, so no hand-kept lists;
-   - momentary command and event controls;
-   - the rule "musical state is live data";
-   - module-owned panels;
-   - a shared clock convention.
+| Older module | Overlaps with | Observation |
+|---|---|---|
+| lfo (48 lines, sine only) | new multi-shape LFO, function_envelope, chaos_lite | The old one has core references |
+| scale_offset (19 lines) | quantizer, scale module | The old one is trivial |
+| random, noise | sample_hold, new random | Overlapping jobs |
+| vca, mixer | quad_vca, blend, mix_filter | Four gain and mix stages |
+| vcf, ladder | mix_filter, eq, resonator | Old ports with known response defects |
+| clock | clock_divmult, transport | Different clock conventions |
+| midi_to_cv | notes_to_cv + midi_in | Duplicate voice allocator |
+| macro, midi_cc_to_cv, osc_in | — | All three are mapping sources, hand-listed in Studio `mappings.ts:13` |
 
-   Without these, each fresh module repeats the old costs.
-2. **Sequencers.** Split Groove into focused modules on the prerequisites above. Freeze `sequencing.groove` for old patches. Get the crash repro first.
-3. **OSC and Monitor.** Move them out of core into module-declared capabilities. A new ID does not help until that is done.
-4. **LFO, CHAOS lite, scale_offset, the old random/noise and the old filters.** Replace them with the new modules under new IDs and freeze the old ones.
-5. **Leave alone:** Delay (now clean), the Mixing set and the Logic set. Their trouble was process.
+---
+
+## 8. Suggestions (not decisions)
+
+These follow from the problems above. None is a ruling, and each needs its own design decision.
+
+**For a "fresh module, new ID" approach:**
+- **S1.** Before replacing modules, consider building an **alias or migration table for old IDs** (C3). Without one, old saved patches break.
+  - Alternatively, keep old modules frozen and hidden, but still loadable.
+- **S2.** Consider **generated registration** in place of the hand-kept files (T1). Otherwise each new module repeats the catalogue cost.
+- **S3.** Consider requiring new modules to **declare their needs** (config, editor, telemetry, I/O) instead of the core checking their ID (C1).
+
+**For sequencers:**
+- **S4.** Consider splitting Groove's jobs into smaller focused modules:
+  - a note step sequencer;
+  - a clip or piano-roll player;
+  - a trigger or drum sequencer;
+  - probability and conditions as an option or a separate modifier.
+- **S5.** Consider a rule that **every musical field is live data**: nothing that changes while playing lives in config (P-S2, C2).
+- **S6.** Consider **one clock convention** for all clocked modules, for example pulses plus a `ppq` param (P-S4).
+- **S7.** Consider **momentary or event controls** for Start, Stop and Reset instead of 1-then-0 params (P-S3, C4).
+- **S8.** Consider drawing the playhead from module readouts (proposal 0029) instead of fake output ports, and moving editors into module-owned panels (proposal 0015).
+- **S9.** Before treating Groove as crashing, **collect a reproduction**: OS, patch, and the steps.
+
+**For other modules:**
+- **S10.** OSC In/Out and Monitor: consider moving their logic out of the core first (S3). A new ID alone does not remove the core references.
+- **S11.** Old LFO, CHAOS lite, Scale Offset, the old Random and Noise, and the old filters: consider replacing them with the newer overlapping modules and freezing the old ones.
+- **S12.** Delay, the Mixing set and the Logic set: the evidence does not point to a rebuild. Their trouble was the test gate and the process.
+
+**Possible conflict with current docs:**
+- `docs/sequencer/README.md:16` [V] says: "Do not add a speculative universal sequencer framework now."
+- A split into focused modules does not conflict with that line.
+- A shared clock and command convention probably needs an explicit design decision.
+
+---
+
+## 9. Open questions
+1. Groove crashes: what platform, which patch, and which steps reproduce them?
+2. Should old module IDs stay loadable when a replacement module ships, through aliases or frozen copies?
+3. Which shared conventions should new sequencers follow: clock ppq, commands, live data?
