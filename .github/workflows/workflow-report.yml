@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read  # checkout of main
       issues: write   # read #855/#856, one comment on #1537
       pull-requests: read
     steps:
@@ -50,7 +51,9 @@ jobs:
           HOURS: ${{ github.event_name == 'workflow_dispatch' && inputs.hours || '3' }}
         run: |
           set -euo pipefail
-          case "$HOURS" in (*[!0-9.]*|'') echo "hours must be a number" >&2; exit 1;; esac
+          if ! [[ "$HOURS" =~ ^[0-9]+(\.[0-9]+)?$ ]] || ! python -c "import sys; sys.exit(0 if 0 < float('$HOURS') <= 48 else 1)"; then
+            echo "hours must be a number above 0 and at most 48" >&2; exit 1
+          fi
           python tools/lab/window_report.py --hours "$HOURS" > report.md
           {
             echo
