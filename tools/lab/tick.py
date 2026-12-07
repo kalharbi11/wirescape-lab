@@ -2392,6 +2392,16 @@ class _Decider:
         when = ts(main.get("date")) if isinstance(main, dict) else None
         return bool(when) and (self.now - when).total_seconds() <= 24 * 3600
 
+    def activity_sig(self) -> list[str]:
+        """A284: what a cadence or full-review run would read as new work: each open task PR's head and each ready
+        or queued task. A task merge drops its PR from the list; Tick's own record merges (architect/*, lead/*
+        branches) and main's head alone change nothing."""
+        heads = sorted(f"{n}:{p.get('head_sha')}" for n, p in self.prs.items()
+                       if (p.get("head_ref") or "").startswith("task/"))
+        tasks = sorted(f"T{n}" for n, i in self.issues.items()
+                       if {"status/ready", "status/queued"} & set(i.get("labels") or []))
+        return heads + tasks
+
     def architect_modes(self, hold: bool, cool: bool) -> None:
         """The urgent run first, then the full review. Neither reads or changes the ordinary wake's records (seen
         keys, gap, `day.architect_runs`). The caller holds them while paused; the budget hold and the Claude-limit
@@ -2532,8 +2542,12 @@ class _Decider:
         if ((self.now - base).total_seconds() / 60 < s["every_minutes"] or busy or held
                 or st["day"].get("full_review_runs", 0) >= s["max_per_day"]):
             return
-        self.mode_dispatch("full-review", [self.was("full_review", "last_at")], counter="full_review_runs")
-        rec["last_at"] = self.nowiso
+        sig = self.activity_sig()
+        if "sig" in rec and rec["sig"] == sig:
+            return  # A284: nothing new to read since the last full review
+        self.mode_dispatch("full-review", [self.was("full_review", "last_at"), self.was("full_review", "sig")],
+                           counter="full_review_runs")
+        rec["last_at"], rec["sig"] = self.nowiso, sig
 
     def modes_line(self) -> list[str]:
         ep = self.state.get("urgent")
@@ -2668,10 +2682,13 @@ class _Decider:
             rec["worse"] = worse
         else:
             rec.pop("worse", None)
-        back = [self.was("workflow", k) for k in ("dispatched_at", "last_dispatch_at", "reports", "worse")]
+        back = [self.was("workflow", k) for k in ("dispatched_at", "last_dispatch_at", "reports", "worse", "sig")]
+        sig = {"health": [hs.get("state")] + sorted(str(i.get("key")) for i in hs.get("incidents") or []
+                                                     if isinstance(i, dict)),
+               "reports": reports, "activity": self.activity_sig()}
 
         def covered() -> None:  # a run is dispatched: it covers the open reports and the disagreement
-            rec["last_dispatch_at"], rec["reports"] = self.nowiso, reports
+            rec["last_dispatch_at"], rec["reports"], rec["sig"] = self.nowiso, reports, sig
             if rec.get("worse"):
                 rec["worse"]["fired"] = True
 
@@ -2693,14 +2710,15 @@ class _Decider:
         every = s["every_minutes"].get(label or "stable", WORKFLOW_DEFAULTS["every_minutes"]["stable"])
         reasons = [("report", any(n not in known for n in reports)),
                    ("worse", bool(worse and worse["passes"] >= WORSE_PASSES and not worse.get("fired"))),
-                   ("cadence", since is None or (self.now - since).total_seconds() / 60 >= every)]
+                   ("cadence", (since is None or (self.now - since).total_seconds() / 60 >= every)
+                    and rec.get("sig", None) != sig)]  # A284: a cadence run needs something new to read
         reason = next((r for r, fires in reasons if fires), None)
         if not reason:
             return
         self.dispatch(ARCH_WF, {"role": "workflow", "reason": reason, "model": workflow_model(self.cfg, label)},
                       undo={"what": "Workflow Reviewer run", "post": [],
                             "state": back + [self.was("day", "workflow_runs")]})
-        rec["dispatched_at"] = self.nowiso
+        rec["dispatched_at"], rec["sig"] = self.nowiso, sig
         st["day"]["workflow_runs"] = st["day"].get("workflow_runs", 0) + 1
         covered()
 
