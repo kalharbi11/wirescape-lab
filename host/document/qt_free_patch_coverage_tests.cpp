@@ -253,7 +253,41 @@ void fake_midi_dual_chaos(AppEngine *catalogue, const wirescape::engine2::Config
     require(native.output_channels(2, 0) == 4 && native.output_channels(3, 0) == 4,
             "fake MIDI loaded CHAOS preserves four voices per instrument");
 }
+// Mix-bus demo: load the shipped patch and render both output bus channels.
+// render_and_check reads one channel, so this helper renders the stereo bus
+// and applies the same finite / allocation-free / fault-free checks per channel.
+void mixing_bus_demo(AppEngine *catalogue, const wirescape::engine2::Config &config, const std::filesystem::path &examples) {
+    auto graph = load(fixture(examples / "Mixing_Bus_Demo.json"), catalogue, config);
+    float left[128]{}, right[128]{};
+    float *rows[2] = {left, right};
+    float peak[2] = {0.0f, 0.0f};
+    for (int block = 0; block < 64; ++block) {
+        int status = -1;
+        size_t allocations = 0;
+        {
+            allocation_watch::Scope watch;
+            status = app_engine_render_channels(graph.get(), rows, 2, 128);
+            allocations = watch.allocations();
+        }
+        require(status == WS2_OK && allocations == 0, "mix-bus demo render is allocation-free");
+        for (int channel = 0; channel < 2; ++channel) {
+            for (int i = 0; i < 128; ++i) {
+                const float sample = rows[channel][i];
+                require(std::isfinite(sample), "mix-bus demo output is finite");
+                peak[channel] = std::max(peak[channel], std::abs(sample));
+            }
+        }
+    }
+    std::cout << "Mixing_Bus_Demo peak bus0=" << peak[0] << " bus1=" << peak[1] << '\n';
+    for (int channel = 0; channel < 2; ++channel) {
+        require(peak[channel] > 0.0f, "mix-bus demo output channel is non-silent");
+        require(peak[channel] < 1.0f, "mix-bus demo output channel peak is below 1.0");
+    }
+    require(app_engine_native(graph.get()).meter().faults == 0, "mix-bus demo is fault-free");
+}
+
 } // namespace
+
 int main(int argc, char **argv) {
     try {
         require(argc == 3, "usage: qt_free_patch_coverage_tests <examples-dir> <demo>");
@@ -269,6 +303,7 @@ int main(int argc, char **argv) {
         keyboard_macro(catalogue.get(), config);
         dual_chaos(catalogue.get(), config, examples);
         fake_midi_dual_chaos(catalogue.get(), config, examples);
+        mixing_bus_demo(catalogue.get(), config, examples);
         std::cout << "Qt-free loaded Macro / dual CHAOS / fake MIDI assertions passed\n";
         return 0;
     } catch (const std::exception &error) {
