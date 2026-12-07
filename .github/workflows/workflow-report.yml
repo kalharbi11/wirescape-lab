@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Workflow window report (A281, #1563). No model and no App key: every 3 hours it runs
+# tools/lab/window_report.py from main with the job token and posts the output as one comment on #1537.
+# It reads the ledger (#856), the board (#855) and PRs; the only thing it writes is that one comment.
+# While the board carries `agents/paused` it prints the report to the job log and posts nothing: the owner
+# turned the reports off for the pause (#1563).
+name: Workflow report
+run-name: workflow report (${{ github.event_name }})
+
+on:
+  schedule:
+    # Every 3 hours, off the :00/:10 marks and off Tick's (4, 14, ... 54) and the watchdog's (37) minutes.
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "post = comment on #1537; dry-run = print to the job log only"
+        type: choice
+        options: [post, dry-run]
+        default: dry-run
+      hours:
+        description: "window length in hours"
+        default: "3"
+
+permissions: {}
+
+concurrency:
+  group: workflow-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write   # read #855/#856, one comment on #1537
+      pull-requests: read
+    steps:
+      - name: Check out trusted scripts (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ github.event_name == 'workflow_dispatch' && inputs.hours || '3' }}
+        run: |
+          set -euo pipefail
+          case "$HOURS" in (*[!0-9.]*|'') echo "hours must be a number" >&2; exit 1;; esac
+          python tools/lab/window_report.py --hours "$HOURS" > report.md
+          {
+            echo
+            echo "Posted by \`workflow-report.yml\` (no model), run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}."
+            echo
+            echo "Signed: workflow-report (script, A281)"
+          } >> report.md
+          cat report.md
+      - name: Post to #1537
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'post' }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" != "post" ]; then echo "dry-run: nothing posted"; exit 0; fi
+          paused=$(gh api "repos/${GITHUB_REPOSITORY}/issues/855" --jq '[.labels[].name] | index("agents/paused") != null')
+          if [ "$paused" = "true" ]; then echo "board paused (#855 agents/paused): nothing posted"; exit 0; fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/1537/comments" -F body=@report.md --jq .html_url
