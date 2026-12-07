@@ -241,10 +241,10 @@ needed. Overturned if a graph or fixed row is red on a LOGIC PR.
 | Order | Task | What | Tier | Merge | Depends |
 |---|---|---|---|---|---|
 | 1200 | LOGIC-0 #1531 / PR #1533 (filed by the Architect, A274) | Scaffold and register compare, logic, min_max, arithmetic, sample_hold, ab_switch | standard | architect | — |
-| 1201–1206 | LOGIC-1 to LOGIC-6: filed #1540–#1545 (`status/queued`, `depends:` #1531; Architect, 2026-12-05) | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
+| 1201–1206 | LOGIC-1 to LOGIC-6: #1540–#1544 **done** (PRs #1549, #1553, #1551, #1550, #1555 merged 2026-12-07, A284); LOGIC-6 #1545 / PR #1552 approved at `8240ddc`, merges when its CI is green | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
 
 **Queue state, 2026-12-05 ~22:15Z (Architect, cloud session):**
-- W1 QFILL #1518 is released after the path grant.
+- W1 QFILL #1518 merged (PR #1548, `cc64e6b`). The stale `queue_exhausted` flag was cleared on the board on 2026-12-07 (A284).
 - E1 R1-design is filed as design row #1546 (F5 #1525 merged).
 - The M1 design row #1528 is done (0039 §8.1).
 - S1 P1-rest waits for an Architect note: A123 freezes the stock panels, and lane M owns `modules/*/panel.json`.
@@ -257,10 +257,10 @@ parallel (A277 check, written in §8.2). Each must pass Golden patch renders (th
 (graph and fixed rows within +1 %) at its exact head. No A237 declaration exists for these rows.
 | Order | Task | What | Tier | Merge | Depends |
 |---|---|---|---|---|---|
-| 1001a | E2a rt core (not filed) | rt `ramp.h`, `taper.h`, `amount.h`, `gain.h`; frozen reference; `abi2_rt_tests`, `abi2_rt_standalone`; delete `linear_ramp.h` | heavy | architect | — (E1 done) |
-| 1001b | E2b parameter path (not filed) | `Parameter` on rt; `parameter.h`; `to_normal` calls | heavy | architect | E2a |
-| 1001c | E2c modulation and edge state (not filed) | `modulation.h`; `ModAmount`/`EdgeGain` from rt | heavy | architect | E2b |
-| 1001d | E2d ports, poly, delay, buses (not filed) | `signal.h`, `delay.h`; `gather_inputs`, feedback, buses | heavy | architect | E2c |
+| 1001a | E2a rt core #1557 (`status/ready`, filed 2026-12-07) | rt `ramp.h`, `taper.h`, `amount.h`, `gain.h`; frozen reference; `abi2_rt_tests`, `abi2_rt_standalone`; delete `linear_ramp.h` | heavy | architect | — (E1 done) |
+| 1001b | E2b parameter path #1558 (`status/queued`) | `Parameter` on rt; `parameter.h`; `to_normal` calls | heavy | architect | E2a |
+| 1001c | E2c modulation and edge state #1559 (`status/queued`) | `modulation.h`; `ModAmount`/`EdgeGain` from rt | heavy | architect | E2b |
+| 1001d | E2d ports, poly, delay, buses #1560 (`status/queued`) | `signal.h`, `delay.h`; `gather_inputs`, feedback, buses | heavy | architect | E2c |
 
 ## Not filed yet (the Architect files these in order, while fewer than 18 tasks (`queue_low`, A162) are ready or queued)
 
