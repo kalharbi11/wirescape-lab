@@ -19,9 +19,15 @@ struct AbSwitchCore {
     };
     Voice voices[kMaxVoices]{};
     float sample_rate = 48000.f;
+    // Last fade time seen and its length, so fade_samples runs only when the parameter changes.
+    // -1 ms maps to 0 samples, so the initial pair is consistent.
+    float cached_fade_ms = -1.f;
+    uint32_t cached_n = 0;
 
     void prepare(float rate) {
         sample_rate = rate > 0.f && std::isfinite(rate) ? rate : 48000.f;
+        cached_fade_ms = -1.f;
+        cached_n = 0;
         reset();
     }
     void reset() {
@@ -46,7 +52,11 @@ struct AbSwitchCore {
         }
         v.prev_high = high;
 
-        const uint32_t n = fade_samples(fade_ms);
+        if (!(fade_ms == cached_fade_ms)) { // NaN never matches, so it is recomputed (and reads 0)
+            cached_fade_ms = fade_ms;
+            cached_n = fade_samples(fade_ms);
+        }
+        const uint32_t n = cached_n;
         if (n == 0) {
             v.n = 0;
             v.pos = 0;
@@ -54,7 +64,7 @@ struct AbSwitchCore {
         }
         if (v.n != n) { // first use, or the fade time changed: keep the same mix
             if (v.n == 0) v.pos = v.choice_b ? n : 0;
-            else v.pos = uint32_t(std::lround(double(v.pos) * double(n) / double(v.n)));
+            else v.pos = uint32_t((uint64_t(v.pos) * n + v.n / 2) / v.n); // round half up, integer only
             v.pos = std::min(v.pos, n);
             v.n = n;
         }
