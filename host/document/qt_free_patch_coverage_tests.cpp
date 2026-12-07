@@ -15,7 +15,6 @@
 #include <iterator>
 #include <memory>
 #include <nlohmann/json.hpp>
-#include <span>
 #include <stdexcept>
 #include <string>
 namespace {
@@ -272,7 +271,8 @@ void mixing_bus_demo(AppEngine *catalogue, const wirescape::engine2::Config &con
         }
         require(status == WS2_OK && allocations == 0, "mix-bus demo render is allocation-free");
         for (int channel = 0; channel < 2; ++channel) {
-            for (float sample : std::span<const float>(rows[channel], 128)) {
+            for (int i = 0; i < 128; ++i) {
+                const float sample = rows[channel][i];
                 require(std::isfinite(sample), "mix-bus demo output is finite");
                 peak[channel] = std::max(peak[channel], std::abs(sample));
             }
