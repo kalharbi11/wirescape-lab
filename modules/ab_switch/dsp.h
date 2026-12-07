@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Scaffold (LOGIC-0, A274, proposal 0039): the descriptor is final, the DSP is a stub.
+// A/B Switch (A274, proposal 0039 section 8.1): ports adapt to core.h.
 #pragma once
 #include "wirescape_sdk.h"
+#include "core.h"
 #include <array>
 #include <cstdint>
 
@@ -19,21 +20,30 @@ struct AbSwitch {
         ws::param("mode", "Mode", 0.f, 1.f, 0.f, "", WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE, WS2_LINEAR, 0, 4, 1),
         ws::param("fade", "Fade", 0.f, 50.f, 1.f, "ms", kMod, WS2_LINEAR, 1)};
 
-    void prepare(const ws::Setup &) {}
-    void reset() {}
-    // Stub: every output channel is 0.
+    AbSwitchCore core;
+    void prepare(const ws::Setup &s) { core.prepare(float(s.sample_rate())); }
+    void reset() { core.reset(); }
     void process(ws::Block &b) {
-        for (uint32_t k = 0; k < 1; ++k) {
-            auto out = b.out(k);
-            const uint32_t n = b.channels() ? b.channels() : 1u;
-            out.set_channels(n);
-            out.mark_constant(false);
-            for (uint32_t c = 0; c < n; ++c) {
-                float *p = out.ch(c);
-                if (!p) continue;
-                for (uint32_t i = 0; i < b.frames(); ++i) p[i] = 0.f;
-            }
+        auto out = b.out(0);
+        const uint32_t n = b.channels() ? b.channels() : 1u;
+        out.set_channels(n);
+        out.mark_constant(false);
+        for (uint32_t c = 0; c < n; ++c) {
+            float *p = out.ch(c);
+            if (!p) continue;
+            const bool toggle = b.param(MODE).value(c, 0) >= .5f;
+            for (uint32_t i = 0; i < b.frames(); ++i)
+                p[i] = core.process(c, b.in(0).value(c, i), b.in(1).value(c, i), b.in(2).value(c, i), toggle,
+                                    b.param(FADE).value(c, i));
         }
+    }
+    int save_state(ws::Writer w) const { return w.u32(1) ? WS2_OK : WS2_CAPACITY; }
+    int load_state(ws::Reader r) {
+        uint32_t version = 0;
+        if (!r.u32(version)) return WS2_INVALID;
+        if (version != 1) return WS2_UNSUPPORTED;
+        reset();
+        return WS2_OK;
     }
 };
 } // namespace ab_switch
