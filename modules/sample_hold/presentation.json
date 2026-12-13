@@ -3,6 +3,7 @@
   "id": "essentials.sample_hold",
   "name": "Sample & Hold",
   "category": "Random",
+  "keywords": ["s&h", "sample", "hold", "sh", "track", "random", "stepped", "cv", "noise", "sampler", "latch"],
   "ports": [
     {
       "id": "in",

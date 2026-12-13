@@ -26,7 +26,7 @@ App.boot(mount)
     if (import.meta.env.VITE_WIRESCAPE_WEB === '1') {
       const api = app.testApi();
       void import('./web/share').then(({ installSharing }) =>
-        installSharing({ save: () => api.save(), loadPatch: (p, n) => app.loadPatch(p, n) }));
+        installSharing({ save: () => api.saveWithPresets(), loadPatch: (p, n) => app.loadPatch(p, n) }));
     }
     document.body.dataset.ready = 'true';
   })

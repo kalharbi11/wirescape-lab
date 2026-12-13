@@ -4,6 +4,35 @@ import type {
   PortDirection, PortHint,
 } from './types';
 import { portRef } from './types';
+import catalogue from '../../public/wirescape_modules.json' with { type: 'json' };
+
+/** Keywords from the static generated catalogue, by module ID (the engine's hello doesn't carry them). */
+const STATIC_KEYWORDS = new Map<string, string[]>(
+  (catalogue.modules as { id: string; keywords?: string[] }[]).map(m => [m.id, m.keywords ?? []]));
+
+/** A module's search keywords: its own, else the ones in the generated catalogue for its ID. */
+export function keywordsOf(m: ModuleDescriptor): readonly string[] {
+  return m.keywords ?? STATIC_KEYWORDS.get(m.id) ?? [];
+}
+
+/** Why a module matched a query: lower rank is better; `keywords` lists words matched only by a keyword. */
+export interface SearchMatch { module: ModuleDescriptor; rank: number; keywords: string[] }
+
+/**
+ * Rank of one query word against one module (undefined = no match):
+ * name prefix 0, name substring 1, keyword 2, category 3, id 4, port or parameter name 5.
+ */
+function wordRank(m: ModuleDescriptor, w: string): { rank: number; keyword?: string } | undefined {
+  const name = m.name.toLowerCase();
+  if (name.startsWith(w) || name.split(/[^a-z0-9&]+/).some(t => t.startsWith(w))) return { rank: name.startsWith(w) ? 0 : 1 };
+  if (name.includes(w)) return { rank: 1 };
+  const other = m.category.toLowerCase().includes(w) ? 3 : m.id.toLowerCase().includes(w) ? 4
+    : (m.ports.some(p => p.name.toLowerCase().includes(w)) || m.parameters.some(p => p.name.toLowerCase().includes(w))) ? 5 : 0;
+  const kw = keywordsOf(m).find(k => k === w) ?? keywordsOf(m).find(k => k.startsWith(w));
+  if (kw) return other ? { rank: 2 } : { rank: 2, keyword: kw };
+  if (other) return { rank: other };
+  return undefined;
+}
 
 export class ModuleRegistry {
   private readonly byId = new Map<string, ModuleDescriptor>();
@@ -39,14 +68,30 @@ export class ModuleRegistry {
   }
 
   search(query: string): ModuleDescriptor[] {
-    const q = query.trim().toLowerCase();
-    if (!q) return this.all;
-    return this.all.filter(m =>
-      m.name.toLowerCase().includes(q) ||
-      m.id.toLowerCase().includes(q) ||
-      m.category.toLowerCase().includes(q) ||
-      m.ports.some(p => p.name.toLowerCase().includes(q)) ||
-      m.parameters.some(p => p.name.toLowerCase().includes(q)));
+    return this.searchRanked(query).map(r => r.module);
+  }
+
+  /**
+   * Every query word must match somewhere. Ranked by the summed word ranks (name, keyword,
+   * category, id, port or parameter name), then A-Z. An empty query returns all in catalogue order.
+   */
+  searchRanked(query: string): SearchMatch[] {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return this.all.map(module => ({ module, rank: 0, keywords: [] }));
+    const out: SearchMatch[] = [];
+    for (const module of this.all) {
+      let rank = 0;
+      const keywords: string[] = [];
+      let ok = true;
+      for (const w of words) {
+        const r = wordRank(module, w);
+        if (!r) { ok = false; break; }
+        rank += r.rank;
+        if (r.keyword && !keywords.includes(r.keyword)) keywords.push(r.keyword);
+      }
+      if (ok) out.push({ module, rank, keywords });
+    }
+    return out.sort((a, b) => a.rank - b.rank || byName(a.module, b.module));
   }
 }
 

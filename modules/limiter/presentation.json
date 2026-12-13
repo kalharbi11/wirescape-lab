@@ -3,6 +3,7 @@
   "id": "essentials.limiter",
   "name": "Limiter",
   "category": "Dynamics",
+  "keywords": ["limiter", "compressor", "comp", "brickwall", "peak", "ceiling", "loudness", "master", "dynamics", "clip", "protect"],
   "ports": [
     {
       "id": "left",

@@ -3,6 +3,7 @@
   "id": "essentials.eq",
   "name": "EQ",
   "category": "Filter",
+  "keywords": ["equalizer", "equaliser", "tone", "bands", "shelf", "bell", "peaking", "bass", "treble", "mid", "parametric", "lowcut", "highcut"],
   "ports": [
     {
       "id": "left",

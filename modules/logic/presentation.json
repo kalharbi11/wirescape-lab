@@ -3,6 +3,7 @@
   "id": "essentials.logic",
   "name": "Logic",
   "category": "Logic & Math",
+  "keywords": ["logic", "gate", "and", "or", "xor", "not", "nand", "nor", "boolean", "flip", "flop", "trigger", "gates"],
   "ports": [
     {
       "id": "a",

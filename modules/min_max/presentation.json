@@ -3,6 +3,7 @@
   "id": "essentials.min_max",
   "name": "Min/Max",
   "category": "Logic & Math",
+  "keywords": ["minimum", "maximum", "min", "max", "comparator", "select", "larger", "smaller", "clamp", "limit", "cv", "logic", "math"],
   "ports": [
     {
       "id": "a",

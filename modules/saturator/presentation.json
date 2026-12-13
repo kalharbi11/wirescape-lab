@@ -3,6 +3,7 @@
   "id": "essentials.saturator",
   "name": "Saturator",
   "category": "Effect",
+  "keywords": ["saturation", "distortion", "overdrive", "drive", "warmth", "fx", "crunch", "fuzz", "tape", "tube", "soft", "clip", "clipper", "harmonics", "dirt"],
   "ports": [
     {
       "id": "left",

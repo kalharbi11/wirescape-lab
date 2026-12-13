@@ -3,6 +3,7 @@
   "id": "essentials.gate",
   "name": "Gate",
   "category": "Dynamics",
+  "keywords": ["noise", "gate", "expander", "threshold", "dynamics", "mute", "silence", "squelch", "hold", "ducking"],
   "ports": [
     {
       "id": "left",

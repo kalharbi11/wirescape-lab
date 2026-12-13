@@ -3,6 +3,7 @@
  "id": "guttr",
  "name": "GUTTR",
  "category": "Synth Voice",
+ "keywords": ["voice", "synth", "vco", "vocal", "throat", "vowel", "formant", "growl", "speech", "tract", "instrument", "bass", "lead", "drone", "physical"],
  "ports": [
   {
    "id": "notes",

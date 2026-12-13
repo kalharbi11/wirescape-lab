@@ -3,6 +3,7 @@
   "id": "essentials.chord",
   "name": "Chord",
   "category": "Pitch",
+  "keywords": ["chords", "harmony", "notes", "triad", "transpose", "interval", "shift", "harmonizer", "polyphonic", "stack", "pitch", "midi"],
   "ports": [
     {
       "id": "notes",

@@ -3,6 +3,7 @@
  "id": "essentials.macro",
  "name": "Macros",
  "category": "MIDI & Control",
+ "keywords": ["macro", "knobs", "controls", "performance", "modulation", "parameters", "assign", "cv", "controller"],
  "ports": [
   {
    "id": "out1",

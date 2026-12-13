@@ -3,6 +3,7 @@
   "id": "essentials.arithmetic",
   "name": "Arithmetic",
   "category": "Logic & Math",
+  "keywords": ["math", "add", "subtract", "multiply", "divide", "sum", "difference", "mult", "cv", "utility", "calculator", "maths", "operator"],
   "ports": [
     {
       "id": "a",

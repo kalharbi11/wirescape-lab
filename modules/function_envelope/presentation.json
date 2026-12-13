@@ -3,6 +3,7 @@
  "id": "essentials.function_envelope",
  "name": "Function Envelope",
  "category": "Envelope",
+ "keywords": ["envelope", "eg", "function", "ramp", "attack", "decay", "curve", "slope", "segment", "shaper", "gate", "contour"],
  "ports": [
   {
    "id": "gate",

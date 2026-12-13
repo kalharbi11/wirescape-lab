@@ -3,6 +3,7 @@
   "id": "sequencing.rhythm_lanes",
   "name": "Rhythm Lanes",
   "category": "Sequencer",
+  "keywords": ["sequencer", "seq", "lanes", "rhythm", "pattern", "cv", "tempo", "steps", "polyrhythm", "modulation", "tracks", "beat"],
   "ports": [
     {
       "id": "clock",

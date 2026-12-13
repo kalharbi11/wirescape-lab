@@ -3,6 +3,7 @@
  "id": "essentials.clock_divmult",
  "name": "Clock Div/Mult",
  "category": "Clock",
+ "keywords": ["clock", "divider", "multiplier", "division", "multiplication", "ratio", "gate", "pulse", "tempo", "beat", "rhythm", "sync"],
  "ports": [
   {
    "id": "clock",

@@ -3,6 +3,7 @@
   "id": "essentials.cv_to_notes",
   "name": "CV to Notes",
   "category": "MIDI & Control",
+  "keywords": ["cv", "notes", "converter", "adapter", "note", "events", "pitch", "gate", "midi", "sequencer", "poly"],
   "ports": [
     {
       "id": "pitch",

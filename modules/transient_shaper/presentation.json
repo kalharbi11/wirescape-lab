@@ -3,6 +3,7 @@
   "id": "essentials.transient_shaper",
   "name": "Transient Shaper",
   "category": "Dynamics",
+  "keywords": ["transient", "shaper", "attack", "sustain", "punch", "drums", "snap", "dynamics", "envelope"],
   "ports": [
     {
       "id": "left",

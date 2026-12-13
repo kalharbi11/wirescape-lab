@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleRegistry } from '../modules/registry';
-import { inputs, outputs } from '../modules/registry';
+import { groupByCategory, inputs, outputs } from '../modules/registry';
+import type { SearchMatch } from '../modules/registry';
 import type { PortDirection } from '../modules/types';
 import { el } from './dom';
 
@@ -71,20 +72,28 @@ export class QuickAdd {
 
   get isOpen(): boolean { return this.req !== null }
 
-  private candidates(): string[] {
+  private candidates(): SearchMatch[] {
     const need = this.req?.need;
-    let list = this.registry.search(this.input.value);
+    let list = this.registry.searchRanked(this.input.value);
     if (need) {
-      list = list.filter(m => {
+      list = list.filter(({ module: m }) => {
         const ports = need.direction === 'input' ? inputs(m) : outputs(m);
         return ports.some(p => p.kind === need.kind);
       });
     }
-    return list.map(m => m.id);
+    return list;
   }
 
+  /** Empty query: category headers in CATEGORY_ORDER (not selectable), modules A-Z inside. Else the ranked list. */
   private render(): void {
-    this.items = this.candidates();
+    const found = this.candidates();
+    const grouped = !this.input.value.trim();
+    const groups = grouped
+      ? groupByCategory(found.map(r => r.module)).map(g => ({
+        name: g.name, rows: g.modules.map(m => found.find(r => r.module === m)!) }))
+      : [{ name: '', rows: found }];
+    const ordered = groups.flatMap(g => g.rows);
+    this.items = ordered.map(r => r.module.id);
     if (this.active >= this.items.length) this.active = 0;
     this.list.replaceChildren();
     if (!this.items.length) {
@@ -92,27 +101,43 @@ export class QuickAdd {
         this.req?.need ? 'No module has a matching port.' : 'No module matches that.'));
       return;
     }
-    this.items.forEach((id, i) => {
-      const m = this.registry.get(id)!;
-      const row = el('button', `quick-row${i === this.active ? ' active' : ''}`) as HTMLButtonElement;
-      row.type = 'button';
-      row.dataset.testid = `quick-add-${id}`;
-      row.append(el('span', 'quick-name', m.name), el('span', 'quick-cat', m.category));
-      row.addEventListener('click', () => this.pick(id));
-      row.addEventListener('pointerenter', () => { this.active = i; this.paintActive(); });
-      this.list.append(row);
-    });
+    let i = 0;
+    for (const g of groups) {
+      if (grouped) {
+        const head = el('div', 'quick-group', g.name.toUpperCase());
+        head.dataset.testid = `quick-group-${g.name}`;
+        this.list.append(head);
+      }
+      for (const r of g.rows) this.list.append(this.row(r, i++));
+    }
+  }
+
+  private row(r: SearchMatch, i: number): HTMLElement {
+    const m = r.module;
+    const btn = el('button', `quick-row${i === this.active ? ' active' : ''}`) as HTMLButtonElement;
+    btn.type = 'button';
+    btn.dataset.testid = `quick-add-${m.id}`;
+    const name = el('span', 'quick-name', m.name);
+    if (r.keywords.length) {
+      const kw = el('span', 'quick-kw', ` \u00b7 ${r.keywords.join(' \u00b7 ')}`);
+      kw.dataset.testid = `quick-kw-${m.id}`;
+      name.append(kw);
+    }
+    btn.append(name, el('span', 'quick-cat', m.category));
+    btn.addEventListener('click', () => this.pick(m.id));
+    btn.addEventListener('pointerenter', () => { this.active = i; this.paintActive(); });
+    return btn;
   }
 
   private paintActive(): void {
-    [...this.list.children].forEach((c, i) => c.classList.toggle('active', i === this.active));
+    this.list.querySelectorAll('.quick-row').forEach((c, i) => c.classList.toggle('active', i === this.active));
   }
 
   private move(d: number): void {
     if (!this.items.length) return;
     this.active = (this.active + d + this.items.length) % this.items.length;
     this.paintActive();
-    this.list.children[this.active]?.scrollIntoView({ block: 'nearest' });
+    this.list.querySelectorAll('.quick-row')[this.active]?.scrollIntoView({ block: 'nearest' });
   }
 
   private pick(type: string): void {

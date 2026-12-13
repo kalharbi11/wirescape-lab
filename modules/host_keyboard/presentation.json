@@ -3,6 +3,7 @@
   "id": "host.keyboard",
   "name": "Keyboard",
   "category": "MIDI & Control",
+  "keywords": ["keyboard", "keys", "piano", "notes", "midi", "input", "play", "computer", "typing", "qwerty", "controller", "source"],
   "ports": [
     {
       "id": "pitch",

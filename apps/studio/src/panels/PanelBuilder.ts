@@ -9,8 +9,10 @@ import { findParam, formatValue } from '../modules/registry';
 import { resolveLayout, sectionParams, sectionRows, isSliderRun, SLIDER_W, type PanelOverride, type PanelSection, type ResolvedLayout } from './layouts';
 import { el } from '../app/dom';
 import {
-  MODULE_PRESETS, deleteUserPreset, matchingPreset, resolvePreset, saveUserPreset, userPresets,
+  MODULE_PRESETS, buildPresetFile, deleteUserPreset, describeMerge, mergeUserPresets, onUserPresetsChanged,
+  parsePresetFile, matchingPreset, resolvePreset, saveUserPreset, userPresets,
 } from '../app/modulePresets';
+import { downloadTextFile, pickTextFile } from '../app/presetFiles';
 import { Knob } from './widgets/Knob';
 import { Segmented } from './widgets/Segmented';
 import { Selector } from './widgets/Selector';
@@ -174,6 +176,56 @@ export class Panel {
       const USER = 'user:';
       const params = () => host.doc.modules.get(moduleId)?.parameters ?? {};
       let naming = false;
+      // File menu: export this module's / all presets, import from a file (workshop preset-files).
+      const more = el('button', 'module-preset-btn', '\u22EF') as HTMLButtonElement;
+      more.type = 'button';
+      more.title = 'Export or import presets';
+      more.setAttribute('aria-label', 'Preset files for ' + d.name);
+      more.dataset.testid = 'preset-menu-' + moduleId;
+      let popover: HTMLElement | null = null;
+      const closeMenu = () => { popover?.remove(); popover = null; document.removeEventListener('pointerdown', outside, true); };
+      const outside = (e: Event) => { if (popover && !popover.contains(e.target as Node) && e.target !== more) closeMenu(); };
+      const exportFile = (all: boolean) => {
+        const doc = buildPresetFile(all ? undefined : d.id);
+        if (!doc) { host.toast(all ? 'You have no saved presets to export.' : `No saved presets for ${d.name} to export.`, 'error'); return; }
+        const n = Object.values(doc.modules).reduce((a, l) => a + l.length, 0);
+        downloadTextFile(all ? 'wirescape-presets.wirescape-presets.json' : `${d.id.replace(/[^\w.-]+/g, '-')}.wirescape-presets.json`,
+          JSON.stringify(doc, null, 2));
+        host.toast(`Exported ${n} preset${n === 1 ? '' : 's'}.`);
+      };
+      const importFile = async () => {
+        const text = await pickTextFile();
+        if (text === null) return;
+        try {
+          const report = mergeUserPresets(parsePresetFile(text), id => host.registry.get(id));
+          host.toast(describeMerge(report), report.added || report.unchanged ? 'info' : 'error');
+        } catch (error) {
+          host.toast(error instanceof Error ? error.message : 'Could not import presets.', 'error');
+        }
+      };
+      more.addEventListener('click', () => {
+        if (popover) { closeMenu(); return; }
+        popover = el('div', 'module-preset-menu');
+        popover.setAttribute('role', 'menu');
+        popover.dataset.testid = 'preset-menu-list-' + moduleId;
+        const item = (text: string, testid: string, run: () => void, disabled = false) => {
+          const b = el('button', 'module-preset-menu-item', text) as HTMLButtonElement;
+          b.type = 'button'; b.setAttribute('role', 'menuitem'); b.disabled = disabled;
+          b.dataset.testid = testid + '-' + moduleId;
+          b.addEventListener('click', () => { closeMenu(); run(); });
+          return b;
+        };
+        popover.append(
+          item('Export this module\u2019s presets', 'preset-export', () => exportFile(false), userPresets(d.id).length === 0),
+          item('Export all my presets', 'preset-export-all', () => exportFile(true), buildPresetFile() === null),
+          item('Import presets from file\u2026', 'preset-import', () => void importFile()));
+        const r = more.getBoundingClientRect();
+        popover.style.top = `${Math.round(r.bottom + 2)}px`;
+        popover.style.right = `${Math.max(4, Math.round(window.innerWidth - r.right))}px`;
+        document.body.append(popover);
+        document.addEventListener('pointerdown', outside, true);
+      });
+      more.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
       const refreshPreset = () => {
         const shipped = MODULE_PRESETS[d.id] ?? [];
         const own = userPresets(d.id);
@@ -193,7 +245,7 @@ export class Panel {
         del.title = mine ? `Delete preset "${match}"` : '';
         del.setAttribute('aria-label', del.title || 'Delete preset');
         const any = shipped.length + own.length > 0;
-        wrap.replaceChildren(...(naming ? [label, nameInput] : any ? [label, select, save, del] : [save]));
+        wrap.replaceChildren(...(naming ? [label, nameInput] : any ? [label, select, save, del, more] : [save, more]));
       };
       select.addEventListener('change', () => {
         const value = select.value;
@@ -253,8 +305,9 @@ export class Panel {
       });
       this.headerEls.push(wrap);
       this.widgets.set('preset.header', {
-        root: wrap, refresh: refreshPreset, destroy() { /* owned by module card */ },
+        root: wrap, refresh: refreshPreset, destroy() { closeMenu(); stopListening(); },
       });
+      const stopListening = onUserPresetsChanged(() => { if (!naming) refreshPreset(); });
       refreshPreset();
     }
 

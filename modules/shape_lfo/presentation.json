@@ -3,6 +3,7 @@
  "id": "essentials.shape_lfo",
  "name": "Shape LFO",
  "category": "Modulation",
+ "keywords": ["lfo", "oscillator", "modulation", "wobble", "sine", "triangle", "saw", "square", "tempo", "synced", "vibrato", "tremolo"],
  "ports": [
   {
    "id": "clock",

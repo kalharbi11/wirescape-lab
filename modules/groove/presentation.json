@@ -3,6 +3,7 @@
  "id": "sequencing.groove",
  "name": "Groove",
  "category": "Sequencer",
+ "keywords": ["sequencer", "seq", "step", "pattern", "rhythm", "drums", "track", "notes", "beat", "swing", "tempo"],
  "ports": [
   {
    "id": "clock",

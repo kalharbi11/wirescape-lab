@@ -3,6 +3,7 @@
   "id": "essentials.quad_vca",
   "name": "Quad VCA",
   "category": "Mixing",
+  "keywords": ["vca", "amplifier", "lpg", "gate", "vactrol", "channel", "level", "gain", "poly", "envelope", "dynamics"],
   "ports": [
     {
       "id": "in1",

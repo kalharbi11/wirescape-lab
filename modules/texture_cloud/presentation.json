@@ -3,6 +3,7 @@
   "id": "ports.texture_cloud",
   "name": "Texture Cloud",
   "category": "Effect",
+  "keywords": ["mutable", "instruments", "clouds", "granular", "grains", "time", "stretch", "shimmer", "reverb", "looper", "freeze", "fx", "texture", "ambient", "oliverb", "parasites"],
   "ports": [
     {
       "id": "left",
