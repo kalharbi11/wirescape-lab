@@ -186,10 +186,16 @@ test('undo and redo of an edit take the live path and keep the sound going', asy
   await page.evaluate(() => (window as any).__wirescapeTest.addModule('essentials.lfo'));
   await expect.poll(count).toBe(n0 + 1);
   await page.evaluate(() => (window as any).__wirescapeTest.flushHistory());
+  // Undo before the engine confirms the add waits for that reply with the UI blocked, and Studio
+  // releases held keys for that wait (App.beginDocumentOperation), on desktop too. Undo after it,
+  // as a person would, so the held key tests the engine's live path rather than that race.
+  const settled = () => page.evaluate(() => !(window as any).__wirescapeTest.engineObject().hasUnconfirmedEdits());
+  await expect.poll(settled).toBe(true);
   const mark = await page.evaluate(() => (window as any).__replies.length as number);
   await page.evaluate(() => (window as any).__wirescapeTest.undo());
   await expect.poll(count, { timeout: 10_000 }).toBe(n0);
   await expect.poll(() => held(page)).toEqual([48]);
+  await expect.poll(settled).toBe(true);
   await page.evaluate(() => (window as any).__wirescapeTest.redo());
   await expect.poll(count, { timeout: 10_000 }).toBe(n0 + 1);
   await expect.poll(() => held(page)).toEqual([48]);
