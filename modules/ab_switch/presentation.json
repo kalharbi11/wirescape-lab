@@ -3,6 +3,7 @@
   "id": "essentials.ab_switch",
   "name": "A/B Switch",
   "category": "Utility",
+  "keywords": ["switch", "selector", "toggle", "route", "a/b", "crossfade", "changeover", "multiplexer", "mux", "select"],
   "ports": [
     {
       "id": "a",

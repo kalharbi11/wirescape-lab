@@ -3,6 +3,7 @@
   "id": "essentials.compare",
   "name": "Compare",
   "category": "Logic & Math",
+  "keywords": ["comparator", "threshold", "greater", "less", "equal", "window", "gate", "trigger", "schmitt", "logic", "cv"],
   "ports": [
     {
       "id": "a",

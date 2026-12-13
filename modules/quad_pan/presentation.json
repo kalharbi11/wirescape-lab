@@ -3,6 +3,7 @@
   "id": "essentials.quad_pan",
   "name": "Quad Pan",
   "category": "Mixing",
+  "keywords": ["pan", "panning", "stereo", "position", "balance", "channel", "mixer", "spread", "placement", "mix"],
   "ports": [
     {
       "id": "audio",

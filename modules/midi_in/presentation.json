@@ -3,6 +3,7 @@
   "id": "midi.in",
   "name": "MIDI In",
   "category": "MIDI & Control",
+  "keywords": ["midi", "input", "keyboard", "controller", "notes", "launchkey", "device", "events", "source", "hardware", "usb"],
   "ports": [
     {
       "id": "midi",

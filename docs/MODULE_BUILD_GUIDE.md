@@ -53,7 +53,7 @@ Once merged, these IDs are permanent (§2). If the task file already lists IDs, 
 | File | Action |
 |---|---|
 | `modules/<name>/module.cpp` | Drop the verified folder into the tree. Native and Web discover it with the same glob and generated registry. |
-| `modules/<name>/presentation.json` | Ship the reviewed presentation with the same ID and port/parameter IDs. `tools/gen_ui_catalogue.py` merges it; the stock `apps/studio/public/catalogue-presentation.json` is frozen since A123, so do not edit it. Enforced by `tools/foundation/tests/test_ui_catalogue.py`. |
+| `modules/<name>/presentation.json` | Ship the reviewed presentation with the same ID and port/parameter IDs. Add `"keywords": [...]` (3+ lowercase search words that are not the name: type, function, abbreviations such as vco or lfo, use, named inspirations such as mutable or modal). Studio's module search and double-click palette match them, and `tests/module-search.spec.ts` fails when a module has fewer than 3. `tools/gen_ui_catalogue.py` merges it; the stock `apps/studio/public/catalogue-presentation.json` is frozen since A123, so do not edit it. Enforced by `tools/foundation/tests/test_ui_catalogue.py`. |
 | `bench/module_sets.json` | Append the approved ID to `experimental`; do not change the frozen Golden set. Enforced by `abi2_wire_describe_equality` (`tools/mb1/test_wire_describe.py`). |
 | `tools/foundation/fixtures/promotion_pins.json` | Append the folder name to `promoted_presentation`, keeping the list sorted. Enforced by `tools/foundation/tests/test_ui_catalogue.py`. |
 | Generated catalogue (regenerate) | Run `python tools/gen_ui_catalogue.py --describe build/native/wire-describe` after the build. Enforced by `abi2_wire_describe_equality`. |

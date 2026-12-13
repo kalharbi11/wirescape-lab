@@ -3,6 +3,7 @@
   "id": "essentials.mix_filter",
   "name": "Mix Filter",
   "category": "Filter",
+  "keywords": ["filter", "mix", "morph", "lowpass", "highpass", "lp", "hp", "tone", "dj", "isolator", "sweep"],
   "ports": [
     {
       "id": "left",

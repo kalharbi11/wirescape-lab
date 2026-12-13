@@ -3,6 +3,7 @@
   "id": "midi.to_cv",
   "name": "MIDI to CV",
   "category": "MIDI & Control",
+  "keywords": ["midi", "cv", "converter", "pitch", "gate", "velocity", "notes", "poly", "adapter", "keyboard"],
   "ports": [
     {
       "id": "midi",

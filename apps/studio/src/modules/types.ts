@@ -54,6 +54,8 @@ export interface ModuleDescriptor {
   id: string;
   name: string;
   category: string;
+  /** Search words that are not the name: type, function, abbreviation, inspiration. Lowercase. Engines don't send them; see `keywordsOf`. */
+  keywords?: string[];
   /** Native hello only: IDs of declared live data slots (absent on old engines). */
   data_slots?: string[];
   ports: ModulePort[];

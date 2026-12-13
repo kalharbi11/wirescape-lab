@@ -3,6 +3,7 @@
  "id": "essentials.random",
  "name": "Random",
  "category": "Random",
+ "keywords": ["random", "noise", "chance", "probability", "cv", "value", "divisions", "step", "beat", "generative", "modulation"],
  "ports": [
   {
    "id": "clock",

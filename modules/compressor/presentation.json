@@ -3,6 +3,7 @@
   "id": "essentials.compressor",
   "name": "Compressor",
   "category": "Dynamics",
+  "keywords": ["compressor", "comp", "compression", "dynamics", "sidechain", "ducking", "threshold", "ratio", "attack", "release", "bus", "squash", "knee", "level"],
   "ports": [
     {
       "id": "left",

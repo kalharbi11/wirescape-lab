@@ -3,6 +3,7 @@
   "id": "essentials.envelope_follower",
   "name": "Envelope Follower",
   "category": "Envelope",
+  "keywords": ["follower", "envelope", "detector", "rectifier", "level", "meter", "amplitude", "cv", "sidechain", "extract"],
   "ports": [
     {
       "id": "in",

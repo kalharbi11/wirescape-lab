@@ -3,6 +3,7 @@
   "id": "fx.reverb",
   "name": "Reverb",
   "category": "Effect",
+  "keywords": ["reverb", "verb", "room", "hall", "space", "ambience", "tail", "fdn", "plate", "fx", "wet", "ambient"],
   "ports": [
     {
       "id": "left",

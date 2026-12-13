@@ -3,6 +3,7 @@
   "id": "ports.random_sampler",
   "name": "Random Sampler",
   "category": "Random",
+  "keywords": ["mutable", "instruments", "marbles", "random", "generator", "gates", "voltages", "deja", "clocked", "generative", "probability", "chance", "stepped", "cv", "dejavu"],
   "ports": [
     {
       "id": "t_clock",

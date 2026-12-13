@@ -3,6 +3,7 @@
   "id": "essentials.stereo_tool",
   "name": "Stereo Tool",
   "category": "Mixing",
+  "keywords": ["stereo", "width", "mid", "side", "ms", "balance", "mono", "widener", "pan", "phase", "invert", "image"],
   "ports": [
     {
       "id": "left",

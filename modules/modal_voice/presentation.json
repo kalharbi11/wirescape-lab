@@ -3,6 +3,7 @@
   "id": "ports.modal_voice",
   "name": "Modal Voice",
   "category": "Synth Voice",
+  "keywords": ["mutable", "instruments", "elements", "modal", "voice", "synth", "bowed", "blown", "struck", "physical", "modelling", "modeling", "exciter", "string", "polyphonic", "instrument", "vco"],
   "ports": [
     {
       "id": "pitch",

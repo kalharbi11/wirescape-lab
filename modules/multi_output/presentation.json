@@ -3,6 +3,7 @@
   "id": "essentials.multi_output",
   "name": "Multi Out",
   "category": "Output",
+  "keywords": ["outputs", "multi", "channel", "interface", "audio", "out", "io", "speakers", "routing", "stereo", "pairs", "sink", "dac"],
   "ports": [
     {
       "id": "in1",

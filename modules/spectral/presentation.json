@@ -3,6 +3,7 @@
   "id": "sound.spectral",
   "name": "Spectral",
   "category": "Effect",
+  "keywords": ["fft", "vocoder", "stft", "morph", "cross", "synthesis", "effect", "fx", "ambient", "texture", "blend"],
   "ports": [
     {
       "id": "a",

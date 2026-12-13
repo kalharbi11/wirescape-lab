@@ -55,6 +55,8 @@ export const USER_PRESETS_KEY = 'wirescape.modulePresets.v1';
 type PresetStorage = Pick<Storage, 'getItem' | 'setItem'>;
 let userStorage: PresetStorage | null | undefined;
 let userCache: Record<string, ModulePreset[]> | null = null;
+/** The stored text the cache was built from, so another tab's (or a test's) change is noticed. */
+let userRaw: string | null = null;
 
 function storage(): PresetStorage | null {
   if (userStorage !== undefined) return userStorage;
@@ -68,10 +70,12 @@ export function setUserPresetStorage(s: PresetStorage | null | undefined): void 
 }
 
 function readUser(): Record<string, ModulePreset[]> {
-  if (userCache) return userCache;
+  let raw: string | null = null;
+  try { raw = storage()?.getItem(USER_PRESETS_KEY) ?? null; } catch { /* unreadable storage means no user presets */ }
+  if (userCache && raw === userRaw) return userCache;
+  userRaw = raw;
   const out: Record<string, ModulePreset[]> = {};
   try {
-    const raw = storage()?.getItem(USER_PRESETS_KEY);
     const doc = raw ? JSON.parse(raw) as { format?: unknown; modules?: unknown } : null;
     if (doc && doc.format === 1 && doc.modules && typeof doc.modules === 'object')
       for (const [id, list] of Object.entries(doc.modules as Record<string, unknown>)) {
@@ -89,6 +93,15 @@ function writeUser(next: Record<string, ModulePreset[]>): void {
   try { s.setItem(USER_PRESETS_KEY, JSON.stringify({ format: 1, modules })); }
   catch { throw new Error('Could not save presets: storage is full or blocked.'); }
   userCache = next;
+  userRaw = s.getItem(USER_PRESETS_KEY);
+  for (const cb of [...changeListeners]) cb();
+}
+
+const changeListeners = new Set<() => void>();
+/** Called after any user-preset write (save, delete, import), so every open card can refresh its menu. */
+export function onUserPresetsChanged(cb: () => void): () => void {
+  changeListeners.add(cb);
+  return () => changeListeners.delete(cb);
 }
 
 export function userPresets(moduleId: string): readonly ModulePreset[] { return readUser()[moduleId] ?? []; }
@@ -137,4 +150,114 @@ export function matchingPreset(d: ModuleDescriptor, params: Readonly<Record<stri
     if (d.parameters.every(x => (params[x.id] ?? x.default) === resolved[x.id])) return p.name;
   }
   return null;
+}
+
+/**
+ * Preset files (workshop preset-files). One small versioned JSON document that carries user presets for any
+ * number of modules. Each module's list is exactly the lab's `presets.json` `presets` array (`{name, params}`),
+ * so a module's list can be pasted into that module's `presets.json` to ship it as a built-in.
+ * The same `modules` object rides inside a patch as `ui.modulePresets`.
+ */
+export const PRESET_FILE_FORMAT = 'wirescape.module-presets';
+export interface PresetFile { format: typeof PRESET_FILE_FORMAT; version: 1; modules: Record<string, ModulePreset[]> }
+
+/** The user's presets for these module IDs (modules without any are left out). */
+export function userPresetsForModules(ids: Iterable<string>): Record<string, ModulePreset[]> {
+  const out: Record<string, ModulePreset[]> = {};
+  for (const id of new Set(ids)) {
+    const list = userPresets(id);
+    if (list.length) out[id] = list.map(p => ({ name: p.name, params: { ...p.params } }));
+  }
+  return out;
+}
+
+/** A preset file for one module, or for every module that has user presets; null when there is nothing to export. */
+export function buildPresetFile(moduleId?: string): PresetFile | null {
+  const modules = userPresetsForModules(moduleId ? [moduleId] : Object.keys(readUser()));
+  return Object.keys(modules).length ? { format: PRESET_FILE_FORMAT, version: 1, modules } : null;
+}
+
+/** Reads the text of a preset file; throws a user-facing message when it is not one. */
+export function parsePresetFile(text: string): Record<string, unknown> {
+  let doc: { format?: unknown; version?: unknown; modules?: unknown };
+  try { doc = JSON.parse(text); } catch { throw new Error('That file is not JSON.'); }
+  if (!doc || doc.format !== PRESET_FILE_FORMAT) throw new Error('That file is not a Wirescape preset file.');
+  if (doc.version !== 1) throw new Error('That preset file is from a newer version.');
+  if (!doc.modules || typeof doc.modules !== 'object' || Array.isArray(doc.modules))
+    throw new Error('That preset file has no modules.');
+  return doc.modules as Record<string, unknown>;
+}
+
+export interface MergeReport {
+  /** Presets stored (including renamed ones). */
+  added: number;
+  /** Presets whose name clashed with different values and were stored under a new name. */
+  renamed: { module: string; from: string; to: string }[];
+  /** Presets already present with the same name and values. */
+  unchanged: number;
+  /** Entries dropped: unknown module, or values the module does not accept. */
+  skipped: number;
+}
+
+function freeName(taken: ReadonlySet<string>, base: string): string {
+  for (let n = 2; ; n++) {
+    const candidate = `${base.slice(0, 56)} (${n})`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/**
+ * Adds imported presets to the user's own without losing anything: an identical preset is skipped, and a
+ * name that is taken (by a built-in or by one of the user's, with different values) is stored as "Name (2)".
+ * Values are checked against the module's descriptor; modules this Studio does not have are skipped.
+ */
+export function mergeUserPresets(modules: Record<string, unknown>,
+  lookup: (moduleId: string) => ModuleDescriptor | undefined): MergeReport {
+  const report: MergeReport = { added: 0, renamed: [], unchanged: 0, skipped: 0 };
+  const next: Record<string, ModulePreset[]> = { ...readUser() };
+  let changed = false;
+  for (const [id, raw] of Object.entries(modules)) {
+    const list = Array.isArray(raw) ? raw : [];
+    const d = lookup(id);
+    if (!d) { report.skipped += list.length || 1; continue; }
+    const mine = [...(next[id] ?? [])];
+    for (const entry of list) {
+      let preset: ModulePreset;
+      try {
+        const [parsed] = parsePresets({ format: 1, presets: [entry] });
+        const name = parsed!.name.trim();
+        if (!name || name.length > 64) throw new Error('name');
+        preset = { name, params: resolvePreset(d, parsed!) };
+      } catch { report.skipped++; continue; }
+      const shipped = MODULE_PRESETS[id] ?? [];
+      const same = (q: ModulePreset) => d.parameters.every(x => (q.params[x.id] ?? x.default) === preset.params[x.id]);
+      const clash = [...shipped, ...mine].find(q => q.name === preset.name);
+      if (clash && same(clash)) { report.unchanged++; continue; }
+      // An earlier import already stored this one under "Name (2)" and so on: not new.
+      const copy = (q: ModulePreset) => q.name.startsWith(preset.name.slice(0, 56) + ' (') && /\(\d+\)$/.test(q.name);
+      if (clash && mine.some(q => copy(q) && same(q))) { report.unchanged++; continue; }
+      if (clash) {
+        const to = freeName(new Set([...shipped, ...mine].map(q => q.name)), preset.name);
+        report.renamed.push({ module: id, from: preset.name, to });
+        preset = { ...preset, name: to };
+      }
+      mine.push(preset);
+      report.added++;
+      changed = true;
+    }
+    next[id] = mine;
+  }
+  if (changed) writeUser(next);
+  return report;
+}
+
+/** One sentence for a toast. */
+export function describeMerge(r: MergeReport): string {
+  const parts = [`Imported ${r.added} preset${r.added === 1 ? '' : 's'}`];
+  if (r.renamed.length)
+    parts.push(`${r.renamed.length} renamed because the name was taken (${r.renamed.slice(0, 3)
+      .map(x => `"${x.from}" is now "${x.to}"`).join(', ')}${r.renamed.length > 3 ? ', ...' : ''})`);
+  if (r.unchanged) parts.push(`${r.unchanged} already here`);
+  if (r.skipped) parts.push(`${r.skipped} skipped (unknown module or invalid values)`);
+  return parts.join('; ') + '.';
 }

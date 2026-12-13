@@ -3,6 +3,7 @@
   "id": "fx.delay",
   "name": "Delay",
   "category": "Effect",
+  "keywords": ["echo", "delay", "time", "feedback", "repeats", "stereo", "tape", "slapback", "fx", "ping", "pong"],
   "ports": [
     {
       "id": "left",

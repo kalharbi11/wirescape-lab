@@ -3,6 +3,7 @@
   "id": "essentials.chaos_lite",
   "name": "CHAOS",
   "category": "Synth Voice",
+  "keywords": ["voice", "synth", "synthesizer", "vco", "oscillator", "stereo", "instrument", "detune", "saw", "square", "sine", "morph", "coupling", "lead", "pad", "drone"],
   "ports": [
     {
       "id": "pitch",

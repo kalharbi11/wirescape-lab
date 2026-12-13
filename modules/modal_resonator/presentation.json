@@ -3,6 +3,7 @@
   "id": "ports.modal_resonator",
   "name": "Modal Resonator",
   "category": "Synth Voice",
+  "keywords": ["mutable", "instruments", "rings", "modal", "resonator", "string", "strings", "sympathetic", "strum", "physical", "modelling", "modeling", "voice", "synth", "instrument", "percussion", "vco"],
   "ports": [
     {
       "id": "in",

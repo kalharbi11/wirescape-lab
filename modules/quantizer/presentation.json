@@ -3,6 +3,7 @@
   "id": "essentials.quantizer",
   "name": "Quantizer",
   "category": "Pitch",
+  "keywords": ["quantiser", "scale", "notes", "pitch", "snap", "tune", "key", "musical", "mode", "scales", "tuning", "chromatic"],
   "ports": [
     {
       "id": "pitch",

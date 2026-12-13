@@ -3,6 +3,7 @@
  "id": "essentials.adsr",
  "name": "ADSR",
  "category": "Envelope",
+ "keywords": ["envelope", "eg", "adsr", "attack", "decay", "sustain", "release", "contour", "shaper", "gate", "trigger", "vca", "modulation"],
  "ports": [
   {
    "id": "gate",

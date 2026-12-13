@@ -238,6 +238,12 @@ button { cursor: pointer; }
   background: var(--card); color: var(--mute); font: 11px var(--mono); line-height: 1; cursor: pointer; }
 .module-preset-btn:hover { color: var(--graph); }
 .module-preset-btn[hidden] { display: none; }
+.module-preset-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 190px;
+  border: 1px solid var(--hair); border-radius: 3px; background: var(--card); padding: 3px; }
+.module-preset-menu-item { text-align: left; padding: 5px 8px; border: 0; border-radius: 2px; background: transparent;
+  color: var(--graph); font: 10px var(--mono); cursor: pointer; }
+.module-preset-menu-item:hover:not(:disabled) { background: var(--hair); }
+.module-preset-menu-item:disabled { color: var(--mute); cursor: default; }
 .module-preset-name { width: 112px; height: 23px; padding: 0 5px; border: 1px solid var(--hair);
   border-radius: 3px; background: var(--card); color: var(--graph); font: 10px var(--mono); }
 @media (max-width: 760px) {
@@ -620,6 +626,8 @@ body.hide-port-labels .port-label { display: none; }
 }
 .quick-row.active { background: var(--surface-2); }
 .quick-name { font-size: var(--fs-body); font-weight: 500; }
+.quick-kw { font-weight: 400; color: var(--sub); font-size: var(--fs-micro); }
+.quick-group { padding: 8px 12px 3px; font-size: var(--fs-micro); letter-spacing: .08em; color: var(--sub); }
 .quick-cat { font-size: var(--fs-micro); color: var(--sub); }
 .quick-empty { padding: 14px 12px; font-size: var(--fs-body); color: var(--sub); }
 

@@ -62,6 +62,31 @@ target_link_libraries(web_module_dependencies INTERFACE web_macro web_voice)
 include(${native}/engine/control/module_registry.cmake)
 ws_builtin_registry(web_core "${native}" web_module_dependencies)
 
+# Catalogue categories, from the same presentation sources and in the same order as
+# native/CMakeLists.txt (wirescape_sidecar_category): module folders first, then the stock
+# catalogue-presentation.json, then "Native" for unknown IDs. Keep both loops in step.
+set(_web_presentation "${native}/apps/studio/public/catalogue-presentation.json")
+file(GLOB _web_folder_presentations CONFIGURE_DEPENDS "${native}/modules/*/presentation.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_web_folder_presentations} "${_web_presentation}")
+file(READ "${_web_presentation}" _web_presentation_json)
+string(JSON _web_count LENGTH "${_web_presentation_json}" modules)
+math(EXPR _web_last "${_web_count} - 1")
+set(_web_category_header "// SPDX-License-Identifier: GPL-3.0-only\n#pragma once\n#include <string>\ninline const char *wirescape_sidecar_category(const std::string &id) {\n")
+foreach(_folder_file IN LISTS _web_folder_presentations)
+  file(READ "${_folder_file}" _folder_json)
+  string(JSON _id GET "${_folder_json}" id)
+  string(JSON _category GET "${_folder_json}" category)
+  string(APPEND _web_category_header "  if (id == \"${_id}\") return \"${_category}\";\n")
+endforeach()
+foreach(_i RANGE 0 ${_web_last})
+  string(JSON _id GET "${_web_presentation_json}" modules ${_i} id)
+  string(JSON _category GET "${_web_presentation_json}" modules ${_i} category)
+  string(APPEND _web_category_header "  if (id == \"${_id}\") return \"${_category}\";\n")
+endforeach()
+string(APPEND _web_category_header "  return \"Native\";\n}\n")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/wirescape_sidecar_categories.h" CONTENT "${_web_category_header}")
+target_include_directories(web_core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
+
 if(EMSCRIPTEN)
   # Standalone module (no JS glue): the worklet instantiates it with a few WASI stubs.
   add_executable(wirescape_web web_engine.cpp)

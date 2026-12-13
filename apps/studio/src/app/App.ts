@@ -4,7 +4,7 @@ import { ModuleRegistry, findParam, findPort } from '../modules/registry';
 import { PanelOverrides } from '../panels/layouts';
 import { PatchDoc, type RouteEdit } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
-import type { Connection, Endpoint, PatchV2 } from '../patch/types';
+import type { Connection, Endpoint, PatchUi, PatchV2 } from '../patch/types';
 import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, planOscLearn, targetState, type MappingGraphEdit, type OscLearnEvent } from './mappings';
 import { MappingsPanel } from './MappingsPanel';
 import { MapMode, PARAM_CONTROL } from './MapMode';
@@ -40,7 +40,7 @@ import { GrooveSession } from '../groove/GrooveSession';
 import type { GrooveConfig } from '../groove/pattern';
 import { GROOVE, newGrooveConfig } from '../groove/pattern';
 import { MidiLearn } from './MidiLearn';
-import { MODULE_PRESETS, loadModulePresets } from './modulePresets';
+import { MODULE_PRESETS, describeMerge, loadModulePresets, mergeUserPresets, userPresetsForModules } from './modulePresets';
 import { commitLearn, forgetLearn, learnedCables, type LearnCapture, type LearnServices, type LearnTarget } from './ccLearn';
 import demoChaos from '../../../../host/examples/class_demo_1_chaos.json' with { type: 'json' };
 import demoSub from '../../../../host/examples/class_demo_2_subtractive.json' with { type: 'json' };
@@ -940,8 +940,29 @@ export class App {
     }
   }
 
+  /** The patch with the user's presets for the module types it uses, under `ui.modulePresets` (Studio-only; the engine and desktop host keep it as an unknown `ui` field). */
+  withPresets(patch: PatchV2): PatchV2 {
+    const own = userPresetsForModules(patch.modules.map(m => m.module));
+    const ui: PatchUi = { ...(patch.ui ?? {}) };
+    if (Object.keys(own).length) ui.modulePresets = own;
+    else if (ui.modulePresets === undefined) return patch;
+    else delete ui.modulePresets;
+    return { ...patch, ui };
+  }
+
+  /** Merges presets a patch carries into the user's own; renames on a clash and says what happened. */
+  private mergePatchPresets(patch: PatchV2): void {
+    const carried = patch.ui?.modulePresets;
+    if (!carried || typeof carried !== 'object' || Array.isArray(carried)) return;
+    try {
+      const r = mergeUserPresets(carried as Record<string, unknown>, id => this.registry.get(id));
+      if (r.added) this.toasts.show(`${describeMerge(r)} (from the patch)`);
+    } catch (e) { this.toasts.show(e instanceof Error ? e.message : 'Could not add the patch\u2019s presets.', 'error'); }
+  }
+
   async loadPatch(patch: PatchV2, name = 'Untitled', forceSaveAs = true, restoring = false): Promise<void> {
     if (this.documentBusy && !restoring) return;
+    if (!restoring) this.mergePatchPresets(patch);
     if (this.draftVisible) this.backToPlaying();
     const coordinated = this.engine instanceof RealEngine;
     if (!restoring && coordinated) this.beginDocumentOperation();
@@ -1271,7 +1292,7 @@ export class App {
 
   private exportPatch(): void {
     if (this.documentBusy) return;
-    const json = JSON.stringify(this.doc.toJSON(), null, 2);
+    const json = JSON.stringify(this.withPresets(this.doc.toJSON()), null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = el('a') as HTMLAnchorElement;
@@ -2974,7 +2995,7 @@ export class App {
     if (!window.wirescape) { this.exportPatch(); return; }
     const request = ++this.readEpoch, view = this.viewEpoch;
     try {
-      const result = await window.wirescape.savePatch(JSON.stringify(this.doc.toJSON(), null, 2), { saveAs: saveAs || this.bundledPatch || this.documentBusy });
+      const result = await window.wirescape.savePatch(JSON.stringify(this.withPresets(this.doc.toJSON()), null, 2), { saveAs: saveAs || this.bundledPatch || this.documentBusy });
       if (this.documentBusy || request !== this.readEpoch || view !== this.viewEpoch) {
         this.bundledPatch = true; return; // A late Save may bind main, never this different view.
       }
@@ -3012,6 +3033,7 @@ export class App {
       patchName: () => this.patchName,
       load: (p: PatchV2, name?: string) => this.loadPatch(p, name),
       save: () => this.doc.toJSON(),
+      saveWithPresets: () => this.withPresets(this.doc.toJSON()),
       doc: this.doc,
       canEdit: () => !this.documentBusy,
       engine: this.engine,
