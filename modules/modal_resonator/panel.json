@@ -1,0 +1,79 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "MODRS",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "label": "RESONATOR",
+      "cells": [
+        {
+          "label": "01 / RESONATOR",
+          "rows": [
+            [
+              "structure"
+            ],
+            [
+              "brightness",
+              "damping"
+            ],
+            [
+              "position"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "TUNING",
+      "cells": [
+        {
+          "label": "02 / TUNING",
+          "rows": [
+            [
+              "frequency",
+              "fm_amount"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MODE",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "03 / MODE",
+          "rows": [
+            [
+              "model",
+              "polyphony"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "structure": "STRC",
+    "brightness": "BRGT",
+    "damping": "DAMP",
+    "position": "POS",
+    "frequency": "FREQ",
+    "fm_amount": "FM"
+  },
+  "roles": {
+    "structure": "hero",
+    "brightness": "primary",
+    "damping": "primary",
+    "position": "secondary",
+    "frequency": "secondary",
+    "fm_amount": "trim",
+    "model": "select",
+    "polyphony": "select"
+  },
+  "modPorts": [
+    "structure",
+    "brightness"
+  ]
+}

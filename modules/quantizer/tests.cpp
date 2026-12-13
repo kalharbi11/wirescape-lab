@@ -35,6 +35,7 @@ struct Rig {
     const float *value_rows[16]{};
     ws2_signal params[16]{};
     ws2_signal_out outs[2]{};
+    float readouts[WS2_MAX_READOUTS]{};
     ws2_process ctx{};
     uint32_t in_channels[2]{1, 1};
     uint32_t in_flags[2]{WS2_CONNECTED, 0}; // trigger starts unconnected
@@ -62,6 +63,8 @@ struct Rig {
         ctx.inputs = inputs;
         ctx.params = params;
         ctx.outputs = outs;
+        ctx.readout_count = d->readout_count;
+        ctx.readouts = readouts;
     }
     ~Rig() { d->destroy(state); }
     void connect_trigger(uint32_t channels = 1) {
@@ -536,7 +539,29 @@ static void test_mod7_effective_block_settings() {
     std::puts("PASS MOD-7 exact flags, effective block config, trigger cadence, 1/16 voices and engine cables");
 }
 
+static void test_readouts() {
+    REQUIRE(Quantizer::readouts.size() == 3);
+    Rig r;
+    r.run(8); // zero input: C4 in Major
+    REQUIRE(r.readouts[0] == 60.f && r.readouts[1] == 1.f && r.readouts[2] == 60.f);
+    double x[4] = {7.1, 7.1, 7.1, 7.1}; // G
+    feed(r, x, 4);
+    REQUIRE(r.readouts[0] == 67.f && r.readouts[1] == static_cast<float>(1 << 7));
+    REQUIRE(std::abs(r.readouts[2] - 67.1f) < 1e-3f);
+    r.voices = 2; // second voice sits on C (input 0): mask holds both pitch classes
+    r.in_channels[0] = 2;
+    for (uint32_t i = 0; i < 4; ++i) r.in[0][1][i] = 0.f;
+    r.run(4);
+    REQUIRE(r.readouts[0] == 67.f && r.readouts[1] == static_cast<float>((1 << 7) | 1));
+    r.voices = 1; r.in_channels[0] = 1;
+    r.values[kOctave] = 1; // output note moves an octave, pitch class does not
+    feed(r, x, 4);
+    REQUIRE(r.readouts[0] == 79.f);
+    std::puts("PASS readouts note, mask and input");
+}
+
 int main() {
+    test_readouts();
     test_mod7_effective_block_settings();
     test_sweep_all_scales();
     test_ties_go_down();

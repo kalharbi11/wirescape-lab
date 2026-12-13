@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Arithmetic
 
-Module ID: `essentials.arithmetic` (ABI 2, version 1). Category: Utility. Proposal 0039 (A274), section 8.1.
+Module ID: `essentials.arithmetic` (ABI 2, version 1). Category: Logic & Math. Proposal 0039 (A274), section 8.1.
 
 `sum` is A + B, `difference` is A - B and `product` is A x B, per sample, on every channel of the block.
 Stateless: each output sample depends only on the input samples of that instant.

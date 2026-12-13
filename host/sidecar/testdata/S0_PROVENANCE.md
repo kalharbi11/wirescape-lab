@@ -93,5 +93,45 @@ carries their GPL-3.0-only SPDX statement.
 - LOGIC-0 logic set scaffold (#1531, A274): `s0_catalogue.ndjson` 92085 -> 96437 bytes, sha256
   `55dc21b2c49947b1af6a8e01bc2e076b68f262ba7d49613f2a774adea64a9f19`; six IDs added
   (essentials.compare, logic, min_max, arithmetic, sample_hold, ab_switch). A274, no other change.
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 96437 -> 97386 bytes, sha256
+  `79d85c61ff52d567df1e9849a5bbf2fd713f881bfd7eb7deb369004bfbc4aea9`; one workshop ID added
+  (essentials.quad_pan). No other change.
+- Workshop eq-presets (local only, lab upgrade candidate): `s0_catalogue.ndjson` 97386 -> 97384 bytes, sha256
+  `3ab17ac5233cfacf4328f7c99d3b7be776e814cc2c3be50846a98f5a461d93c3`; essentials.mix_filter `lp_freq`
+  minimum 1000.0 -> 40.0. No other change.
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 97384 -> 101075 bytes, sha256
+  `b421dfdbef30d6cdb9a36ecc019dd2f9577609438ff36ba5bbeed6bc9ca990a2`; one workshop ID added
+  (essentials.multi_output). No other change.
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 101075 -> 104110 bytes, sha256
+  `0a7eef089b1d32f73c48dc6861f69c041485e0fdbf8e808913550ed7305193d5`; chord-ui: `essentials.chord`
+  gains 19 appended parameters (`mode`, `c0..c11`, `inversion`, `voicing`, `octave`, `key`, `scale`,
+  `size`) and a four-entry `readouts` array. The other 59 modules are byte-identical. Captured from the
+  Release engine's `hello.catalogue` (`app/local/chord_check.py --write-s0`).
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 104110 -> 104396 bytes, sha256
+  `734601342eec3ed7117ac4513971e13df97cafae11a16a60f6d185aaf8c5322d`; batch `batch/modules-1` merge:
+  `essentials.quantizer` gains its quantizer-ui `readouts` array (`note`, `mask`, `in`). No other change.
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 104396 -> 106958 bytes, sha256
+  `e3f7509fd64cf99b8d60b65b155485481301e3f11f97db555d888d899ee107c3`; batch `batch/modules-1` merge of
+  texture-cloud: one workshop ID added (`ports.texture_cloud`); chord-ui and quantizer-ui entries above
+  unchanged, the other modules byte-identical. Captured from the merged Release engine's `hello.catalogue`.
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 106958 -> 106958 bytes, sha256
+  `e74a5d7ace1f8314d5018a162e1502412888e1955b815de7a1220303357fdf0d`; texture-cloud shimmer:
+  `ports.texture_cloud` `mode` maximum 3.0 -> 4.0 (mode 4, Shimmer). No other change. Captured from the
+  Release engine's `hello.catalogue` (`app/local/texture_cloud_check.py --write-s0`).
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 106958 -> 111671 bytes, sha256
+  `77734a92e9fe1dba9dfb1d7f8ef377fe2b4b66b02d17d76b688157a16008ee55`; random-sampler: one workshop ID
+  added (`ports.random_sampler`); the other modules byte-identical. Captured from the Release engine's
+  `hello.catalogue` (`app/local/random_sampler_check.py --write-s0`).
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 111671 -> 113665 bytes, sha256
+  `b9cb6cbea06c9cf223c9e07859d5b1fc71a40d7d9c2971472404f8dae2c9cc2b`; modal-resonator: one workshop ID
+  added (`ports.modal_resonator`); the other modules byte-identical. Captured from the Release engine's
+  `hello.catalogue` (`app/local/modal_resonator_check.py --write-s0`).
+- Workshop (local only, not upstream): `s0_catalogue.ndjson` 113665 -> 117898 bytes, sha256
+  `1339d9037bd83c3cfe44c0eee8734771183bc3d0df0f8ad6d686cf1ef56d99f1`; modal-voice (Stages 1 and 2): one
+  workshop ID added (`ports.modal_voice`, 22 parameters); the other modules byte-identical. Captured from the
+  Release engine's `hello.catalogue` (`app/local/modal_voice_check.py --write-s0`).
+- Workshop shape-lfo (local only, not upstream): `s0_catalogue.ndjson` 117898 -> 121202 bytes, sha256
+  `3fdda72bf5e3a7af0f7b8941a6835fddaea59f4eff7986b3a83ca636c9dddc51`; one workshop ID added
+  (`essentials.shape_lfo`); the other modules byte-identical. Regenerated from the Release engine's `hello.catalogue` after merging `batch/modules-1`.
 
 Signed: gpt-builder4, 2026-11-16

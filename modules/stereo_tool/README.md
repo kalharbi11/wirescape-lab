@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Stereo Tool
 
-Module ID: `essentials.stereo_tool` (ABI 2, version 1). Category: Utility. Proposal 0038 (A260), section 3.6.
+Module ID: `essentials.stereo_tool` (ABI 2, version 1). Category: Mixing. Proposal 0038 (A260), section 3.6.
 
 **Status: DSP (MIX-6).** The ports and parameters below are the permanent contract; the descriptor did not change in MIX-6.
 

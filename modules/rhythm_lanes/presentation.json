@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "sequencing.rhythm_lanes",
   "name": "Rhythm Lanes",
-  "category": "Timing",
+  "category": "Sequencer",
   "ports": [
     {
       "id": "clock",

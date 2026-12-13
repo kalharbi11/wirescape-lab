@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.saturator",
   "name": "Saturator",
-  "category": "Effects",
+  "category": "Effect",
   "ports": [
     {
       "id": "left",

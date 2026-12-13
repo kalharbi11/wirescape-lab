@@ -1,0 +1,87 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "TXCLD",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "label": "GRAINS",
+      "cells": [
+        {
+          "label": "01 / GRAINS",
+          "rows": [
+            [
+              "position"
+            ],
+            [
+              "size",
+              "density"
+            ],
+            [
+              "pitch",
+              "texture"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MIX",
+      "cells": [
+        {
+          "label": "02 / MIX",
+          "rows": [
+            [
+              "mix",
+              "spread"
+            ],
+            [
+              "feedback",
+              "reverb"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MODE",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "03 / MODE",
+          "rows": [
+            [
+              "mode",
+              "quality",
+              "freeze"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "position": "POS",
+    "density": "DENS",
+    "texture": "TEXT",
+    "feedback": "FDBK"
+  },
+  "roles": {
+    "position": "hero",
+    "size": "primary",
+    "pitch": "secondary",
+    "density": "primary",
+    "texture": "secondary",
+    "mix": "secondary",
+    "spread": "trim",
+    "feedback": "trim",
+    "reverb": "secondary",
+    "mode": "select",
+    "quality": "select",
+    "freeze": "toggle"
+  },
+  "modPorts": [
+    "position",
+    "density"
+  ]
+}

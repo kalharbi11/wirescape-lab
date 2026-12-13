@@ -2,7 +2,7 @@
  "SPDX-License-Identifier": "GPL-3.0-only",
  "id": "guttr",
  "name": "GUTTR",
- "category": "Instrument",
+ "category": "Synth Voice",
  "ports": [
   {
    "id": "notes",

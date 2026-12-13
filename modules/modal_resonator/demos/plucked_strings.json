@@ -1,0 +1,332 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Modal Resonator plucked strings: sympathetic strings, internal exciter, clocked strums with notes",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 8,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Modal Resonator plucked strings: sympathetic strings, internal exciter, clocked strums with notes",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.notes_to_cv",
+        "version": 1,
+        "parameters": {
+          "voices": 1
+        }
+      },
+      {
+        "id": 2,
+        "module": "ports.modal_resonator",
+        "version": 1,
+        "parameters": {
+          "model": 1,
+          "polyphony": 2,
+          "structure": 0.35,
+          "brightness": 0.55,
+          "damping": 0.75,
+          "position": 0.3
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 5,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "pitch"
+        },
+        "to": {
+          "module": 2,
+          "port": "pitch"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "gate"
+        },
+        "to": {
+          "module": 2,
+          "port": "strum"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "left"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "right"
+        },
+        "to": {
+          "module": 5,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 4,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 24000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 33600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 48000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 67
+    },
+    {
+      "frame": 57600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 67
+    },
+    {
+      "frame": 72000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 64
+    },
+    {
+      "frame": 81600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 64
+    },
+    {
+      "frame": 96000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 72
+    },
+    {
+      "frame": 105600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 72
+    },
+    {
+      "frame": 120000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 62
+    },
+    {
+      "frame": 129600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 62
+    },
+    {
+      "frame": 144000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 69
+    },
+    {
+      "frame": 153600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 69
+    },
+    {
+      "frame": 168000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 65
+    },
+    {
+      "frame": 177600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 65
+    },
+    {
+      "frame": 192000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 201600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 216000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 55
+    },
+    {
+      "frame": 225600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 55
+    },
+    {
+      "frame": 240000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 67
+    },
+    {
+      "frame": 249600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 67
+    },
+    {
+      "frame": 264000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 64
+    },
+    {
+      "frame": 273600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 64
+    },
+    {
+      "frame": 288000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 60
+    },
+    {
+      "frame": 297600,
+      "type": "noteOff",
+      "node": 1,
+      "key": 60
+    }
+  ],
+  "windows": [
+    {
+      "kind": "silent",
+      "start": 0,
+      "end": 21600,
+      "channel": 0
+    },
+    {
+      "kind": "silent",
+      "start": 0,
+      "end": 21600,
+      "channel": 1
+    },
+    {
+      "kind": "active",
+      "start": 28800,
+      "end": 96000,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 28800,
+      "end": 96000,
+      "channel": 1
+    },
+    {
+      "kind": "active",
+      "start": 96000,
+      "end": 168000,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 96000,
+      "end": 168000,
+      "channel": 1
+    },
+    {
+      "kind": "active",
+      "start": 168000,
+      "end": 240000,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 168000,
+      "end": 240000,
+      "channel": 1
+    },
+    {
+      "kind": "active",
+      "start": 240000,
+      "end": 312000,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 240000,
+      "end": 312000,
+      "channel": 1
+    },
+    {
+      "kind": "active",
+      "start": 316800,
+      "end": 379200,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 316800,
+      "end": 379200,
+      "channel": 1
+    }
+  ],
+  "frequencies": [],
+  "stereo": "independent"
+}

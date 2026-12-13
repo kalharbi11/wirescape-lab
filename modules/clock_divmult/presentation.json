@@ -2,7 +2,7 @@
  "SPDX-License-Identifier": "GPL-3.0-only",
  "id": "essentials.clock_divmult",
  "name": "Clock Div/Mult",
- "category": "Timing",
+ "category": "Clock",
  "ports": [
   {
    "id": "clock",

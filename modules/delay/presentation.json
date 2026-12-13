@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "fx.delay",
   "name": "Delay",
-  "category": "Effects",
+  "category": "Effect",
   "ports": [
     {
       "id": "left",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleDescriptor } from '../modules/types';
 import type { ModuleRegistry } from '../modules/registry';
-import { inputs, outputs } from '../modules/registry';
+import { groupByCategory, inputs, outputs } from '../modules/registry';
 import { el } from './dom';
 
 export interface LibraryHooks {
@@ -73,21 +73,18 @@ export class Library {
     this.countEl.textContent = `${matches.length} of ${this.registry.all.length}`;
     this.list.replaceChildren();
     const webOut = !!window.wirescape?.web &&
-      (!query.trim() || ['osc out', 'osc.out', 'osc', 'i/o'].some(s => s.includes(query.trim().toLowerCase())));
+      (!query.trim() || ['osc out', 'osc.out', 'osc', 'i/o', 'output'].some(s => s.includes(query.trim().toLowerCase())));
     if (!matches.length && !webOut) {
       this.list.append(el('div', 'library-empty', 'No module matches that.'));
       return;
     }
-    const seen = new Set<string>();
-    for (const m of matches) {
-      if (!seen.has(m.category)) {
-        seen.add(m.category);
-        this.list.append(el('div', 'library-group', m.category.toUpperCase()));
-      }
-      this.list.append(this.item(m));
+    const groups = groupByCategory(matches);
+    for (const g of groups) {
+      this.list.append(el('div', 'library-group', g.name.toUpperCase()));
+      for (const m of g.modules) this.list.append(this.item(m));
     }
     if (webOut && !matches.some(m => m.id === 'osc.out')) {
-      if (!seen.has('I/O')) this.list.append(el('div', 'library-group', 'I/O'));
+      if (!groups.some(g => g.name === 'Output')) this.list.append(el('div', 'library-group', 'OUTPUT'));
       const disabled = el('button', 'library-item muted') as HTMLButtonElement;
       disabled.type = 'button'; disabled.disabled = true;
       disabled.dataset.testid = 'library-item-osc.out';

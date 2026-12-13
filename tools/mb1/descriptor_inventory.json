@@ -112,14 +112,33 @@
     "notes": "event"
    },
    "parameters": {
+    "c0": 9,
+    "c1": 10,
+    "c10": 19,
+    "c11": 20,
+    "c2": 11,
+    "c3": 12,
+    "c4": 13,
+    "c5": 14,
+    "c6": 15,
+    "c7": 16,
+    "c8": 17,
+    "c9": 18,
     "enable1": 0,
     "enable2": 2,
     "enable3": 4,
     "enable4": 6,
+    "inversion": 21,
+    "key": 24,
+    "mode": 8,
+    "octave": 23,
+    "scale": 25,
     "shift1": 1,
     "shift2": 3,
     "shift3": 5,
-    "shift4": 7
+    "shift4": 7,
+    "size": 26,
+    "voicing": 22
    },
    "version": 1
   },
@@ -490,6 +509,49 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.multi_output",
+   "inputs": {
+    "in1": "signal",
+    "in10": "signal",
+    "in11": "signal",
+    "in12": "signal",
+    "in13": "signal",
+    "in14": "signal",
+    "in15": "signal",
+    "in16": "signal",
+    "in2": "signal",
+    "in3": "signal",
+    "in4": "signal",
+    "in5": "signal",
+    "in6": "signal",
+    "in7": "signal",
+    "in8": "signal",
+    "in9": "signal"
+   },
+   "name": "Multi Out",
+   "outputs": {
+    "out1": "signal",
+    "out10": "signal",
+    "out11": "signal",
+    "out12": "signal",
+    "out13": "signal",
+    "out14": "signal",
+    "out15": "signal",
+    "out16": "signal",
+    "out2": "signal",
+    "out3": "signal",
+    "out4": "signal",
+    "out5": "signal",
+    "out6": "signal",
+    "out7": "signal",
+    "out8": "signal",
+    "out9": "signal"
+   },
+   "parameters": {},
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.noise",
    "inputs": {},
    "name": "Noise",
@@ -570,6 +632,25 @@
     "out8": "signal"
    },
    "parameters": {},
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.quad_pan",
+   "inputs": {
+    "audio": "signal"
+   },
+   "name": "Quad Pan",
+   "outputs": {
+    "fl": "signal",
+    "fr": "signal",
+    "rl": "signal",
+    "rr": "signal"
+   },
+   "parameters": {
+    "x": 0,
+    "y": 1
+   },
    "version": 1
   },
   {
@@ -736,6 +817,36 @@
     "scale": 0
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.shape_lfo",
+   "inputs": {
+    "clock": "signal",
+    "reset": "signal"
+   },
+   "name": "Shape LFO",
+   "outputs": {
+    "out": "signal",
+    "phase": "signal",
+    "step": "signal"
+   },
+   "parameters": {
+    "change": 9,
+    "clock_ppq": 12,
+    "depth": 4,
+    "division": 2,
+    "levels": 10,
+    "offset": 5,
+    "phase": 6,
+    "rate": 3,
+    "seed": 11,
+    "shape": 0,
+    "skew": 7,
+    "steps": 8,
+    "sync": 1
+   },
+   "version": 1
   },
   {
    "abi_version": 2,
@@ -1193,6 +1304,149 @@
     "morph_amount": 7,
     "timbre": 3,
     "timbre_amount": 6
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "ports.modal_resonator",
+   "inputs": {
+    "fm": "signal",
+    "in": "signal",
+    "pitch": "signal",
+    "strum": "signal"
+   },
+   "name": "Modal Resonator",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "brightness": 4,
+    "damping": 5,
+    "fm_amount": 7,
+    "frequency": 2,
+    "model": 0,
+    "polyphony": 1,
+    "position": 6,
+    "structure": 3
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "ports.modal_voice",
+   "inputs": {
+    "blow": "signal",
+    "gate": "signal",
+    "pitch": "signal",
+    "strength": "signal",
+    "strike": "signal"
+   },
+   "name": "Modal Voice",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "blow": 4,
+    "blow_timbre": 6,
+    "bow": 2,
+    "bow_pressure": 21,
+    "bow_timbre": 3,
+    "brightness": 11,
+    "coarse": 16,
+    "damping": 12,
+    "envelope": 1,
+    "fine": 17,
+    "flow": 5,
+    "geometry": 10,
+    "mallet": 8,
+    "model": 0,
+    "position": 13,
+    "space": 14,
+    "strength": 15,
+    "strike": 7,
+    "strike_timbre": 9,
+    "vibrato_delay": 20,
+    "vibrato_depth": 18,
+    "vibrato_rate": 19
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "ports.random_sampler",
+   "inputs": {
+    "reset": "signal",
+    "t_clock": "signal",
+    "x_ext": "signal",
+    "xy_clock": "signal"
+   },
+   "name": "Random Sampler",
+   "outputs": {
+    "t1": "signal",
+    "t2": "signal",
+    "t3": "signal",
+    "x1": "signal",
+    "x2": "signal",
+    "x3": "signal",
+    "y": "signal"
+   },
+   "parameters": {
+    "deja_vu": 3,
+    "external": 15,
+    "length": 4,
+    "pw_mean": 16,
+    "pw_random": 17,
+    "rate": 0,
+    "t_bias": 1,
+    "t_deja_vu": 8,
+    "t_jitter": 2,
+    "t_model": 10,
+    "t_range": 11,
+    "x_bias": 6,
+    "x_deja_vu": 9,
+    "x_mode": 12,
+    "x_range": 13,
+    "x_scale": 14,
+    "x_spread": 5,
+    "x_steps": 7,
+    "y_bias": 19,
+    "y_divider": 21,
+    "y_range": 22,
+    "y_spread": 18,
+    "y_steps": 20
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "ports.texture_cloud",
+   "inputs": {
+    "freeze": "signal",
+    "left": "signal",
+    "right": "signal",
+    "trigger": "signal"
+   },
+   "name": "Texture Cloud",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "density": 4,
+    "feedback": 8,
+    "freeze": 10,
+    "mix": 6,
+    "mode": 0,
+    "pitch": 3,
+    "position": 1,
+    "quality": 11,
+    "reverb": 9,
+    "size": 2,
+    "spread": 7,
+    "texture": 5
    },
    "version": 1
   },

@@ -1,0 +1,520 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "ports.random_sampler",
+  "name": "Random Sampler",
+  "category": "Random",
+  "ports": [
+    {
+      "id": "t_clock",
+      "name": "T Clock",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "first"
+    },
+    {
+      "id": "xy_clock",
+      "name": "X Clock",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "first"
+    },
+    {
+      "id": "reset",
+      "name": "Reset",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "trigger",
+      "poly": "first"
+    },
+    {
+      "id": "x_ext",
+      "name": "X Ext",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "pitch",
+      "poly": "first"
+    },
+    {
+      "id": "t1",
+      "name": "T1",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "t2",
+      "name": "T2",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "t3",
+      "name": "T3",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "poly"
+    },
+    {
+      "id": "x1",
+      "name": "X1",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "pitch",
+      "poly": "poly"
+    },
+    {
+      "id": "x2",
+      "name": "X2",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "pitch",
+      "poly": "poly"
+    },
+    {
+      "id": "x3",
+      "name": "X3",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "pitch",
+      "poly": "poly"
+    },
+    {
+      "id": "y",
+      "name": "Y",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "poly"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "rate",
+      "name": "Rate",
+      "minimum": -60,
+      "maximum": 60,
+      "default": 0,
+      "unit": "st",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "t_bias",
+      "name": "T Bias",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "t_jitter",
+      "name": "T Jitter",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "deja_vu",
+      "name": "Deja Vu",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "length",
+      "name": "Length",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "x_spread",
+      "name": "X Spread",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "x_bias",
+      "name": "X Bias",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "x_steps",
+      "name": "X Steps",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "t_deja_vu",
+      "name": "T Deja Vu",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Off"
+        },
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 2,
+          "label": "Locked"
+        }
+      ]
+    },
+    {
+      "id": "x_deja_vu",
+      "name": "X Deja Vu",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Off"
+        },
+        {
+          "value": 1,
+          "label": "On"
+        },
+        {
+          "value": 2,
+          "label": "Locked"
+        }
+      ]
+    },
+    {
+      "id": "t_model",
+      "name": "T Model",
+      "minimum": 0,
+      "maximum": 5,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Complementary"
+        },
+        {
+          "value": 1,
+          "label": "Clusters"
+        },
+        {
+          "value": 2,
+          "label": "Drums"
+        },
+        {
+          "value": 3,
+          "label": "Independent"
+        },
+        {
+          "value": 4,
+          "label": "Divider"
+        },
+        {
+          "value": 5,
+          "label": "Three states"
+        }
+      ]
+    },
+    {
+      "id": "t_range",
+      "name": "T Range",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 1,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "×0.25"
+        },
+        {
+          "value": 1,
+          "label": "×1"
+        },
+        {
+          "value": 2,
+          "label": "×4"
+        }
+      ]
+    },
+    {
+      "id": "x_mode",
+      "name": "X Mode",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Identical"
+        },
+        {
+          "value": 1,
+          "label": "Bump"
+        },
+        {
+          "value": 2,
+          "label": "Tilt"
+        }
+      ]
+    },
+    {
+      "id": "x_range",
+      "name": "X Range",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 2,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "+2 V"
+        },
+        {
+          "value": 1,
+          "label": "+5 V"
+        },
+        {
+          "value": 2,
+          "label": "±5 V"
+        }
+      ]
+    },
+    {
+      "id": "x_scale",
+      "name": "X Scale",
+      "minimum": 0,
+      "maximum": 5,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Major"
+        },
+        {
+          "value": 1,
+          "label": "Minor"
+        },
+        {
+          "value": 2,
+          "label": "Pentatonic"
+        },
+        {
+          "value": 3,
+          "label": "Pelog"
+        },
+        {
+          "value": 4,
+          "label": "Bhairav"
+        },
+        {
+          "value": 5,
+          "label": "Shri"
+        }
+      ]
+    },
+    {
+      "id": "external",
+      "name": "External",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Random"
+        },
+        {
+          "value": 1,
+          "label": "External"
+        }
+      ]
+    },
+    {
+      "id": "pw_mean",
+      "name": "Gate Length",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "pw_random",
+      "name": "Gate Random",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "y_spread",
+      "name": "Y Spread",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "y_bias",
+      "name": "Y Bias",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "y_steps",
+      "name": "Y Steps",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "y_divider",
+      "name": "Y Divider",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "y_range",
+      "name": "Y Range",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 2,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "+2 V"
+        },
+        {
+          "value": 1,
+          "label": "+5 V"
+        },
+        {
+          "value": 2,
+          "label": "±5 V"
+        }
+      ]
+    }
+  ]
+}

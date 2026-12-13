@@ -7,6 +7,34 @@ import catalogue from '../../public/wirescape_modules.json' with { type: 'json' 
 const descriptors = new Map(catalogue.modules.map(m => [m.id, m]));
 const outputRoutes = (module: number) => [0, 1].map(bus_channel => ({ module, port: 'audio', bus_channel }));
 
+/** One patch `outputs` entry: a module output port sent to device bus `bus_channel` (0..15). */
+export interface OutputRoute { module: number; port: string; bus_channel: number; [extra: string]: unknown }
+/** One undoable routing gesture on a module: new buses per port, optionally a new rail count. */
+export interface RouteEdit {
+  module: number;
+  routes: { port: string; buses: number[] }[];
+  portsShown?: { dir: 'input' | 'output'; count: number };
+}
+/** Device buses a route may name (patch/types.ts `outputs`; bus n plays on device channel n + 1). */
+export const BUS_COUNT = 16;
+const MULTI_OUT_INPUT = /^in([1-9]|1[0-6])$/;
+/**
+ * The output port a sink module's input is routed through, or undefined when the
+ * input has no device-channel picker. Output passes `audio` to `audio`; Multi Out
+ * passes `inN` to `outN`.
+ */
+export function routePortFor(type: string, input: string): string | undefined {
+  if (type === 'essentials.output') return input === 'audio' ? 'audio' : undefined;
+  if (type === 'essentials.multi_output') return MULTI_OUT_INPUT.test(input) ? `out${input.slice(2)}` : undefined;
+  return undefined;
+}
+/** Routes a newly added module gets: Output on buses 0 and 1, Multi Out's Ch 1 / Ch 2 on 0 / 1. */
+export function defaultRoutes(type: string, module: number): OutputRoute[] {
+  if (type === 'essentials.output') return outputRoutes(module);
+  if (type === 'essentials.multi_output') return [0, 1].map(bus_channel => ({ module, port: `out${bus_channel + 1}`, bus_channel }));
+  return [];
+}
+
 export type PatchEvent =
   | { t: 'reset' }
   | { t: 'module-added'; id: number }
@@ -19,6 +47,7 @@ export type PatchEvent =
   | { t: 'position'; id: number }
   | { t: 'label'; id: number }
   | { t: 'ui'; id: number }
+  | { t: 'routes'; id: number }
   | { t: 'view' };
 
 type Listener = (e: PatchEvent) => void;
@@ -144,9 +173,10 @@ export class PatchDoc {
     const version = descriptors.get(type)?.version;
     this.modules.set(id, { id, module: type, ...(version !== undefined ? { version } : {}), parameters: { ...params },
       ...(config !== undefined ? { config: structuredClone(config) as PatchModule['config'] } : {}) });
-    if (type === 'essentials.output') {
-      if (Array.isArray(this.extras.outputs)) this.extras.outputs.push(...outputRoutes(id));
-    }
+    const added = defaultRoutes(type, id);
+    if (Array.isArray(this.extras.outputs)) this.extras.outputs.push(...added);
+    // Without an `outputs` array only the lowest Output plays (protocol §5); Multi Out authors the array.
+    else if (added.length && type !== 'essentials.output') this.extras.outputs = [...this.routes(), ...added];
     (this.ui.positions ??= {})[String(id)] = [Math.round(x), Math.round(y)];
     this.emit({ t: 'module-added', id });
     return id;
@@ -211,6 +241,63 @@ export class PatchDoc {
   setView(x: number, y: number, zoom: number): void {
     this.ui.view = { ...this.ui.view, x, y, zoom };
     this.emit({ t: 'view' });
+  }
+
+  // ---- device-channel routes (patch `outputs`) ---------------------------
+
+  /**
+   * Every route in the patch. A patch without an `outputs` array plays through the
+   * engine's default (protocol §5: the lowest-numbered Output's `audio` on buses 0
+   * and 1), so that default is what this returns, and what the first edit authors.
+   */
+  routes(): readonly OutputRoute[] {
+    if (Array.isArray(this.extras.outputs)) return this.extras.outputs as OutputRoute[];
+    const first = [...this.modules.values()].filter(m => m.module === 'essentials.output').sort((a, b) => a.id - b.id)[0];
+    return first ? outputRoutes(first.id) : [];
+  }
+
+  /** How many routes the patch would keep if each listed port were routed to its new buses. */
+  routeCountAfter(module: number, changes: readonly { port: string; buses: readonly number[] }[]): number {
+    const ports = new Set(changes.map(c => c.port));
+    return this.routes().filter(r => !(r.module === module && ports.has(r.port))).length
+      + changes.reduce((n, c) => n + new Set(c.buses).size, 0);
+  }
+
+  /** Buses one module port is routed to, ascending. */
+  busesFor(module: number, port: string): number[] {
+    return this.routes().filter(r => r.module === module && r.port === port).map(r => r.bus_channel).sort((a, b) => a - b);
+  }
+
+  /** The lowest bus no route in the patch uses, or undefined when all 16 are taken. */
+  freeBus(): number | undefined {
+    const used = new Set(this.routes().map(r => r.bus_channel));
+    for (let b = 0; b < BUS_COUNT; ++b) if (!used.has(b)) return b;
+    return undefined;
+  }
+
+  /**
+   * Route one module port to exactly `buses` (none removes its routes). Other routes keep
+   * their order and fields; the port's new entries take the place of its first old one.
+   */
+  setRoute(module: number, port: string, buses: readonly number[]): void {
+    if (!this.modules.has(module)) return;
+    const wanted = [...new Set(buses)].filter(b => Number.isInteger(b) && b >= 0 && b < BUS_COUNT).sort((a, b) => a - b);
+    const list = [...this.routes()];
+    const mine = (r: OutputRoute) => r.module === module && r.port === port;
+    const at = list.findIndex(mine);
+    const kept = list.filter(r => !mine(r));
+    const fresh = wanted.map(bus_channel => ({ module, port, bus_channel }));
+    kept.splice(at < 0 ? kept.length : list.slice(0, at).filter(r => !mine(r)).length, 0, ...fresh);
+    this.extras.outputs = kept;
+    this.emit({ t: 'routes', id: module });
+  }
+
+  /** How many ports a collapsed rail shows (`ui.portsShown`), as a document edit. */
+  setPortsShown(module: number, dir: 'input' | 'output', count: number): void {
+    const all = { ...((this.ui.portsShown ?? {}) as Record<string, Record<string, number>>) };
+    all[String(module)] = { ...(all[String(module)] ?? {}), [dir]: count };
+    this.ui.portsShown = all;
+    this.emit({ t: 'ui', id: module });
   }
 
   // ---- parameters -------------------------------------------------------

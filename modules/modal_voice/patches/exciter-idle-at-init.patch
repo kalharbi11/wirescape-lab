@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# eurorack f4cfa7697095a28d292bff758beb51deb49b5a86. Init leaves phase_ to the zeroed static
+# memory, so the strike sample player starts playing its first sample at power-on, with no gate.
+# The module rebuilds voices on every reset and patch load, where that would be a spurious hit.
+# Start the phase past every sample instead (sample lengths are < 65536): the sample player stays
+# silent until the first rising edge, which sets the phase to 0 as before. The blow exciter's
+# granular player wraps its phase freely, so its start point is the only change there.
+--- a/elements/dsp/exciter.cc
++++ b/elements/dsp/exciter.cc
+@@ -50,6 +50,7 @@
+   damp_state_ = 0.0f;
+   delay_ = 0;
+   plectrum_delay_ = 0;
++  phase_ = 0xffffffff;
+   particle_state_ = 0.5f;
+   damping_ = 0.0f;
+   signature_ = 0.0f;

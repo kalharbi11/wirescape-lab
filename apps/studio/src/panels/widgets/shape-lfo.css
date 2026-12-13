@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Shape LFO display and shape strip. Displays have no box (displays.css). */
+.slfo-pane { width: 100%; min-width: 0; margin: 0 0 8px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.slfo-canvas { height: 96px; }
+.slfo-label {
+  position: absolute; left: 4px; top: 1px; pointer-events: none;
+  font: 400 10px var(--mono); color: var(--graph); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+}
+.slfo-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.slfo-shapes { display: flex; gap: 1px; }
+.slfo-shape {
+  appearance: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px;
+  display: grid; place-items: center; background: transparent; color: var(--mute); cursor: pointer;
+  transition: background var(--t-fast, 100ms), color var(--t-fast, 100ms);
+}
+.slfo-shape:hover { color: var(--graph); background: var(--card2, #f4f4f2); }
+/* Selection is ink; rust is only for what is live. */
+.slfo-shape[aria-checked="true"] { background: var(--ink); color: var(--card); }
+.slfo-shape:focus-visible, .slfo-dice:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.slfo-shape svg { width: 20px; height: 12px; overflow: visible; }
+.slfo-shape path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.slfo-dice {
+  appearance: none; margin-left: auto; width: 30px; height: 30px; padding: 0; display: grid; place-items: center;
+  border: 0.5px solid var(--hair); border-radius: 7px; background: transparent; color: var(--graph); cursor: pointer;
+}
+.slfo-dice:hover { border-color: var(--graph); }
+.slfo-dice[hidden] { display: none; }
+.slfo-dice svg { width: 13px; height: 13px; }
+.slfo-dice rect { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.slfo-dice circle { fill: currentColor; }
+[data-hit="touch"] .slfo-shape, [data-hit="touch"] .slfo-dice { height: 44px; }
+
+/* The pane draws the readouts; the generic rows would only repeat them as numbers. */
+.panel-core:has(.slfo-pane) .readouts-pane { display: none; }

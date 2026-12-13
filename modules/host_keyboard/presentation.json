@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "host.keyboard",
   "name": "Keyboard",
-  "category": "MIDI / control",
+  "category": "MIDI & Control",
   "ports": [
     {
       "id": "pitch",

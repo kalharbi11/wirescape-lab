@@ -41,9 +41,18 @@ inline bool render_callback_block(AppEngine *engine, float *scratch, uint32_t ca
         faults.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
-    for (unsigned long i = 0; i < frames; ++i)
+    // Live output level: ramp linearly from the last block's gain to the current target across this block,
+    // so a level change never clicks. Then the soft safety limiter (output_policy.h).
+    const float from = ws_output_gain_applied.load(std::memory_order_relaxed);
+    const float to = ws_output_gain_target.load(std::memory_order_relaxed);
+    const float step = frames && from != to ? (to - from) / float(frames) : 0.f;
+    float gain = from;
+    for (unsigned long i = 0; i < frames; ++i) {
+        gain = step != 0.f ? from + step * float(i + 1) : to;
         for (uint32_t c = 0; c < channels; ++c)
-            out[i * channels + c] = std::clamp(rows[c][i] * WS_OUTPUT_GAIN, -1.f, 1.f);
+            out[i * channels + c] = ws_output_sample(rows[c][i] * gain);
+    }
+    ws_output_gain_applied.store(to, std::memory_order_relaxed);
     return true;
 }
 } // namespace wirescape::audio

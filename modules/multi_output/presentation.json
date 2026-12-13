@@ -1,0 +1,297 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.multi_output",
+  "name": "Multi Out",
+  "category": "Output",
+  "ports": [
+    {
+      "id": "in1",
+      "name": "Ch 1",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in2",
+      "name": "Ch 2",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in3",
+      "name": "Ch 3",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in4",
+      "name": "Ch 4",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in5",
+      "name": "Ch 5",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in6",
+      "name": "Ch 6",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in7",
+      "name": "Ch 7",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in8",
+      "name": "Ch 8",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in9",
+      "name": "Ch 9",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in10",
+      "name": "Ch 10",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in11",
+      "name": "Ch 11",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in12",
+      "name": "Ch 12",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in13",
+      "name": "Ch 13",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in14",
+      "name": "Ch 14",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in15",
+      "name": "Ch 15",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "in16",
+      "name": "Ch 16",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out1",
+      "name": "Ch 1",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out2",
+      "name": "Ch 2",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out3",
+      "name": "Ch 3",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out4",
+      "name": "Ch 4",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out5",
+      "name": "Ch 5",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out6",
+      "name": "Ch 6",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out7",
+      "name": "Ch 7",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out8",
+      "name": "Ch 8",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out9",
+      "name": "Ch 9",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out10",
+      "name": "Ch 10",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out11",
+      "name": "Ch 11",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out12",
+      "name": "Ch 12",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out13",
+      "name": "Ch 13",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out14",
+      "name": "Ch 14",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out15",
+      "name": "Ch 15",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    },
+    {
+      "id": "out16",
+      "name": "Ch 16",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": null
+    }
+  ],
+  "parameters": []
+}

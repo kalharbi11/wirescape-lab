@@ -10,6 +10,8 @@
 #include "runtime_patch_normalize.h"
 #include "wirescape_sidecar_categories.h"
 #include "readout_test_module.h"
+#include "wirescape/output_policy.h"
+#include "output_preference.h"
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -361,6 +363,18 @@ Session::Session(Options options, std::unique_ptr<midi::Backend> injected_midi)
     } catch (...) {
         preferences_ = Json::object();
     }
+    // Capability outputGain (workshop): the saved live output level, 0 dB (unity) when absent or invalid.
+    if (preferences_.is_object() && preferences_.contains("audio") && preferences_["audio"].is_object()) {
+        const auto &stored = preferences_["audio"].value("outputGainDb", Json());
+        if (stored.is_number() && std::isfinite(stored.get<double>()) &&
+            stored.get<double>() >= WS_OUTPUT_GAIN_DB_MIN && stored.get<double>() <= WS_OUTPUT_GAIN_DB_MAX)
+            output_gain_db_ = stored.get<double>();
+    }
+    ws_set_output_gain_db(output_gain_db_);
+    // Workshop automatic output: on only when the profile asks for it and no --device was given.
+    auto_output_ = options_.device.empty() && preferences_.is_object() && preferences_.contains("audio") &&
+                   preferences_["audio"].is_object() && preferences_["audio"].value("autoOutput", Json()) == Json(true);
+    ws_output_gain_applied.store(ws_output_gain_target.load(std::memory_order_relaxed), std::memory_order_relaxed);
     std::unique_ptr<midi::Backend> scripted_source = std::move(injected_midi);
     if (options_.scripted_midi) {
         need(!scripted_source, "invalid", "Cannot combine scripted and injected MIDI");
@@ -462,7 +476,24 @@ void Session::start_audio(std::chrono::steady_clock::time_point now, StoppedGrap
     stop_sink_.store(false);
     audio_reason_.clear();
     if (options_.audio) {
+        std::string auto_pick;
         try {
+            // Workshop automatic output: external interface, else Realtek headphones, else Realtek speakers
+            // (output_preference.h). A manual selectAudioDevice this session wins until restart.
+            if (auto_output_ && !manual_output_) {
+                const auto list = audio::devices(options_.directory, {false, {}, {}});
+                std::vector<OutputCandidate> candidates;
+                for (const auto &d : list)
+                    candidates.push_back({d.id, d.name, d.host_api, d.supported && d.output_channels >= 2});
+                auto_pick = preferred_output(candidates, device_, auto_skip_);
+                if (auto_pick.empty() && !auto_skip_.empty()) { // every match failed: start the round again
+                    auto_skip_.clear();
+                    auto_pick = preferred_output(candidates, device_);
+                }
+                if (!auto_pick.empty()) device_ = auto_pick;
+                auto_names_ = audio::output_names();
+                auto_names_due_ = now + std::chrono::seconds(2);
+            }
             // Resolve the default only before any identity has been selected.
             // A remembered/missing output must never be replaced by the default.
             if (device_.empty() || device_.find('|') == std::string::npos) {
@@ -492,11 +523,19 @@ void Session::start_audio(std::chrono::steady_clock::time_point now, StoppedGrap
             audio_error_.clear(); // an actual successful reopen clears the last error
             audio_backoff_ = std::chrono::milliseconds(100);
         } catch (const audio::RateUnsupported &) {
+            if (!auto_pick.empty()) { // an automatic pick that refuses the rate: try the next output
+                auto_skip_.insert(auto_pick);
+                audio_state_ = "reconnecting";
+                audio_retry_ = now;
+                if (!engine_) throw;
+                return;
+            }
             audio_state_ = "no-device";
             audio_reason_ = "rate-unsupported"; // invalid rates are refusals, never retry loops
         } catch (const audio::ShutdownFailure &) {
             throw;
         } catch (const std::exception &e) {
+            if (!auto_pick.empty()) auto_skip_.insert(auto_pick); // the next retry tries the next output
             audio_error_ = audio::bounded_audio_error(e.what());
             audio_state_ = device_.empty() ? "no-device" : "reconnecting";
             audio_retry_ = now + audio_backoff_;
@@ -1599,6 +1638,117 @@ Json Session::apply(const Json &command) {
         }
     }
 
+    // Capability outputChannels: the stream-only half of setBufferFrames. The
+    // channel count never reaches the engine config, so the prepared graph is
+    // kept and only the device stream is stopped and reopened.
+    // Capability outputGain (workshop): the live device output level in dB, -40..+12, 0 = unity. A runtime
+    // value only: no stream restart, no graph change, gen unchanged; the device callback ramps to it over one
+    // block. Persisted as audio.outputGainDb. Accepted under null audio too (nothing is opened there).
+    if (type == "setOutputGain") {
+        const double db = number(command.at("db"), WS_OUTPUT_GAIN_DB_MIN, WS_OUTPUT_GAIN_DB_MAX);
+        const auto old_preferences = preferences_;
+        try {
+            const bool stored = preferences_.contains("audio") && preferences_["audio"].is_object() &&
+                                preferences_["audio"].value("outputGainDb", Json()) == Json(db);
+            if (!stored) {
+                preferences_["audio"]["outputGainDb"] = db;
+                persist();
+            }
+        } catch (...) {
+            preferences_ = old_preferences;
+            throw;
+        }
+        output_gain_db_ = db;
+        ws_set_output_gain_db(db);
+        return nullptr;
+    }
+
+    if (type == "setOutputChannels") {
+        const auto value = integer(command.at("channels"));
+        need(value >= 2 && value <= 16, "invalid", "Output channels outside 2..16");
+        need(options_.audio || options_.null_audio, "unavailable", "Audio access not authorized");
+        const auto requested = uint32_t(value);
+        const bool stored = preferences_.contains("audio") && preferences_["audio"].is_object() &&
+                            preferences_["audio"].value("outputChannels", Json()) == Json(requested);
+        if (options_.null_audio) {
+            // Null audio opens no device: accept and persist the value for the
+            // next device run without restarting the sink (gen unchanged).
+            const auto old_channels = options_.output_channels;
+            const auto old_preferences = preferences_;
+            try {
+                options_.output_channels = requested;
+                if (!stored) {
+                    preferences_["audio"]["outputChannels"] = requested;
+                    persist();
+                }
+            } catch (...) {
+                options_.output_channels = old_channels;
+                preferences_ = old_preferences;
+                throw;
+            }
+            return nullptr;
+        }
+        need(stream_ && stream_->running(), "unavailable", "No active audio stream");
+        const auto old_channels = options_.output_channels;
+        const auto old_preferences = preferences_;
+        if (requested == options_.output_channels) {
+            if (!stored) {
+                try {
+                    preferences_["audio"]["outputChannels"] = requested;
+                    persist();
+                } catch (...) {
+                    preferences_ = old_preferences;
+                    throw;
+                }
+            }
+            return nullptr;
+        }
+        // An ASIO driver may answer the reopen with a preferred block beyond capacity
+        // (open_at_driver_block): carry the graph and report it as setBufferFrames does.
+        const auto old_config = config_;
+        const auto old_block = options_.block, old_requested = requested_block_;
+        osc_out_->stop();
+        osc_->stop();
+        auto resume_osc = [this](void *) noexcept {
+            try {
+                start_osc();
+            } catch (...) {
+                osc_out_->stop();
+                osc_->stop();
+            }
+        };
+        std::unique_ptr<void, decltype(resume_osc)> osc_restart(this, resume_osc);
+        stop_midi();
+        stop_audio();
+        StoppedGraph previous;
+        Json fresh = Json::array();
+        try {
+            options_.output_channels = requested;
+            start_audio(std::chrono::steady_clock::now(), &previous, &fresh);
+            need(stream_ && stream_->running(), "unavailable", "Audio device refused the new stream");
+            start_midi();
+            preferences_["audio"]["outputChannels"] = requested;
+            Json result = previous.engine ? Json{{"freshModules", std::move(fresh)}} : Json(nullptr);
+            persist(); // only after the replacement stream is running
+            ++generation_;
+            ++osc_filter_generation_;
+            if (previous.engine) keyboard_.fill(false);
+            return result;
+        } catch (...) {
+            stop_midi();
+            stop_audio();
+            if (previous.engine) swap_stopped_graph(previous);
+            config_ = old_config;
+            options_.block = old_block;
+            requested_block_ = old_requested;
+            options_.output_channels = old_channels;
+            preferences_ = old_preferences;
+            start_audio();
+            start_midi();
+            throw Refusal("unavailable", "Stream change refused; previous configuration restored");
+        }
+    }
+
     if (type == "selectAudioDevice") {
         need(command.at("deviceId").is_string());
         auto id = command.at("deviceId").get<std::string>();
@@ -1639,6 +1789,8 @@ Json Session::apply(const Json &command) {
         stop_midi();
         stop_audio();
         device_ = id;
+        const bool old_manual = manual_output_;
+        manual_output_ = true; // the owner's pick holds until restart (workshop automatic output)
         try {
             start_audio(std::chrono::steady_clock::now(), &previous, &fresh);
             need(!options_.audio || bool(stream_), "unavailable", "Cannot open audio output");
@@ -1658,6 +1810,7 @@ Json Session::apply(const Json &command) {
             options_.block = old_block;
             requested_block_ = old_requested;
             device_ = old_device;
+            manual_output_ = old_manual;
             start_audio();
             start_midi();
             if (rate_refused) refuse_rate();
@@ -2027,6 +2180,7 @@ Json Session::audio_status() const {
         result["renderedBlocks"] = rendered_blocks_.load(std::memory_order_relaxed) +
             (stream_ ? stream_->rendered_blocks() : 0);
     if (selected) result["outputChannels"] = stream_->output_channels();
+    if (output_gain_db_ != 0) result["outputGainDb"] = output_gain_db_; // absent = 0 dB (keeps v0 status bytes)
     if (!audio_reason_.empty()) result["reason"] = audio_reason_;
     if (!audio_error_.empty()) result["error"] = audio_error_;
     // The ASIO driver forced bufferFrames; the user's saved size is unchanged.
@@ -2051,7 +2205,7 @@ Json Session::hello() const {
     Json capabilities = Json::array(
         {"midiLearn", "telemetry.playhead", "telemetry.monitor", "setSampleRate", "setBufferFrames", "osc", "osc.out",
          "applyGraph", "configDeferred", "audio.renderLiveness", "controllerStream", "controllerStream.controlPort",
-         "transport", "telemetry.readouts"});
+         "transport", "telemetry.readouts", "outputChannels", "outputGain"});
     return {{"v", 0},
             {"session", token_},
             {"type", "hello"},
@@ -2193,7 +2347,7 @@ bool Session::poll_audio(std::chrono::steady_clock::time_point now, bool enumera
     auto previous = audio_state_;
     const auto matches = std::count_if(audio_devices_.begin(), audio_devices_.end(),
                                        [&](const Json &d) { return d.at("id") == device_; });
-    if (stream_ && (!stream_->running() || (enumerated && matches == 0))) {
+    if (stream_ && (!stream_->running() || (enumerated && matches == 0) || auto_rescan_)) {
         // A hot-unplug retires an audio callback while preserving the graph.
         // Quiesce OSC ingress until the owned audio stream is joined.
         osc_out_->stop();
@@ -2213,6 +2367,11 @@ bool Session::poll_audio(std::chrono::steady_clock::time_point now, bool enumera
         audio_state_ = "device-lost";
         audio_backoff_ = std::chrono::milliseconds(100);
         audio_retry_ = now + audio_backoff_;
+        if (auto_rescan_) { // a better output appeared: reopen through the policy now
+            auto_rescan_ = false;
+            audio_state_ = "reconnecting";
+            audio_retry_ = now;
+        }
     } else if (!stream_) {
         if (audio_reason_ == "rate-unsupported") return false;
         if (audio_state_ == "device-lost") audio_state_ = "reconnecting";
@@ -2300,6 +2459,17 @@ bool Session::poll(std::chrono::steady_clock::time_point now) {
     const bool cold_due = !cold_enumeration_ || now - *cold_enumeration_ >= kColdEnumeration;
     if (!warm && cold_due) cold_enumeration_ = now;
     const auto enumerated = refresh_devices(warm || cold_due, !warm);
+    // Workshop automatic output: PortAudio's list is fixed while a stream runs, so watch the plain output
+    // names every 2 s and reopen through the policy when an interface or headphones appear.
+    if (auto_output_ && !manual_output_ && options_.audio && stream_ && stream_->running() && now >= auto_names_due_) {
+        auto_names_due_ = now + std::chrono::seconds(2);
+        auto names = audio::output_names();
+        if (names != auto_names_) {
+            if (better_output_appeared(auto_names_, names)) auto_rescan_ = true;
+            auto_names_ = std::move(names);
+            auto_skip_.clear();
+        }
+    }
     auto changed = poll_audio(now, enumerated);
     if (midi_retry_error_ && (!midi_->enabled().empty() || midi_->recovering()) &&
         now >= midi_retry_ && (!options_.audio || stream_)) {

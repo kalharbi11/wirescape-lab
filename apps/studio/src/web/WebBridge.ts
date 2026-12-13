@@ -10,7 +10,7 @@ type Message = Record<string, unknown>;
 type Reply = { ok: boolean; gen: string; code?: string; message?: string };
 
 const NO_DEVICES = new Set(['listAudioDevices', 'listMidiDevices']);
-const IGNORED = new Set(['selectAudioDevice', 'setMidiEnabled', 'setSampleRate', 'setBufferFrames', 'setOsc']);
+const IGNORED = new Set(['selectAudioDevice', 'setMidiEnabled', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
 
 export class WebBridge implements WirescapeBridge {
   readonly platform = 'linux' as const;

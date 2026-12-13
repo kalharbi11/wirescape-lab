@@ -1,0 +1,443 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.shape_lfo",
+ "name": "Shape LFO",
+ "category": "Modulation",
+ "ports": [
+  {
+   "id": "clock",
+   "name": "Clock",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "reset",
+   "name": "Reset",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "trigger",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "out",
+   "name": "Out",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_bi",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "phase",
+   "name": "Phase",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "step",
+   "name": "Step",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "trigger",
+   "poly": "poly",
+   "stereo_pair": null
+  }
+ ],
+ "parameters": [
+  {
+   "id": "shape",
+   "name": "Shape",
+   "minimum": 0,
+   "maximum": 6,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Sine"
+    },
+    {
+     "value": 1,
+     "label": "Triangle"
+    },
+    {
+     "value": 2,
+     "label": "Ramp up"
+    },
+    {
+     "value": 3,
+     "label": "Ramp down"
+    },
+    {
+     "value": 4,
+     "label": "Square"
+    },
+    {
+     "value": 5,
+     "label": "Random steps"
+    },
+    {
+     "value": 6,
+     "label": "Smooth random"
+    }
+   ]
+  },
+  {
+   "id": "sync",
+   "name": "Sync",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Hz"
+    },
+    {
+     "value": 1,
+     "label": "Sync"
+    }
+   ]
+  },
+  {
+   "id": "division",
+   "name": "Rate",
+   "minimum": 0,
+   "maximum": 20,
+   "default": 5,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "16"
+    },
+    {
+     "value": 1,
+     "label": "8"
+    },
+    {
+     "value": 2,
+     "label": "4"
+    },
+    {
+     "value": 3,
+     "label": "3"
+    },
+    {
+     "value": 4,
+     "label": "2"
+    },
+    {
+     "value": 5,
+     "label": "1"
+    },
+    {
+     "value": 6,
+     "label": "1/2."
+    },
+    {
+     "value": 7,
+     "label": "1/2"
+    },
+    {
+     "value": 8,
+     "label": "1/4."
+    },
+    {
+     "value": 9,
+     "label": "1/2T"
+    },
+    {
+     "value": 10,
+     "label": "1/4"
+    },
+    {
+     "value": 11,
+     "label": "1/8."
+    },
+    {
+     "value": 12,
+     "label": "1/4T"
+    },
+    {
+     "value": 13,
+     "label": "1/8"
+    },
+    {
+     "value": 14,
+     "label": "1/16."
+    },
+    {
+     "value": 15,
+     "label": "1/8T"
+    },
+    {
+     "value": 16,
+     "label": "1/16"
+    },
+    {
+     "value": 17,
+     "label": "1/16T"
+    },
+    {
+     "value": 18,
+     "label": "1/32"
+    },
+    {
+     "value": 19,
+     "label": "1/32T"
+    },
+    {
+     "value": 20,
+     "label": "1/64"
+    }
+   ],
+   "visibleWhen": {
+    "param": "sync",
+    "values": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "rate",
+   "name": "Rate",
+   "minimum": 0.01,
+   "maximum": 40,
+   "default": 1,
+   "unit": "Hz",
+   "taper": "log",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true,
+   "visibleWhen": {
+    "param": "sync",
+    "values": [
+     0
+    ]
+   }
+  },
+  {
+   "id": "depth",
+   "name": "Depth",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "offset",
+   "name": "Offset",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "phase",
+   "name": "Phase",
+   "minimum": 0,
+   "maximum": 360,
+   "default": 0,
+   "unit": "°",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "skew",
+   "name": "Skew",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true,
+   "visibleWhen": {
+    "param": "shape",
+    "values": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "steps",
+   "name": "Steps",
+   "minimum": 1,
+   "maximum": 16,
+   "default": 8,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "visibleWhen": {
+    "param": "shape",
+    "values": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "change",
+   "name": "Change",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true,
+   "visibleWhen": {
+    "param": "shape",
+    "values": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "levels",
+   "name": "Levels",
+   "minimum": 1,
+   "maximum": 16,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 1,
+     "label": "Off"
+    },
+    {
+     "value": 2,
+     "label": "2"
+    },
+    {
+     "value": 3,
+     "label": "3"
+    },
+    {
+     "value": 4,
+     "label": "4"
+    },
+    {
+     "value": 5,
+     "label": "5"
+    },
+    {
+     "value": 6,
+     "label": "6"
+    },
+    {
+     "value": 7,
+     "label": "7"
+    },
+    {
+     "value": 8,
+     "label": "8"
+    },
+    {
+     "value": 9,
+     "label": "9"
+    },
+    {
+     "value": 10,
+     "label": "10"
+    },
+    {
+     "value": 11,
+     "label": "11"
+    },
+    {
+     "value": 12,
+     "label": "12"
+    },
+    {
+     "value": 13,
+     "label": "13"
+    },
+    {
+     "value": 14,
+     "label": "14"
+    },
+    {
+     "value": 15,
+     "label": "15"
+    },
+    {
+     "value": 16,
+     "label": "16"
+    }
+   ],
+   "visibleWhen": {
+    "param": "shape",
+    "values": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "seed",
+   "name": "Seed",
+   "minimum": 0,
+   "maximum": 65535,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false
+  },
+  {
+   "id": "clock_ppq",
+   "name": "Clock PPQ",
+   "minimum": 1,
+   "maximum": 24,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false
+  }
+ ]
+}

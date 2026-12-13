@@ -61,6 +61,13 @@
   "essentials.min_max",
   "essentials.arithmetic",
   "essentials.sample_hold",
-  "essentials.ab_switch"
+  "essentials.ab_switch",
+  "essentials.quad_pan",
+  "essentials.multi_output",
+  "ports.texture_cloud",
+  "ports.random_sampler",
+  "ports.modal_resonator",
+  "ports.modal_voice",
+  "essentials.shape_lfo"
  ]
 }

@@ -1,0 +1,134 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "RNDSM",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "label": "T",
+      "cells": [
+        {
+          "label": "01 / T",
+          "rows": [
+            [
+              "rate"
+            ],
+            [
+              "t_bias",
+              "t_jitter"
+            ],
+            [
+              "t_model",
+              "t_range"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DEJA VU",
+      "cells": [
+        {
+          "label": "02 / DEJA VU",
+          "rows": [
+            [
+              "deja_vu",
+              "length"
+            ],
+            [
+              "t_deja_vu",
+              "x_deja_vu"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "X",
+      "cells": [
+        {
+          "label": "03 / X",
+          "rows": [
+            [
+              "x_spread",
+              "x_bias",
+              "x_steps"
+            ],
+            [
+              "x_mode",
+              "x_range"
+            ],
+            [
+              "x_scale",
+              "external"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MORE",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "04 / Y AND GATES",
+          "rows": [
+            [
+              "pw_mean",
+              "pw_random"
+            ],
+            [
+              "y_spread",
+              "y_bias",
+              "y_steps"
+            ],
+            [
+              "y_divider",
+              "y_range"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "t_jitter": "JITTER",
+    "deja_vu": "DEJA VU",
+    "t_deja_vu": "T DV",
+    "x_deja_vu": "X DV",
+    "x_spread": "SPREAD",
+    "x_steps": "STEPS",
+    "pw_mean": "GATE LEN",
+    "pw_random": "GATE RND",
+    "y_divider": "Y DIV"
+  },
+  "roles": {
+    "rate": "hero",
+    "t_bias": "primary",
+    "t_jitter": "secondary",
+    "t_model": "select",
+    "t_range": "select",
+    "deja_vu": "hero",
+    "length": "primary",
+    "t_deja_vu": "select",
+    "x_deja_vu": "select",
+    "x_spread": "primary",
+    "x_bias": "primary",
+    "x_steps": "primary",
+    "x_mode": "select",
+    "x_range": "select",
+    "x_scale": "select",
+    "external": "toggle",
+    "pw_mean": "trim",
+    "pw_random": "trim",
+    "y_spread": "trim",
+    "y_bias": "trim",
+    "y_steps": "trim",
+    "y_divider": "trim",
+    "y_range": "select"
+  },
+  "modPorts": [
+    "deja_vu",
+    "x_spread"
+  ]
+}

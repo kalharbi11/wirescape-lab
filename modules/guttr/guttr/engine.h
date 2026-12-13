@@ -105,7 +105,7 @@ struct Core {
         clear_bus();
         frame = 0; time = 0; ctlLeft = 0; sjT = sjA = sjB = sharedJit = 0; sjN = 1;
         lmCut = lmC = lmCStep = lmRatio = 0;
-        masterGain = db(get(G, level)); masterStep = 0;
+        masterGain = db(get(G, level) + cal.makeupDb); masterStep = 0;
         wetGain = get(G, wet) * 1.4; wetStep = 0;
         usedMask = 0;
         polyGrit = false;
@@ -353,7 +353,7 @@ struct Core {
         }
         lmCStep = ((1 - std::pow(10., -lmCut / 20)) - lmC) / n;
         // Initial configuration is immediate; later automation ramps over the tick.
-        const double targetMaster = db(get(G, level)), targetWet = get(G, wet) * 1.4;
+        const double targetMaster = db(get(G, level) + cal.makeupDb), targetWet = get(G, wet) * 1.4;
         if (frame == 0) { masterGain = targetMaster; wetGain = targetWet; }
         masterStep = (targetMaster - masterGain) / n;
         wetStep = (targetWet - wetGain) / n;
@@ -650,7 +650,7 @@ struct Core {
         lmCut += (cutT - lmCut) * (1 - std::exp(-dt / .4));
         if (cutT == 0 && lmCut < .02) lmCut = 0;
         // Ramps finish on this boundary, so successive control ramps do not drift.
-        masterGain = db(get(G, level));
+        masterGain = db(get(G, level) + cal.makeupDb);
         wetGain = get(G, wet) * 1.4;
         for (auto &s : singers)
             if (s.active) {

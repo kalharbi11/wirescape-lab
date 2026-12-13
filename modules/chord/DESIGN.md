@@ -38,3 +38,18 @@ DSP, module.cpp and module.json blobs are unchanged between that candidate
 and the current pin. Pin PR #57 merged at workshop `ed24cc8`; the fixed lab revision is now pinned.
 Release probe and identical passed on integrated head `758c1f5` on all three release platforms; ASan/UBSan tests/demo passed. Re-run exact-head gates after subsequent index reconciliation before merge.
 Hosted CI is the routine verification environment.
+
+## chord-ui (workshop, 2026-12-07)
+Appends `mode`, `c0..c11`, `inversion`, `voicing`, `octave`, `key`, `scale` and `size`
+(slots 8..26, `kStepped`) and four readouts (`root`, `quality`, `held`, `count`). IDs,
+order and meaning of slots 0..7 are unchanged and `mode` defaults to 0, so mode 0 is the
+old code path, byte for byte. Only the `keys[]`/`count` building in `note_on` branches:
+modes 1 and 2 read their parameters at the event offset like mode 0, build at most five
+offsets in a fixed array (QUALITIES table in `groove/chords.ts` order; Quantizer scale
+masks), then invert, voice and shift by octave, each followed by an insertion sort.
+Release, pending, choke and identity code is untouched. Readouts are written at the end of
+every `process()` from three members set when a chord is accepted (and reset by `reset()`).
+No allocation, locks or I/O. `apps/studio/src/theory/chordVoicing.ts` mirrors the steps
+exactly; keep both in step. Tests: `mode1_named_chords`, `inversion_voicing_octave`,
+`mode2_diatonic`, `readouts_and_count`; the original tests run unchanged in mode 0 (only
+the descriptor count and ID list in `effective_modulation` grew to 27).

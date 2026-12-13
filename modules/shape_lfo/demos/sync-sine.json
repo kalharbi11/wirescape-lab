@@ -1,0 +1,20 @@
+{
+  "SPDX-License-Identifier":"GPL-3.0-only","name":"Shape LFO: sine at 1/4 (synced) moves the VCA amplitude of a VCO tone","rate":48000,"block":128,"seconds":3,"seed":7,"peak_limit":1.2,
+  "patch":{"format":"wirescape.native.patch","version":2,"settings":{"seed":7},"name":"Demo: Shape LFO synced sine tremolo",
+    "modules":[
+      {"id":1,"module":"essentials.shape_lfo","version":1,"parameters":{"shape":0,"sync":1,"division":10,"depth":0.5,"offset":0.5}},
+      {"id":2,"module":"essentials.vco","version":2,"parameters":{"frequency":220}},
+      {"id":3,"module":"essentials.vca","version":2,"parameters":{"gain":0.5}},
+      {"id":4,"module":"essentials.output","version":2,"parameters":{}}
+    ],
+    "connections":[
+      {"kind":"signal","from":{"module":1,"port":"out"},"to":{"module":3,"port":"gain_cv"}},
+      {"kind":"signal","from":{"module":2,"port":"audio"},"to":{"module":3,"port":"audio"}},
+      {"kind":"signal","from":{"module":3,"port":"audio"},"to":{"module":4,"port":"audio"}}
+    ],
+    "outputs":[{"module":4,"port":"audio","bus_channel":0},{"module":4,"port":"audio","bus_channel":1}]
+  },
+  "events":[],
+  "windows":[{"kind":"active","start":1000,"end":143000}],
+  "frequencies":[]
+}

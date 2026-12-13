@@ -96,8 +96,8 @@ immediately, with reset at the next active render boundary; ABI1 has no applied-
 Device processing faults stop playback and require explicit restart.
 
 Current notes are mono last-on/retrigger with source/note-matched envelope release, no held-note
-fallback or sustain manager. Engine output is raw; device/WAV boundary applies gain0.2 once and
-clamps. PortAudio duplicates the mono output into stereo. This is separate from ABI2 stereo buses.
+fallback or sustain manager. Engine output is raw. The live device boundary applies the runtime output level (`setOutputGain`,
+default 0 dB = unity) and a soft limiter (workshop); offline 16-bit WAV writers apply 0.2 once and clamp. PortAudio duplicates the mono output into stereo. This is separate from ABI2 stereo buses.
 
 ## Current Essentials:13 ABI1 modules
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Logic
 
-Module ID: `essentials.logic` (ABI 2, version 1). Category: Utility. Proposal 0039 (A274), section 8.1.
+Module ID: `essentials.logic` (ABI 2, version 1). Category: Logic & Math. Proposal 0039 (A274), section 8.1.
 
 The ports and parameters below are the permanent contract.
 

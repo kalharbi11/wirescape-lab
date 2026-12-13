@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Sample & Hold
 
-Module ID: `essentials.sample_hold` (ABI 2, version 1). Category: Utility. Proposal 0039 (A274), section 8.1.
+Module ID: `essentials.sample_hold` (ABI 2, version 1). Category: Random. Proposal 0039 (A274), section 8.1.
 
 The ports and parameters below are the permanent contract. The DSP is implemented (LOGIC-5).
 

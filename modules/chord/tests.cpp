@@ -74,9 +74,11 @@ struct Rig {
     ws2_signal_out out[1]{};
     ws2_event_out event_out[1]{};
     ws2_signal input[1]{};
-    float values[8]{};
-    const float *params_data[8]{};
-    ws2_signal params[8]{};
+    static constexpr uint32_t kParams = static_cast<uint32_t>(Chord::params.size());
+    float values[kParams]{};
+    const float *params_data[kParams]{};
+    ws2_signal params[kParams]{};
+    float readout_slots[4]{};
     ws2_event_list incoming[1]{};
     ws2_process process{};
     Chord *direct = nullptr;
@@ -91,7 +93,7 @@ struct Rig {
         out[0] = {sizeof(ws2_signal_out), rows, 0, 0, 16};
         event_out[0] = {sizeof(ws2_event_out), &r, 0, push};
         input[0] = {sizeof(ws2_signal), nullptr, 0, 0};
-        for (uint32_t i = 0; i < 8; ++i) {
+        for (uint32_t i = 0; i < kParams; ++i) {
             values[i] = Chord::params[i].initial;
             params_data[i] = &values[i];
             params[i] = {sizeof(ws2_signal), &params_data[i], 1, WS2_CONSTANT};
@@ -101,7 +103,9 @@ struct Rig {
         process.channels = 1;
         process.input_count = 1;
         process.output_count = 1;
-        process.param_count = 8;
+        process.param_count = kParams;
+        process.readout_count = 4;
+        process.readouts = readout_slots;
         process.inputs = input;
         process.outputs = out;
         process.params = params;
@@ -368,9 +372,11 @@ static void keyboard_chord_cv_graph() {
 
 static void effective_modulation() {
     const auto *desc = ws::Module<Chord>::descriptor();
-    REQUIRE(desc->param_count == 8);
-    const char *ids[] = {"enable1","shift1","enable2","shift2","enable3","shift3","enable4","shift4"};
-    for (uint32_t i = 0; i < 8; ++i) {
+    REQUIRE(desc->param_count == 27);
+    const char *ids[] = {"enable1","shift1","enable2","shift2","enable3","shift3","enable4","shift4",
+                         "mode","c0","c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11",
+                         "inversion","voicing","octave","key","scale","size"};
+    for (uint32_t i = 0; i < 27; ++i) {
         REQUIRE(std::strcmp(desc->params[i].id, ids[i]) == 0);
         REQUIRE(desc->params[i].flags == (WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE));
     }
@@ -408,8 +414,132 @@ static void effective_modulation() {
     wirescape::engine2::Engine engine(wirescape::engine2::Config{});
     REQUIRE(engine.add_node(1, ws::Module<ws2test::Rows>::descriptor()));
     REQUIRE(engine.add_node(2, desc, {2, 0, 0, 0}));
-    for (uint32_t i = 0; i < 8; ++i)
+    for (uint32_t i = 0; i < 27; ++i)
         REQUIRE(engine.modulate(1, 0, 2, i, 1.f));
+}
+
+// chord-ui: modes 1 (a chord per input pitch class) and 2 (diatonic chords), mirrored by chordVoicing.ts.
+enum : uint32_t { kMode = 8, kC0 = 9, kInv = 21, kVoicing = 22, kOctave = 23, kKey = 24, kScale = 25, kSize = 26 };
+struct Played {
+    int keys[8]{};
+    uint32_t n = 0;
+};
+static Played play(Rig &a, int key) {
+    a.r.clear();
+    a.run({note(WS2_NOTE_ON, {key, -1})});
+    Played p;
+    for (uint32_t i = 0; i < a.r.count; ++i) {
+        REQUIRE(a.r.events[i].type == WS2_NOTE_ON && p.n < 8);
+        p.keys[p.n++] = a.r.events[i].key;
+    }
+    a.r.clear();
+    a.run({note(WS2_NOTE_OFF, {key, -1})});
+    REQUIRE(a.r.count == p.n);
+    return p;
+}
+static void expect_keys(const Played &p, std::initializer_list<int> want) {
+    REQUIRE(p.n == want.size());
+    uint32_t i = 0;
+    for (int k : want) REQUIRE(p.keys[i++] == k);
+}
+static void mode1_named_chords() {
+    Rig a;
+    a.values[kMode] = 1;
+    a.values[kC0 + 2] = 2; // D: min
+    expect_keys(play(a, 62), {62, 65, 69});
+    a.values[kC0 + 2] = 15; // D: m9
+    expect_keys(play(a, 62), {62, 65, 69, 72, 76});
+    expect_keys(play(a, 61), {61}); // C#: c1 = 0, a single note
+    expect_keys(play(a, 60), {60, 64, 67}); // C: default c0 = 1 (major)
+    expect_keys(play(a, 71), {71, 74, 77}); // B: default c11 = 3 (dim)
+}
+static void inversion_voicing_octave() {
+    Rig a;
+    a.values[kMode] = 1;
+    a.values[kInv] = 1;
+    expect_keys(play(a, 60), {64, 67, 72}); // C/E
+    a.values[kInv] = 3;
+    a.values[kC0] = 7; // (5): two notes, inversion capped at 1
+    expect_keys(play(a, 60), {67, 72});
+    a.values[kC0] = 0; // single note: no inversion
+    expect_keys(play(a, 60), {60});
+    a.values[kInv] = 0;
+    a.values[kC0] = 8; // maj7
+    a.values[kVoicing] = 1; // Drop 2: G C E B
+    expect_keys(play(a, 60), {55, 60, 64, 71});
+    a.values[kVoicing] = 3; // Open: +12 on sorted index 1 and 3
+    expect_keys(play(a, 60), {60, 67, 76, 83});
+    a.values[kC0] = 1;
+    expect_keys(play(a, 60), {60, 67, 76});
+    a.values[kVoicing] = 2; // Spread: the lowest -12
+    expect_keys(play(a, 60), {48, 64, 67});
+    a.values[kVoicing] = 1; // Drop 2 on a triad: the second-highest (E) -12
+    expect_keys(play(a, 60), {52, 60, 67});
+    a.values[kVoicing] = 0;
+    a.values[kOctave] = 2;
+    expect_keys(play(a, 60), {84, 88, 91});
+    a.values[kOctave] = -2;
+    expect_keys(play(a, 60), {36, 40, 43});
+    a.values[kOctave] = 0;
+    expect_keys(play(a, 127), {127}); // B dim: 130 and 133 are dropped
+    a.values[kOctave] = -2;
+    expect_keys(play(a, 5), {}); // every key below 0: nothing plays
+}
+static void mode2_diatonic() {
+    Rig a;
+    a.values[kMode] = 2; // key C, scale Major (defaults)
+    expect_keys(play(a, 62), {62, 65, 69});
+    expect_keys(play(a, 59), {59, 62, 65});
+    expect_keys(play(a, 61), {60, 64, 67}); // C# snaps to C: a tie goes below
+    a.values[kSize] = 1;
+    expect_keys(play(a, 67), {67, 71, 74, 77}); // G7
+    a.values[kKey] = 9;
+    a.values[kScale] = 10; // A minor pentatonic: every second scale note
+    expect_keys(play(a, 57), {57, 62, 67, 72});
+    a.values[kSize] = 0;
+    expect_keys(play(a, 57), {57, 62, 67});
+    a.values[kKey] = 0;
+    a.values[kScale] = 1;
+    expect_keys(play(a, 127), {127}); // G at 127: the stack stops early
+    a.values[kInv] = 2;
+    a.values[kOctave] = -1;
+    expect_keys(play(a, 62), {57, 62, 65}); // Dm second inversion, an octave down
+}
+static void readouts_and_count() {
+    Rig a;
+    REQUIRE(Chord::readouts.size() == 4 && std::strcmp(Chord::readouts[0].id, "root") == 0 &&
+            std::strcmp(Chord::readouts[3].id, "count") == 0);
+    a.run({});
+    REQUIRE(a.readout_slots[0] == -1 && a.readout_slots[1] == 0 && a.readout_slots[2] == 0 && a.readout_slots[3] == 0);
+    a.values[kMode] = 2;
+    a.run({note(WS2_NOTE_ON, {61, 4})});
+    REQUIRE(a.readout_slots[0] == 60 && a.readout_slots[1] == 0 && a.readout_slots[2] == 1 && a.readout_slots[3] == 1);
+    a.run({note(WS2_NOTE_ON, {62, 5})});
+    REQUIRE(a.readout_slots[0] == 62 && a.readout_slots[2] == 2 && a.readout_slots[3] == 2);
+    a.run({note(WS2_NOTE_OFF, {61, 4}), note(WS2_NOTE_OFF, {62, 5})});
+    REQUIRE(a.readout_slots[0] == 62 && a.readout_slots[2] == 0 && a.readout_slots[3] == 2);
+    a.run({note(WS2_NOTE_ON, {62, 6})}); // the same chord again still counts
+    REQUIRE(a.readout_slots[0] == 62 && a.readout_slots[2] == 1 && a.readout_slots[3] == 3);
+    a.run({note(WS2_NOTE_OFF, {62, 6})});
+    a.values[kMode] = 1;
+    a.values[kC0 + 2] = 2;
+    a.run({note(WS2_NOTE_ON, {62, 7})});
+    REQUIRE(a.readout_slots[0] == 62 && a.readout_slots[1] == 2 && a.readout_slots[3] == 4);
+    a.run({note(WS2_NOTE_OFF, {62, 7})});
+    a.values[kMode] = 0;
+    a.run({note(WS2_NOTE_ON, {64, 8})});
+    REQUIRE(a.readout_slots[0] == 64 && a.readout_slots[1] == 0 && a.readout_slots[3] == 5);
+    a.desc->reset(a.state);
+    a.run({});
+    REQUIRE(a.readout_slots[0] == -1 && a.readout_slots[2] == 0 && a.readout_slots[3] == 0);
+    // Modes 1 and 2 stay allocation-free.
+    a.values[kMode] = 2;
+    a.values[kSize] = 1;
+    a.values[kVoicing] = 3;
+    allocation_watch::Scope scope;
+    a.run({note(WS2_NOTE_ON, {60, 9})});
+    a.run({note(WS2_NOTE_OFF, {60, 9})});
+    REQUIRE(scope.allocations() == 0);
 }
 
 int main() {
@@ -424,4 +554,8 @@ int main() {
     sequence_wrap_skips_live_and_pending();
     instance_fan_in();
     keyboard_chord_cv_graph();
+    mode1_named_chords();
+    inversion_voicing_octave();
+    mode2_diatonic();
+    readouts_and_count();
 }

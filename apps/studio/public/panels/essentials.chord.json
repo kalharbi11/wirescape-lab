@@ -1,0 +1,6 @@
+{ "SPDX-License-Identifier": "GPL-3.0-only", "code": "CHD", "accent": "standard", "layout": "tall",
+  "width": 450, "panes": ["chord"],
+  "hidden": ["enable1","shift1","enable2","shift2","enable3","shift3","enable4","shift4","mode",
+             "c0","c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11","inversion","voicing","octave",
+             "key","scale","size"],
+  "modPorts": ["inversion","voicing","octave","key"] }

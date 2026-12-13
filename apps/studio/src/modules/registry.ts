@@ -33,16 +33,9 @@ export class ModuleRegistry {
   get(type: string): ModuleDescriptor | undefined { return this.byId.get(type); }
   has(type: string): boolean { return this.byId.has(type); }
 
-  /** Categories in first-seen order, each with its modules. */
+  /** Categories in CATEGORY_ORDER (unknown ones after, A-Z), each with its modules sorted by name. */
   categories(): { name: string; modules: ModuleDescriptor[] }[] {
-    const out: { name: string; modules: ModuleDescriptor[] }[] = [];
-    const index = new Map<string, number>();
-    for (const m of this.all) {
-      let i = index.get(m.category);
-      if (i === undefined) { i = out.length; index.set(m.category, i); out.push({ name: m.category, modules: [] }); }
-      out[i]!.modules.push(m);
-    }
-    return out;
+    return groupByCategory(this.all);
   }
 
   search(query: string): ModuleDescriptor[] {
@@ -55,6 +48,32 @@ export class ModuleRegistry {
       m.ports.some(p => p.name.toLowerCase().includes(q)) ||
       m.parameters.some(p => p.name.toLowerCase().includes(q)));
   }
+}
+
+/**
+ * Library order of the module categories: sound sources, then processing, then modulation and
+ * control, then outputs. A category not listed here (a third-party module's) follows, A-Z.
+ */
+export const CATEGORY_ORDER: readonly string[] = [
+  'Oscillator', 'Synth Voice', 'Filter', 'Effect', 'Dynamics', 'Mixing',
+  'Envelope', 'Modulation', 'Random', 'Sequencer', 'Clock', 'Pitch',
+  'MIDI & Control', 'Logic & Math', 'Utility', 'Output',
+];
+
+const byName = (a: ModuleDescriptor, b: ModuleDescriptor) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id);
+
+/** Group modules by category, groups in CATEGORY_ORDER, modules A-Z inside each group. */
+export function groupByCategory(modules: readonly ModuleDescriptor[]): { name: string; modules: ModuleDescriptor[] }[] {
+  const groups = new Map<string, ModuleDescriptor[]>();
+  for (const m of modules) {
+    const list = groups.get(m.category);
+    if (list) list.push(m); else groups.set(m.category, [m]);
+  }
+  const rank = (c: string) => { const i = CATEGORY_ORDER.indexOf(c); return i < 0 ? CATEGORY_ORDER.length : i; };
+  return [...groups.keys()]
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(name => ({ name, modules: groups.get(name)!.sort(byName) }));
 }
 
 export const inputs = (d: ModuleDescriptor): ModulePort[] => d.ports.filter(p => p.direction === 'input');

@@ -162,7 +162,7 @@ void four_channels() {
     }
     for (uint32_t i = 0; i < block; ++i)
         for (uint32_t c = 0; c < 4; ++c)
-            CHECK(std::abs(out[size_t(i) * 4 + c] - std::clamp(value[c] * WS_OUTPUT_GAIN, -1.f, 1.f)) < 1e-6f);
+            CHECK(std::abs(out[size_t(i) * 4 + c] - value[c]) < 1e-6f); // unity live gain, below the limiter knee
     CHECK(faults.load() == 0);
     // Render fault path zeroes exactly frames * 4 and nothing beyond.
     std::vector<float> oversized(size_t(block + 1) * 4 + 1, 9.f);
@@ -179,9 +179,44 @@ void four_channels() {
     CHECK(!render_callback_block(app.get(), scratch.data(), block, guard.data(), 4, epoch, faults, 0));
     CHECK(faults.load() == 4);
 }
+// output-level: the live level is a runtime value. A change ramps across one block, the next block sits at
+// the new gain, and the soft limiter keeps every sample within +-1 (and linear below -1 dBFS).
+void output_level() {
+    const float value[4]{.1f, .2f, .3f, .4f};
+    auto app = four_bus_graph(value);
+    std::vector<float> scratch(size_t(block) * 4), out(size_t(block) * 4, 9.f);
+    std::atomic<uint64_t> faults{0};
+    CHECK(render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+    ws_set_output_gain_db(-6.);
+    const float half = ws_output_gain_from_db(-6.);
+    {
+        allocation_watch::Scope watch;
+        CHECK(render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+        CHECK(watch.allocations() == 0);
+    }
+    for (uint32_t i = 0; i + 1 < block; ++i) CHECK(out[size_t(i + 1) * 4 + 3] < out[size_t(i) * 4 + 3]); // ramping down
+    CHECK(std::abs(out[size_t(block - 1) * 4 + 3] - .4f * half) < 1e-6f);
+    CHECK(render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+    for (uint32_t i = 0; i < block; ++i)
+        for (uint32_t c = 0; c < 4; ++c) CHECK(std::abs(out[size_t(i) * 4 + c] - value[c] * half) < 1e-6f);
+    ws_set_output_gain_db(12.); // .4 * 3.98 = 1.59: limited, never above 1
+    CHECK(render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+    CHECK(render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+    const float hot = out[size_t(block - 1) * 4 + 3];
+    CHECK(hot > .95f && hot < 1.f);
+    CHECK(out[size_t(block - 1) * 4] == .1f * ws_output_gain_from_db(12.)); // .398 stays linear
+    CHECK(ws_output_sample(-3.f) < -.95f && ws_output_sample(-3.f) >= -1.f);
+    CHECK(ws_output_sample(1e9f) <= 1.f && ws_output_sample(NAN) == 0.f);
+    CHECK(faults.load() == 0);
+    ws_set_output_gain_db(0.);
+    CHECK(render_callback_block(app.get(), scratch.data(), block, out.data(), block, epoch, faults, 4));
+}
 } // namespace
 int main(int argc, char **argv) {
-    if (argc == 1) four_channels();
+    if (argc == 1) {
+        four_channels();
+        output_level();
+    }
     if (argc == 2 && std::strcmp(argv[1], "--telemetry-bench") == 0) {
         auto plain = graph(true, false), tapped = graph(true, true);
         std::array<float, 512> scratch{}, out{};

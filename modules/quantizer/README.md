@@ -16,6 +16,12 @@ Snaps a pitch to the nearest note of a scale and says when the note changes. Pit
 | `shift` | Shift | -7..+7 scale steps, applied after quantizing | 0 |
 | `octave` | Octave | -3..+3 | 0 |
 | `n0`..`n11` | C..B | 0/1, Custom scale notes relative to C (root is ignored); used only when `scale` = Custom | major |
+## Readouts (live values for the card, not saved)
+| ID | Meaning |
+|---|---|
+| `note` | voice 1 output MIDI note (60 = C4), -1 when no voice |
+| `mask` | OR of the output pitch classes of all held voices (bit p = pitch class p) |
+| `in` | voice 1 input in MIDI semitones, -1 when no voice |
 ## Behaviour
 - Nearest allowed note, ties go down. The held note stays until the input is 0.1 semitone past the midpoint to the next allowed note.
 - Custom with no notes on passes Chromatic.

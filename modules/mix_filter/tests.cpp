@@ -39,7 +39,7 @@ constexpr PortExpect kOut[OUT] = {
     {"right", WS2_AUDIO, WS2_POLY, 0.f, "stereo"}};
 constexpr ParamExpect kParams[PARAMS] = {
     {"hp_freq", 20.f, 2000.f, 20.f, WS2_LOG, 0.f, (WS2_MODULATABLE | WS2_AUTOMATABLE)},
-    {"lp_freq", 1000.f, 20000.f, 20000.f, WS2_LOG, 0.f, (WS2_MODULATABLE | WS2_AUTOMATABLE)},
+    {"lp_freq", 40.f, 20000.f, 20000.f, WS2_LOG, 0.f, (WS2_MODULATABLE | WS2_AUTOMATABLE)},
     {"slope", 0.f, 1.f, 0.f, WS2_LINEAR, 1.f, WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE}};
 
 void same_pair(const char *a, const char *b) {
@@ -295,6 +295,52 @@ double gain_db(Rig &r, double f, const Case &c) {
     return 20.0 * std::log10(2.0 * std::hypot(re, im) / double(window));
 }
 
+// Row (lp_freq down to 40 Hz, sub feed): LP at 90 Hz, both slopes. -3 dB at the corner within 0.3 dB and the
+// closed form within 0.05 dB; at 500 Hz the attenuation is at least 29 dB (12 dB/oct) or 59 dB (24 dB/oct)
+// and matches the closed form within 0.1 dB.
+void test_low_lp_90(double fs) {
+    Rig r(fs);
+    for (float slope : {0.f, 1.f}) {
+        const Case c{kHpMin, 90.f, slope};
+        const double g = gain_db(r, 90.0, c);
+        REQUIRE(std::fabs(g - -3.0103) <= 0.3);
+        REQUIRE(std::fabs(g - analytic_db(fs, 90.0, c)) <= 0.05);
+        const double a = gain_db(r, 500.0, c);
+        REQUIRE(a <= (slope >= .5f ? -59.0 : -29.0));
+        REQUIRE(std::fabs(a - analytic_db(fs, 500.0, c)) <= 0.1);
+    }
+}
+
+// Row (lp_freq minimum): LP at 40 Hz, 24 dB/oct, is stable. -3 dB at 40 Hz; 10 s of full-scale noise stays
+// finite and bounded; the tail decays below 1e-6 within 2 s of silence; a DC step settles to unity gain.
+void test_low_lp_40_stable(double fs) {
+    const Case c{kHpMin, 40.f, 1.f};
+    {
+        Rig r(fs);
+        const double g = gain_db(r, 40.0, c);
+        REQUIRE(std::fabs(g - -3.0103) <= 0.3);
+        REQUIRE(std::fabs(g - analytic_db(fs, 40.0, c)) <= 0.05);
+    }
+    Rig r(fs);
+    r.wire(false, false);
+    r.hold(0, c.hp);
+    r.hold(1, c.lp);
+    r.hold(2, c.slope);
+    Noise noise;
+    const size_t loud = size_t(10.0 * fs), quiet = size_t(2.0 * fs);
+    std::vector<float> x(loud + quiet, 0.f);
+    for (size_t i = 0; i < loud; ++i) x[i] = noise.next();
+    const Pair y = stream(r, x, nullptr, kMaxFrames);
+    for (size_t i = 0; i < x.size(); ++i) {
+        REQUIRE(std::isfinite(y.l[i]) && std::isfinite(y.r[i]));
+        REQUIRE(std::fabs(y.l[i]) <= 2.f);
+    }
+    for (size_t i = x.size() - size_t(0.25 * fs); i < x.size(); ++i) REQUIRE(std::fabs(y.l[i]) < 1e-6f);
+    std::vector<float> dc(size_t(3.0 * fs), 1.f);
+    const Pair d = stream(r, dc, nullptr, kMaxFrames);
+    REQUIRE(std::fabs(d.l.back() - 1.f) <= 1e-4f);
+}
+
 // Row: passthrough at defaults is bit-identical (==), with right patched or normalled, every block size.
 void test_passthrough_at_defaults(double fs) {
     Noise noise;
@@ -472,7 +518,7 @@ void test_constant_inputs(double fs) {
 // noise: every output stays finite and bounded.
 void test_extremes(double fs) {
     const Case cases[] = {{2000.f, 1000.f, 1.f}, {kHpMin, 1000.f, 1.f}, {2000.f, kLpMax, 1.f},
-                          {1e9f, 0.f, 1.f},      {kHpMin, 19990.f, 1.f}, {2000.f, kLpMax, 0.f}};
+                          {1e9f, 0.f, 1.f},      {kHpMin, 19990.f, 1.f}, {2000.f, kLpMax, 0.f}, {kHpMin, 40.f, 1.f}, {2000.f, 40.f, 1.f}};
     Noise noise;
     std::vector<float> x(4096);
     for (auto &v : x) v = noise.next();
@@ -634,6 +680,8 @@ int main() {
         test_right_normalled(fs);
         test_reference_match(fs);
         test_corners_and_octaves(fs);
+        test_low_lp_90(fs);
+        test_low_lp_40_stable(fs);
         test_frame_counts(fs);
         test_reset(fs);
         test_constant_inputs(fs);
@@ -643,5 +691,5 @@ int main() {
         test_bypass_entry_is_quiet(fs);
         test_no_allocation_across_paths(fs);
     }
-    std::puts("Mix Filter: descriptor, defaults, right normalling, reference, corners, octaves, frames, reset, CONSTANT, extremes, non-finite, sweep and no allocation PASS at 44.1/48/96/192 kHz");
+    std::puts("Mix Filter: descriptor, defaults, right normalling, reference, corners, octaves, LP 90 Hz, LP 40 Hz stability, frames, reset, CONSTANT, extremes, non-finite, sweep and no allocation PASS at 44.1/48/96/192 kHz");
 }

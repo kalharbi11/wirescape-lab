@@ -215,6 +215,7 @@ Each module type keeps its own size (no grid), but the size comes from data.
 | `layout` | `tall` (default) or `wide` |
 | `sections` | explicit rows of parameters: `label`, `columns`, `params`, legacy `hero` (lifts a secondary S to M) |
 | `short` | shorter labels for cramped controls |
+| `railLabels` | labels for parameter nodes on the left rail only; falls back to `short`, then the name (a select captioned RATE with a `DIV` jack) |
 | `roles` | role per parameter (below) |
 | `widgets` | force a widget kind (older overrides; `roles` is preferred) |
 | `panes` | displays: `wave`, `envelope`, `meter`, `scope`, `steps`, `filter` |

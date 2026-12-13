@@ -2,7 +2,7 @@
  "SPDX-License-Identifier": "GPL-3.0-only",
  "id": "essentials.macro",
  "name": "Macros",
- "category": "Utility",
+ "category": "MIDI & Control",
  "ports": [
   {
    "id": "out1",

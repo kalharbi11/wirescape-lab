@@ -22,7 +22,7 @@ struct MixFilter {
                                         ws::port("right", "Out R", WS2_AUDIO, WS2_POLY, 0.f, "stereo")};
     static constexpr std::array params{
         ws::param("hp_freq", "HP Freq", 20.f, 2000.f, 20.f, "Hz", kMod, WS2_LOG, 0),
-        ws::param("lp_freq", "LP Freq", 1000.f, 20000.f, 20000.f, "Hz", kMod, WS2_LOG, 1),
+        ws::param("lp_freq", "LP Freq", 40.f, 20000.f, 20000.f, "Hz", kMod, WS2_LOG, 1),
         ws::param("slope", "Slope", 0.f, 1.f, 0.f, "", WS2_STEPPED | WS2_AUTOMATABLE | WS2_MODULATABLE, WS2_LINEAR, 2, 4, 1)};
 
     void prepare(const ws::Setup &s) {
@@ -59,7 +59,7 @@ struct MixFilter {
             const float lv = b.param(LP_FREQ).value(0, i);
             if (lv != lp_last_) {
                 lp_last_ = lv;
-                lp_target_ = std::log(double(std::isfinite(lv) ? std::clamp(lv, 1000.f, 20000.f) : 20000.f));
+                lp_target_ = std::log(double(std::isfinite(lv) ? std::clamp(lv, 40.f, 20000.f) : 20000.f));
             }
             if (!primed_) {
                 hp_log_ = hp_target_;

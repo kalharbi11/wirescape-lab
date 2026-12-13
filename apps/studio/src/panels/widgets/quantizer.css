@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Quantizer card (variant A, Ring). Rust is for the live note only; static selection is ink. */
+.panel-core:has(.qnt-pane) .readouts-pane { display: none; }
+.qnt-pane { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 2px; font-family: var(--sans); color: var(--ink); }
+.qnt-ring { position: relative; flex: none; }
+.qnt-dot { position: absolute; width: 24px; height: 24px; box-sizing: border-box; padding: 0; border-radius: 50%; border: .5px solid var(--hair);
+  background: transparent; color: var(--mute); font: 9px/1 var(--mono); cursor: pointer;
+  transition: background var(--t-pop) var(--ease), color var(--t-pop) var(--ease); }
+.qnt-dot.in { background: var(--graph); border-color: var(--graph); color: #fff; }
+.qnt-dot.is-root::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: #fff; }
+.qnt-dot.sounding { background: var(--rust); border-color: var(--rust); color: #fff; }
+.qnt-dot.flash { animation: qnt-flash var(--t-event) var(--ease); }
+@keyframes qnt-flash { 0% { box-shadow: 0 0 0 5px var(--rust2); transform: scale(1.18); } 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } }
+.qnt-centre { position: absolute; inset: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; text-align: center; }
+.qnt-title { line-height: 1.1; }
+.qnt-root { display: block; font-size: 22px; font-weight: 500; }
+.qnt-name { display: block; font-size: 11px; font-weight: 500; }
+.qnt-root + .qnt-name { margin-top: 1px; }
+.qnt-live { font: 11px var(--mono); color: var(--mute); margin-top: 3px; }
+.qnt-live.on { color: var(--rust); }
+.qnt-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; width: 100%; }
+.qnt-chip { height: 24px; padding: 0; border-radius: 6px; border: .5px solid var(--hair); background: transparent; color: var(--graph); font: 9px var(--mono); cursor: pointer; }
+.qnt-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.qnt-picker { display: flex; align-items: center; gap: 4px; width: 100%; }
+.qnt-scale { flex: 1; height: 26px; border-radius: 7px; border: .5px solid var(--hair); background: var(--card2); color: var(--ink); font: 500 11px var(--sans); cursor: pointer; }
+.qnt-arrow { width: 22px; height: 26px; padding: 0; border: 0; background: transparent; color: var(--graph); font-size: 16px; cursor: pointer; }
+.qnt-steps { display: flex; justify-content: space-between; width: 100%; }
+.qnt-step { display: flex; align-items: center; }
+.qnt-step-val { min-width: 46px; text-align: center; font: 11px var(--mono); cursor: ns-resize; user-select: none; touch-action: none; }
+.qnt-popover { position: fixed; z-index: 1000; min-width: 150px; padding: 6px; background: var(--card); border: var(--card-border); border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.14); display: flex; flex-direction: column; font-family: var(--sans); }
+.qnt-pop-label { padding: 6px 8px 2px; font: 8.5px var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); }
+.qnt-pop-item { text-align: left; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: 12px var(--sans); cursor: pointer; }
+.qnt-pop-item:hover { background: var(--card2); }
+.qnt-pop-item.on { background: var(--ink); color: #fff; }

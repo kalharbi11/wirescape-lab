@@ -10,6 +10,7 @@ import type { Telemetry, OscStatus } from '../engine/EngineClient';
 import { readOscConfig, type OscRow } from '../app/OscEditor';
 import { oscProjection } from '../patch/ioProjection';
 import { readOscRaw } from '../app/oscCapture';
+import { routePortFor, BUS_COUNT } from '../patch/PatchDoc';
 
 export interface PortAnchor { x: number; y: number }
 
@@ -94,6 +95,9 @@ export class ModuleCard {
   private oscCount?: HTMLElement;
   private oscDot?: HTMLElement;
   private oscLastReceived: number | undefined;
+  /** Device-channel picker per routed input port (Output, Multi Out). */
+  private readonly routePicks = new Map<string, HTMLSelectElement>();
+  private routeNote?: HTMLElement;
 
   constructor(private readonly o: CardOptions) {
     const d = o.descriptor;
@@ -238,6 +242,11 @@ export class ModuleCard {
     this.sigOuts = outs;
     // The rails set their own height in syncPorts (a collapsed rail is short), so the base only keeps two rows.
     this.baseMinHeight = HEADER_H + 2 * portMinPitch;
+    if (o.host.editRoutes && ins.some(p => routePortFor(o.savedType, p.id))) {
+      this.routeNote = el('div', 'route-note');
+      this.routeNote.dataset.testid = `route-note-${o.moduleId}`;
+      this.root.append(this.routeNote); // pinned to the card's bottom edge, between the rail controls
+    }
     this.root.append(this.body);
     this.root.style.width = `${this.width}px`;
     this.syncPorts(false);
@@ -435,13 +444,7 @@ export class ModuleCard {
       const list = dir === 'input' ? this.sigIns : this.sigOuts;
       let shown = list;
       const collapsible = list.length > COLLAPSE_AT;
-      if (collapsible) {
-        const n = this.shownCount(dir, list.length);
-        const pri = this.railOpt(dir).priority ?? [];
-        const ranked = [...list].sort((a, b) => rank(pri, a.id, list) - rank(pri, b.id, list));
-        const keep = new Set(ranked.slice(0, n).map(p => p.id));
-        shown = list.filter(p => keep.has(p.id) || this.connected(dir, p.id));
-      }
+      if (collapsible) shown = this.shownPorts(dir, this.shownCount(dir, list.length));
       for (const p of shown) next[dir].push({ dir, id: p.id, node: this.portNode(dir, p) });
       if (dir === 'input') {
         for (const p of this.paramNodes()) next.input.push({ dir, id: p.id, param: true, node: this.paramNode(p) });
@@ -464,8 +467,108 @@ export class ModuleCard {
     this.root.style.minHeight = `${this.minHeight}px`;
     const after = (['input', 'output'] as const).map(d => this.rail[d].map(r => (r.param ? 'p:' : '') + r.id).join(',')).join('|');
     const changed = before !== after;
+    if (changed) this.refreshRoutes(); // a newly revealed port's picker starts empty
     if (changed && notify && this.root.isConnected) { this.measure(); this.o.onPortsChanged?.(); }
     return changed;
+  }
+
+  /** The ports a collapsed rail shows at count `n`: the first `n` by priority, plus every connected port. */
+  private shownPorts(dir: PortDirection, n: number): ModulePort[] {
+    const list = dir === 'input' ? this.sigIns : this.sigOuts;
+    const pri = this.railOpt(dir).priority ?? [];
+    const ranked = [...list].sort((a, b) => rank(pri, a.id, list) - rank(pri, b.id, list));
+    const keep = new Set(ranked.slice(0, n).map(p => p.id));
+    return list.filter(p => keep.has(p.id) || this.connected(dir, p.id));
+  }
+
+  /**
+   * Multi Out's input rail: + reveals the next input and routes it to the lowest free
+   * device channel; − hides the last unconnected input and drops its route. One undoable edit.
+   */
+  private stepRoutedRail(next: number): void {
+    const id = this.o.moduleId, doc = this.o.host.doc;
+    const before = new Set(this.shownPorts('input', this.shownCount('input', this.sigIns.length)).map(p => p.id));
+    const after = this.shownPorts('input', next);
+    const used = new Set(doc.routes().map(r => r.bus_channel));
+    const routes: { port: string; buses: number[] }[] = [];
+    for (const p of after) {
+      const port = routePortFor(this.o.savedType, p.id);
+      if (before.has(p.id) || !port || doc.busesFor(id, port).length) continue;
+      let bus = 0;
+      while (bus < BUS_COUNT && used.has(bus)) ++bus;
+      if (bus < BUS_COUNT) { used.add(bus); routes.push({ port, buses: [bus] }); }
+    }
+    const kept = new Set(after.map(p => p.id));
+    for (const p of before) {
+      const port = routePortFor(this.o.savedType, p);
+      if (!kept.has(p) && port && doc.busesFor(id, port).length) routes.push({ port, buses: [] });
+    }
+    this.o.host.editRoutes!({ module: id, routes, portsShown: { dir: 'input', count: next } });
+  }
+
+  /** Device-channel picker for a routed input (Off, Output's 1+2, 1..16). */
+  private routePick(p: ModulePort): HTMLSelectElement | undefined {
+    const port = routePortFor(this.o.savedType, p.id);
+    if (!port || !this.o.host.editRoutes) return undefined;
+    const pick = el('select', 'route-pick') as HTMLSelectElement;
+    pick.dataset.testid = `route-${this.o.moduleId}-${p.id}`;
+    pick.setAttribute('aria-label', `${p.name}: device output channel`);
+    // The port node starts a cable drag on pointerdown; the picker must not.
+    pick.addEventListener('pointerdown', e => e.stopPropagation());
+    pick.addEventListener('change', () => {
+      const buses = pick.value === '' ? [] : pick.value.split(',').map(Number);
+      this.o.host.editRoutes!({ module: this.o.moduleId, routes: [{ port, buses }] });
+    });
+    this.routePicks.set(p.id, pick);
+    return pick;
+  }
+
+  /** Re-read each picker's routes and the opened channel count; mark routes the device can't play. */
+  refreshRoutes(): void {
+    if (!this.routePicks.size && !this.routeNote) return;
+    const opened = this.o.host.outputChannels?.();
+    const stereo = this.o.savedType === 'essentials.output';
+    const open = this.o.host.openOutputChannels?.();
+    let highest = -1; // highest routed bus on this card that the device has not opened
+    for (const [input, pick] of this.routePicks) {
+      const buses = this.o.host.doc.busesFor(this.o.moduleId, routePortFor(this.o.savedType, input)!);
+      const value = buses.join(',');
+      const silent = (b: number) => opened !== undefined && b >= opened;
+      const options: [string, string][] = [['', 'Off']];
+      if (stereo) options.push(['0,1', silent(1) ? '1+2 !' : '1+2']);
+      for (let b = 0; b < BUS_COUNT; ++b) options.push([String(b), silent(b) ? `${b + 1} !` : String(b + 1)]);
+      if (!options.some(([v]) => v === value)) options.splice(1, 0, [value, buses.map(b => b + 1).join('+')]);
+      const sig = options.map(o => o.join('=')).join('|');
+      if (pick.dataset.sig !== sig) {
+        pick.replaceChildren(...options.map(([v, label]) => {
+          const option = el('option', '', label) as HTMLOptionElement;
+          option.value = v;
+          return option;
+        }));
+        pick.dataset.sig = sig;
+      }
+      pick.value = value;
+      const beyond = buses.filter(silent);
+      for (const b of beyond) highest = Math.max(highest, b);
+      pick.classList.toggle('beyond', beyond.length > 0);
+      pick.title = beyond.length
+        ? `Channel ${beyond.map(b => b + 1).join('+')} is past the ${opened} channels the device opened, so it is silent. `
+          + `Open more channels${open ? ' with the card’s “open” button or' : ''} in Settings › Audio › Output channels.`
+        : buses.length ? `Plays on device channel ${buses.map(b => b + 1).join('+')}.` : 'Not routed to the device.';
+    }
+    if (this.routeNote) {
+      this.routeNote.textContent = opened === undefined ? 'Device channels: not open' : `Device channels: ${opened} open`;
+      if (open && highest >= 0) {
+        // One click opens enough channels for this card's highest silent route (the engine clamps to the device).
+        const want = Math.min(BUS_COUNT, highest + 1);
+        const button = el('button', 'route-open', `open ${want}`) as HTMLButtonElement;
+        button.type = 'button';
+        button.dataset.testid = `route-open-${this.o.moduleId}`;
+        button.title = `Open more channels: ask the device for ${want} (it opens at most its own outputs).`;
+        button.addEventListener('pointerdown', e => { e.stopPropagation(); open(want); });
+        this.routeNote.append(' · ', button);
+      }
+    }
   }
 
   private portNode(dir: PortDirection, p: ModulePort): HTMLElement {
@@ -489,6 +592,8 @@ export class ModuleCard {
     if (this.o.savedType === 'osc.in' && dir === 'output')
       node.title = `Output: ${this.oscPortName(dir, p)} · ${p.kind} / ${p.hint}`;
     if (dir === 'input') node.append(jack, label); else node.append(label, jack);
+    const pick = dir === 'input' ? this.routePick(p) : undefined;
+    if (pick) { node.append(pick); node.classList.add('routed'); }
     this.nodePool.set(k, node);
     this.o.wirePort?.(node);
     return node;
@@ -509,7 +614,7 @@ export class ModuleCard {
     node.title = `Modulation input: ${p.name}. Drag an output here, or right-click an output and choose Map.`;
     const jack = el('span', 'port-jack');
     jack.append(el('span', 'port-ring'), el('span', 'port-activity'));
-    const short = this.o.override?.short?.[p.id] ?? p.name;
+    const short = this.o.override?.railLabels?.[p.id] ?? this.o.override?.short?.[p.id] ?? p.name;
     node.append(jack, el('span', 'port-label', short));
     this.nodePool.set(k, node);
     this.o.wirePort?.(node);
@@ -531,7 +636,13 @@ export class ModuleCard {
       node.append(less, count, more);
       const step = (d: number) => {
         const list = dir === 'input' ? this.sigIns : this.sigOuts;
-        this.setUi('portsShown', dir, Math.max(1, Math.min(list.length, this.shownCount(dir, list.length) + d)));
+        const current = this.shownCount(dir, list.length);
+        const next = Math.max(1, Math.min(list.length, current + d));
+        if (dir === 'input' && this.o.savedType === 'essentials.multi_output' && this.o.host.editRoutes) {
+          if (next !== current) this.stepRoutedRail(next);
+          return;
+        }
+        this.setUi('portsShown', dir, next);
         this.syncPorts();
       };
       less.addEventListener('pointerdown', e => { e.stopPropagation(); step(-1); });

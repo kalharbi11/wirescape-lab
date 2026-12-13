@@ -24,6 +24,8 @@ Source: `docs/specs/protocol.schema.json`; regenerate with `python tools/protoco
 | `midiLearn` | `armed` |
 | `setSampleRate` | `hz` |
 | `setBufferFrames` | `frames` |
+| `setOutputChannels` | `channels` |
+| `setOutputGain` | `db` |
 | `setOsc` | `cfg` |
 | `ccMap.set` | `moduleId`, `row`, `mapping` |
 | `app.restartEngine` | — |

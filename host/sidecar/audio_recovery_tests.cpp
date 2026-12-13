@@ -38,6 +38,7 @@ bool active = true, refuse = false, enumeration_throws = false, render = false;
 // Captured at stream construction; never changes a production wait or gate.
 bool precise_pacing = false;
 uint32_t rejected_rate = 0;
+uint32_t rejected_channels = 0; // fake a device refusing one requested channel count
 // Fake ASIO buffer negotiation: when accept_block is set, any other block fails to
 // open; a first attempt then reports `preferred` (0 = driver offers no size).
 uint32_t accept_block = 0;
@@ -59,6 +60,12 @@ wirescape::audio::Device output(const std::string &name, int index, bool is_defa
 }
 namespace wirescape::audio {
 std::vector<std::string> installed_asio_drivers() { return fake::installed_asio; }
+std::vector<std::string> output_names() { // the MME name list follows the fake outputs
+    std::vector<std::string> names;
+    for (const auto &d : fake::outputs)
+        if (std::find(names.begin(), names.end(), d.name) == names.end()) names.push_back(d.name);
+    return names;
+}
 std::vector<Device> devices(const std::string &, const DeviceQuery &query) {
     fake::queries.push_back(query);
     if (fake::enumeration_throws) throw std::runtime_error("fake enumeration failure");
@@ -89,6 +96,10 @@ Stream::Stream(EngineOwner &owner, const StreamSelection &selection, double rate
     if (resolve_device(fake::outputs, selection.name) < 0 || fake::refuse || selection.name == fake::refuse_id)
         throw std::runtime_error(fake::open_error.empty() ? "fake unavailable/ambiguous output" : fake::open_error);
     if (uint32_t(rate) == fake::rejected_rate || selection.name == fake::rate_refused_id) throw RateUnsupported();
+    if (selection.channels == fake::rejected_channels) throw std::runtime_error("fake channel count refused");
+    // Clamp like PortAudio: the device maximum caps the requested count.
+    const auto found = resolve_device(fake::outputs, selection.name);
+    output_channels_ = (std::min)(selection.channels, uint32_t((std::max)(fake::outputs[size_t(found)].output_channels, 2)));
     impl_->engine = std::move(owner);
     impl_->producers = std::move(producers);
     fake::engine = impl_->engine.get();
@@ -2223,6 +2234,112 @@ int main() {
             s.start();
             check(audio(s)["deviceId"] == "Other default", "initial default selection remains supported");
         }
+        section("auto-output");
+        // Workshop automatic output (audio.autoOutput): external interface, else Realtek headphones, else
+        // Realtek speakers; plug-in switches, unplug falls back, a failed open tries the next, a manual pick holds.
+        {
+            using wirescape::audio::Device;
+            auto dev = [](const std::string &host, const std::string &name, int index) {
+                return Device{host + "|" + name, name, host, index, false};
+            };
+            const auto spk = dev("Windows WASAPI", "Speakers (Realtek(R) Audio)", 0),
+                       hp = dev("Windows WASAPI", "Headphones (Realtek(R) Audio)", 1),
+                       mme = dev("MME", "Speakers (Realtek(R) Audio)", 2), hdmi = dev("Windows WASAPI", "NVIDIA High Definition Audio", 3),
+                       asio = dev("ASIO", "Focusrite USB ASIO", 4),
+                       usb = dev("Windows WASAPI", "Speakers (Focusrite USB Audio)", 5),
+                       generic = dev("ASIO", "ASIO4ALL v2", 6);
+            auto settings = [&](const std::string &file, const std::string &saved, bool on = true) {
+                options.settings = (root / file).string();
+                std::ofstream(options.settings, std::ios::trunc)
+                    << Json{{"audioDeviceId", saved}, {"audio", {{"autoOutput", on}}}}.dump();
+            };
+            const auto t0 = std::chrono::steady_clock::time_point{};
+            fake::refuse = false;
+            fake::refuse_id.clear();
+            fake::attempts.clear();
+            fake::stopped = 0;
+
+            settings("auto1.json", spk.id);
+            fake::outputs = {mme, spk, hp, hdmi, generic};
+            {
+                Session s(options);
+                s.start(t0);
+                check(audio(s)["state"] == "running" && audio(s)["deviceId"] == hp.id,
+                      "headphones before speakers; HDMI and a generic ASIO wrapper never count as interfaces");
+                s.shutdown();
+            }
+            fake::outputs = {mme, spk, hdmi};
+            {
+                Session s(options);
+                s.start(t0);
+                check(audio(s)["deviceId"] == spk.id, "speakers when no headphones");
+                s.shutdown();
+            }
+            fake::outputs = {spk, hp, usb, asio};
+            {
+                Session s(options);
+                s.start(t0);
+                check(audio(s)["deviceId"] == asio.id, "an interface wins, ASIO before WASAPI");
+                s.shutdown();
+            }
+            settings("auto2.json", usb.id);
+            {
+                Session s(options);
+                s.start(t0);
+                check(audio(s)["deviceId"] == usb.id, "the saved interface route is kept");
+                s.shutdown();
+            }
+            settings("auto3.json", spk.id, false);
+            {
+                Session s(options);
+                s.start(t0);
+                check(audio(s)["deviceId"] == spk.id, "autoOutput false keeps the saved output");
+                s.shutdown();
+            }
+
+            // Plug in while playing: within 2 s the interface takes over, the graph is kept.
+            settings("auto4.json", spk.id);
+            fake::outputs = {spk};
+            {
+                Session s(options);
+                s.start(t0);
+                check(audio(s)["deviceId"] == spk.id, "speakers alone");
+                auto *const graph = fake::engine;
+                fake::outputs = {spk, asio};
+                s.poll(t0 + 1s);
+                check(audio(s)["deviceId"] == spk.id, "names are checked every 2 s");
+                s.poll(t0 + 2s);
+                s.poll(t0 + 2s);
+                check(audio(s)["state"] == "running" && audio(s)["deviceId"] == asio.id,
+                      "a plugged-in interface becomes the output");
+                check(fake::engine == graph && s.status()["gen"] == "0", "the switch keeps graph and generation");
+                // Unplug: falls back to the speakers after the loss backoff.
+                fake::outputs = {spk};
+                fake::active = false;
+                s.poll(t0 + 3s);
+                check(audio(s)["state"] == "device-lost", "unplug is a loss");
+                s.poll(t0 + 3s + 100ms);
+                check(audio(s)["state"] == "running" && audio(s)["deviceId"] == spk.id, "unplug falls back");
+                // A failed open of the interface tries the next output.
+                fake::refuse_id = asio.id;
+                fake::outputs = {spk, hp, asio};
+                s.poll(t0 + 6s);
+                s.poll(t0 + 6s);
+                s.poll(t0 + 6s + 100ms);
+                check(audio(s)["state"] == "running" && audio(s)["deviceId"] == hp.id,
+                      "an interface that refuses to open falls to the headphones");
+                fake::refuse_id.clear();
+                // A manual pick holds: no automatic switch until restart.
+                const auto picked = s.reply({{{"v", 0}, {"id", "sel"}, {"type", "selectAudioDevice"}, {"deviceId", spk.id}}, {}, {}});
+                check(picked["ok"] == true && audio(s)["deviceId"] == spk.id, "manual pick applies");
+                fake::outputs = {spk, hp, asio, usb};
+                s.poll(t0 + 9s);
+                s.poll(t0 + 9s);
+                check(audio(s)["deviceId"] == spk.id, "a manual pick is not overridden");
+                s.shutdown();
+            }
+            fake::outputs = {output("Other default", 0, true)};
+        }
         // The link-time fake is the sidecar's protocol-level audio seam; no OS
         // audio endpoint is enumerated or opened.
         section("stream-contract");
@@ -2247,7 +2364,7 @@ int main() {
             const auto caps = Json::array({"midiLearn", "telemetry.playhead", "telemetry.monitor", "setSampleRate",
                                            "setBufferFrames", "osc", "osc.out", "applyGraph", "configDeferred",
                                            "audio.renderLiveness", "controllerStream", "controllerStream.controlPort",
-                                           "transport", "telemetry.readouts"});
+                                           "transport", "telemetry.readouts", "outputChannels", "outputGain"});
             check(hello["audioDevices"].size() == 2 && hello["capabilities"] == caps,
                   "hello must expose the supported device catalogue and methods");
             auto listed = call("list", "listAudioDevices")["result"]["devices"];
@@ -2377,6 +2494,64 @@ int main() {
             check(audio(s)["state"] == "running", "real device loss still reconnects the remembered route");
             s.shutdown();
         }
+        section("output-channels");
+        // Capability outputChannels: a stream-only reopen like a buffer change
+        // within capacity. The fake clamps to the device maximum like PortAudio.
+        options.settings = (root / "output-channels.json").string();
+        {
+            std::ofstream(options.settings, std::ios::binary | std::ios::trunc)
+                << R"({"audio":{"bufferFrames":256},"owner":"kept"})";
+            auto eight = output("Eight Out", 8, true);
+            eight.output_channels = 8;
+            fake::outputs = {eight, output("Stereo Out", 9)};
+            fake::stopped = 0;
+            Session s(options);
+            s.start();
+            auto call = [&](const char *id, const Json &channels) {
+                return s.reply({{{"v", 0}, {"id", id}, {"type", "setOutputChannels"}, {"channels", channels}}, {}, {}});
+            };
+            auto saved = [&] {
+                std::ifstream in(options.settings);
+                Json prefs;
+                in >> prefs;
+                return prefs;
+            };
+            { const Json hello = s.hello(); const auto &caps = hello["capabilities"]; check(std::find(caps.begin(), caps.end(), "outputChannels") != caps.end(), "capability is advertised"); }
+            check(audio(s)["state"] == "running" && audio(s)["outputChannels"] == 2, "starts on two channels");
+            const auto engine = fake::engine;
+            const auto gen = std::stoi(s.status()["gen"].get<std::string>());
+            auto six = call("six", 6);
+            check(six["ok"] == true && !six.contains("result") && six["gen"] == std::to_string(gen + 1) &&
+                      audio(s)["state"] == "running" && audio(s)["outputChannels"] == 6,
+                  "reply follows the reopened six-channel stream");
+            check(fake::stopped == 1 && fake::engine == engine, "only the stream restarts; the graph is kept");
+            check(saved()["audio"]["outputChannels"] == 6 && saved()["audio"]["bufferFrames"] == 256 &&
+                      saved()["owner"] == "kept",
+                  "persisted beside the other preferences after success");
+            auto twelve = call("twelve", 12);
+            check(twelve["ok"] == true && audio(s)["outputChannels"] == 8 && saved()["audio"]["outputChannels"] == 12,
+                  "a request above the device maximum clamps; the request is what persists");
+            const auto stopped = fake::stopped;
+            check(call("same", 12)["ok"] == true && fake::stopped == stopped, "same request does not reopen");
+            for (const Json &bad : {Json(1), Json(17), Json("4"), Json(nullptr)})
+                check(call("bad", bad)["code"] == "invalid" && fake::stopped == stopped,
+                      "out-of-range requests never stop the stream");
+            fake::rejected_channels = 4;
+            const auto before = s.status()["gen"];
+            auto refused = call("refused", 4);
+            check(refused["ok"] == false && refused["code"] == "unavailable" && s.status()["gen"] == before &&
+                      audio(s)["state"] == "running" && audio(s)["outputChannels"] == 8 &&
+                      saved()["audio"]["outputChannels"] == 12,
+                  "a refused reopen restores the old stream and never persists");
+            fake::rejected_channels = 0;
+            auto stereo = s.reply({{{"v", 0}, {"id", "stereo"}, {"type", "selectAudioDevice"}, {"deviceId", "Stereo Out"}}, {}, {}});
+            check(stereo["ok"] == true && audio(s)["outputChannels"] == 2, "a smaller device re-clamps");
+            auto back = s.reply({{{"v", 0}, {"id", "back"}, {"type", "selectAudioDevice"}, {"deviceId", "Eight Out"}}, {}, {}});
+            check(back["ok"] == true && audio(s)["outputChannels"] == 8, "the request survives a device switch");
+            s.shutdown();
+        }
+        options.output_channels = 2;
+        fake::outputs = {output("USB Stereo", 3, true)};
         section("unknown-rates");
         options.settings = (root / "unknown-rates.json").string();
         fake::outputs = {output("Unknown stereo", 7, true)};

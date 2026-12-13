@@ -239,6 +239,54 @@ with tempfile.TemporaryDirectory() as keep_dir:
     assert saved['audio']['bufferFrames'] == 128, saved
 
 
+# Capability outputChannels over the wire (null audio): accepted and persisted, no
+# stream opened, gen unchanged; out-of-range is invalid; the next launch keeps it.
+with tempfile.TemporaryDirectory() as ch_dir:
+    ch_settings = Path(ch_dir) / 'settings.json'
+    channels = Engine(ch_settings)
+    try:
+        assert 'outputChannels' in channels.hello['capabilities']
+        gen = channels.call('panic')['gen']
+        accepted = channels.call('setOutputChannels', channels=8)
+        assert accepted['gen'] == gen and 'result' not in accepted, accepted
+        for bad in (1, 17, '8', 8.5):
+            assert channels.call('setOutputChannels', False, channels=bad)['code'] == 'invalid'
+        assert json.loads(ch_settings.read_text())['audio']['outputChannels'] == 8
+    finally:
+        channels.close()
+    again = Engine(ch_settings)
+    try:
+        assert 'outputChannels' not in again.hello['audio'], again.hello['audio']  # null audio opens nothing
+        again.call('setBufferFrames', frames=128)
+    finally:
+        again.close()
+    assert json.loads(ch_settings.read_text())['audio'] == {'outputChannels': 8, 'sampleRate': 48000,
+                                                          'bufferFrames': 128}
+
+
+# Capability outputGain over the wire (workshop): a live value, gen unchanged, persisted, reported in
+# status.audio.outputGainDb only when not 0, restored by the next launch.
+with tempfile.TemporaryDirectory() as gain_dir:
+    gain_settings = Path(gain_dir) / 'settings.json'
+    level = Engine(gain_settings)
+    try:
+        assert 'outputGain' in level.hello['capabilities']
+        assert 'outputGainDb' not in level.hello['audio'], level.hello['audio']
+        gen = level.call('panic')['gen']
+        accepted = level.call('setOutputGain', db=-3)
+        assert accepted['gen'] == gen and 'result' not in accepted, accepted
+        for bad in (-40.5, 13, '0', None):
+            assert level.call('setOutputGain', False, db=bad)['code'] == 'invalid'
+        assert json.loads(gain_settings.read_text())['audio']['outputGainDb'] == -3
+    finally:
+        level.close()
+    again = Engine(gain_settings)
+    try:
+        assert again.hello['audio']['outputGainDb'] == -3, again.hello['audio']
+    finally:
+        again.close()
+
+
 # A44 / ER6: only saved-patch loading normalizes duplicate modulation.
 with tempfile.TemporaryDirectory() as a44_dir:
     a44 = Engine(Path(a44_dir) / 'settings.json')
@@ -573,7 +621,7 @@ with tempfile.TemporaryDirectory() as osc_dir:
                                                     'setBufferFrames', 'osc', 'osc.out',
                                                     'applyGraph', 'configDeferred', 'audio.renderLiveness',
                                                     'controllerStream', 'controllerStream.controlPort',
-                                                    'transport', 'telemetry.readouts']
+                                                    'transport', 'telemetry.readouts', 'outputChannels', 'outputGain']
         osc_patch = minimal()
         osc_patch['modules'].append(dict(id=9, module='osc.in',
                                          config=dict(port=port, lan=True,

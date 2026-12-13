@@ -16,10 +16,29 @@
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
+#include <mmsystem.h>
+#pragma comment(lib, "winmm.lib")
 #else
 #include <dlfcn.h>
 #endif
 namespace wirescape::audio {
+// Workshop automatic output: plain output endpoint names from the MME device list. Read-only, no PortAudio
+// initialization and no device is opened, so it sees hot-plugged outputs while a stream runs (PortAudio's
+// own list is fixed until every Pa_Initialize is terminated). Linux returns empty.
+std::vector<std::string> output_names() {
+    std::vector<std::string> result;
+#ifdef _WIN32
+    const UINT count = waveOutGetNumDevs();
+    for (UINT i = 0; i < count && i < 64; ++i) {
+        WAVEOUTCAPSW caps{};
+        if (waveOutGetDevCapsW(i, &caps, sizeof(caps)) != MMSYSERR_NOERROR) continue;
+        char name[4 * MAXPNAMELEN]{};
+        const int n = WideCharToMultiByte(CP_UTF8, 0, caps.szPname, -1, name, int(sizeof(name)), nullptr, nullptr);
+        if (n > 1) result.emplace_back(name);
+    }
+#endif
+    return result;
+}
 std::vector<std::string> installed_asio_drivers() {
     std::vector<std::string> result;
 #ifdef _WIN32
