@@ -2,15 +2,24 @@
 /**
  * Web demo bridge: the same five-member surface Electron's preload exposes,
  * backed by the real engine compiled to WebAssembly inside an AudioWorklet.
- * RealEngine speaks protocol v0 to it unchanged. No MIDI, OSC, devices or files.
+ * RealEngine speaks protocol v0 to it unchanged. MIDI comes from Web MIDI
+ * (Chrome, Edge) once the user connects it; no OSC, audio device choice or files.
  */
-import type { WirescapeBridge } from '../engine/RealEngine';
+import type { WebMidiControl, WirescapeBridge } from '../engine/RealEngine';
 
 type Message = Record<string, unknown>;
 type Reply = { ok: boolean; gen: string; code?: string; message?: string };
+type MidiInput = {
+  id: string; name: string | null; state: string;
+  onmidimessage: ((e: { data: Uint8Array | null }) => void) | null;
+};
+type MidiAccess = { inputs: Map<string, MidiInput>; onstatechange: (() => void) | null };
+type Input = { input: MidiInput; source: number; enabled: boolean; handler: (e: { data: Uint8Array | null }) => void };
 
-const NO_DEVICES = new Set(['listAudioDevices', 'listMidiDevices']);
-const IGNORED = new Set(['selectAudioDevice', 'setMidiEnabled', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
+const NO_DEVICES = new Set(['listAudioDevices']);
+const IGNORED = new Set(['selectAudioDevice', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
+/** The engine routes at most 16 inputs, like the desktop MIDI service. */
+const MAX_INPUTS = 16;
 
 export class WebBridge implements WirescapeBridge {
   readonly platform = 'linux' as const;
@@ -25,6 +34,19 @@ export class WebBridge implements WirescapeBridge {
   private tick = 0;
   /** Last output peak (0..1+), for tests and the splash meter. */
   peak = 0;
+  private midiState: WebMidiControl['state'] =
+    typeof navigator !== 'undefined' && typeof (navigator as { requestMIDIAccess?: unknown }).requestMIDIAccess === 'function'
+      ? 'idle' : 'unsupported';
+  private midiAccess?: MidiAccess;
+  private midiConnecting?: Promise<void>;
+  /** Connected inputs by Web MIDI port id; source numbers stay stable for the page's life. */
+  private inputs = new Map<string, Input>();
+  private sourceOf = new Map<string, number>();
+  private enabledOf = new Map<string, boolean>();
+  readonly webMidi: WebMidiControl = (() => {
+    const bridge = this; // eslint-disable-line @typescript-eslint/no-this-alias
+    return { get state() { return bridge.midiState; }, connect: () => bridge.connectMidi() };
+  })();
 
   /** Must run from a user gesture: browsers only start audio after a click or key. */
   async start(base: string, options: { readyTimeoutMs?: number; processorUrl?: string } = {}): Promise<void> {
@@ -91,15 +113,101 @@ export class WebBridge implements WirescapeBridge {
         state: 'running', deviceId: 'browser', deviceName: 'Browser audio', sampleRate: context.sampleRate,
         bufferFrames: 128, latencyMs, cpuPercent: 0, dropouts: 0,
       },
-      midi: { devices: [], activity: {} },
+      midi: { devices: this.midiDevices(), activity: {} },
     };
     this.emit(this.hello);
+    this.postMidiSources();
+    // A returning visitor who already allowed MIDI gets it back without a click. Automated
+    // browsers never auto-connect, so tests cannot open a real device.
+    const permissions = (navigator as { permissions?: { query(d: { name: string }): Promise<{ state: string }> } }).permissions;
+    if (this.midiState === 'idle' && !navigator.webdriver && permissions) {
+      void permissions.query({ name: 'midi' }).then(p => { if (p.state === 'granted') void this.connectMidi(); }, () => undefined);
+    }
+  }
+
+  /** Asks the browser for MIDI input access. Call from a user gesture; resolves when answered. */
+  private connectMidi(): Promise<void> {
+    if (this.midiAccess || this.midiState === 'unsupported') return Promise.resolve();
+    const request = (navigator as unknown as { requestMIDIAccess(o: { sysex: boolean }): Promise<MidiAccess> }).requestMIDIAccess;
+    this.midiConnecting ??= request.call(navigator, { sysex: false }).then(access => {
+      this.midiAccess = access;
+      this.midiState = 'granted';
+      access.onstatechange = () => this.refreshMidi();
+      this.refreshMidi();
+    }, () => { this.midiState = 'denied'; }).finally(() => { this.midiConnecting = undefined; });
+    return this.midiConnecting;
+  }
+  /** Re-reads the connected inputs (hot-plug). New inputs start enabled: the user asked for MIDI. */
+  private refreshMidi(): void {
+    if (!this.midiAccess) return;
+    const seen = new Set<string>();
+    for (const input of this.midiAccess.inputs.values()) {
+      if (input.state === 'disconnected') continue;
+      seen.add(input.id);
+      const known = this.inputs.get(input.id);
+      if (known) { known.input = input; continue; }
+      let source = this.sourceOf.get(input.id);
+      if (source === undefined) this.sourceOf.set(input.id, source = this.sourceOf.size + 1);
+      const s = source;
+      this.inputs.set(input.id, {
+        input, source: s, enabled: this.enabledOf.get(input.id) ?? true,
+        handler: e => this.midiMessage(s, e.data),
+      });
+    }
+    for (const [id, entry] of this.inputs) {
+      if (seen.has(id)) continue;
+      entry.input.onmidimessage = null;
+      this.inputs.delete(id);
+    }
+    this.applyMidi();
+  }
+  /** Opens enabled inputs, closes the rest, and tells the engine which sources it may route. */
+  private applyMidi(): void {
+    let open = 0;
+    for (const entry of this.inputs.values()) {
+      const on = entry.enabled && open < MAX_INPUTS;
+      if (on) open++;
+      entry.input.onmidimessage = on ? entry.handler : null;
+    }
+    this.postMidiSources();
+    this.emit({ v: 0, type: 'devices', session: this.session, gen: this.gen, audioDevices: [], midiDevices: this.midiDevices() });
+  }
+  private postMidiSources(): void {
+    const sources = [...this.inputs.values()].filter(e => e.input.onmidimessage)
+      .map(e => ({ source: e.source, name: inputName(e.input), system_name: e.input.id }));
+    this.node?.port.postMessage({ kind: 'midiSources', sources });
+  }
+  private midiDevices(): Message[] {
+    return [...this.inputs.values()].map(e => ({
+      id: inputName(e.input) + '|' + e.input.id, name: inputName(e.input), system_name: e.input.id,
+      kind: 'midi', enabled: e.enabled,
+    }));
+  }
+  /** One MIDI 1.0 message to the worklet; SysEx is not routed (as on desktop). */
+  private midiMessage(source: number, data: Uint8Array | null): void {
+    if (!this.node || !data || data.length < 1 || data.length > 3) return;
+    this.node.port.postMessage({ kind: 'midi', source, bytes: data[0]! | (data[1] ?? 0) << 8 | (data[2] ?? 0) << 16, size: data.length });
+  }
+  private setMidiEnabled(id: string, deviceId: unknown, on: unknown): void {
+    const entry = [...this.inputs.values()].find(e => inputName(e.input) + '|' + e.input.id === deviceId);
+    if (!entry || typeof on !== 'boolean') {
+      return this.reply(id, { ok: false, gen: this.gen, code: entry ? 'invalid' : 'not-found', message: entry ? 'Invalid command' : 'No such MIDI input' });
+    }
+    if (on && !entry.enabled && [...this.inputs.values()].filter(e => e.enabled).length >= MAX_INPUTS) {
+      return this.reply(id, { ok: false, gen: this.gen, code: 'limit', message: 'Too many MIDI inputs' });
+    }
+    entry.enabled = on;
+    this.enabledOf.set(entry.input.id, on);
+    this.applyMidi();
+    this.reply(id, { ok: true, gen: this.gen });
   }
 
   send(obj: Message): void {
     const id = String(obj.id ?? '');
     const type = String(obj.type ?? '');
     if (NO_DEVICES.has(type)) return this.reply(id, { ok: true, gen: this.gen }, { result: { devices: [] } });
+    if (type === 'listMidiDevices') return this.reply(id, { ok: true, gen: this.gen }, { result: { devices: this.midiDevices() } });
+    if (type === 'setMidiEnabled') return this.setMidiEnabled(id, obj.deviceId, obj.on);
     if (IGNORED.has(type)) return this.reply(id, { ok: true, gen: this.gen });
     if (!this.node) {
       return this.reply(id, { ok: false, gen: this.gen, code: 'unavailable', message: 'Audio has not started.' });
@@ -176,3 +284,5 @@ export class WebBridge implements WirescapeBridge {
 
   async suspend(): Promise<void> { await this.context?.suspend(); }
 }
+
+function inputName(input: MidiInput): string { return (input.name || 'MIDI input').slice(0, 200); }

@@ -17,8 +17,10 @@ export function startWeb(): Promise<void> {
       <h1>Wirescape</h1>
       <p>A modular synth in your browser. Patch cables between modules, turn knobs, and play notes
         with your computer keyboard (A–K) or the on-screen keys.</p>
-      <p class="muted">Web demo: every non-MIDI module and the built-in starters. SHARE copies a link to your patch.
-        For desktop or mobile browsers with WebAssembly and AudioWorklet. Use headphones or speakers.</p>
+      <p class="muted">Every module works except OSC (desktop and Pi only). MIDI keyboards and controllers work in Chrome and Edge
+        (Settings › MIDI › Connect MIDI); Safari and Firefox have no Web MIDI. SHARE copies a link to your patch.
+        Use headphones or speakers.</p>
+      <p class="muted web-splash-narrow">Best on desktop Chrome or Edge.</p>
       <button type="button" data-testid="web-start">Start with sound</button>
       <p class="web-splash-error" data-testid="web-error" hidden></p>
     </div>`;
@@ -36,6 +38,7 @@ export function startWeb(): Promise<void> {
     .web-splash-card button{margin-top:1rem;padding:.7rem 1.4rem;font:500 1rem "IBM Plex Sans",sans-serif;
       border-radius:6px;border:0;background:#e8b04a;color:#111;cursor:pointer}
     .web-splash-error{color:#ff8a7a;overflow-wrap:anywhere}
+    .web-splash-narrow{display:none}@media(max-width:700px){.web-splash-narrow{display:block}}
     @media(max-height:500px){.web-splash-card{padding:1rem}.web-splash-card .muted{font-size:.8rem}}`;
   document.head.append(style);
   document.body.append(splash);

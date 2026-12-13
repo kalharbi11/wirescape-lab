@@ -234,3 +234,9 @@ body { font: 13px/1.45 var(--sans); }
 .settings-level { display: flex; align-items: center; gap: 8px; min-width: 220px; }
 .settings-level input[type='range'] { flex: 1; min-width: 120px; accent-color: currentColor; }
 .settings-level .muted { min-width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Phones: the status bar has room for the audio state, PANIC and SETTINGS only. */
+@media (max-width: 760px) {
+  .status-left > * { flex: none; }
+  .status-left .status-restart, .status-left [data-testid='status-engine'] { display: none; }
+}

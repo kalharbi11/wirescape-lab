@@ -73,9 +73,88 @@ static int macro_rate(double rate) {
     return failures ? 1 : 0;
 }
 
+static float activity(const Json &t, const char *key) {
+    return t.contains("eventActivity") ? t["eventActivity"].value(key, 0.f) : 0.f;
+}
+static uint32_t pack(uint32_t status, uint32_t d1 = 0, uint32_t d2 = 0) { return status | d1 << 8 | d2 << 16; }
+
+// Web MIDI ingress (wsw_midi): the same routes as the sidecar's MIDI host. midi.in takes raw
+// UMP from its configured endpoint or every enabled input; host.keyboard takes note on/off.
+static int midi_ingress(const std::string &examples) {
+    CHECK(wsw_init(48000) == 1);
+    const uint32_t on = pack(0x90, 60, 100), off = pack(0x80, 60, 0);
+    // No graph and no listed source: nothing is delivered.
+    CHECK(wsw_midi(1, on, 3) == 0);
+    auto sources = [](const Json &list) { return command({{"type", "web.midiSources"}, {"sources", list}}); };
+    CHECK(sources(Json::array({{{"source", 1}, {"name", "Keys"}, {"system_name", "k1"}}}))["ok"] == true);
+    CHECK(sources(Json::array({{{"source", 0}, {"name", "Zero"}}}))["ok"] == false);
+    CHECK(sources(Json::array({{{"source", 1}, {"name", "A"}}, {{"source", 1}, {"name", "B"}}}))["code"] == "duplicate");
+    CHECK(wsw_midi(1, on, 3) == 0); // listed, but no graph yet
+
+    // The MIDI class demo (midi.in -> midi.to_cv -> Macro -> VCF -> VCA) now loads and plays.
+    auto demo = load(examples + "/class_demo_3_macro.json");
+    auto reply = command({{"type", "loadGraph"}, {"patch", demo}});
+    if (reply["ok"] != true) std::printf("midi demo refused: %s\n", reply.dump().c_str());
+    CHECK(reply["ok"] == true);
+    const float before = loudest(100);
+    CHECK(wsw_midi(1, on, 3) == 1);
+    loudest(1);
+    CHECK(activity(Json::parse(wsw_telemetry()), "1:midi") == 1.f);
+    const float after = loudest(400);
+    std::printf("midi demo peak before=%.6f after note on=%.6f\n", before, after);
+    CHECK(after > 0.0001f && after < 8.f);
+    CHECK(wsw_midi(1, off, 3) == 1);
+    CHECK(wsw_midi(1, pack(0xb0, 74, 64), 3) == 1); // CC
+    CHECK(wsw_midi(1, pack(0xc0, 5), 2) == 1);      // program change
+    CHECK(wsw_midi(1, pack(0xf8), 1) == 1);         // clock
+    // Malformed or unsupported bytes are dropped, as host/midi Service::midi1 drops them.
+    CHECK(wsw_midi(1, pack(0xf0, 1, 2), 3) == 0); // SysEx
+    CHECK(wsw_midi(1, pack(0x90, 60), 2) == 0);   // short note on
+    CHECK(wsw_midi(1, pack(0x3c, 100), 2) == 0);  // running status
+    CHECK(wsw_midi(1, pack(0x90, 200, 1), 3) == 0);
+    CHECK(wsw_midi(2, on, 3) == 0); // unknown source
+    CHECK(wsw_midi(1, 0, 0) == 1);  // release this input's notes
+
+    // A midi.in bound to another endpoint ignores this input; its own input reaches it.
+    Json bound = Json::parse(R"json({
+        "format": "wirescape.native.patch", "version": 2,
+        "modules": [
+            {"id": 1, "module": "midi.in", "config": {"endpoint": "Pads", "system_name": "p1"}},
+            {"id": 2, "module": "midi.to_cv"},
+            {"id": 7, "module": "essentials.output"}],
+        "connections": [{"kind": "event", "from": {"module": 1, "port": "midi"}, "to": {"module": 2, "port": "midi"}}]})json");
+    CHECK(command({{"type", "loadGraph"}, {"patch", bound}})["ok"] == true);
+    CHECK(wsw_midi(1, on, 3) == 0);
+    CHECK(sources(Json::array({{{"source", 1}, {"name", "Keys"}, {"system_name", "k1"}},
+                               {{"source", 2}, {"name", "Pads"}, {"system_name", "p1"}}}))["ok"] == true);
+    CHECK(wsw_midi(2, on, 3) == 1);
+    loudest(1);
+    CHECK(activity(Json::parse(wsw_telemetry()), "1:midi") == 1.f);
+    CHECK(wsw_midi(1, on, 3) == 0);
+
+    // host.keyboard plays from every enabled input (notes only, like the sidecar's keyboard route).
+    CHECK(command({{"type", "loadGraph"}, {"patch", load(examples + "/chaos_two.json")}})["ok"] == true);
+    CHECK(wsw_midi(1, pack(0xb0, 1, 64), 3) == 0); // CC: no keyboard meaning
+    CHECK(wsw_midi(1, pack(0x91, 64, 90), 3) == 1);
+    loudest(1);
+    CHECK(activity(Json::parse(wsw_telemetry()), "1:notes") == 1.f);
+    CHECK(loudest(400) > 0.0001f);
+    CHECK(wsw_midi(1, pack(0x91, 64, 0), 3) == 1); // zero-velocity note on = note off
+    // A source that leaves the list is released and then ignored.
+    CHECK(sources(Json::array({{{"source", 2}, {"name", "Pads"}, {"system_name", "p1"}}}))["ok"] == true);
+    CHECK(wsw_midi(1, on, 3) == 0);
+    CHECK(wsw_midi(2, on, 3) == 1);
+    CHECK(sources(Json::array())["ok"] == true);
+    CHECK(wsw_midi(2, on, 3) == 0);
+    CHECK(loudest(10) >= 0);
+    std::printf(failures ? "web midi: %d failure(s)\n" : "web midi: ok\n", failures);
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && std::string(argv[1]) == "--macro-44100") return macro_rate(44100);
     if (argc > 1 && std::string(argv[1]) == "--macro-48000") return macro_rate(48000);
+    if (argc > 2 && std::string(argv[1]) == "--midi") return midi_ingress(argv[2]);
     const std::string examples = argc > 1 ? argv[1] : "host/examples";
     CHECK(wsw_command("{}") != nullptr);
     CHECK(wsw_init(1) == 0);
@@ -89,10 +168,10 @@ int main(int argc, char **argv) {
         has_osc |= id.rfind("osc.", 0) == 0;
     }
     CHECK(has_vco);
-    CHECK(!has_midi);
+    CHECK(has_midi); // Web MIDI feeds midi.* (wsw_midi)
     CHECK(!has_osc);
     {
-        // The web catalogue is the engine catalogue minus midi.* and osc.*: no second list,
+        // The web catalogue is the engine catalogue minus osc.*: no second list,
         // so a discovered module reaches the browser by itself.
         wirescape::engine2::Config config{};
         config.sample_rate = 48000;
@@ -104,7 +183,7 @@ int main(int argc, char **argv) {
         std::set<std::string> expected, actual;
         for (uint32_t i = 0; engine && i < app_engine_module_count(engine.get()); ++i) {
             const std::string id = app_engine_module(engine.get(), i)->id;
-            if (id.rfind("midi.", 0) != 0 && id.rfind("osc.", 0) != 0) expected.insert(id);
+            if (id.rfind("osc.", 0) != 0) expected.insert(id);
         }
         for (auto &m : catalogue["modules"]) actual.insert(m["id"].get<std::string>());
         CHECK(!expected.empty());
@@ -167,9 +246,10 @@ int main(int argc, char **argv) {
     command({{"type", "noteOff"}, {"note", 60}});
     CHECK(Json::parse(wsw_telemetry())["heldNotes"].empty());
 
-    // A MIDI patch is refused and the live graph and generation are untouched.
-    auto midi = load(examples + "/class_demo_3_macro.json");
-    reply = command({{"type", "loadGraph"}, {"patch", midi}});
+    // An OSC patch is refused and the live graph and generation are untouched.
+    auto osc_patch = patch;
+    osc_patch["modules"].push_back({{"id", 99}, {"module", "osc.in"}});
+    reply = command({{"type", "loadGraph"}, {"patch", osc_patch}});
     CHECK(reply["ok"] == false);
     CHECK(reply["code"] == "unknown-module");
     CHECK(reply["gen"] == "1");
@@ -198,7 +278,6 @@ int main(int argc, char **argv) {
     reply = command({{"type", "removeModule"}, {"moduleId", 900}});
     CHECK(reply["ok"] == true);
     CHECK(command({{"type", "removeModule"}, {"moduleId", 900}})["code"] == "not-found");
-    CHECK(command({{"type", "addModule"}, {"moduleId", 901}, {"moduleType", "midi.in"}})["code"] == "unknown-module");
     // The browser has no UDP ingress: refuse OSC as well, without touching the live graph.
     auto osc_refusal = command({{"type", "addModule"}, {"moduleId", 902}, {"moduleType", "osc.in"}});
     CHECK(osc_refusal["ok"] == false);
