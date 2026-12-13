@@ -1,0 +1,586 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": "wirescape.native.patch",
+ "version": 2,
+ "settings": {
+  "sample_rate": 48000,
+  "max_block_frames": 128,
+  "max_channels": 16,
+  "feedback_block": 32,
+  "seed": 42,
+  "timing_mode": "immediate"
+ },
+ "name": "Logic & Math",
+ "description": "Two clocks run a Logic gate (XOR) that fires the envelope. Sample & Hold steps a fast LFO on the main clock, the Quantizer snaps it to a scale, and two voices play it an octave apart. Compare watches two slow LFOs and flips the A/B Switch between the voices; Min/Max picks the higher LFO to open the filter, and Arithmetic multiplies that by the envelope for the level. Try Track mode on Sample & Hold, Toggle on A/B Switch, or change a clock BPM.",
+ "modules": [
+  {
+   "id": 1,
+   "module": "essentials.clock",
+   "version": 2,
+   "parameters": {
+    "bpm": 112,
+    "ticks_per_beat": 2,
+    "duty": 0.3,
+    "run": 1
+   }
+  },
+  {
+   "id": 2,
+   "module": "essentials.clock",
+   "version": 2,
+   "parameters": {
+    "bpm": 84,
+    "ticks_per_beat": 2,
+    "duty": 0.3,
+    "run": 1
+   }
+  },
+  {
+   "id": 3,
+   "module": "essentials.logic",
+   "version": 1,
+   "parameters": {
+    "threshold": 0.5
+   }
+  },
+  {
+   "id": 4,
+   "module": "essentials.lfo",
+   "version": 2,
+   "parameters": {
+    "rate": 1.37,
+    "depth": 0.5,
+    "offset": 0.5
+   }
+  },
+  {
+   "id": 5,
+   "module": "essentials.sample_hold",
+   "version": 1,
+   "parameters": {
+    "mode": 0
+   }
+  },
+  {
+   "id": 6,
+   "module": "essentials.quantizer",
+   "version": 1,
+   "parameters": {
+    "scale": 9,
+    "root": 0
+   }
+  },
+  {
+   "id": 7,
+   "module": "essentials.vco",
+   "version": 2,
+   "parameters": {
+    "frequency": 220
+   }
+  },
+  {
+   "id": 8,
+   "module": "essentials.vco",
+   "version": 2,
+   "parameters": {
+    "frequency": 110
+   }
+  },
+  {
+   "id": 9,
+   "module": "essentials.lfo",
+   "version": 2,
+   "parameters": {
+    "rate": 0.29,
+    "depth": 0.5,
+    "offset": 0.5
+   }
+  },
+  {
+   "id": 10,
+   "module": "essentials.lfo",
+   "version": 2,
+   "parameters": {
+    "rate": 0.17,
+    "depth": 0.5,
+    "offset": 0.5
+   }
+  },
+  {
+   "id": 11,
+   "module": "essentials.compare",
+   "version": 1,
+   "parameters": {
+    "threshold": 0.5,
+    "hysteresis": 0.05
+   }
+  },
+  {
+   "id": 12,
+   "module": "essentials.ab_switch",
+   "version": 1,
+   "parameters": {
+    "mode": 0,
+    "fade": 12
+   }
+  },
+  {
+   "id": 13,
+   "module": "essentials.min_max",
+   "version": 1,
+   "parameters": {}
+  },
+  {
+   "id": 14,
+   "module": "essentials.ladder",
+   "version": 2,
+   "parameters": {
+    "cutoff": 700,
+    "resonance": 0.3,
+    "drive": 0.1
+   }
+  },
+  {
+   "id": 15,
+   "module": "essentials.adsr",
+   "version": 2,
+   "parameters": {
+    "attack": 0.005,
+    "decay": 0.22,
+    "sustain": 0.25,
+    "release": 0.2
+   }
+  },
+  {
+   "id": 16,
+   "module": "essentials.arithmetic",
+   "version": 1,
+   "parameters": {}
+  },
+  {
+   "id": 17,
+   "module": "essentials.vca",
+   "version": 2,
+   "parameters": {
+    "gain": 0.6
+   }
+  },
+  {
+   "id": 18,
+   "module": "fx.reverb",
+   "version": 1,
+   "parameters": {
+    "size": 0.55,
+    "decay": 2.2,
+    "mix": 0.25
+   }
+  },
+  {
+   "id": 19,
+   "module": "essentials.output",
+   "version": 2,
+   "parameters": {}
+  },
+  {
+   "id": 20,
+   "module": "essentials.output",
+   "version": 2,
+   "parameters": {}
+  }
+ ],
+ "connections": [
+  {
+   "kind": "signal",
+   "from": {
+    "module": 1,
+    "port": "clock"
+   },
+   "to": {
+    "module": 3,
+    "port": "a"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 2,
+    "port": "clock"
+   },
+   "to": {
+    "module": 3,
+    "port": "b"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 3,
+    "port": "xor"
+   },
+   "to": {
+    "module": 15,
+    "port": "gate"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 4,
+    "port": "control"
+   },
+   "to": {
+    "module": 5,
+    "port": "in"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 1,
+    "port": "clock"
+   },
+   "to": {
+    "module": 5,
+    "port": "trigger"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 5,
+    "port": "out"
+   },
+   "to": {
+    "module": 6,
+    "port": "pitch"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 6,
+    "port": "pitch"
+   },
+   "to": {
+    "module": 7,
+    "port": "pitch"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 6,
+    "port": "pitch"
+   },
+   "to": {
+    "module": 8,
+    "port": "pitch"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 9,
+    "port": "control"
+   },
+   "to": {
+    "module": 11,
+    "port": "a"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 10,
+    "port": "control"
+   },
+   "to": {
+    "module": 11,
+    "port": "b"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 7,
+    "port": "audio"
+   },
+   "to": {
+    "module": 12,
+    "port": "a"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 8,
+    "port": "audio"
+   },
+   "to": {
+    "module": 12,
+    "port": "b"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 11,
+    "port": "greater"
+   },
+   "to": {
+    "module": 12,
+    "port": "select"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 9,
+    "port": "control"
+   },
+   "to": {
+    "module": 13,
+    "port": "a"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 10,
+    "port": "control"
+   },
+   "to": {
+    "module": 13,
+    "port": "b"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 12,
+    "port": "out"
+   },
+   "to": {
+    "module": 14,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "modulation",
+   "from": {
+    "module": 13,
+    "port": "max"
+   },
+   "to": {
+    "module": 14,
+    "port": "cutoff"
+   },
+   "amount": 0.5
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 15,
+    "port": "envelope"
+   },
+   "to": {
+    "module": 16,
+    "port": "a"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 13,
+    "port": "max"
+   },
+   "to": {
+    "module": 16,
+    "port": "b"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 14,
+    "port": "audio"
+   },
+   "to": {
+    "module": 17,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 16,
+    "port": "product"
+   },
+   "to": {
+    "module": 17,
+    "port": "gain_cv"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 17,
+    "port": "audio"
+   },
+   "to": {
+    "module": 18,
+    "port": "left"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 17,
+    "port": "audio"
+   },
+   "to": {
+    "module": 18,
+    "port": "right"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 18,
+    "port": "left"
+   },
+   "to": {
+    "module": 19,
+    "port": "audio"
+   }
+  },
+  {
+   "kind": "signal",
+   "from": {
+    "module": 18,
+    "port": "right"
+   },
+   "to": {
+    "module": 20,
+    "port": "audio"
+   }
+  }
+ ],
+ "outputs": [
+  {
+   "module": 19,
+   "port": "audio",
+   "bus_channel": 0
+  },
+  {
+   "module": 20,
+   "port": "audio",
+   "bus_channel": 1
+  }
+ ],
+ "ui": {
+  "positions": {
+   "1": [
+    40,
+    60
+   ],
+   "2": [
+    40,
+    420
+   ],
+   "3": [
+    600,
+    240
+   ],
+   "4": [
+    40,
+    780
+   ],
+   "5": [
+    600,
+    640
+   ],
+   "6": [
+    1160,
+    640
+   ],
+   "7": [
+    1720,
+    520
+   ],
+   "8": [
+    1720,
+    900
+   ],
+   "9": [
+    40,
+    1720
+   ],
+   "10": [
+    600,
+    1720
+   ],
+   "11": [
+    1160,
+    1720
+   ],
+   "12": [
+    2280,
+    640
+   ],
+   "13": [
+    1720,
+    1720
+   ],
+   "14": [
+    2840,
+    640
+   ],
+   "15": [
+    1160,
+    240
+   ],
+   "16": [
+    2280,
+    1200
+   ],
+   "17": [
+    3400,
+    640
+   ],
+   "18": [
+    3960,
+    640
+   ],
+   "19": [
+    4520,
+    560
+   ],
+   "20": [
+    4520,
+    860
+   ]
+  },
+  "labels": {
+   "1": "Main clock",
+   "2": "Cross clock",
+   "3": "Rhythm logic",
+   "4": "Wander LFO",
+   "5": "Step hold",
+   "6": "Scale",
+   "7": "Voice A",
+   "8": "Voice B (low)",
+   "9": "Slow LFO 1",
+   "10": "Slow LFO 2",
+   "11": "Who is higher",
+   "12": "Voice flip",
+   "13": "Pick higher",
+   "16": "Env x CV"
+  },
+  "view": {
+   "x": 0,
+   "y": 0,
+   "zoom": 1
+  }
+ }
+}
