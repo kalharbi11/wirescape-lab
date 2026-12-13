@@ -241,7 +241,7 @@ needed. Overturned if a graph or fixed row is red on a LOGIC PR.
 | Order | Task | What | Tier | Merge | Depends |
 |---|---|---|---|---|---|
 | 1200 | LOGIC-0 #1531 / PR #1533 (filed by the Architect, A274) | Scaffold and register compare, logic, min_max, arithmetic, sample_hold, ab_switch | standard | architect | — |
-| 1201–1206 | LOGIC-1 to LOGIC-6: #1540–#1544 **done** (PRs #1549, #1553, #1551, #1550, #1555 merged 2026-12-07, A284); LOGIC-6 #1545 / PR #1552 approved at `8240ddc`, merges when its CI is green | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
+| 1201–1206 | LOGIC-1 to LOGIC-6: #1540–#1544 **done** (PRs #1549, #1553, #1551, #1550, #1555 merged 2026-12-07, A284); LOGIC-6 #1545 **done** (PR #1552 merged at `8240ddc` as `dbe7f38`, 2026-12-07) | One module's `core.h`/`dsp.h` DSP, tests, README, DESIGN, demo, per 0039 §8.1 | light: logic, min_max, arithmetic; standard: compare, sample_hold, ab_switch | lead | LOGIC-0 |
 
 **Queue state, 2026-12-05 ~22:15Z (Architect, cloud session):**
 - W1 QFILL #1518 merged (PR #1548, `cc64e6b`). The stale `queue_exhausted` flag was cleared on the board on 2026-12-07 (A284).
