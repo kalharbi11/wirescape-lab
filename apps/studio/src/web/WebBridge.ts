@@ -9,7 +9,7 @@
 import type { WebMidiControl, WirescapeBridge } from '../engine/RealEngine';
 
 type Message = Record<string, unknown>;
-type Reply = { ok: boolean; gen: string; code?: string; message?: string };
+type Reply = { ok: boolean; gen: string; code?: string; message?: string; result?: unknown };
 type MidiInput = {
   id: string; name: string | null; state: string;
   onmidimessage: ((e: { data: Uint8Array | null }) => void) | null;
@@ -19,6 +19,8 @@ type Input = { input: MidiInput; source: number; enabled: boolean; handler: (e: 
 
 const NO_DEVICES = new Set(['listAudioDevices']);
 const IGNORED = new Set(['selectAudioDevice', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
+/** Capabilities the engine itself may declare (wsw_catalogue's `capabilities`); an older wasm declares none. */
+const ENGINE_CAPABILITIES = new Set(['applyGraph']);
 /** The engine routes at most 16 inputs, like the desktop MIDI service. */
 const MAX_INPUTS = 16;
 
@@ -69,7 +71,7 @@ export class WebBridge implements WirescapeBridge {
     void resumed.catch(() => undefined);
     let node: AudioWorkletNode | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let catalogue: unknown;
+    let catalogue: Message = {};
     // One deadline covers the whole attempt: fetch, worklet load, resume and the ready handshake.
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error('the engine did not answer in time')), options.readyTimeoutMs ?? 10_000);
@@ -94,7 +96,8 @@ export class WebBridge implements WirescapeBridge {
       });
       created.connect(context.destination);
       await within(resumed);
-      ({ catalogue } = await within(ready));
+      const served = (await within(ready)).catalogue;
+      if (served && typeof served === 'object') catalogue = served as Message;
     } catch (error) {
       // A failed attempt leaves nothing running, so "Try again" starts clean.
       if (node) { node.port.onmessage = null; node.onprocessorerror = null; node.disconnect(); }
@@ -114,9 +117,14 @@ export class WebBridge implements WirescapeBridge {
       state: 'running', deviceId: 'browser', deviceName: 'Browser audio', sampleRate: context.sampleRate,
       bufferFrames: 128, latencyMs, cpuPercent: 0, dropouts: this.underruns(),
     };
+    // The engine lists what it implements next to its modules; hello carries the modules alone.
+    const { capabilities: declared, ...modules } = catalogue;
+    const engineCapabilities = Array.isArray(declared)
+      ? declared.filter((c): c is string => typeof c === 'string' && ENGINE_CAPABILITIES.has(c)) : [];
     this.hello = {
       v: 0, type: 'hello', session: this.session, protocol: 0,
-      engine: { version: 'web', sha: 'wasm' }, capabilities: ['telemetry.playhead'], catalogue,
+      engine: { version: 'web', sha: 'wasm' }, capabilities: ['telemetry.playhead', ...engineCapabilities],
+      catalogue: modules,
       audio: { ...this.audio },
       midi: { devices: this.midiDevices(), activity: {} },
     };
@@ -273,8 +281,11 @@ export class WebBridge implements WirescapeBridge {
     return typeof events === 'number' && Number.isFinite(events) && events >= 0 ? events : 0;
   }
   private receive(m: Message): void {
-    if (m.kind === 'reply') this.reply(String(m.id), m.reply as Reply);
-    else if (m.kind === 'load') {
+    if (m.kind === 'reply') {
+      // applyGraph's {path, replaced, unapplied} travels in `result`, as from the sidecar.
+      const r = m.reply as Reply;
+      this.reply(String(m.id), r, r.ok && r.result !== undefined ? { result: r.result } : {});
+    } else if (m.kind === 'load') {
       // The worklet's measured render load over its last ~0.5 s window (ws-processor.js): one
       // protocol status push per window, the way the sidecar reports callback load.
       const cpu = Number(m.cpu);

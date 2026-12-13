@@ -17,13 +17,39 @@ threads, files or sockets.
 **Threading.** Commands (`wsw_command`) and renders (`wsw_render`) run on the
 worklet thread, between render quanta. There is no cross-thread state.
 
-**Not the product's realtime path.** A graph commit parses JSON, builds the
-candidate with `load_runtime_patch` and crossfades over 10 ms from the old graph,
-all on the worklet thread. That is acceptable for a demo and is why this code
-lives outside `host/sidecar`. The sidecar's D5 and live-replan paths stay the
-reference. `web_engine.cpp::execution` mirrors `Session::execution`. Keep them in
-step when the protocol changes; the shared Studio conformance work (#250) is the
-long-term fix for drift.
+**Graph commits.** A commit parses JSON and builds the candidate with
+`load_runtime_patch` on the worklet thread. Incremental edits and `applyGraph` then
+replan the live engine as the sidecar does (`app_engine_replan`, deadline
+`3e9 * max_block / sample_rate` ns): retained instances keep their state, removed
+ones fade over the 5 ms edge ramp, and held notes, telemetry and MIDI routes carry
+over. The engine is built with `Config::inline_adoption`, so the replan adopts the
+new layout inside the command: the worklet is single-threaded and commands run
+between renders, so the render can never be mid-block. Any refused replan, and
+every `loadGraph`, falls back to building the graph afresh and crossfading from the
+old one over 10 ms (old graph panicked, held notes dropped). That includes
+`WS2_CAPACITY` (A75: two quick config edits to one module, the second while the
+first replacement still fades): the sidecar answers it `busy` or defers it
+(`configDeferred`), but this engine advertises neither, and Studio would roll a busy
+edit back.
+Retired layouts are freed by `refresh_latency()`, called from `wsw_telemetry`, which
+`ws-processor.js` runs about 30 times a second whether or not Studio polls, and
+never inside a render.
+
+`applyGraph` mirrors `Session::reconcile_graph`: an instance is kept when its type
+and construction bytes (`module_construction_bytes`) are unchanged; kept instances
+get their parameter differences as `WS2_PARAM` events on producer 0, and from the
+first refused event on, those parameters are listed in `unapplied` and reverted in
+the document. The reply carries `result: {path: "live"|"restart", replaced, unapplied}`,
+which `WebBridge.ts` forwards. The engine announces `applyGraph` in its catalogue's
+`capabilities`, and the bridge adds that to `hello`, so a stale wasm never claims it.
+Unlike the sidecar, the web engine does not refuse a reused module ID; Studio never
+reuses one through `addModule`, and an `applyGraph` that brings an ID back builds a
+fresh instance while the old one's tail fades.
+
+This code lives outside `host/sidecar`, and the sidecar stays the reference.
+`web_engine.cpp::execution` and `reconcile` mirror `Session::execution` and
+`Session::reconcile_graph`. Keep them in step when the protocol changes; the shared
+Studio conformance work (#250) is the long-term fix for drift.
 
 **Load meter.** `ws-processor.js` times each `process()` call (render, copy to the output, the
 30 Hz telemetry) and sums it with the frames rendered; every ~0.5 s it posts

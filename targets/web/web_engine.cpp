@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Browser demo engine: the real AppEngine catalogue and runtime patch loader
 // behind a tiny C API for an AudioWorklet. Commands and renders run on the same
-// (worklet) thread, so there is no cross-thread state. This is a demo build:
-// graph commits allocate on that thread and crossfade instead of the sidecar's
-// D5/live-replan paths. MIDI arrives from Web MIDI through the page (wsw_midi);
-// OSC, audio devices and files do not exist here.
+// (worklet) thread, so there is no cross-thread state. Graph edits build a
+// candidate on that thread and take the sidecar's live replan (the engine adopts
+// the new layout inline, Config::inline_adoption); loadGraph and a refused replan
+// crossfade to a whole new engine instead of the sidecar's D5 mute. MIDI arrives
+// from Web MIDI through the page (wsw_midi); OSC, audio devices and files do not
+// exist here.
 #include "web_engine.h"
 #include "../../host/document/telemetry_taps.h"
 #include "app_engine.h"
 #include "midi_release.h"
+#include "runtime_module_config.h"
 #include "runtime_patch.h"
 #include "wirescape_sidecar_categories.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -152,13 +156,28 @@ struct Web {
         }
         return p;
     }
-    void commit(Json candidate) {
-        candidate = execution(std::move(candidate));
+    // Web MIDI routes for the committed patch (engine/control/midi_host.cpp subscriptions()).
+    void rebuild_routes() {
+        routes.clear();
+        for (const auto &m : patch["modules"]) {
+            const auto type = m.at("module").get<std::string>();
+            MidiRoute r;
+            r.node = integer(m.at("id"));
+            if (type == "host.keyboard") r.keyboard = true;
+            else if (type == "midi.in") {
+                const auto c = m.value("config", Json::object());
+                r.name = c.is_object() ? c.value("endpoint", std::string("all_enabled")) : "all_enabled";
+                r.system_name = c.is_object() ? c.value("system_name", std::string()) : "";
+                r.all = r.name == "all_enabled";
+            } else continue;
+            routes.push_back(std::move(r));
+        }
+    }
+    // A prepared engine for the normalised candidate, with its telemetry taps in `sampler`.
+    Owner build(const Json &candidate, wirescape::document::telemetry::Sampler &sampler) {
         std::string error;
-        wirescape::document::telemetry::Sampler next_telemetry(
-            wirescape::document::telemetry::plan(candidate, catalogue.get(), /*phase_enabled=*/true, /*groove_enabled=*/true));
         using wirescape::document::load_runtime_patch;
-        Owner next(load_runtime_patch(candidate.dump(), catalogue.get(), config, error, &next_telemetry.taps()),
+        Owner next(load_runtime_patch(candidate.dump(), catalogue.get(), config, error, &sampler.taps()),
                    app_engine_destroy);
         if (!next) {
             // Explain the fixed-rate module's prepare failure without changing reply fields.
@@ -179,6 +198,50 @@ struct Web {
             message += error;
             throw Refusal{"refused", std::move(message)};
         }
+        return next;
+    }
+    // Returns true when the running engine was edited in place (the live path),
+    // false when a whole new engine replaced it (crossfade). `edit` is false for
+    // loadGraph, which always restarts, as the sidecar's D5 path does.
+    bool commit(Json candidate, bool edit) {
+        candidate = execution(std::move(candidate));
+        using wirescape::document::telemetry::Sampler;
+        auto planned = [&] {
+            return Sampler(wirescape::document::telemetry::plan(candidate, catalogue.get(), /*phase_enabled=*/true,
+                                                                /*groove_enabled=*/true));
+        };
+        Sampler next_telemetry = planned();
+        Owner next = build(candidate, next_telemetry);
+        if (edit && live) {
+            // Live path (Session::commit): the running engine keeps every instance whose ID,
+            // descriptor and config bytes are unchanged, with its DSP state, held notes and
+            // transport; only changed cables, buses and instances ramp. Commands run between
+            // renders, so the engine adopts the layout inline. The deadline must be non-zero
+            // and within replan's three-block bound; it is never waited on here.
+            const auto timeout = uint64_t(3.e9 * config.max_block / config.sample_rate);
+            const int result = app_engine_replan(live.get(), next.get(), timeout);
+            if (result == WS2_OK) {
+                next.reset(); // the candidate's duplicates of retained instances
+                telemetry.swap(next_telemetry); // Engine2 counts restart at every replan.
+                patch = std::move(candidate);
+                rebuild_routes();
+                // Held keys stay held on the instances that kept them; with no keyboard left
+                // there is nothing to release them on.
+                if (std::none_of(routes.begin(), routes.end(), [](const MidiRoute &r) { return r.keyboard; }))
+                    held.clear();
+                ++generation;
+                return true;
+            }
+            // Replan refused: settings that change engine limits, or A75, a same-ID replacement
+            // while its predecessor still fades (two quick config edits to one module). The
+            // sidecar answers A75 with busy or defers it (configDeferred), but this engine never
+            // advertised either, and RealEngine would roll the user's edit back. Crossfade
+            // instead, as every edit did before live edits. A refusal late in replan can leave
+            // the candidate bound to the live engine (engine/edit.cpp), so build a fresh one.
+            next.reset();
+            next_telemetry = planned();
+            next = build(candidate, next_telemetry);
+        }
         if (live) {
             app_engine_panic(live.get());
             old = std::move(live);
@@ -188,21 +251,93 @@ struct Web {
         telemetry.swap(next_telemetry); // Reset cumulative event cursors on every commit.
         patch = std::move(candidate);
         held.clear();
-        routes.clear();
-        for (const auto &m : patch["modules"]) {
-            const auto type = m.at("module").get<std::string>();
-            MidiRoute r;
-            r.node = integer(m.at("id"));
-            if (type == "host.keyboard") r.keyboard = true;
-            else if (type == "midi.in") {
-                const auto c = m.value("config", Json::object());
-                r.name = c.is_object() ? c.value("endpoint", std::string("all_enabled")) : "all_enabled";
-                r.system_name = c.is_object() ? c.value("system_name", std::string()) : "";
-                r.all = r.name == "all_enabled";
-            } else continue;
-            routes.push_back(std::move(r));
-        }
+        rebuild_routes();
         ++generation;
+        return false;
+    }
+    // applyGraph after a successful commit (Session::reconcile_graph, ENGINE_PROTOCOL applyGraph).
+    // Never throws: the graph and generation have already advanced, so the reply is ok.
+    Json reconcile(const Json &before, bool live_path) {
+        Json replaced = Json::array(), unapplied = Json::array();
+        std::map<uint32_t, const Json *> prior;
+        for (const auto &m : before.at("modules")) prior.emplace(m.at("id").get<uint32_t>(), &m);
+        // Replan keeps an instance only when ID, descriptor and config bytes are unchanged.
+        auto same_instance = [](const Json &a, const Json &b) {
+            const auto type = a.at("module").get<std::string>();
+            if (type != b.at("module").get<std::string>()) return false;
+            try {
+                const auto id = a.at("id").get<uint32_t>();
+                using wirescape::document::module_construction_bytes;
+                return module_construction_bytes(type, a.value("config", Json::object()), id) ==
+                       module_construction_bytes(type, b.value("config", Json::object()), id);
+            } catch (...) {
+                return false;
+            }
+        };
+        struct Change {
+            uint32_t id;
+            const ws2_param *param;
+            uint32_t index;
+            float value;
+            Json previous; // the committed value, or null when it was the initial value
+        };
+        std::vector<Change> changes;
+        for (const auto &m : patch.at("modules")) {
+            const auto id = m.at("id").get<uint32_t>();
+            const auto found = prior.find(id);
+            if (found == prior.end()) continue; // created
+            const Json &old_module = *found->second;
+            if (!same_instance(old_module, m)) {
+                replaced.push_back(id);
+                continue;
+            }
+            if (!live_path) continue; // the crossfade rebuilt every instance from the document
+            auto *d = app_engine_native_descriptor(catalogue.get(), m.at("module").get<std::string>().c_str());
+            if (!d) continue;
+            const auto old_values = old_module.value("parameters", Json::object());
+            const auto new_values = m.value("parameters", Json::object());
+            for (uint32_t i = 0; i < d->param_count; ++i) {
+                const auto &p = d->params[i];
+                auto value_of = [&](const Json &values) {
+                    const auto it = values.find(p.id);
+                    return it != values.end() && it->is_number() ? it->get<float>() : p.initial;
+                };
+                const float from = value_of(old_values), to = value_of(new_values);
+                if (from == to) continue;
+                const auto it = old_values.find(p.id);
+                changes.push_back({id, &p, i, to, it != old_values.end() ? *it : Json(nullptr)});
+            }
+        }
+        // Live parameter events in document order. The sidecar waits up to three block periods
+        // for a full queue to drain; here only a render drains it and none can run inside this
+        // command, so the first refusal puts that parameter and every later one in `unapplied`,
+        // and the committed document keeps their old values.
+        auto &engine = app_engine_native(live.get());
+        bool full = false;
+        for (const auto &c : changes) {
+            if (!full) {
+                ws2_event e{};
+                e.struct_size = sizeof(e);
+                e.type = WS2_PARAM;
+                e.index = c.index;
+                e.value = c.value;
+                if (engine.enqueue(0, c.id, WS2_DIRECT_PORT, e, 0, wirescape::engine2::Timing::Immediate) == WS2_OK)
+                    continue;
+                full = true;
+            }
+            unapplied.push_back({{"moduleId", c.id}, {"paramId", c.param->id}});
+            auto &parameters = node(patch, c.id)["parameters"];
+            if (c.previous.is_null()) parameters.erase(c.param->id);
+            else parameters[c.param->id] = c.previous;
+        }
+        return {{"path", live_path ? "live" : "restart"}, {"replaced", std::move(replaced)},
+                {"unapplied", std::move(unapplied)}};
+    }
+    // Between renders, a few times a second: once the edit ramps finish, drop the retired tails
+    // (Engine::settle_layout) so removed modules stop costing CPU. The sidecar does this from
+    // its status refresh; the worklet from wsw_telemetry, which process() always calls.
+    void settle() {
+        if (live) app_engine_native(live.get()).refresh_latency();
     }
     // One event from one source to every matching route (host/midi Service::send).
     bool midi_send(const MidiSource &source, const ws2_event &packet) {
@@ -301,19 +436,27 @@ struct Web {
         if (on) held.insert(key);
         else held.erase(key);
     }
-    void apply(const Json &command) {
+    // Returns the reply's `result`, or null when the command has none.
+    Json apply(const Json &command) {
         auto type = command.at("type").get<std::string>();
-        if (type == "loadGraph") return commit(command.at("patch"));
+        if (type == "loadGraph") {
+            commit(command.at("patch"), false);
+            return nullptr;
+        }
         if (type == "panic") {
             if (live) app_engine_panic(live.get());
             held.clear();
-            return;
+            return nullptr;
         }
-        if (type == "web.midiSources") return midi_sources(command.at("sources"));
+        if (type == "web.midiSources") {
+            midi_sources(command.at("sources"));
+            return nullptr;
+        }
         if (type == "noteOn" || type == "noteOff") {
             auto key = integer(command.at("note"), 0, 127);
             float velocity = type == "noteOn" ? float(number(command.at("velocity"), 0, 1)) : 0.f;
-            return keyboard(type == "noteOn", key, velocity);
+            keyboard(type == "noteOn", key, velocity);
+            return nullptr;
         }
         need(bool(live), "unavailable", "No graph loaded");
         if (type == "setParam") {
@@ -332,33 +475,43 @@ struct Web {
                          .enqueue(0, id, WS2_DIRECT_PORT, e, 0, wirescape::engine2::Timing::Immediate) == WS2_OK,
                  "busy", "Event queue full");
             m["parameters"][name] = value;
-            return;
+            return nullptr;
         }
         if (type == "setModAmount") {
-            const auto key = identity(command.at("connection"));
+            // identity() is an array key; the module and port names come from the command.
+            const auto &connection = command.at("connection");
+            const auto key = identity(connection);
             auto &cables = patch.at("connections");
             auto found = std::find_if(cables.begin(), cables.end(),
                                       [&](const Json &cable) { return identity(cable) == key; });
             need(found != cables.end(), "not-found", "No such connection");
             need(found->at("kind") == "modulation");
-            const auto from = integer(key.at("from").at("module"));
-            const auto to = integer(key.at("to").at("module"));
+            const auto from = integer(connection.at("from").at("module"));
+            const auto to = integer(connection.at("to").at("module"));
             const auto amount = number(command.at("amount"), -1, 1);
             auto &engine = app_engine_native(live.get());
             auto *source = engine.descriptor(from);
             auto *destination = engine.descriptor(to);
             need(source && destination, "not-found", "No such module");
-            auto *out = port(source, key.at("from").at("port").get<std::string>(), true);
-            auto *param = parameter(destination, key.at("to").at("port").get<std::string>());
+            auto *out = port(source, connection.at("from").at("port").get<std::string>(), true);
+            auto *param = parameter(destination, connection.at("to").at("port").get<std::string>());
             const auto result = engine.set_mod_amount(from, uint32_t(out - source->outputs), to,
                                                       uint32_t(param - destination->params), float(amount));
             need(result != WS2_CAPACITY, "busy", "Event queue full");
             need(result == WS2_OK, "unavailable", "Modulation edge unavailable");
             (*found)["amount"] = amount;
-            return;
+            return nullptr;
         }
+        if (type == "applyGraph") {
+            // A whole document, validated like loadGraph, in the same module-ID namespace and
+            // through the live replan: unchanged modules keep their instances (ENGINE_PROTOCOL).
+            const Json before = patch;
+            const bool live_path = commit(command.at("patch"), true);
+            return reconcile(before, live_path);
+        }
+        // Edits keep the committed output routes, as the sidecar does; only removeModule
+        // drops the removed module's routes (and re-derives them when none are left).
         Json candidate = patch;
-        candidate.erase("outputs");
         if (type == "addModule") {
             auto id = integer(command.at("moduleId"));
             Json module = {{"id", id}, {"module", command.at("moduleType")}};
@@ -380,6 +533,7 @@ struct Web {
                 for (const auto &o : patch["outputs"])
                     if (o["module"] != id) outputs.push_back(o);
                 if (!outputs.empty()) candidate["outputs"] = outputs;
+                else candidate.erase("outputs");
             }
         } else if (type == "connect" || type == "disconnect") {
             auto connection = command.at("connection");
@@ -395,7 +549,8 @@ struct Web {
                 cables.erase(found);
             }
         } else throw Refusal{"invalid", "Not available in the web demo"};
-        commit(std::move(candidate));
+        commit(std::move(candidate), true);
+        return nullptr;
     }
     void render(uint32_t frames) {
         float *rows[] = {left, right};
@@ -476,7 +631,9 @@ Json catalogue_json(AppEngine *engine) {
         result.push_back(
             {{"id", d->id}, {"name", d->name}, {"category", wirescape_sidecar_category(d->id)}, {"ports", ports}, {"parameters", params}});
     }
-    return {{"modules", result}};
+    // What this engine implements beyond the bridge's own list; WebBridge advertises it in
+    // hello.capabilities, so an older wasm never claims applyGraph.
+    return {{"modules", result}, {"capabilities", Json::array({"applyGraph"})}};
 }
 } // namespace
 
@@ -491,6 +648,7 @@ int wsw_init(double sample_rate) {
     w->config.max_block = 128;
     w->config.max_nodes = 64;
     w->config.event_budget = 2048;
+    w->config.inline_adoption = true; // commands run between renders on the worklet thread
     w->catalogue.reset(app_engine_create(&w->config));
     if (!w->catalogue) {
         delete w;
@@ -509,8 +667,9 @@ const char *wsw_command(const char *json) {
     Json reply;
     try {
         auto command = Json::parse(json ? json : "");
-        web->apply(command);
+        auto result = web->apply(command);
         reply = {{"ok", true}};
+        if (!result.is_null()) reply["result"] = std::move(result);
     } catch (const Refusal &r) {
         reply = {{"ok", false}, {"code", r.code}, {"message", r.message}};
     } catch (const std::exception &) {
@@ -522,6 +681,7 @@ const char *wsw_command(const char *json) {
 }
 const char *wsw_telemetry() {
     if (!web) return "{}";
+    web->settle();
     Json meters = Json::object(), scope = Json::object(), outputs = Json::object();
     if (web->live && web->patch.contains("outputs") && !web->patch["outputs"].empty()) {
         auto id = std::to_string(integer(web->patch["outputs"][0]["module"]));
@@ -566,4 +726,11 @@ int wsw_midi(uint32_t source, uint32_t bytes, uint32_t size) { return web ? web-
 float wsw_peak() { return web ? web->peak : 0.f; }
 char *wsw_alloc(uint32_t bytes) { return static_cast<char *>(::operator new(bytes, std::nothrow)); }
 void wsw_free(char *p) { ::operator delete(p); }
+#ifndef __EMSCRIPTEN__
+void wsw_shutdown() {
+    delete web;
+    web = nullptr;
+}
+AppEngine *wsw_live_engine() { return web ? web->live.get() : nullptr; }
+#endif
 }

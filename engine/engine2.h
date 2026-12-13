@@ -16,6 +16,10 @@ struct Config {
     double bpm=120; bool playing=true;
     uint64_t epoch_ns=0,seed=1;
     uint32_t max_taps=256;
+    // Single-threaded host (the browser's AudioWorklet): control calls and render
+    // take turns on one thread, so replan/settle adopt their layout inline, exactly
+    // as render would at the start of its next block, instead of waiting for it.
+    bool inline_adoption=false;
 };
 // Output taps default to the maximum last-frame sample across active channels;
 // use First for a phase-like output whose channel 0 has semantic meaning.

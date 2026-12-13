@@ -286,6 +286,16 @@ bool Engine::Impl::plan_edge_transitions(Impl &fresh, const std::vector<Node *> 
 }
 
 bool Engine::Impl::publish_layout(Layout *next, uint64_t timeout_ns) noexcept {
+    if (cfg.inline_adoption) {
+        // No render thread could adopt while we wait (and a frozen host clock
+        // would never reach the deadline). Between blocks, adopting here is what
+        // render does at the start of the next one. A render in progress means
+        // the host broke the single-thread contract: refuse rather than race it.
+        if (rendering.test_and_set(std::memory_order_acquire)) return false;
+        adopt_layout(next);
+        rendering.clear(std::memory_order_release);
+        return true;
+    }
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::nanoseconds(timeout_ns);
     return publish_and_wait(pending_layout, adopted_revision, next, next->revision, deadline,
                             [] { return std::chrono::steady_clock::now(); },

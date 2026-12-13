@@ -23,6 +23,11 @@ Actions. Internals: [DESIGN.md](DESIGN.md).
   working without it.
 - Starter and curated patches whose modules are all in that catalogue; others are hidden.
 - Computer and on-screen keyboard, live telemetry (cable values, scope), SAVE and SHARE links.
+- Live edits, as on desktop: add/remove module, connect/disconnect, `applyGraph` (undo, redo,
+  preset loads) keep every other module's state (tails, LFO phase, sequencer position, held notes).
+  A removed module's output fades over 5 ms. Only `loadGraph` (opening a patch) and an edit the
+  engine cannot replan rebuild the graph and crossfade from the old one over 10 ms. The engine
+  declares `applyGraph`; an older `wirescape.wasm` without it keeps Studio on `loadGraph`.
 - Status bar CPU: the worklet's measured render load (time in `process()` over the blocks'
   real-time budget, per ~0.5 s). Dropouts: Chrome's `AudioContext.playbackStats` underrun count;
   other browsers report none (they do not expose one).
@@ -32,13 +37,11 @@ Actions. Internals: [DESIGN.md](DESIGN.md).
 ## Does not work (yet)
 - No MIDI output, SysEx, MIDI Learn, MIDI activity lights or the controller monitor stream.
 - No OSC: `osc.*` modules are refused; there is no WebSocket relay.
-- No live edits: every edit is a `loadGraph` that rebuilds the graph and crossfades from the old
-  one over 480 frames (10 ms at 48 kHz). There is no `applyGraph`, so edits restart module state.
 - No audio device selection: the browser's default output only.
 
 ## Local build (devices off)
 ```
-cmake -S targets/web -B build/web-native -G Ninja && cmake --build build/web-native && ctest --test-dir build/web-native
+cmake -S targets/web -B build/web-native -G Ninja && cmake --build build/web-native && ctest --test-dir build/web-native   # web_live_edits covers live edits
 # with Emscripten 3.1.74 active:
 emcmake cmake -S targets/web -B build/web-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/web-wasm
 cp build/web-wasm/wirescape.wasm apps/studio/public/web/

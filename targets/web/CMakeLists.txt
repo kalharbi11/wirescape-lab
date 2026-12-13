@@ -34,8 +34,12 @@ file(GLOB_RECURSE macro_sources CONFIGURE_DEPENDS ${macro_eurorack_SOURCE_DIR}/p
 add_library(web_macro STATIC ${macro_sources} ${macro_eurorack_SOURCE_DIR}/plaits/resources.cc
   ${macro_stmlib_SOURCE_DIR}/dsp/units.cc)
 target_include_directories(web_macro PUBLIC ${macro_eurorack_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/upstream ${macro_dir})
-target_compile_definitions(web_macro PUBLIC TEST)
-target_compile_options(web_macro PUBLIC -include ${macro_dir}/rng_scope.hpp)
+target_compile_definitions(web_macro PUBLIC TEST $<$<CXX_COMPILER_ID:MSVC>:_USE_MATH_DEFINES>)
+if(MSVC)
+  target_compile_options(web_macro PUBLIC /FI${macro_dir}/rng_scope.hpp)
+else()
+  target_compile_options(web_macro PUBLIC -include ${macro_dir}/rng_scope.hpp)
+endif()
 
 add_library(web_core STATIC ${native}/engine/engine2.cpp ${native}/engine/build.cpp
   ${native}/engine/render.cpp ${native}/engine/edit.cpp ${native}/engine/control/app_engine.cpp
@@ -109,4 +113,5 @@ else()
   add_test(NAME web_macro_44100 COMMAND web_engine_tests --macro-44100)
   add_test(NAME web_macro_48000 COMMAND web_engine_tests --macro-48000)
   add_test(NAME web_midi COMMAND web_engine_tests --midi ${native}/host/examples)
+  add_test(NAME web_live_edits COMMAND web_engine_tests --live)
 endif()
