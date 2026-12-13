@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Web demo (WEB1, #340): the real engine compiled to WebAssembly behind the Studio UI, as a
-# static site. Device-free: no MIDI, OSC, sockets or files; Chromium runs headless with fake
-# media devices. Not a required check. Deploys to GitHub Pages from main only, once the owner
-# sets Settings -> Pages -> Source: GitHub Actions; until then the deploy job may fail.
+# static site. Device-free: no MIDI, OSC, sockets or files (Web MIDI is mocked); Chromium and
+# Firefox run headless with fake media devices. Not a required check. Deploys to GitHub Pages
+# from main only, once the owner sets Settings -> Pages -> Source: GitHub Actions; until then the
+# deploy job may fail.
 name: Web demo
 on:
   workflow_dispatch:
@@ -80,7 +81,7 @@ jobs:
           if-no-files-found: error
 
   site:
-    name: Studio web build and Chromium smoke
+    name: Studio web build, Chromium and Firefox tests
     needs: wasm
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -106,10 +107,28 @@ jobs:
           browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome)"
           test -x "$browser"
           echo "WIRESCAPE_CHROMIUM=$browser" >> "$GITHUB_ENV"
-      # Builds the site with VITE_WIRESCAPE_WEB=1, then loads the page, a starter patch and
-      # checks a nonzero output peak from the AudioWorklet (tests-web/).
-      - name: Web demo smoke
-        run: npx playwright test -c playwright.web.config.ts
+      # Playwright's own Firefox build (the version pinned by @playwright/test) and its system libraries.
+      - name: Install Playwright Firefox
+        run: npx playwright install --with-deps firefox
+      # Chromium first, before PulseAudio starts: with no sound card it uses its own fake audio sink,
+      # which is how these tests have always run. Through the PulseAudio null sink, Chromium's first
+      # Groove test timed out twice in CI (groove-io.spec.ts:40), so only Firefox uses that sink.
+      - name: Web demo tests (Chromium)
+        run: npx playwright test -c playwright.web.config.ts --project=chromium
+      # Chromium falls back to a fake audio sink on a runner with no sound card; Firefox needs an
+      # audio server, or its Web Audio graph never runs (the worklet is never called). A PulseAudio
+      # null sink gives it one. Nothing is audible.
+      - name: Start a PulseAudio null sink for Firefox
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_null
+          pactl set-default-sink ci_null
+          pactl info | grep -E 'Server Name|Default Sink'
+      # Builds the site with VITE_WIRESCAPE_WEB=1, then runs tests-web/ on Firefox (Chromium ran above): start,
+      # starter and curated patches audible from the AudioWorklet, MIDI (mocked), CPU meter, phone layout.
+      - name: Web demo tests (Firefox)
+        run: npx playwright test -c playwright.web.config.ts --project=firefox
       - name: Upload failure output
         if: failure()
         uses: actions/upload-artifact@v4

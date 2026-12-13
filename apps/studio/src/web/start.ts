@@ -17,10 +17,10 @@ export function startWeb(): Promise<void> {
       <h1>Wirescape</h1>
       <p>A modular synth in your browser. Patch cables between modules, turn knobs, and play notes
         with your computer keyboard (A–K) or the on-screen keys.</p>
-      <p class="muted">Every module works except OSC (desktop and Pi only). MIDI keyboards and controllers work in Chrome and Edge
-        (Settings › MIDI › Connect MIDI); Safari and Firefox have no Web MIDI. SHARE copies a link to your patch.
-        Use headphones or speakers.</p>
-      <p class="muted web-splash-narrow">Best on desktop Chrome or Edge.</p>
+      <p class="muted">Every module works except OSC (desktop and Pi only). MIDI keyboards and controllers work in Chrome,
+        Edge and Firefox-based browsers (Settings › MIDI › Connect MIDI; Firefox first asks to add a site-permission
+        add-on); Safari has no Web MIDI. SHARE copies a link to your patch. Use headphones or speakers.</p>
+      <p class="muted web-splash-narrow">Best on a computer, in Chrome, Edge or Firefox.</p>
       <button type="button" data-testid="web-start">Start with sound</button>
       <p class="web-splash-error" data-testid="web-error" hidden></p>
     </div>`;

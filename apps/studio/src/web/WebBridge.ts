@@ -3,7 +3,8 @@
  * Web demo bridge: the same five-member surface Electron's preload exposes,
  * backed by the real engine compiled to WebAssembly inside an AudioWorklet.
  * RealEngine speaks protocol v0 to it unchanged. MIDI comes from Web MIDI
- * (Chrome, Edge) once the user connects it; no OSC, audio device choice or files.
+ * (Chrome, Edge, Firefox) once the user connects it; no OSC, audio device choice or files.
+ * The worklet measures its render load; it reaches Studio as `status` pushes.
  */
 import type { WebMidiControl, WirescapeBridge } from '../engine/RealEngine';
 
@@ -30,6 +31,8 @@ export class WebBridge implements WirescapeBridge {
   private session = 'web-' + Math.random().toString(36).slice(2, 10);
   private gen = '0';
   private hello?: Message;
+  /** The hello's audio block; `status` pushes repeat it with the latest measured load. */
+  private audio?: Message & { cpuPercent: number; dropouts: number };
   private started = Date.now();
   private tick = 0;
   /** Last output peak (0..1+), for tests and the splash meter. */
@@ -106,13 +109,15 @@ export class WebBridge implements WirescapeBridge {
       this.emit({ v: 0, type: 'app.engineExited', session: this.session, message: 'Audio engine stopped.' });
     node.port.onmessage = e => this.receive(e.data as Message);
     const latencyMs = Math.round(((context.baseLatency || 0) + (context.outputLatency || 0)) * 10000) / 10;
+    // CPU 0 until the worklet's first load window (~0.5 s) arrives as a status push.
+    this.audio = {
+      state: 'running', deviceId: 'browser', deviceName: 'Browser audio', sampleRate: context.sampleRate,
+      bufferFrames: 128, latencyMs, cpuPercent: 0, dropouts: this.underruns(),
+    };
     this.hello = {
       v: 0, type: 'hello', session: this.session, protocol: 0,
       engine: { version: 'web', sha: 'wasm' }, capabilities: ['telemetry.playhead'], catalogue,
-      audio: {
-        state: 'running', deviceId: 'browser', deviceName: 'Browser audio', sampleRate: context.sampleRate,
-        bufferFrames: 128, latencyMs, cpuPercent: 0, dropouts: 0,
-      },
+      audio: { ...this.audio },
       midi: { devices: this.midiDevices(), activity: {} },
     };
     this.emit(this.hello);
@@ -258,12 +263,28 @@ export class WebBridge implements WirescapeBridge {
     if (!r.ok) { body.code = r.code ?? 'refused'; body.message = r.message ?? 'Refused by the engine.'; }
     queueMicrotask(() => this.emit(body));
   }
+  /** Use the worklet's graph generation; never relabel an older sample with a newer reply's generation. */
+  private current(gen: unknown): gen is string {
+    return typeof gen === 'string' && /^\d+$/.test(gen) && BigInt(gen) >= BigInt(this.gen);
+  }
+  /** Output underruns where the browser counts them (Chrome's AudioContext.playbackStats); else 0. */
+  private underruns(): number {
+    const events = (this.context as { playbackStats?: { underrunEvents?: unknown } } | undefined)?.playbackStats?.underrunEvents;
+    return typeof events === 'number' && Number.isFinite(events) && events >= 0 ? events : 0;
+  }
   private receive(m: Message): void {
     if (m.kind === 'reply') this.reply(String(m.id), m.reply as Reply);
-    else if (m.kind === 'telemetry') {
-      // Use the worklet's graph generation, never relabel an older snapshot
-      // with the latest command reply's generation.
-      if (typeof m.gen !== 'string' || !/^\d+$/.test(m.gen) || BigInt(m.gen) < BigInt(this.gen)) return;
+    else if (m.kind === 'load') {
+      // The worklet's measured render load over its last ~0.5 s window (ws-processor.js): one
+      // protocol status push per window, the way the sidecar reports callback load.
+      const cpu = Number(m.cpu);
+      if (!this.audio || !this.current(m.gen) || !Number.isFinite(cpu) || cpu < 0) return;
+      this.audio.cpuPercent = Math.round(cpu * 10) / 10;
+      this.audio.dropouts = this.underruns();
+      this.emit({ v: 0, type: 'status', session: this.session, gen: m.gen,
+        status: { audio: { ...this.audio }, midi: { devices: this.midiDevices(), activity: {} } } });
+    } else if (m.kind === 'telemetry') {
+      if (!this.current(m.gen)) return;
       this.peak = Number(m.peak) || 0;
       const t = (m.telemetry ?? {}) as Message;
       this.emit({

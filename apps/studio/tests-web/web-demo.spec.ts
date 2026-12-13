@@ -246,6 +246,38 @@ test('live telemetry reaches the UI: cable signal values and the output scope', 
 });
 
 
+// The CPU readout is the worklet's measured render load (ws-processor.js), pushed as protocol
+// `status` about every 0.5 s; it used to be a constant 0. No upper bound: Playwright's Firefox
+// build has no optimizing wasm tier, so its load reads several times a released Firefox's.
+test('the status bar shows the measured engine load from the worklet', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('web-start').click();
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.evaluate(() => {
+    const w = window as unknown as { __loads: Record<string, unknown>[]; __wirescapeWeb: {
+      onMessage(cb: (m: Record<string, any>) => void): () => void } };
+    w.__loads = [];
+    w.__wirescapeWeb.onMessage(m => { if (m.type === 'status') w.__loads.push(m.status.audio); });
+  });
+  // A heavy curated scene (Macro Oscillator, ladder) with a held note: render time is measurable.
+  const scene = CURATED_PATCHES.find(p => p.id === 'glass-cathedrals')!;
+  await page.evaluate(p => (window as any).__wirescapeTest.load(p.patch, p.name), scene);
+  await send(page, { v: 0, id: 'load-on', type: 'noteOn', note: 60, velocity: 1 });
+  const loads = () => page.evaluate(() => (window as unknown as { __loads: { cpuPercent: number }[] }).__loads);
+  await expect.poll(async () => (await loads()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  const audio = (await loads()) as unknown as { state: string; cpuPercent: number; dropouts: number }[];
+  for (const a of audio) {
+    expect(a.state).toBe('running');
+    expect(Number.isFinite(a.cpuPercent) && a.cpuPercent >= 0).toBe(true);
+    expect(Number.isInteger(a.dropouts) && a.dropouts >= 0).toBe(true);
+  }
+  // Some window must have measured work (whole-ms clock: a 0 needs every block to miss a tick).
+  await expect.poll(async () => Math.max(...(await loads()).map(a => a.cpuPercent)), { timeout: 15_000 }).toBeGreaterThan(0);
+  const shown = await page.getByTestId('status-cpu').textContent();
+  expect(shown).toMatch(/^CPU \d+%$/);
+  await send(page, { v: 0, id: 'load-off', type: 'noteOff', note: 60 });
+});
+
 // The initial audio permission screen must remain usable even in Safari's
 // shortest portrait/landscape visual viewport, before any WASM is loaded.
 test('audio-start splash fits or scrolls on a narrow, short phone viewport', async ({ page }) => {
@@ -321,7 +353,10 @@ test('web bridge does not drop genuine engine animation telemetry when supplied'
 });
 
 test.describe('iPhone-sized browser presentation', () => {
-  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+  // Playwright's Firefox cannot emulate isMobile (the meta viewport). A 390 px touch viewport gives it
+  // the same layout width and a coarse pointer, so it runs the same checks; Chromium also emulates mobile.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 3,
+    isMobile: async ({ browserName }, use) => { await use(browserName !== 'firefox'); } });
 
   test('canvas, library, keyboard and chrome stay usable in portrait', async ({ page }, testInfo) => {
     await page.goto('./');

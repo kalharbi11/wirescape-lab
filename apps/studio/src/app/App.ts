@@ -2746,15 +2746,15 @@ export class App {
     }).catch(() => {
       if (b.contains(midiFields)) midiFields.textContent = 'MIDI devices could not be listed.';
     });
-    // Web demo: the browser asks for MIDI access only after this click (Chrome and Edge; Safari has no Web MIDI).
+    // Web demo: the browser asks for MIDI access only after this click (Chrome, Edge, Firefox; Safari has no Web MIDI).
     const webMidi = window.wirescape?.webMidi;
     if (webMidi && webMidi.state !== 'granted') {
       midiLoading.remove();
       const note = el('div', 'muted', webMidi.state === 'unsupported'
-        ? 'This browser has no Web MIDI. Use Chrome or Edge on a computer to play from a MIDI keyboard or controller.'
+        ? 'This browser has no Web MIDI. Use Chrome, Edge or Firefox on a computer to play from a MIDI keyboard or controller.'
         : webMidi.state === 'denied'
           ? 'MIDI access was blocked. Allow MIDI for this site in the browser, then try again.'
-          : 'Play from a MIDI keyboard or controller. The browser asks for permission first.');
+          : 'Play from a MIDI keyboard or controller. The browser asks for permission first (Firefox asks to add a small site-permission add-on).');
       note.dataset.testid = 'web-midi-note';
       midiFields.append(note);
       if (webMidi.state !== 'unsupported') {
