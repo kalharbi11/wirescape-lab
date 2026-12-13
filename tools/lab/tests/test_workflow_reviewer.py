@@ -322,7 +322,12 @@ class HelpersTest(unittest.TestCase):
             self.assertEqual(wruns(actions), [], minutes)
         actions, _, _ = wdecide(issues, done(st, at(5)), c=c, now=at(119))
         self.assertEqual(wruns(actions), [])
-        actions, _, after = wdecide(issues, done(st, at(5)), c=c, now=at(120))
+        # A284: due, but nothing new to read since the last run (same health, reports and task heads): no run
+        actions, _, _ = wdecide(issues, done(st, at(5)), c=c, now=at(120))
+        self.assertEqual(wruns(actions), [])
+        changed = done(st, at(5))
+        changed["workflow"]["sig"] = {"health": ["degraded"], "reports": [], "activity": []}
+        actions, _, after = wdecide(issues, changed, c=c, now=at(120))
         self.assertEqual(len(wruns(actions)), 1)
         self.assertEqual(after["day"]["workflow_runs"], 2)
         capped = done(st, at(5))
