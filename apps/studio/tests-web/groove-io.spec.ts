@@ -64,7 +64,17 @@ test('WASM hello advertises real Groove output ports and web patch plays pitch/g
 });
 
 test.describe('mobile Groove output jacks', () => {
-  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+  // Playwright's Firefox cannot emulate isMobile (the meta viewport), and with hasTouch it delivers
+  // page.mouse as bare mouse events with no pointer events, so no canvas drag can run. The drag below
+  // is a mouse-type pointer in Chromium too, so on Firefox the same 390 px phone viewport runs without
+  // hasTouch, with the phone's touch hit profile (big jacks) seeded the way a coarse pointer picks it.
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3,
+    hasTouch: async ({ browserName }, use) => { await use(browserName !== 'firefox'); },
+    isMobile: async ({ browserName }, use) => { await use(browserName !== 'firefox'); } });
+  test.beforeEach(async ({ page, browserName }) => {
+    if (browserName === 'firefox') await page.addInitScript(() =>
+      localStorage.setItem('wirescape.prefs.v1', JSON.stringify({ hit: 'touch' })));
+  });
 
   test('keeps full horizontal editor and output jacks patchable after zooming', async ({ page }) => {
     await bootGroove(page);

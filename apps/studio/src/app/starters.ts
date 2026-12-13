@@ -85,7 +85,7 @@ function bundledStarter(id: string, note: string, source: unknown): Starter {
 
 export const BUNDLED_STARTERS: Starter[] = [
   bundledStarter('midi-keys-and-knobs',
-    'MIDI In → MIDI to CV and CC to CV: every MIDI output (pitch, gate, velocity, aftertouch, pressure, bend, mod wheel, notes, last note) and CC21–28 wired to sound controls. Needs a MIDI device enabled in Settings › MIDI (desktop app, or Chrome and Edge in the browser).',
+    'MIDI In → MIDI to CV and CC to CV: every MIDI output (pitch, gate, velocity, aftertouch, pressure, bend, mod wheel, notes, last note) and CC21–28 wired to sound controls. Needs a MIDI device enabled in Settings › MIDI (desktop app, or Chrome, Edge or Firefox in the browser).',
     midiKeysAndKnobs),
 ];
 STARTERS.push(...BUNDLED_STARTERS);

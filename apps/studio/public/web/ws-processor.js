@@ -3,6 +3,16 @@
 // arrive on the port between render quanta, so engine state has one thread.
 /* global sampleRate, currentTime, registerProcessor, AudioWorkletProcessor */
 
+// Wall clock for the load (CPU) meter, in ms. Chrome and Firefox expose no `performance` in
+// AudioWorkletGlobalScope (checked 2026-12: Chrome 158, Firefox 132), so this is normally
+// Date.now(), which ticks in whole milliseconds. Summed over a ~0.5 s window of blocks, the whole-ms
+// readings average towards the real busy time when blocks start at unrelated points within a
+// millisecond. Against a fine clock (a cross-origin-isolated probe) Firefox read within ~1 point;
+// Chrome read up to ~5 points off at light load, where its audio thread wakes in step with the
+// millisecond. Both closures are made once, here; the audio path only calls them.
+const wallMs = typeof performance !== 'undefined' && performance && typeof performance.now === 'function'
+  ? () => performance.now() : () => Date.now();
+
 // AudioWorkletGlobalScope has no TextEncoder/TextDecoder; a small UTF-8 codec.
 function encode(text) {
   const out = [];
@@ -66,6 +76,10 @@ class WirescapeProcessor extends AudioWorkletProcessor {
     this.state = { exports: null };
     // Count real rendered frames, not worklet quanta: 12 * 128 at 48k is 31.25 Hz.
     this.telemetryFrames = 0;
+    // Load meter: ms spent in process() and the frames they rendered, reported every ~0.5 s.
+    this.busyMs = 0;
+    this.loadFrames = 0;
+    this.loadWindow = Math.max(128, Math.round(sampleRate / 2));
     this.gen = '0';
     this.error = '';
     try {
@@ -115,6 +129,7 @@ class WirescapeProcessor extends AudioWorkletProcessor {
     const x = this.state.exports;
     const out = outputs[0];
     if (!x || !out || !out.length) return true;
+    const started = wallMs();
     const frames = out[0].length;
     try {
       const left = x.wsw_render(frames);
@@ -135,6 +150,16 @@ class WirescapeProcessor extends AudioWorkletProcessor {
       this.telemetryFrames = 0;
       const telemetry = JSON.parse(this.text(x.wsw_telemetry()));
       this.port.postMessage({ kind: 'telemetry', gen: this.gen, telemetry, peak: x.wsw_peak() });
+    }
+    // Load = time in process() / the rendered frames' real-time budget, like the desktop
+    // callback meter, averaged over the window. Numbers only per block; one message per window.
+    this.busyMs += wallMs() - started;
+    this.loadFrames += frames;
+    if (this.loadFrames >= this.loadWindow) {
+      // busyMs / (loadFrames / sampleRate * 1000 ms) * 100 %
+      this.port.postMessage({ kind: 'load', gen: this.gen, cpu: this.busyMs * sampleRate / (this.loadFrames * 10) });
+      this.busyMs = 0;
+      this.loadFrames = 0;
     }
     return true;
   }

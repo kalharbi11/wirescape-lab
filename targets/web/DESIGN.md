@@ -25,6 +25,18 @@ reference. `web_engine.cpp::execution` mirrors `Session::execution`. Keep them i
 step when the protocol changes; the shared Studio conformance work (#250) is the
 long-term fix for drift.
 
+**Load meter.** `ws-processor.js` times each `process()` call (render, copy to the output, the
+30 Hz telemetry) and sums it with the frames rendered; every ~0.5 s it posts
+`{kind:'load', cpu}` = busy ms / (frames / rate × 1000) × 100, and `WebBridge.ts` turns that
+into a protocol `status` push with `audio.cpuPercent` (the sidecar's callback meter, averaged).
+Chrome and Firefox have no `performance` in `AudioWorkletGlobalScope`, so the clock is
+`Date.now()` (whole ms) unless a browser adds `performance.now()`; summed over the window the
+whole-ms readings average out. Checked against a fine clock (a cross-origin-isolated probe with
+a SharedArrayBuffer timer): Firefox/Zen within ~1 point, Chrome within ~2 points (it can read 0
+below ~1 %, where its audio thread wakes in step with the millisecond). Per block the meter only
+adds two clock reads and number fields; no objects. `audio.dropouts` is Chrome's
+`AudioContext.playbackStats.underrunEvents` where it exists, else 0.
+
 **Scope.** `osc.*` modules are hidden from the catalogue and refused as
 `unknown-module`. Audio-device and OSC commands are answered by the TS bridge
 (empty audio device list, ignored selections).
