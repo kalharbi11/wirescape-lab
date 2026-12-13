@@ -1,0 +1,200 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "ports.modal_resonator",
+  "name": "Modal Resonator",
+  "category": "Synth Voice",
+  "ports": [
+    {
+      "id": "in",
+      "name": "In",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum"
+    },
+    {
+      "id": "strum",
+      "name": "Strum",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "gate",
+      "poly": "first"
+    },
+    {
+      "id": "pitch",
+      "name": "Pitch",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "pitch",
+      "poly": "first"
+    },
+    {
+      "id": "fm",
+      "name": "FM",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "cv_bi",
+      "poly": "first"
+    },
+    {
+      "id": "left",
+      "name": "Odd",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "Even",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "model",
+      "name": "Model",
+      "minimum": 0,
+      "maximum": 6,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Modal"
+        },
+        {
+          "value": 1,
+          "label": "Sympathetic strings"
+        },
+        {
+          "value": 2,
+          "label": "String"
+        },
+        {
+          "value": 3,
+          "label": "FM voice"
+        },
+        {
+          "value": 4,
+          "label": "Quantized strings"
+        },
+        {
+          "value": 5,
+          "label": "String and reverb"
+        },
+        {
+          "value": 6,
+          "label": "Chord synth"
+        }
+      ]
+    },
+    {
+      "id": "polyphony",
+      "name": "Polyphony",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 2,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 3,
+      "modulatable": false,
+      "choices": [
+        {
+          "value": 0,
+          "label": "1 voice"
+        },
+        {
+          "value": 1,
+          "label": "2 voices"
+        },
+        {
+          "value": 2,
+          "label": "4 voices"
+        }
+      ]
+    },
+    {
+      "id": "frequency",
+      "name": "Frequency",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 30,
+      "unit": "st",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "structure",
+      "name": "Structure",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.25,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "brightness",
+      "name": "Brightness",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "damping",
+      "name": "Damping",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.7,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "position",
+      "name": "Position",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.75,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "fm_amount",
+      "name": "FM Amount",
+      "minimum": -1,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

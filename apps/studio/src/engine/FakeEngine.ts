@@ -98,7 +98,7 @@ export class FakeEngine implements EngineClient {
     if (!window.wirescape && !registry.has('essentials.macro'))
       registry.replace([...registry.all, fakeMacroDescriptor()]);
     // Browser Web mode cannot host UDP or advertise the osc.out capability.
-    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport', 'controllerStream', 'telemetry.readouts'];
+    this.capabilities = window.wirescape?.web ? [] : ['osc.out', 'applyGraph', 'transport', 'controllerStream', 'telemetry.readouts', 'outputChannels', 'outputGain'];
     this.status.midi.devices = this.midiDevices.map(d => ({ ...d }));
     this.recomputeLatency();
   }
@@ -524,6 +524,9 @@ export class FakeEngine implements EngineClient {
     this.status.audio.deviceId = d.id;
     this.status.audio.deviceName = d.name;
     this.status.audio.state = 'running';
+    // The sidecar reopens with the remembered request, clamped to the new device.
+    if (this.requestedChannels !== undefined)
+      this.status.audio.outputChannels = Math.min(this.requestedChannels, Math.max(2, d.outputChannels ?? this.requestedChannels));
     this.recomputeLatency();
     this.pushStatus();
   }
@@ -567,6 +570,35 @@ export class FakeEngine implements EngineClient {
   }
 
   setBufferFrames(frames: number): void { this.setBuffer(frames); }
+
+  /** Test spy: every setOutputChannels request, in order. */
+  outputChannelCalls: number[] = [];
+  private requestedChannels?: number;
+  /** Like the sidecar: a running device reopens with the request clamped to its outputs; otherwise only remembered. */
+  setOutputChannels(channels: number): void {
+    if (!this.capabilities.includes('outputChannels')) return;
+    if (!Number.isInteger(channels) || channels < 2 || channels > 16)
+      throw new EngineRefusal({ code: 'invalid', message: 'Output channels outside 2..16' });
+    this.outputChannelCalls.push(channels);
+    this.requestedChannels = channels;
+    if (this.status.audio.state !== 'running') return;
+    const d = this.audioDevices.find(d => d.id === this.status.audio.deviceId);
+    this.status.audio.outputChannels = Math.min(channels, Math.max(2, d?.outputChannels ?? channels));
+    this.pushStatus();
+  }
+
+  /** Test spy: every setOutputGain request, in order. */
+  outputGainCalls: number[] = [];
+  /** Like the sidecar: a live value, reported in status only when it is not 0 dB. */
+  setOutputGain(db: number): void {
+    if (!this.capabilities.includes('outputGain')) return;
+    if (typeof db !== 'number' || !Number.isFinite(db) || db < -40 || db > 12)
+      throw new EngineRefusal({ code: 'invalid', message: 'Output gain outside -40..12 dB' });
+    this.outputGainCalls.push(db);
+    if (db === 0) delete this.status.audio.outputGainDb;
+    else this.status.audio.outputGainDb = db;
+    this.pushStatus();
+  }
 
   setSampleRate(hz: number): void {
     const d = this.audioDevices.find(d => d.id === this.status.audio.deviceId);

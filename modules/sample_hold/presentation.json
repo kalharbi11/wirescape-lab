@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.sample_hold",
   "name": "Sample & Hold",
-  "category": "Utility",
+  "category": "Random",
   "ports": [
     {
       "id": "in",

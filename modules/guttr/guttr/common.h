@@ -77,6 +77,9 @@ struct Biquad {
 
 struct Calibration {
     double jitter = .87, shimmer = .95, voice = .1743, lowMidTarget = 14, afterTrim = -6.5, preDrive = .25;
+    // Bus makeup before the limiter (workshop output-level, 2026-12-09): the package was calibrated about
+    // 21-26 dB under a full-scale VCO (a default note -24 dBFS RMS). +12 dB puts a note near -12 dBFS RMS.
+    static constexpr double makeupDb = 12;  // static: keeps the Core layout (memory pinned in tests)
 };
 
 }  // namespace wsmod::guttr

@@ -23,11 +23,13 @@ essentials.macro
 essentials.min_max
 essentials.mix_filter
 essentials.mixer
+essentials.multi_output
 essentials.noise
 essentials.notes_to_cv
 essentials.output
 essentials.poly_merge
 essentials.poly_split
+essentials.quad_pan
 essentials.quad_vca
 essentials.quantizer
 essentials.random
@@ -35,6 +37,7 @@ essentials.resonator
 essentials.sample_hold
 essentials.saturator
 essentials.scale_offset
+essentials.shape_lfo
 essentials.slew
 essentials.stereo_tool
 essentials.transient_shaper
@@ -54,6 +57,10 @@ monitor
 osc.in
 osc.out
 ports.macro_oscillator
+ports.modal_resonator
+ports.modal_voice
+ports.random_sampler
+ports.texture_cloud
 sequencing.groove
 sequencing.rhythm_lanes
 sound.blend

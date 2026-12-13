@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# eurorack f4cfa7697095a28d292bff758beb51deb49b5a86. Bow pressure (Stage 2): the bow table's fixed
+# slope 6.0 (resonator.h:95) becomes a member, set through Resonator::set_bow_slope and forwarded by
+# Voice::set_bow_slope. Init sets it to 6.0f, so an untouched voice computes exactly what upstream does.
+--- a/elements/dsp/resonator.h
++++ b/elements/dsp/resonator.h
+@@ -88,11 +88,15 @@
+   inline void set_modulation_offset(float modulation_offset) {
+     modulation_offset_ = modulation_offset;
+   }
++
++  inline void set_bow_slope(float bow_slope) {
++    bow_slope_ = bow_slope;
++  }
+   
+   inline float BowTable(float x, float velocity) const {
+     x = 0.13f * velocity - x;
+     float bow = x;
+-    bow *= 6.0f;
++    bow *= bow_slope_;
+     bow = fabs(bow) + 0.75;
+     bow *= bow;
+     bow *= bow;
+@@ -117,6 +121,7 @@
+   float lfo_phase_;
+ 
+   float bow_signal_;
++  float bow_slope_;
+   
+   size_t resolution_;
+   
+--- a/elements/dsp/resonator.cc
++++ b/elements/dsp/resonator.cc
+@@ -60,6 +60,7 @@
+   set_resolution(kMaxModes);
+   
+   bow_signal_ = 0.0f;
++  bow_slope_ = 6.0f;
+ }
+ 
+ size_t Resonator::ComputeFilters() {
+--- a/elements/dsp/voice.h
++++ b/elements/dsp/voice.h
+@@ -78,6 +78,9 @@
+   void set_resonator_model(ResonatorModel resonator_model) {
+     resonator_model_ = resonator_model;
+   }
++  void set_bow_slope(float bow_slope) {
++    resonator_.set_bow_slope(bow_slope);
++  }
+   
+  private:
+   void ResetResonator();

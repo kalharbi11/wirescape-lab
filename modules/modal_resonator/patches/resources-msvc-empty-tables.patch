@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# eurorack f4cfa7697095a28d292bff758beb51deb49b5a86: MSVC rejects zero-size arrays (C2466); one unused null entry each.
+--- a/rings/resources.cc
++++ b/rings/resources.cc
+@@ -37,11 +37,13 @@ namespace rings {
+ 
+ 
+ const int16_t* lookup_table_int16_table[] = {
++  0,
+ };
+ 
+ 
+ 
+ const uint32_t* lookup_table_uint32_table[] = {
++  0,
+ };
+ 
+ const float lut_sine[] = {

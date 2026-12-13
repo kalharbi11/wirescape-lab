@@ -20,7 +20,10 @@ Two cascaded Butterworth-type filters, high-pass then low-pass, each built from 
   - a1 = 2 (K^2 - 1) norm, a2 = (1 - K/q + K^2) norm
   These follow from H(s) = s^2/D(s) or wc^2/D(s) with D(s) = s^2 + (wc/q) s + wc^2, substituted with
   s = c (1 - z^-1)/(1 + z^-1), c = wc / K, and normalised.
-- **Cutoff clamp:** f is clamped to 0.45 x fs before K is computed.
+- **Cutoff clamp:** f is clamped to 0.45 x fs before K is computed. The low end is the parameter range: HP from
+  20 Hz, LP from 40 Hz (lowered from 1000 Hz so a sub feed, about 90 Hz, fits). At 40 Hz and 96 kHz, K is about
+  1.3e-3 and the poles sit about 1e-3 to 2.4e-3 inside the unit circle; the double-precision TDF-II sections stay well
+  conditioned there (`test_low_lp_40_stable`).
 - **Structure:** transposed direct form II, one biquad per section. While either filter is
   active, each filter runs both of its sections, so their state stays warm when `slope` switches; the outputs
   select the section outputs. While both filters are bypassed (both mixes 0) the eight biquads are skipped and

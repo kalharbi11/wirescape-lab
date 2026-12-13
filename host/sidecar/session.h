@@ -94,6 +94,7 @@ class Session {
     Json patch_, preferences_ = Json::object(), audio_devices_, midi_devices_;
     Json unavailable_audio_drivers_ = Json::array(); // optional, control-thread ASIO diagnostics
     std::string token_, device_, audio_state_ = "no-device", audio_reason_, audio_error_;
+    double output_gain_db_ = 0;    // live output level (capability outputGain), mirrored in ws_output_gain_target
     uint32_t requested_block_ = 0; // user's block while an ASIO driver forces another; 0 = none
     uint64_t generation_ = 0, tick_ = 0;
     uint64_t osc_filter_generation_ = 0; // control-owned; each worker captures an immutable copy
@@ -137,6 +138,13 @@ class Session {
     // host API on the command thread, so it runs at most every kColdEnumeration.
     std::optional<std::chrono::steady_clock::time_point> cold_enumeration_;
     std::chrono::milliseconds audio_backoff_{100};
+    // Workshop automatic output (settings audio.autoOutput: true, no --device; output_preference.h).
+    bool auto_output_ = false;
+    bool manual_output_ = false;          // a selectAudioDevice this session pins its choice until restart
+    bool auto_rescan_ = false;            // a better output appeared: reopen through the policy
+    std::set<std::string> auto_skip_;     // automatic picks that failed to open; cleared when outputs change
+    std::vector<std::string> auto_names_; // last plain output names (audio::output_names)
+    std::chrono::steady_clock::time_point auto_names_due_{};
     // Resources travel with the stopped engine; destroy the graph before its host buses.
     // TR1h (0008): the control side's record of the last transport it sent to
     // the active engine. Render owns the real bpm/playing/beat (K2); status

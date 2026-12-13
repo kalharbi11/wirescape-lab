@@ -43,3 +43,67 @@ test('GUTTR offers its 11 presets and a module without a file shows no dropdown'
   await settle(page);
   await expect(page.getByTestId('module-presets-2')).toHaveCount(0);
 });
+
+// eq-presets (workshop): Mix Filter's shipped presets, and saving / deleting your own from the card.
+test('Mix Filter offers Sub feed and Rumble cut; a user preset saves, persists, matches and deletes', async ({ page }, testInfo) => {
+  await add(page, 'essentials.mix_filter');
+  await page.evaluate(() => localStorage.removeItem('wirescape.modulePresets.v1'));
+  await expect(menu(page).locator('option')).toHaveText(['Custom', 'Sub feed', 'Rumble cut']);
+  await menu(page).selectOption({ label: 'Sub feed' });
+  await settle(page);
+  const params = () => page.evaluate(() => window.__wirescapeTest.state().modules.find((m: any) => m.id === 1)?.parameters);
+  expect(await params()).toMatchObject({ hp_freq: 25, lp_freq: 90, slope: 1 });
+  await expect(page.getByTestId('preset-delete-1')).toBeHidden();
+
+  await page.evaluate(() => window.__wirescapeTest.commitParam(1, 'lp_freq', 70));
+  await settle(page);
+  await expect(menu(page)).toHaveValue('');
+  await page.getByTestId('preset-save-1').click();
+  await page.getByTestId('preset-name-1').fill('Sub 70');
+  await page.getByTestId('preset-name-1').press('Enter');
+  await settle(page);
+  await expect(menu(page)).toHaveValue('user:Sub 70');
+  await expect(menu(page).locator('optgroup[label="My presets"] option')).toHaveText(['Sub 70']);
+  await expect(page.getByTestId('preset-delete-1')).toBeVisible();
+  const png = testInfo.outputPath('mix-filter-user-preset.png');
+  await page.getByTestId('module-1').screenshot({ path: png });
+  await testInfo.attach('Mix Filter card, user preset', { path: png, contentType: 'image/png' });
+
+  // Escape cancels naming without saving.
+  await page.getByTestId('preset-save-1').click();
+  await page.getByTestId('preset-name-1').fill('Never');
+  await page.getByTestId('preset-name-1').press('Escape');
+  await expect(menu(page).locator('optgroup option')).toHaveText(['Sub 70']);
+
+  // Persisted: a new card of the same module after a reload lists it and applies it.
+  await boot(page);
+  await page.evaluate(() => window.__wirescapeTest.addModule('essentials.mix_filter'));
+  await settle(page);
+  await expect(menu(page).locator('optgroup option')).toHaveText(['Sub 70']);
+  await menu(page).selectOption({ label: 'Sub 70' });
+  await settle(page);
+  expect(await params()).toMatchObject({ hp_freq: 25, lp_freq: 70, slope: 1 });
+
+  await page.getByTestId('preset-delete-1').click();
+  await settle(page);
+  await expect(menu(page).locator('optgroup')).toHaveCount(0);
+  await expect(menu(page)).toHaveValue('');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wirescape.modulePresets.v1')!)))
+    .toEqual({ format: 1, modules: {} });
+});
+
+test('a module without shipped presets shows only Save until it has one of its own', async ({ page }) => {
+  await add(page, 'essentials.lfo');
+  await page.evaluate(() => localStorage.removeItem('wirescape.modulePresets.v1'));
+  await page.evaluate(() => window.__wirescapeTest.addModule('essentials.lfo'));
+  await settle(page);
+  await expect(page.getByTestId('module-presets-2')).toHaveCount(0);
+  await page.getByTestId('preset-save-2').click();
+  await page.getByTestId('preset-name-2').fill('Mine');
+  await page.getByTestId('preset-name-2').press('Enter');
+  await settle(page);
+  await expect(page.getByTestId('module-presets-2')).toHaveValue('user:Mine');
+  await page.getByTestId('preset-delete-2').click();
+  await settle(page);
+  await expect(page.getByTestId('module-presets-2')).toHaveCount(0);
+});

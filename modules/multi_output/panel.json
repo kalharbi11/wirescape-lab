@@ -1,0 +1,7 @@
+{
+  "code": "MOUT",
+  "ports": {
+    "input": { "shown": 2 },
+    "output": { "shown": 2 }
+  }
+}

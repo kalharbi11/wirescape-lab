@@ -33,7 +33,7 @@ notes ──▶ note table (16) ──▶ throat allocator (16 throats, 1–8 pe
            gain, distance low-pass, pan, ITD, head shadow ──▶ dry L/R + room send
 poly texture + post-grit: channel-local dry/send shaping before the shared room
 bus: early reflections + 8-line FDN ─ [post-grit only for mono texture] ─ body/air shelves ─ low-mid guard ─ DC block ─
-     level ─ 2.5 ms look-ahead limiter (ceiling 0.891) ──▶ left, right (one channel each)
+     level + 12 dB makeup ─ 2.5 ms look-ahead limiter (ceiling 0.891) ──▶ left, right (one channel each)
 ```
 Files: `guttr/params.h` (the 37-row table), `guttr/common.h` (constants, hash and noise generators,
 biquad), `guttr/tables.h` (pulse mipmaps with the radix-2 FFT, tube grid, bandwidth model),
@@ -171,6 +171,12 @@ Pulse tables, flow and harmonic tables, the tube grid, room lines and ITD lines 
   the trim is now `level` (README "Presets").
 
 ## Deviations from the package
+0. **+12 dB bus makeup** (workshop output-level, 2026-12-09). The package was calibrated quiet: a default
+   note rendered about −24 dBFS RMS (−13 dBFS peak), 21–26 dB under a full-scale VCO, and the package's own
+   TEST_RESULTS show the same (RMS 0.025–0.057). `Calibration::makeupDb = 12` adds to `level` at the bus gain,
+   after grit, drive and the guard and before the limiter, so the timbre is unchanged. A default note is now
+   about −12 dBFS RMS; single notes stay under the limiter except Raspy, Ring and Chant (under 1 dB), and a
+   four-note chord is limited by about 6 dB. Saved patches keep their `level` trim and play 12 dB louder.
 1. **New ABI adapter.**
    - The ID is `guttr` (was `essentials.guttur`).
    - Parameter names are capitalised, with units, decimals and `legacy_index` = order (all were 0).

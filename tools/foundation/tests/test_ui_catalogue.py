@@ -198,9 +198,9 @@ FROZEN_STOCK_IDS = tuple(PINS['frozen_stock_ids'])
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
 PROMOTED_PRESENTATION = list(PINS['promoted_presentation'])
-PROMOTED_PANELS = ['guttr']
+PROMOTED_PANELS = ['guttr', 'quad_pan']
 PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
-PROMOTED_PANEL_IDS = ['guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
+PROMOTED_PANEL_IDS = ['essentials.quad_pan', 'guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
 GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
             'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
             'host/sidecar/testdata/s0_catalogue.ndjson')
@@ -314,10 +314,10 @@ class FolderPresentationTests(unittest.TestCase):
             'essentials.chord', 'essentials.clock_divmult', 'essentials.compare', 'essentials.compressor',
             'essentials.cv_to_notes', 'essentials.envelope_follower', 'essentials.eq', 'essentials.function_envelope',
             'essentials.gate', 'essentials.limiter', 'essentials.logic', 'essentials.macro', 'essentials.min_max',
-            'essentials.mix_filter', 'essentials.notes_to_cv', 'essentials.quad_vca', 'essentials.quantizer',
-            'essentials.random', 'essentials.sample_hold', 'essentials.saturator', 'essentials.stereo_tool',
+            'essentials.mix_filter', 'essentials.multi_output', 'essentials.notes_to_cv', 'essentials.quad_pan', 'essentials.quad_vca', 'essentials.quantizer',
+            'essentials.random', 'essentials.sample_hold', 'essentials.saturator', 'essentials.shape_lfo', 'essentials.stereo_tool',
             'essentials.transient_shaper', 'fx.delay', 'fx.reverb', 'guttr', 'host.keyboard', 'midi.in', 'midi.to_cv',
-            'monitor', 'osc.out', 'sequencing.groove', 'sequencing.rhythm_lanes', 'sound.spectral',
+            'monitor', 'osc.out', 'ports.modal_resonator', 'ports.modal_voice', 'ports.random_sampler', 'ports.texture_cloud', 'sequencing.groove', 'sequencing.rhythm_lanes', 'sound.spectral',
         )
         self.assertEqual(ids, [i for i in before if i not in folder_ids] + sorted(folder_ids))
         generated = next(m for m in modules if m['id'] == 'osc.out')

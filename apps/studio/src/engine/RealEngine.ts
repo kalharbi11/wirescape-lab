@@ -108,6 +108,8 @@ export class RealEngine implements EngineClient {
   private generationCbs = new Set<(gen: string) => void>();
   setSampleRate?: (hz: number) => void;
   setBufferFrames?: (frames: number) => void;
+  setOutputChannels?: (channels: number) => void;
+  setOutputGain?: (db: number) => void;
   midiLearn?: (armed: boolean) => void;
   /** Present only when hello advertises `controllerStream` (0025 §3.1). */
   controllerStream?: (setting: ControllerStreamSetting) => void;
@@ -446,6 +448,10 @@ export class RealEngine implements EngineClient {
         ? hz => this.control('setSampleRate', { hz }) : undefined;
       this.setBufferFrames = capabilities.includes('setBufferFrames')
         ? frames => this.control('setBufferFrames', { frames }) : undefined;
+      this.setOutputChannels = capabilities.includes('outputChannels')
+        ? channels => this.control('setOutputChannels', { channels }) : undefined;
+      this.setOutputGain = capabilities.includes('outputGain')
+        ? db => this.control('setOutputGain', { db }) : undefined;
       this.setTransport = capabilities.includes('transport')
         ? t => this.request('setTransport', { ...t }).then(() => undefined) : undefined;
       this.midiLearn = capabilities.includes('midiLearn')

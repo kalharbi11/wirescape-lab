@@ -1,0 +1,115 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Chord pane, variant B "Keys" (chord-ui). Rust only for live state: the held chord, the played key, the sounding notes. */
+.panel-core:has(.chd-pane) .readouts-pane { display: none; }
+
+.chd-pane { position: relative; width: 100%; max-width: 304px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.chd-pane [hidden] { display: none !important; }
+.chd-lab { font: 500 var(--fs-micro, 8.5px) var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); }
+
+/* Now playing + mode switch */
+.chd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 44px; }
+.chd-now { min-width: 0; flex: 1; }
+.chd-title { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.chd-name { font: 500 22px/1.1 var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: color var(--t-fast, 100ms) linear; }
+.chd-numeral { font: 500 11px var(--mono); color: var(--graph); }
+.chd-act { width: 6px; height: 6px; border-radius: 50%; background: var(--rust); opacity: 0; align-self: center; flex: none; }
+.chd-notes { font: 9.5px var(--mono); color: var(--graph); min-height: 13px; margin-top: 3px; display: flex; gap: 6px; flex-wrap: wrap; }
+.chd-oct { font-size: 7.5px; margin-left: 1px; }
+.chd-now[data-state="idle"] .chd-name { color: var(--mute); }
+.chd-now[data-state="live"] .chd-name, .chd-now[data-state="live"] .chd-notes { color: var(--rust); }
+.chd-now[data-state="after"] .chd-name, .chd-now[data-state="after"] .chd-notes { color: var(--ink); opacity: .4; }
+
+/* Segmented controls (mode, size, inversion, voicing) */
+.chd-seg { display: inline-flex; border: .5px solid var(--hair); border-radius: 7px; overflow: hidden; flex: none; }
+.chd-seg-b { appearance: none; border: 0; border-left: .5px solid var(--hair2); background: transparent; color: var(--graph);
+  font: 500 9px var(--mono); letter-spacing: .04em; min-height: 30px; padding: 0 6px; cursor: pointer; }
+.chd-seg-b:first-child { border-left: 0; }
+.chd-seg-b:hover { background: var(--card2); }
+.chd-seg-b[aria-checked="true"] { background: var(--ink); color: var(--card); }
+.chd-mode .chd-seg-b { font-size: 8.5px; letter-spacing: .09em; min-height: 26px; padding: 0 5px; }
+.chd-inv .chd-seg-b { min-width: 21px; padding: 0 4px; }
+
+/* Progression strip: last 8 chords, newest on the right */
+.chd-prog { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; height: 22px; overflow: hidden;
+  background: var(--card2); border-radius: 6px; padding: 3px; }
+.chd-pchip { font: 9px/16px var(--mono); text-align: center; color: var(--graph); background: var(--card); border: .5px solid var(--hair2);
+  border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.chd-pchip:last-child { color: var(--ink); border-color: var(--hair); }
+.chd-pchip.live { color: var(--rust); border-color: var(--rust); background: var(--rust2); }
+.chd-pchip.enter { animation: chd-in var(--t-event, 240ms) var(--ease, ease-out); }
+@keyframes chd-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* What you hear: two octaves, dots on the sounding notes */
+.chd-mini { position: relative; height: 28px; width: 100%; max-width: 300px; margin: 0 auto; }
+.chd-mk { position: absolute; top: 0; box-sizing: border-box; }
+.chd-mk.w { height: 28px; border: .5px solid var(--hair); border-left-width: 0; background: var(--card); }
+.chd-mk.w:first-child { border-left-width: .5px; border-radius: 3px 0 0 3px; }
+.chd-mk.b { height: 17px; width: 8px; background: var(--graph); border-radius: 0 0 2px 2px; z-index: 1; }
+.chd-mk-lab { position: absolute; left: 2px; bottom: 1px; font: 6.5px var(--mono); color: var(--mute); }
+.chd-mk.on::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%;
+  background: var(--ink); opacity: .4; }
+.chd-mk.b.on::after { bottom: 3px; background: var(--card); opacity: .7; }
+.chd-mk.live::after { background: var(--rust); opacity: 1; }
+
+/* The incoming note: one octave and a chord chip per key */
+.chd-keyblock { position: relative; width: 100%; max-width: 300px; margin: 0 auto; }
+.chd-strip { position: relative; height: 56px; }
+.chd-sk { position: absolute; top: 0; box-sizing: border-box; transition: background var(--t-fast, 100ms) linear; }
+.chd-sk.w { height: 56px; border: .5px solid var(--graph); border-left-width: 0; background: var(--card); }
+.chd-sk.w:first-child { border-left-width: .5px; border-radius: 4px 0 0 4px; }
+.chd-sk.w:nth-child(7) { border-radius: 0 4px 4px 0; }
+.chd-sk.b { height: 34px; width: 24px; background: var(--graph); border-radius: 0 0 3px 3px; z-index: 1; }
+.chd-sk.live { background: var(--rust); }
+.chd-chips { position: relative; height: 26px; margin-top: 3px; }
+.chd-chip { position: absolute; top: 0; height: 24px; width: calc(100% / 7 - 2px); box-sizing: border-box; appearance: none;
+  border: .5px solid var(--hair); border-radius: 5px; background: var(--card); color: var(--ink); font: 9px var(--mono);
+  padding: 0 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.chd-chips.b .chd-chip { width: 38px; background: var(--card2); }
+.chd-chip:disabled { cursor: default; }
+.chd-chip:not(:disabled):hover { border-color: var(--graph); }
+.chd-chip.single { color: var(--mute); }
+.chd-chip.out { color: var(--mute); border-style: dashed; border-color: var(--hair2); background: transparent; }
+.chd-chip.live { color: var(--rust); border-color: var(--rust); }
+
+/* Chord picker (mode 1): the Groove chord popover look */
+/* In flow under the chips, so the card grows to hold it instead of clipping it. */
+.chd-pop { position: relative; z-index: 2; margin-top: 4px; background: var(--card); border: .5px solid var(--hair);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.08), 0 1px 0 rgba(0,0,0,.06); padding: 8px; display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.chd-ph { grid-column: 1 / -1; line-height: 1; font: 500 8.5px var(--mono); letter-spacing: .09em; color: var(--mute); text-transform: uppercase; padding: 4px 4px 2px; }
+.chd-ph:first-child { color: var(--graph); }
+.chd-opt { appearance: none; font: 500 10px var(--mono); background: none; border: 0; border-radius: 4px; padding: 0 2px; min-height: 30px;
+  cursor: pointer; color: var(--graph); white-space: nowrap; }
+.chd-opt:hover { background: var(--card2); }
+.chd-opt[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+
+/* Key and scale; inversion, voicing, octave */
+.chd-row { display: flex; align-items: flex-end; gap: 6px; }
+.chd-scale-row { align-items: center; }
+.chd-select { appearance: auto; min-height: 30px; border: .5px solid var(--hair); border-radius: 7px; background: var(--card); color: var(--ink);
+  font: 11px var(--mono); padding: 0 4px; }
+.chd-scale-select { flex: 1; min-width: 0; }
+.chd-btn { appearance: none; min-height: 30px; padding: 0 10px; border: .5px solid var(--graph); border-radius: 7px; background: transparent;
+  color: var(--ink); font: 500 9px var(--mono); letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
+.chd-btn:hover { background: var(--card2); }
+.chd-voice-row { justify-content: space-between; }
+.chd-field { display: flex; flex-direction: column; gap: 3px; }
+.chd-stepper { display: inline-flex; align-items: center; border: .5px solid var(--hair); border-radius: 7px; min-height: 30px; }
+.chd-step { appearance: none; border: 0; background: none; color: var(--graph); font: 13px var(--mono); width: 18px; min-height: 30px;
+  padding: 0; cursor: pointer; }
+.chd-step:hover { color: var(--ink); background: var(--card2); }
+.chd-step-val { font: 11px var(--mono); color: var(--ink); min-width: 18px; text-align: center; }
+
+/* Shifts (mode 0) */
+.chd-shifts { display: flex; flex-direction: column; gap: 4px; }
+.chd-shift { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
+.chd-dot { appearance: none; width: 30px; height: 30px; border: 0; background: none; cursor: pointer; position: relative; }
+.chd-dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  border: 1px solid var(--graph); box-sizing: border-box; }
+.chd-dot[aria-pressed="true"]::after { background: var(--ink); border-color: var(--ink); }
+.chd-shift-val { min-width: 70px; }
+.chd-shift-val.off { color: var(--mute); }
+
+.chd-pane button:focus-visible, .chd-pane select:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .chd-pchip.enter { animation: none; } .chd-sk, .chd-name { transition: none; } }

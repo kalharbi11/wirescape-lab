@@ -71,6 +71,10 @@ export interface SystemStatus {
     latencyMs: number;
     cpuPercent: number;
     dropouts: number;
+    /** Channels of the opened device stream (protocol §4, OUT-N); absent under null audio or with no device open. */
+    outputChannels?: number;
+    /** Live output level in dB (capability `outputGain`, workshop); absent means 0 dB (unity). */
+    outputGainDb?: number;
     unavailableDrivers?: UnavailableAudioDriver[];
   };
   midi: {
@@ -280,5 +284,9 @@ export interface EngineClient {
   setTransport?(t: TransportCommand): Promise<void>;
   setSampleRate?(hz: number): void;
   setBufferFrames?(frames: number): void;
+  /** Capability-gated (`outputChannels`): how many device channels to open, 2..16; the engine clamps to the device. */
+  setOutputChannels?(channels: number): void;
+  /** Capability-gated (`outputGain`, workshop): live device output level in dB, -40..+12; 0 = unity. No restart. */
+  setOutputGain?(db: number): void;
   setOsc?(cfg: Partial<Pick<OscStatus, 'enabled' | 'port' | 'allowNetwork'>>): void;
 }

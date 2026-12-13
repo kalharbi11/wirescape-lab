@@ -1,0 +1,87 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Multi Out ch 1 and 2: Noise on in1 and in2 reaches bus 0 and 1",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7,
+      "feedback_block": 16
+    },
+    "name": "Multi Out ch 1 and 2: Noise on in1 and in2 reaches bus 0 and 1",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.noise",
+        "version": 2,
+        "parameters": {
+          "level": 0.5
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.multi_output",
+        "version": 1,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 2,
+          "port": "in1"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 2,
+          "port": "in2"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 2,
+        "port": "out1",
+        "bus_channel": 0
+      },
+      {
+        "module": 2,
+        "port": "out2",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 4800,
+      "end": 187200,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 4800,
+      "end": 187200,
+      "channel": 1
+    }
+  ],
+  "frequencies": [],
+  "stereo": "independent"
+}

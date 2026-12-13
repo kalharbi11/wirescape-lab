@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Saturator
 
-Module ID: `essentials.saturator` (ABI 2, version 1). Category: Effects. Proposal 0038 (A260), section 3.5.
+Module ID: `essentials.saturator` (ABI 2, version 1). Category: Effect. Proposal 0038 (A260), section 3.5.
 
 2x oversampled waveshaper with a fixed half-band filter, a tilt tone control and a dry/wet mix. Signal flow per side: drive, 2x upsample, shaper, 2x downsample, tone, output gain, mix with the dry signal.
 

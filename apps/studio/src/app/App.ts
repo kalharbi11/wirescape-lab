@@ -2,7 +2,7 @@
 import { connKey } from './../patch/types';
 import { ModuleRegistry, findParam, findPort } from '../modules/registry';
 import { PanelOverrides } from '../panels/layouts';
-import { PatchDoc } from '../patch/PatchDoc';
+import { PatchDoc, type RouteEdit } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
 import type { Connection, Endpoint, PatchV2 } from '../patch/types';
 import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, planOscLearn, targetState, type MappingGraphEdit, type OscLearnEvent } from './mappings';
@@ -219,6 +219,10 @@ export class App {
       commitModAmount: (c, a, commit) => this.commitModAmount(c, a, commit),
       listMidiDevices: () => this.engine.listMidiDevices(),
       setModuleEndpoint: (id, endpoint, sys) => this.setMidiEndpoint(id, endpoint, sys),
+      editRoutes: e => this.editRoutes(e),
+      outputChannels: () => this.lastStatus?.audio.outputChannels,
+      openOutputChannels: () => this.engine.setOutputChannels
+        ? n => this.engine.setOutputChannels?.(n) : undefined,
       describeSource: c => this.describeSource(c),
       cableColor: c => `var(--cable-${this.doc.cableColor(connKey(c)) ?? 'ink'})`,
       toast: (m, tone) => this.toasts.show(m, tone),
@@ -526,8 +530,10 @@ export class App {
     this.ticker.start();
     this.engine.onTelemetry(t => { if (!this.draftVisible) this.ticker.push(t); });
     this.engine.onStatus(s => {
+      const opened = this.lastStatus?.audio.outputChannels;
       this.announceStatus(this.lastStatus, s); this.lastStatus = s;
       this.statusBar.update(s); this.canvas.updateOscStatus(s.osc);
+      if (opened !== s.audio.outputChannels) this.canvas.refreshRoutes();
     });
     this.engine.onRefusal?.(r => this.toasts.show(r.detail.message, 'error'));
     this.engine.onUnapplied?.(items => {
@@ -1838,6 +1844,32 @@ export class App {
     })();
   }
 
+  /** Channel picker / Multi Out rail: route ports to device buses as one undoable graph edit. */
+  private editRoutes(edit: RouteEdit): void {
+    if (this.documentBusy) { this.canvas.refreshRoutes(); return; }
+    // runtime_patch refuses an empty `outputs` array; keep the last route instead of sending it.
+    if (edit.routes.length && this.doc.routeCountAfter(edit.module, edit.routes) === 0) {
+      this.toasts.show('At least one output channel must stay on: a patch with no routed output does not play.', 'error');
+      this.canvas.refreshRoutes();
+      return;
+    }
+    void (async () => {
+      if (!await this.waitBeforeGraphAuthoring()) { this.canvas.refreshRoutes(); return; }
+      const before = { patch: this.doc.toJSON(), dirty: this.doc.dirty,
+        restoreHistory: this.history.checkpoint() };
+      if (edit.portsShown) this.doc.setPortsShown(edit.module, edit.portsShown.dir, edit.portsShown.count);
+      for (const r of edit.routes) this.doc.setRoute(edit.module, r.port, r.buses);
+      try {
+        await this.applyAuthoredGraph(before, this.doc.toJSON());
+      } catch (err) {
+        const running = this.editEngine();
+        if (!(running instanceof RealEngine && running.hasApplyGraph()))
+          void running.loadGraph(before.patch);
+        this.toasts.show(err instanceof Error ? err.message : 'The output routing change was refused.', 'error');
+      }
+    })();
+  }
+
   private commitModAmount(c: Connection, amount: number, _commit: boolean): void {
     if (this.documentBusy) return;
     const previous = this.doc.connections.find(x => connKey(x) === connKey(c))?.amount;
@@ -2112,6 +2144,8 @@ export class App {
     for (const p of d.parameters) params[p.id] = p.default;
     // 0008 decision 8: new Clocks follow the host transport. Existing documents are not migrated.
     if (type === 'essentials.clock' && 'sync' in params) params.sync = NEW_MODULE_TEMPO_DEFAULT === 'host' ? 1 : 0;
+    // chord-ui: new Chords start in Scale mode. The descriptor default stays 0, so old patches keep Shifts.
+    if (type === 'essentials.chord' && 'mode' in params) params.mode = 2;
 
     const id = this.allocateId();
     try {
@@ -2396,10 +2430,48 @@ export class App {
     const b = this.settings.body;
     let stopMonitor: (() => void) | undefined;
     let stopMidiRefusal: (() => void) | undefined;
+    let stopChannels: (() => void) | undefined;
+    let stopLevel: (() => void) | undefined;
 
     b.append(el('h3', 'settings-group', 'Audio'));
     const audioFields = el('div', 'settings-audio');
     b.append(audioFields);
+    if (engine.setOutputGain) {
+      // Capability outputGain (workshop): the live device output level. 0 dB is the standard level (digital
+      // full scale reaches the interface at 0 dBFS); the engine ramps to a new value and soft-limits.
+      const wrap = el('div', 'settings-level');
+      const slider = document.createElement('input');
+      slider.type = 'range'; slider.min = '-40'; slider.max = '12'; slider.step = '0.5';
+      slider.dataset.testid = 'audio-level';
+      slider.setAttribute('aria-label', 'Output level');
+      const readout = el('span', 'muted');
+      readout.dataset.testid = 'audio-level-db';
+      const reset = el('button', 'action', '0 dB') as HTMLButtonElement;
+      reset.type = 'button';
+      reset.dataset.testid = 'audio-level-reset';
+      const fmt = (db: number) => `${db > 0 ? '+' : db < 0 ? '\u2212' : ''}${Math.abs(db).toFixed(1)} dB`;
+      let last = this.lastStatus?.audio.outputGainDb ?? 0, timer: number | undefined;
+      const send = (db: number) => {
+        readout.textContent = fmt(db);
+        if (timer !== undefined) return; // at most ~20 sends a second while dragging; 'change' sends the last
+        timer = window.setTimeout(() => { timer = undefined; }, 50);
+        if (db !== last) { last = db; engine.setOutputGain?.(db); }
+      };
+      const commit = (db: number) => { readout.textContent = fmt(db); if (db !== last) { last = db; engine.setOutputGain?.(db); } };
+      const paint = () => {
+        const db = this.lastStatus?.audio.outputGainDb ?? 0;
+        if (document.activeElement !== slider) { slider.value = String(db); last = db; readout.textContent = fmt(db); }
+      };
+      slider.addEventListener('input', () => send(Number(slider.value)));
+      slider.addEventListener('change', () => commit(Number(slider.value)));
+      reset.addEventListener('click', () => { slider.value = '0'; commit(0); });
+      wrap.append(slider, readout, reset);
+      slider.value = String(last);
+      readout.textContent = fmt(last);
+      stopLevel = engine.onStatus(paint);
+      b.append(field('Output level', wrap,
+        '0 dB is the standard level. A soft limiter catches peaks instead of clipping'));
+    }
     void engine.listAudioDevices().then(devices => {
       // The dialog may have been rebuilt while device enumeration was pending.
       if (!b.contains(audioFields)) return;
@@ -2462,6 +2534,8 @@ export class App {
         rates.disabled = !dev || rates.options.length === 0;
       };
       let buffer: HTMLSelectElement | undefined;
+      // Set once the channel-count control exists; re-clamps its choices to the chosen device.
+      let refreshChannels: ((deviceId: string) => void) | undefined;
       const label = (d: Device) => {
         const repeated = routes.filter(o => o.name === d.name).length > 1;
         const ordinal = /#(\d+)$/.exec(d.id)?.[1];
@@ -2485,6 +2559,7 @@ export class App {
         route.textContent = `Requested physical route: ${chosen.name} (awaiting engine status)`;
         if (engine.setSampleRate) refreshRates(v);
         if (buffer) buffer.disabled = false;
+        refreshChannels?.(v);
       });
       const refreshDevices = () => {
         const visible = routes.filter(d => driverOf(d) === driver.value);
@@ -2514,6 +2589,7 @@ export class App {
           route.textContent = `${this.lastStatus?.audio.state === 'running' ? 'Active' : 'Selected'} physical route: ${current.name}${details(current) ? ` (${details(current)})` : ''}`;
         if (engine.setSampleRate) refreshRates(sel.value);
         if (buffer) buffer.disabled = !active;
+        refreshChannels?.(sel.value);
       };
       sel.dataset.testid = 'audio-device';
       audioFields.append(field('Output device (not graph Output)', sel));
@@ -2539,6 +2615,38 @@ export class App {
         buffer.disabled = !current || driverOf(current) !== driver.value;
         buffer.dataset.testid = 'audio-buffer';
         audioFields.append(field('Buffer size', buffer, 'Lower is tighter, and more likely to drop out'));
+      }
+      if (engine.setOutputChannels) {
+        // Capability outputChannels: 2..the device's outputs (max 16). The engine clamps too and keeps the
+        // request, so picking a smaller device only narrows the choices here; nothing is sent.
+        const channels = select([], '', v => engine.setOutputChannels?.(Number(v)));
+        channels.dataset.testid = 'audio-channels';
+        const opened = el('div', 'muted');
+        opened.dataset.testid = 'audio-channels-open';
+        let deviceMax = 2;
+        const paintOpened = () => {
+          const n = this.lastStatus?.audio.outputChannels;
+          opened.textContent = n === undefined ? 'No device channels open' : `${n} device channel${n === 1 ? '' : 's'} open`;
+          if (n !== undefined && document.activeElement !== channels) channels.value = String(Math.min(n, deviceMax));
+        };
+        refreshChannels = (deviceId: string) => {
+          const dev = routes.find(d => d.id === deviceId && usable(d));
+          // Unknown outputs: offer the full range and let the engine clamp.
+          deviceMax = Math.min(16, Math.max(2, dev?.outputChannels ?? 16));
+          const keep = Number(channels.value) || this.lastStatus?.audio.outputChannels || 2;
+          channels.replaceChildren(...Array.from({ length: deviceMax - 1 }, (_, i) => {
+            const option = document.createElement('option');
+            option.value = String(i + 2); option.textContent = `${i + 2} channels`;
+            return option;
+          }));
+          channels.value = String(Math.min(keep, deviceMax));
+          channels.disabled = !dev;
+          paintOpened();
+        };
+        refreshChannels(sel.value);
+        stopChannels = engine.onStatus(paintOpened);
+        audioFields.append(field('Output channels', channels,
+          'How many device outputs to open. Multi Out and Output route to any open channel'), opened);
       }
     }).catch(() => {
       if (b.contains(audioFields)) audioFields.textContent = 'Audio devices could not be listed.';
@@ -2682,7 +2790,7 @@ export class App {
     debug.addEventListener('click', () => { this.settings.close(); this.devPanel.toggle(true); });
     b.append(debug);
 
-    this.settings.open('Settings', () => { stopMonitor?.(); stopMidiRefusal?.(); });
+    this.settings.open('Settings', () => { stopMonitor?.(); stopMidiRefusal?.(); stopChannels?.(); stopLevel?.(); });
   }
 
   private setPref(patch: Partial<Preferences>): void {

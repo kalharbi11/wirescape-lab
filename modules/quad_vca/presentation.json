@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.quad_vca",
   "name": "Quad VCA",
-  "category": "Dynamics",
+  "category": "Mixing",
   "ports": [
     {
       "id": "in1",

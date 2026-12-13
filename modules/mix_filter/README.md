@@ -19,7 +19,7 @@ Parameters (continuous ones are modulatable and automatable; stepped ones use st
 | Parameter | Name | Range | Default | Unit | Taper | Notes |
 |---|---|---|---|---|---|---|
 | `hp_freq` | HP Freq | 20 to 2000 | 20 | Hz | log | at 20 Hz the high-pass is bypassed |
-| `lp_freq` | LP Freq | 1000 to 20000 | 20000 | Hz | log | at 20000 Hz the low-pass is bypassed |
+| `lp_freq` | LP Freq | 40 to 20000 | 20000 | Hz | log | at 20000 Hz the low-pass is bypassed; down to 40 Hz for a sub feed |
 | `slope` | Slope | 0 to 1 | 0 | - | linear | stepped: 0 12 dB, 1 24 dB |
 
 ## Behaviour
@@ -38,7 +38,7 @@ Nothing is saved beyond the parameters. The internal `double` state is listed in
 
 ## Tests
 
-`tests.cpp` runs at 44.1, 48, 96 and 192 kHz: the defaults passthrough (`==`) for each slope and both `right` modes; `right` normalling; output against an independent reference across block sizes 1, 7, 128 and 256; -3 dB at the corner within 0.3 dB for HP 100, 1000 and 2000 Hz and LP 1000 and 2000 Hz; the octave rolloff within 1 dB of 12 or 24 dB; closed-form Butterworth magnitude within 0.05 dB; frame-count invariance; reset; CONSTANT inputs; extremes; non-finite input; a sweep with no step larger than the input's; and no allocation on every process call.
+`tests.cpp` runs at 44.1, 48, 96 and 192 kHz: the defaults passthrough (`==`) for each slope and both `right` modes; `right` normalling; output against an independent reference across block sizes 1, 7, 128 and 256; -3 dB at the corner within 0.3 dB for HP 100, 1000 and 2000 Hz and LP 40, 90, 1000 and 2000 Hz; LP 90 Hz attenuation at 500 Hz (at least 29 or 59 dB, closed form within 0.1 dB); LP 40 Hz at 24 dB/oct stable (10 s of noise bounded, tail decays, unity DC); the octave rolloff within 1 dB of 12 or 24 dB; closed-form Butterworth magnitude within 0.05 dB; frame-count invariance; reset; CONSTANT inputs; extremes; non-finite input; a sweep with no step larger than the input's; and no allocation on every process call.
 
 ## Demo
 

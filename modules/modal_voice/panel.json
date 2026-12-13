@@ -1,0 +1,142 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "MODAL",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "label": "EXCITER",
+      "cells": [
+        {
+          "label": "01 / BOW",
+          "rows": [
+            [
+              "bow",
+              "bow_timbre",
+              "bow_pressure"
+            ]
+          ]
+        },
+        {
+          "label": "02 / BLOW",
+          "rows": [
+            [
+              "blow",
+              "flow",
+              "blow_timbre"
+            ]
+          ]
+        },
+        {
+          "label": "03 / STRIKE",
+          "rows": [
+            [
+              "strike",
+              "mallet",
+              "strike_timbre"
+            ]
+          ]
+        },
+        {
+          "label": "04 / ENVELOPE",
+          "rows": [
+            [
+              "envelope"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "RESONATOR",
+      "cells": [
+        {
+          "label": "05 / RESONATOR",
+          "rows": [
+            [
+              "geometry"
+            ],
+            [
+              "brightness",
+              "damping",
+              "position"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "VOICE",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "06 / VOICE",
+          "rows": [
+            [
+              "model",
+              "coarse",
+              "fine"
+            ],
+            [
+              "strength",
+              "space"
+            ]
+          ]
+        },
+        {
+          "label": "07 / VIBRATO",
+          "rows": [
+            [
+              "vibrato_depth",
+              "vibrato_rate",
+              "vibrato_delay"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "bow_timbre": "B.TIMB",
+    "blow_timbre": "W.TIMB",
+    "strike_timbre": "S.TIMB",
+    "envelope": "ENV",
+    "geometry": "GEOM",
+    "brightness": "BRIGHT",
+    "damping": "DAMP",
+    "position": "POS",
+    "strength": "STR",
+    "bow_pressure": "PRESS",
+    "vibrato_depth": "VIB",
+    "vibrato_rate": "V.RATE",
+    "vibrato_delay": "V.DLY"
+  },
+  "roles": {
+    "geometry": "hero",
+    "brightness": "primary",
+    "damping": "primary",
+    "position": "secondary",
+    "bow": "primary",
+    "bow_timbre": "secondary",
+    "blow": "primary",
+    "flow": "secondary",
+    "blow_timbre": "secondary",
+    "strike": "primary",
+    "mallet": "secondary",
+    "strike_timbre": "secondary",
+    "envelope": "secondary",
+    "model": "select",
+    "coarse": "trim",
+    "fine": "trim",
+    "strength": "secondary",
+    "space": "trim",
+    "bow_pressure": "secondary",
+    "vibrato_depth": "secondary",
+    "vibrato_rate": "trim",
+    "vibrato_delay": "trim"
+  },
+  "modPorts": [
+    "geometry",
+    "strength"
+  ]
+}

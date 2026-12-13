@@ -119,6 +119,1172 @@
       "step": 1,
       "decimals": 0,
       "modulatable": true
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Shifts"
+        },
+        {
+          "value": 1,
+          "label": "Chords"
+        },
+        {
+          "value": 2,
+          "label": "Scale"
+        }
+      ]
+    },
+    {
+      "id": "c0",
+      "name": "C",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 1,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "name": "C♯",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "D",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 2,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "E♭",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "name": "E",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 2,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "name": "F",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 1,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "name": "F♯",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c7",
+      "name": "G",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 1,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c8",
+      "name": "A♭",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c9",
+      "name": "A",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 2,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c10",
+      "name": "B♭",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "c11",
+      "name": "B",
+      "minimum": 0,
+      "maximum": 15,
+      "default": 3,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Single note"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Minor"
+        },
+        {
+          "value": 3,
+          "label": "Diminished"
+        },
+        {
+          "value": 4,
+          "label": "Augmented"
+        },
+        {
+          "value": 5,
+          "label": "Sus2"
+        },
+        {
+          "value": 6,
+          "label": "Sus4"
+        },
+        {
+          "value": 7,
+          "label": "Power (5)"
+        },
+        {
+          "value": 8,
+          "label": "Major 7"
+        },
+        {
+          "value": 9,
+          "label": "Minor 7"
+        },
+        {
+          "value": 10,
+          "label": "Dominant 7"
+        },
+        {
+          "value": 11,
+          "label": "Half-diminished (m7♭5)"
+        },
+        {
+          "value": 12,
+          "label": "Major 6"
+        },
+        {
+          "value": 13,
+          "label": "Minor 6"
+        },
+        {
+          "value": 14,
+          "label": "Add 9"
+        },
+        {
+          "value": 15,
+          "label": "Minor 9"
+        }
+      ]
+    },
+    {
+      "id": "inversion",
+      "name": "Inversion",
+      "minimum": 0,
+      "maximum": 3,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true
+    },
+    {
+      "id": "voicing",
+      "name": "Voicing",
+      "minimum": 0,
+      "maximum": 3,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Close"
+        },
+        {
+          "value": 1,
+          "label": "Drop 2"
+        },
+        {
+          "value": 2,
+          "label": "Spread"
+        },
+        {
+          "value": 3,
+          "label": "Open"
+        }
+      ]
+    },
+    {
+      "id": "octave",
+      "name": "Octave",
+      "minimum": -2,
+      "maximum": 2,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true
+    },
+    {
+      "id": "key",
+      "name": "Key",
+      "minimum": 0,
+      "maximum": 11,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "C"
+        },
+        {
+          "value": 1,
+          "label": "C♯"
+        },
+        {
+          "value": 2,
+          "label": "D"
+        },
+        {
+          "value": 3,
+          "label": "E♭"
+        },
+        {
+          "value": 4,
+          "label": "E"
+        },
+        {
+          "value": 5,
+          "label": "F"
+        },
+        {
+          "value": 6,
+          "label": "F♯"
+        },
+        {
+          "value": 7,
+          "label": "G"
+        },
+        {
+          "value": 8,
+          "label": "A♭"
+        },
+        {
+          "value": 9,
+          "label": "A"
+        },
+        {
+          "value": 10,
+          "label": "B♭"
+        },
+        {
+          "value": 11,
+          "label": "B"
+        }
+      ]
+    },
+    {
+      "id": "scale",
+      "name": "Scale",
+      "minimum": 0,
+      "maximum": 12,
+      "default": 1,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Chromatic"
+        },
+        {
+          "value": 1,
+          "label": "Major"
+        },
+        {
+          "value": 2,
+          "label": "Natural minor"
+        },
+        {
+          "value": 3,
+          "label": "Harmonic minor"
+        },
+        {
+          "value": 4,
+          "label": "Dorian"
+        },
+        {
+          "value": 5,
+          "label": "Phrygian"
+        },
+        {
+          "value": 6,
+          "label": "Lydian"
+        },
+        {
+          "value": 7,
+          "label": "Mixolydian"
+        },
+        {
+          "value": 8,
+          "label": "Locrian"
+        },
+        {
+          "value": 9,
+          "label": "Major pent."
+        },
+        {
+          "value": 10,
+          "label": "Minor pent."
+        },
+        {
+          "value": 11,
+          "label": "Blues"
+        },
+        {
+          "value": 12,
+          "label": "Whole tone"
+        }
+      ]
+    },
+    {
+      "id": "size",
+      "name": "Size",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Triads"
+        },
+        {
+          "value": 1,
+          "label": "Sevenths"
+        }
+      ]
     }
   ]
 }

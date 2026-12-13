@@ -198,6 +198,11 @@ export class PatchCanvas {
     this.applyPolyBadge(id);
   }
 
+  /** Channel pickers re-read the patch routes and the opened device channel count. */
+  refreshRoutes(): void {
+    for (const card of this.cards.values()) card.refreshRoutes();
+  }
+
   updateOscStatus(status?: OscStatus): void {
     for (const card of this.cards.values()) card.setOscStatus(status);
   }
@@ -286,6 +291,13 @@ export class PatchCanvas {
         break;
       }
       case 'label': this.cards.get(e.id)?.refreshHeader(); break;
+      case 'routes': this.cards.get(e.id)?.refreshRoutes(); break;
+      case 'ui': {
+        // A document edit of `ui.portsShown` (Multi Out's rail) reveals or hides ports.
+        const card = this.cards.get(e.id);
+        if (card?.syncPorts(false)) { card.measure(); this.clearModAnchors(e.id); this.syncCables(); }
+        break;
+      }
       case 'view': break;
     }
   }

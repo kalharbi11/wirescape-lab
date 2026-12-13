@@ -57,7 +57,7 @@
     {
       "id": "lp_freq",
       "name": "LP Freq",
-      "minimum": 1000,
+      "minimum": 40,
       "maximum": 20000,
       "default": 20000,
       "unit": "Hz",

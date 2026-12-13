@@ -213,11 +213,13 @@ button { cursor: pointer; }
   font: 400 11px var(--sans); color: var(--graph);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-/* Panel accent (LR-4, #931): header strip, code badge and hero knob only. */
+/* Panel accent (LR-4, #931): header strip, code badge and hero knob only.
+   'standard' is the stock look: no header tint, ink code badge and hero knob. */
+[data-accent='standard'] { --ax: var(--accent-standard); }
 [data-accent='blue'] { --ax: var(--accent-blue); } [data-accent='olive'] { --ax: var(--accent-olive); }
 [data-accent='plum'] { --ax: var(--accent-plum); } [data-accent='ochre'] { --ax: var(--accent-ochre); }
 [data-accent='slate'] { --ax: var(--accent-slate); } [data-accent='teal'] { --ax: var(--accent-teal); }
-.module-header[data-accent] { background: color-mix(in srgb, var(--ax) 12%, transparent); border-bottom-color: var(--ax); border-radius: var(--card-radius) var(--card-radius) 0 0; }
+.module-header[data-accent]:not([data-accent='standard']) { background: color-mix(in srgb, var(--ax) 12%, transparent); border-bottom-color: var(--ax); border-radius: var(--card-radius) var(--card-radius) 0 0; }
 .module-code[data-accent] { color: var(--ax); }
 .knob-unit[data-accent] .val { stroke: var(--ax); }
 .module-header-fill { flex: 1; }
@@ -232,6 +234,12 @@ button { cursor: pointer; }
 .module-preset-select { max-width: 126px; height: 25px; border: 1px solid var(--hair);
   border-radius: 3px; background: var(--card); color: var(--graph);
   font: 10px var(--mono); cursor: pointer; }
+.module-preset-btn { width: 19px; height: 21px; padding: 0; border: 1px solid var(--hair); border-radius: 3px;
+  background: var(--card); color: var(--mute); font: 11px var(--mono); line-height: 1; cursor: pointer; }
+.module-preset-btn:hover { color: var(--graph); }
+.module-preset-btn[hidden] { display: none; }
+.module-preset-name { width: 112px; height: 23px; padding: 0 5px; border: 1px solid var(--hair);
+  border-radius: 3px; background: var(--card); color: var(--graph); font: 10px var(--mono); }
 @media (max-width: 760px) {
   .module-preset-label { display: none; }
   .module-preset-select { max-width: 104px; }
@@ -758,3 +766,20 @@ body.motion-off .tring { transition: none !important; }
 .script-state[data-state="stalled"], .script-state[data-state="crashed"], .script-state[data-state="error"] { color: #a04234; }
 .script-control-list { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-top: 10px; }
 .script-label { margin: 0; font-size: 12px; }
+
+/* Device-channel picker on routed inputs (Output, Multi Out) and the opened-channel note. */
+.route-pick {
+  pointer-events: auto; cursor: pointer; width: 46px; height: 14px; padding: 0 1px; margin-left: 1px;
+  font: 500 8px var(--mono); letter-spacing: 0.04em; color: var(--ink);
+  background: var(--card); border: 0.5px solid var(--hair2); border-radius: 2px;
+}
+.route-pick.beyond { color: var(--rust); border-color: var(--rust); }
+.route-note {
+  font: 500 7px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute);
+  position: absolute; left: 0; right: 0; bottom: 5px; pointer-events: none; text-align: center;
+}
+.route-open {
+  pointer-events: auto; cursor: pointer; padding: 0 3px; height: 10px; line-height: 9px;
+  font: 500 7px var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--rust); background: var(--card); border: 0.5px solid var(--rust); border-radius: 2px;
+}

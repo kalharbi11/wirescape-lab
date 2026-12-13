@@ -29,6 +29,11 @@ struct Quantizer {
                                        stepped("n8", "G#", 0, 1, 0, 12),       stepped("n9", "A", 0, 1, 1, 13),
                                        stepped("n10", "A#", 0, 1, 0, 14),      stepped("n11", "B", 0, 1, 1, 15)};
 
+    // Live values for the UI (0029): voice 1 output note, OR of all held output pitch classes, voice 1 input.
+    static constexpr std::array readouts{ws::readout("note", "Note", -1, 127, "", 0, 0),
+                                         ws::readout("mask", "Notes", 0, 4095, "", 0, 0),
+                                         ws::readout("in", "Input", -1, 127, "", 0, 2)};
+
     static constexpr uint32_t kMaxVoices = 16;
     static constexpr int kCustom = 13;
     static constexpr double kHysteresis = 0.1; // semitones past the midpoint to the next allowed note
@@ -175,6 +180,22 @@ struct Quantizer {
         return cfg;
     }
 
+    // End of block: write the readout slots from the voice state. Audio is not touched.
+    void publish(ws::Block &b, uint32_t n, float last_in) const noexcept {
+        auto r = b.readouts();
+        float note = -1, in = -1;
+        uint32_t mask = 0;
+        for (uint32_t c = 0; c < n; ++c)
+            if (voices[c].has) mask |= 1u << (((voices[c].out_note % 12) + 12) % 12);
+        if (n > 0) {
+            if (voices[0].has) note = static_cast<float>(std::clamp(voices[0].out_note + 60, 0, 127));
+            if (last_in == last_in) in = std::clamp(last_in * 12.0f + 60.0f, -1.0f, 127.0f);
+        }
+        r.set(0, note);
+        r.set(1, static_cast<float>(mask));
+        r.set(2, in);
+    }
+
     void process(ws::Block &b) {
         const uint32_t n = std::min(b.channels(), kMaxVoices), frames = b.frames();
         b.out(0).set_channels(n);
@@ -211,6 +232,7 @@ struct Quantizer {
                 for (uint32_t i = 0; i < frames; ++i) out[i] = v.changed.next();
                 v.active = out[frames - 1] != 0;
             }
+            publish(b, n, n && frames ? b.in(0).ch(0)[0] : 0.f);
             return;
         }
         b.out(0).mark_constant(false);
@@ -233,6 +255,7 @@ struct Quantizer {
             }
             v.active = changed[frames - 1] != 0;
         }
+        publish(b, n, n && frames ? b.in(0).ch(0)[frames - 1] : 0.f);
     }
 };
 

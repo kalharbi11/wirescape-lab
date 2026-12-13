@@ -55,29 +55,33 @@ test('Quantizer Custom notes retain saved values through scale changes and reloa
     connections: [],
     ui: { positions: { 1: [100, 100] }, view: { x: 0, y: 0, zoom: 0.7 } },
   }), notes);
-  const scale = page.getByTestId('select-1-scale');
-  const expectNotes = async (visible: boolean) => {
+  // The Quantizer pane (quantizer-ui) shows one ring: the scale's notes, or the saved Custom notes.
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+  const pick = async (s: number) => {
+    await page.getByTestId('qnt-scale').click();
+    await page.getByTestId(`qnt-scale-${s}`).click();
+  };
+  const expectRing = async (custom: boolean) => {
     for (let i = 0; i < 12; ++i) {
-      const note = page.getByTestId(`toggle-1-n${i}`);
-      if (visible) { await expect(note).toBeVisible(); await expect(note).toHaveAttribute('aria-pressed', String(Boolean(i % 2))); }
-      else await expect(note).toBeHidden();
+      const on = custom ? Boolean(i % 2) : MAJOR.includes(i);
+      await expect(page.getByTestId(`qnt-note-${i}`)).toHaveAttribute('aria-pressed', String(on));
     }
   };
   const expectSavedNotes = async () => {
     const parameters = (await state(page)).modules[0].parameters;
     for (const [id, value] of Object.entries(notes)) expect(parameters[id]).toBe(value);
   };
-  await expectNotes(false); // Major
-  await scale.selectOption('13'); // Custom
-  await expectNotes(true);
+  await expectRing(false); // Major
+  await pick(13); // Custom
+  await expectRing(true);
   await expectSavedNotes();
-  await scale.selectOption('1'); // Major
-  await expectNotes(false);
+  await pick(1); // Major
+  await expectRing(false);
   await expectSavedNotes();
   const saved = await state(page);
   await page.evaluate(patch => window.__wirescapeTest.load(patch), saved);
-  await expectNotes(false);
-  await scale.selectOption('13');
-  await expectNotes(true);
+  await expectRing(false);
+  await pick(13);
+  await expectRing(true);
   await expectSavedNotes();
 });

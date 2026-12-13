@@ -12,7 +12,10 @@ import { FilterDisplay } from './widgets/FilterDisplay';
 import { ChannelMeters } from './widgets/ChannelMeters';
 import { ModelGrid } from './widgets/ModelGrid';
 import { StepsPane } from './widgets/StepsPane';
+import { QuantizerPane } from './widgets/QuantizerPane';
 import { GroovePane, type GrooveHost } from './widgets/GroovePane';
+import { ChordPane } from './widgets/ChordPane';
+import { ShapeLfoPane } from './widgets/ShapeLfoPane';
 
 /** Everything a display pane may read or write. Values go through the engine via `setValue`. */
 export interface PaneContext {
@@ -105,6 +108,10 @@ export function buildPane(kind: PaneKind, c: PaneContext): Pane | null {
     }
     case 'groove':
       return c.groove ? new GroovePane(id, ticker, c.groove, c.layoutChanged) : null;
+    case 'quantizer': return new QuantizerPane(c);
+    case 'chord': return new ChordPane(c);
+    case 'shapelfo':
+      return c.param('shape') ? new ShapeLfoPane(c) : null;
     default: return null;
   }
 }

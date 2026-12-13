@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape LFO · card v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --card:#ffffff; --card2:#f4f4f2; --ground:#f5f5f3;
+  --ink:#161616; --graph:#2e2e2d; --mute:#8c8c88; --hair:#c6c6c2; --hair2:#e2e2df;
+  --rust:#c2501f; --rust2:rgba(194,80,31,.14);
+  --hint-cv:#6d7a35; --hint-gate:#c2501f; --accent-slate:#5d6a73;
+  --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --t-fast:100ms; --t-event:240ms;
+  --card-radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);font-family:var(--sans);color:var(--ink);
+  background-image:radial-gradient(rgba(0,0,0,.06) 1px,transparent 1px);background-size:16px 16px;
+  min-height:100vh;display:flex;gap:48px;align-items:flex-start;justify-content:center;padding:48px 24px}
+.note{max-width:300px;font-size:12.5px;line-height:1.5;color:var(--graph)}
+.note h1{font-size:15px;font-weight:600;margin:0 0 8px}
+.note code{font-family:var(--mono);font-size:11px;background:var(--card2);padding:0 3px;border-radius:3px}
+.note li{margin-bottom:5px}
+
+/* ---- card ---- */
+.card{width:410px;background:var(--card);border:.5px solid var(--graph);border-radius:var(--card-radius);
+  box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px -12px rgba(0,0,0,.18);overflow:hidden}
+.hdr{height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:.5px solid var(--hair);
+  border-top:3px solid var(--accent-slate)}
+.code{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;color:#fff;
+  background:var(--accent-slate);border-radius:4px;padding:2px 5px}
+.name{font-weight:500;font-size:13px}
+.id{font-family:var(--mono);font-size:9.5px;color:var(--mute);margin-left:auto}
+.body{display:grid;grid-template-columns:64px minmax(0,1fr) 58px}
+.rail{padding:10px 0;display:flex;flex-direction:column;gap:0}
+.port{height:30px;display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--mute)}
+.rail.in .port{padding-left:6px}
+.rail.out .port{flex-direction:row-reverse;padding-right:6px}
+.jack{width:11px;height:11px;border-radius:50%;border:2px solid var(--hint-cv);background:#fff;flex:none}
+.jack.gate{border-color:var(--hint-gate)}
+.jack.mod{width:8px;height:8px;border-width:1.5px;border-color:var(--graph);border-style:dashed}
+.core{padding:10px 12px 14px}
+
+/* ---- the pane ---- */
+.slfo-pane{display:flex;flex-direction:column;gap:6px}
+.slfo-display{position:relative;height:96px;background:var(--card2);border-radius:8px;overflow:hidden}
+.slfo-display canvas{display:block;width:100%;height:100%}
+.slfo-label{position:absolute;left:7px;top:5px;font-family:var(--mono);font-size:10.5px;color:var(--graph);
+  pointer-events:none}
+.slfo-strip{display:flex;align-items:center;gap:2px}
+.slfo-shape{width:32px;height:30px;display:grid;place-items:center;border:0;background:transparent;border-radius:6px;
+  color:var(--mute);cursor:pointer;transition:background var(--t-fast),color var(--t-fast)}
+.slfo-shape:hover{background:var(--card2);color:var(--graph)}
+.slfo-shape[aria-checked=true]{background:var(--ink);color:#fff}
+.slfo-shape svg{width:20px;height:12px;overflow:visible}
+.slfo-shape path{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.slfo-dice{margin-left:auto;width:30px;height:30px;padding:0;display:grid;place-items:center;border:.5px solid var(--hair);
+  background:#fff;border-radius:6px;font-family:var(--mono);font-size:10px;color:var(--graph);cursor:pointer}
+.slfo-dice:hover{border-color:var(--graph)}
+.slfo-dice[hidden]{display:none}
+.slfo-dice svg{width:13px;height:13px}
+
+/* ---- generic controls (approximation of the card's own) ---- */
+.sec{margin-top:12px}
+.sec-label{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.cap{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.seg{display:inline-flex;background:var(--card2);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:5px;
+  color:var(--mute);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 0 0 .5px var(--hair)}
+select{font-family:var(--mono);font-size:11px;height:28px;border:.5px solid var(--hair);border-radius:6px;
+  background:#fff;padding:0 6px;min-width:96px}
+.knob{width:84px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.knob.s{width:58px}
+.dial{width:42px;height:42px;border-radius:50%;background:#4a4a48;position:relative;cursor:ns-resize}
+.knob.s .dial{width:30px;height:30px}
+.dial::after{content:"";position:absolute;left:50%;top:4px;width:2px;height:35%;background:#fff;
+  transform-origin:50% calc(100% + 0px);border-radius:1px;translate:-50% 0}
+.knob .val{font-family:var(--mono);font-size:11px}
+.knob .cap{margin:0}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="hdr"><span class="code">SLF</span><span class="name">Shape LFO</span><span class="id">essentials.shape_lfo</span></div>
+  <div class="body">
+    <div class="rail in">
+      <div class="port"><i class="jack gate"></i>Clock</div>
+      <div class="port"><i class="jack gate"></i>Reset</div>
+      <div class="port"><i class="jack mod"></i>Division</div>
+      <div class="port"><i class="jack mod"></i>Rate</div>
+      <div class="port"><i class="jack mod"></i>Depth</div>
+      <div class="port"><i class="jack mod"></i>Change</div>
+    </div>
+    <div class="core">
+      <div class="slfo-pane">
+        <div class="slfo-display"><canvas id="cv"></canvas><span class="slfo-label" id="label"></span></div>
+        <div class="slfo-strip" id="strip" role="radiogroup" aria-label="Shape">
+          <button class="slfo-dice" id="dice" type="button" title="New pattern (new seed)">
+            <svg viewBox="0 0 13 13"><rect x=".75" y=".75" width="11.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.1"/>
+              <circle cx="4" cy="4" r="1.1" fill="currentColor"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="6.5" cy="6.5" r="1.1" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-label">Rate</div>
+        <div class="row">
+          <div><div class="cap">Sync</div><div class="seg" id="sync"><button data-v="0">Hz</button><button data-v="1">Sync</button></div></div>
+          <div id="divWrap"><div class="cap">Rate</div><select id="division"></select></div>
+          <div class="knob" id="rateWrap"><div class="dial" data-k="rate"></div><span class="val" id="rateVal"></span><span class="cap">Rate</span></div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-label">Shape</div>
+        <div class="row">
+          <div class="knob"><div class="dial" data-k="depth"></div><span class="val" id="depthVal"></span><span class="cap">Depth</span></div>
+          <div class="knob s"><div class="dial" data-k="offset"></div><span class="val" id="offsetVal"></span><span class="cap">Offset</span></div>
+          <div class="knob"><div class="dial" data-k="phase"></div><span class="val" id="phaseVal"></span><span class="cap">Phase</span></div>
+        </div>
+      </div>
+      <div class="sec" id="skewSec">
+        <div class="sec-label">Skew</div>
+        <div class="row"><div class="knob"><div class="dial" data-k="skew"></div><span class="val" id="skewVal"></span><span class="cap">Skew</span></div></div>
+      </div>
+      <div class="sec" id="stepSec">
+        <div class="sec-label">Steps</div>
+        <div class="row">
+          <div class="knob"><div class="dial" data-k="steps"></div><span class="val" id="stepsVal"></span><span class="cap">Steps</span></div>
+          <div class="knob"><div class="dial" data-k="change"></div><span class="val" id="changeVal"></span><span class="cap">Change</span></div>
+          <div><div class="cap">Levels</div><select id="levels"></select></div>
+        </div>
+      </div>
+    </div>
+    <div class="rail out">
+      <div class="port"><i class="jack"></i>Out</div>
+      <div class="port"><i class="jack"></i>Phase</div>
+      <div class="port"><i class="jack gate"></i>Step</div>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <h1>Shape LFO · card mockup v1</h1>
+  <ul>
+    <li>The display draws one cycle of the shape, scaled by Depth and Offset inside the full −1..1 frame.</li>
+    <li>The <b>playhead</b> (line + rust dot) comes from the engine's <code>phase</code> readout. Here a fake 120 BPM clock stands in for it.</li>
+    <li><b>Random steps / Smooth random</b>: one dot per step, the playing step lit in rust. <b>Change</b> &gt; 0 redraws a step as the playhead enters it. The dice rolls a new seed (one undo step).</li>
+    <li>The selected shape is ink; rust marks only what is live.</li>
+    <li>Drag a knob up/down to change it. The left rail shows the modulation jacks kept for Division, Rate, Depth and Change.</li>
+  </ul>
+</div>
+
+<script>
+// Mirrors src/panels/widgets/shapeLfo.ts (and the DSP contract in brief H).
+const DIVISION_LABELS=['16','8','4','3','2','1','1/2.','1/2','1/4.','1/2T','1/4','1/8.','1/4T','1/8','1/16.','1/8T','1/16','1/16T','1/32','1/32T','1/64'];
+const DIVISION_BEATS=[64,32,16,12,8,4,3,2,1.5,4/3,1,.75,2/3,.5,.375,1/3,.25,1/6,.125,1/12,.0625];
+const SHAPE_NAMES=['Sine','Triangle','Ramp up','Ramp down','Square','Random steps','Smooth random'];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, fract=x=>x-Math.floor(x);
+function shapeValue(s,p,k){p=fract(p);switch(s){
+  case 0:return Math.sin(2*Math.PI*p);
+  case 1:{const q=clamp(k,0,1);return p<q?-1+2*p/q:1-2*(p-q)/(1-q)}
+  case 2:return 2*p-1; case 3:return 1-2*p;
+  case 4:return p<clamp(k,.01,.99)?1:-1; default:return 0}}
+const snap=(v,n)=>n>=2?Math.round((v+1)/2*(n-1))/(n-1)*2-1:v;
+const sCurve=u=>u*u*(3-2*u);
+function patternValue(s,p,vals,steps){const x=fract(p)*steps,k=Math.min(steps-1,Math.floor(x)),a=vals[k];
+  if(s!==6)return a;const b=vals[(k+1)%steps];return a+(b-a)*sCurve(x-k)}
+const GLYPH=[.15,-.55,.85,-.2];
+function glyph(s){const X=p=>1+p*18,Y=v=>6-v*5;
+  if(s===5)return GLYPH.map((v,k)=>`${k?'L':'M'}${X(k/4)} ${Y(v)}L${X((k+1)/4)} ${Y(v)}`).join('');
+  if(s===4)return `M${X(0)} ${Y(1)}L${X(.5)} ${Y(1)}L${X(.5)} ${Y(-1)}L${X(1)} ${Y(-1)}`;
+  if(s===2)return `M${X(0)} ${Y(-1)}L${X(1)} ${Y(1)}`; if(s===3)return `M${X(0)} ${Y(1)}L${X(1)} ${Y(-1)}`;
+  if(s===1)return `M${X(0)} ${Y(-1)}L${X(.5)} ${Y(1)}L${X(1)} ${Y(-1)}`;
+  let d='';for(let i=0;i<=36;i++){const p=i/36;const v=s===6?patternValue(6,p*(1-1e-9),GLYPH,4):Math.sin(2*Math.PI*p);d+=`${i?'L':'M'}${X(p)} ${Y(v)}`}return d}
+
+// ---- fake params and a fake engine (stands in for the DSP and its readouts) ----
+const P={shape:5,sync:1,division:5,rate:1,depth:1,offset:0,phase:0,skew:.5,steps:8,change:0,levels:8,seed:1234};
+const RANGES={rate:[.01,40,'log'],depth:[0,1],offset:[-1,1],phase:[0,360],skew:[0,1],steps:[1,16,1],change:[0,1]};
+let rng=1;const rand=()=>{rng=(rng*1664525+1013904223)>>>0;return rng/4294967296};
+let pattern=[];function reseed(){rng=P.seed||777;pattern=Array.from({length:16},()=>rand()*2-1)}reseed();
+let beat=0,acc=0,lastK=-1,last=performance.now();
+function cycleP(){const raw=P.sync?beat/DIVISION_BEATS[P.division]:acc;return fract(raw+P.phase/360)}
+
+// ---- display ----
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),label=document.getElementById('label');
+let W=0,H=0,grid=null;
+function resize(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);grid=null}
+function dotGrid(){const c=document.createElement('canvas'),d=devicePixelRatio||1;c.width=W*d;c.height=H*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#8c8c88';
+  for(let x=4;x<W;x+=8)for(let y=3;y<H;y+=8){const q=Math.hypot((x-W/2)/(W/2),(y-H/2)/(H/2));const a=Math.max(0,1-q)*.55;if(a<.03)continue;g.globalAlpha=a;g.fillRect(x,y,1,1)}return c}
+function draw(p,k){
+  if(!grid)grid=dotGrid();
+  ctx.clearRect(0,0,W,H);ctx.drawImage(grid,0,0,W,H);
+  const x0=6,x1=W-6,top=16,bot=H-8,cy=(top+bot)/2,A=(bot-top)/2;
+  const X=u=>x0+u*(x1-x0),Y=v=>cy-clamp(v,-1,1)*A,out=v=>clamp(v*P.depth+P.offset,-1,1);
+  // frame: the full -1..1 range and the centre line
+  ctx.strokeStyle='#e2e2df';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,Y(1)+.5);ctx.lineTo(x1,Y(1)+.5);ctx.moveTo(x0,Y(-1)-.5);ctx.lineTo(x1,Y(-1)-.5);ctx.stroke();
+  ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x0,Math.round(cy)+.5);ctx.lineTo(x1,Math.round(cy)+.5);ctx.stroke();ctx.setLineDash([]);
+  const rnd=P.shape>=5,n=P.steps,vals=pattern.map(v=>snap(v,P.levels));
+  if(rnd){ // current step fill
+    ctx.fillStyle='rgba(194,80,31,.14)';ctx.fillRect(X(k/n),top-4,X((k+1)/n)-X(k/n),bot-top+8);
+    ctx.strokeStyle='#e2e2df';ctx.beginPath();for(let i=1;i<n;i++){const x=Math.round(X(i/n))+.5;ctx.moveTo(x,top);ctx.lineTo(x,bot)}ctx.stroke();
+  }
+  ctx.beginPath();
+  for(let x=x0;x<=x1;x++){const u=(x-x0)/(x1-x0)*(1-1e-9);const v=rnd?patternValue(P.shape,u,vals,n):shapeValue(P.shape,u,P.skew);
+    const y=Y(out(v));if(x===x0)ctx.moveTo(x,y);else if(P.shape===5||P.shape===4){ctx.lineTo(x,ctx._py??y);ctx.lineTo(x,y)}else ctx.lineTo(x,y);ctx._py=y}
+  ctx.strokeStyle='#161616';ctx.lineWidth=1.3;ctx.lineJoin='round';ctx.stroke();
+  if(rnd){for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(X(i/n),Y(out(vals[i])),2,0,7);ctx.fillStyle=i===k?'#c2501f':'#2e2e2d';ctx.fill()}}
+  // playhead: received phase only (faked here)
+  const px=Math.round(X(p))+.5;ctx.strokeStyle='rgba(194,80,31,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,top-6);ctx.lineTo(px,bot+4);ctx.stroke();
+  const pv=rnd?patternValue(P.shape,p,vals,n):shapeValue(P.shape,p,P.skew);
+  ctx.beginPath();ctx.arc(px,Y(out(pv)),3.2,0,7);ctx.fillStyle='#c2501f';ctx.fill();
+  const bars=l=>l.includes('/')?l:(l==='1'?'1 bar':l+' bars');
+  label.textContent=P.sync?`${bars(DIVISION_LABELS[P.division])} · ${(DIVISION_BEATS[P.division]*.5).toFixed(2)} s`:`${P.rate.toFixed(2)} Hz`;
+}
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  beat+=dt*2; acc=fract(acc+P.rate*dt); // 120 BPM
+  const p=cycleP(),k=Math.min(P.steps-1,Math.floor(p*P.steps));
+  if(P.shape>=5&&k!==lastK){if(lastK>=0&&rand()<P.change)pattern[k]=rand()*2-1}lastK=k;
+  draw(p,k);requestAnimationFrame(frame)}
+
+// ---- controls ----
+const strip=document.getElementById('strip'),dice=document.getElementById('dice'),btns=[];
+SHAPE_NAMES.forEach((n,i)=>{const b=document.createElement('button');b.className='slfo-shape';b.type='button';b.title=n;b.setAttribute('role','radio');b.setAttribute('aria-label',n);
+  b.innerHTML=`<svg viewBox="0 0 20 12"><path d="${glyph(i)}"/></svg>`;b.onclick=()=>{P.shape=i;sync()};strip.insertBefore(b,dice);btns.push(b)});
+dice.onclick=()=>{P.seed=1+Math.floor(Math.random()*65535);reseed()};
+const divSel=document.getElementById('division');DIVISION_LABELS.forEach((l,i)=>divSel.add(new Option(l,i)));divSel.onchange=()=>{P.division=+divSel.value;sync()};
+const lvSel=document.getElementById('levels');for(let i=1;i<=16;i++)lvSel.add(new Option(i===1?'Off':String(i),i));lvSel.onchange=()=>{P.levels=+lvSel.value};
+document.querySelectorAll('#sync button').forEach(b=>b.onclick=()=>{P.sync=+b.dataset.v;sync()});
+const fmt={rate:v=>v.toFixed(2)+' Hz',depth:v=>v.toFixed(2),offset:v=>(v>=0?'+':'')+v.toFixed(2),phase:v=>Math.round(v)+'°',skew:v=>v.toFixed(2),steps:v=>String(v),change:v=>v.toFixed(2)};
+function norm(k){const [a,b,t]=RANGES[k];return t==='log'?Math.log(P[k]/a)/Math.log(b/a):(P[k]-a)/(b-a)}
+function setNorm(k,u){const [a,b,t]=RANGES[k];u=clamp(u,0,1);let v=t==='log'?a*Math.pow(b/a,u):a+u*(b-a);if(t===1)v=Math.round(v);P[k]=v}
+document.querySelectorAll('.dial').forEach(d=>{const k=d.dataset.k;d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);let y=e.clientY,u=norm(k);
+  d.onpointermove=m=>{u=clamp(u+(y-m.clientY)/150,0,1);y=m.clientY;setNorm(k,u);sync()};d.onpointerup=()=>{d.onpointermove=null}}});
+function sync(){
+  btns.forEach((b,i)=>b.setAttribute('aria-checked',String(i===P.shape)));
+  dice.hidden=P.shape<5;
+  document.querySelectorAll('#sync button').forEach(b=>b.classList.toggle('on',+b.dataset.v===P.sync));
+  document.getElementById('divWrap').classList.toggle('hidden',!P.sync);
+  document.getElementById('rateWrap').classList.toggle('hidden',!!P.sync);
+  document.getElementById('skewSec').classList.toggle('hidden',!(P.shape===1||P.shape===4));
+  document.getElementById('stepSec').classList.toggle('hidden',P.shape<5);
+  divSel.value=P.division;lvSel.value=P.levels;
+  for(const k in fmt){const el=document.getElementById(k+'Val');if(el)el.textContent=fmt[k](P[k])}
+  document.querySelectorAll('.dial').forEach(d=>d.style.rotate=`${-135+270*norm(d.dataset.k)}deg`);
+}
+addEventListener('resize',resize);resize();sync();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

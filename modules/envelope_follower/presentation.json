@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.envelope_follower",
   "name": "Envelope Follower",
-  "category": "Dynamics",
+  "category": "Envelope",
   "ports": [
     {
       "id": "in",

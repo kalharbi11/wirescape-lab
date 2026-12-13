@@ -2,13 +2,15 @@
 import type { ModuleDescriptor, ModuleParam } from '../modules/types';
 import type { Device } from '../engine/EngineClient';
 import type { Connection } from '../patch/types';
-import type { PatchDoc } from '../patch/PatchDoc';
+import type { PatchDoc, RouteEdit } from '../patch/PatchDoc';
 import type { Ticker } from '../runtime/Ticker';
 import type { ModuleRegistry } from '../modules/registry';
 import { findParam, formatValue } from '../modules/registry';
 import { resolveLayout, sectionParams, sectionRows, isSliderRun, SLIDER_W, type PanelOverride, type PanelSection, type ResolvedLayout } from './layouts';
 import { el } from '../app/dom';
-import { MODULE_PRESETS, matchingPreset, resolvePreset } from '../app/modulePresets';
+import {
+  MODULE_PRESETS, deleteUserPreset, matchingPreset, resolvePreset, saveUserPreset, userPresets,
+} from '../app/modulePresets';
 import { Knob } from './widgets/Knob';
 import { Segmented } from './widgets/Segmented';
 import { Selector } from './widgets/Selector';
@@ -35,6 +37,12 @@ export interface PanelHost {
   describeSource(c: Connection): string;
   /** The cable's user-picked colour, as a CSS colour. */
   cableColor(c: Connection): string;
+  /** Device-channel routing (patch `outputs`) as one undoable graph edit; absent hosts show no channel picker. */
+  editRoutes?(edit: RouteEdit): void;
+  /** Device channels the engine opened (`status.audio.outputChannels`); undefined while no device stream runs. */
+  outputChannels?(): number | undefined;
+  /** Asks the engine to open `channels` device channels; undefined when it lacks capability `outputChannels`. */
+  openOutputChannels?(): ((channels: number) => void) | undefined;
   /** Groove draft/Apply services (#498); absent hosts get no Groove editor. */
   groove?: GrooveHost;
 }
@@ -136,24 +144,62 @@ export class Panel {
       this.widgets.set('config.endpoint', { root: row, refresh: () => { void refresh(); },
         destroy() { /* contained by the card */ } });
     }
-    const presets = MODULE_PRESETS[d.id];
-    if (presets?.length) {
-      const wrap = el('label', 'module-presets');
+    if (d.parameters.length) {
+      // Shipped presets (A154) then the user's own; the select appears once there is at least one.
+      // Save stores every parameter's current value under a name typed inline (window.prompt is not
+      // available in the desktop app); delete removes the user preset the card currently matches.
+      const wrap = el('div', 'module-presets');
+      const label = el('span', 'module-preset-label', 'Presets');
       const select = el('select', 'module-preset-select') as HTMLSelectElement;
       select.dataset.testid = 'module-presets-' + moduleId;
       select.setAttribute('aria-label', 'Presets for ' + d.name);
+      const save = el('button', 'module-preset-btn', '+') as HTMLButtonElement;
+      save.type = 'button';
+      save.title = 'Save preset…';
+      save.setAttribute('aria-label', 'Save preset for ' + d.name);
+      save.dataset.testid = 'preset-save-' + moduleId;
+      const del = el('button', 'module-preset-btn', '×') as HTMLButtonElement;
+      del.type = 'button';
+      del.dataset.testid = 'preset-delete-' + moduleId;
+      const nameInput = el('input', 'module-preset-name') as HTMLInputElement;
+      nameInput.type = 'text';
+      nameInput.placeholder = 'Preset name';
+      nameInput.maxLength = 64;
+      nameInput.setAttribute('aria-label', 'New preset name for ' + d.name);
+      nameInput.dataset.testid = 'preset-name-' + moduleId;
       const option = (name: string, value: string) => {
         const o = el('option', '', name) as HTMLOptionElement;
         o.value = value; return o;
       };
-      select.append(option('Custom', ''), ...presets.map(p => option(p.name, p.name)));
+      const USER = 'user:';
+      const params = () => host.doc.modules.get(moduleId)?.parameters ?? {};
+      let naming = false;
       const refreshPreset = () => {
-        const params = host.doc.modules.get(moduleId)?.parameters ?? {};
-        try { select.value = matchingPreset(d, params) ?? ''; }
-        catch { select.value = ''; } // Invalid preset data must not break card refresh.
+        const shipped = MODULE_PRESETS[d.id] ?? [];
+        const own = userPresets(d.id);
+        select.replaceChildren(option('Custom', ''), ...shipped.map(p => option(p.name, p.name)));
+        if (own.length) {
+          const group = el('optgroup', '') as HTMLOptGroupElement;
+          group.label = 'My presets';
+          group.append(...own.map(p => option(p.name, USER + p.name)));
+          select.append(group);
+        }
+        let match: string | null = null;
+        try { match = matchingPreset(d, params()); }
+        catch { match = null; } // Invalid preset data must not break card refresh.
+        const mine = match !== null && !shipped.some(p => p.name === match);
+        select.value = match === null ? '' : mine ? USER + match : match;
+        del.hidden = !mine;
+        del.title = mine ? `Delete preset "${match}"` : '';
+        del.setAttribute('aria-label', del.title || 'Delete preset');
+        const any = shipped.length + own.length > 0;
+        wrap.replaceChildren(...(naming ? [label, nameInput] : any ? [label, select, save, del] : [save]));
       };
       select.addEventListener('change', () => {
-        const preset = presets.find(p => p.name === select.value);
+        const value = select.value;
+        const preset = value.startsWith(USER)
+          ? userPresets(d.id).find(p => USER + p.name === value)
+          : (MODULE_PRESETS[d.id] ?? []).find(p => p.name === value);
         if (!preset) { refreshPreset(); return; }
         let values: Readonly<Record<string, number>>;
         try {
@@ -168,7 +214,43 @@ export class Panel {
         host.applyModulePreset(moduleId, values);
         refreshPreset();
       });
-      wrap.append(el('span', 'module-preset-label', 'Presets'), select);
+      const finishNaming = (commit: boolean) => {
+        if (!naming) return;
+        naming = false;
+        const name = nameInput.value;
+        if (commit && name.trim()) {
+          try {
+            const saved = saveUserPreset(d, name, params());
+            host.toast(`Saved preset "${saved.name}".`);
+          } catch (error) {
+            host.toast(error instanceof Error ? error.message : 'Could not save preset.', 'error');
+          }
+        }
+        refreshPreset();
+      };
+      save.addEventListener('click', () => {
+        naming = true;
+        nameInput.value = '';
+        refreshPreset();
+        nameInput.focus();
+      });
+      nameInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); finishNaming(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finishNaming(false); }
+        e.stopPropagation(); // typing a name must not trigger canvas shortcuts
+      });
+      nameInput.addEventListener('blur', () => finishNaming(false));
+      del.addEventListener('click', () => {
+        const value = select.value;
+        if (!value.startsWith(USER)) return;
+        const name = value.slice(USER.length);
+        try {
+          if (deleteUserPreset(d.id, name)) host.toast(`Deleted preset "${name}".`);
+        } catch (error) {
+          host.toast(error instanceof Error ? error.message : 'Could not delete preset.', 'error');
+        }
+        refreshPreset();
+      });
       this.headerEls.push(wrap);
       this.widgets.set('preset.header', {
         root: wrap, refresh: refreshPreset, destroy() { /* owned by module card */ },

@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.cv_to_notes",
   "name": "CV to Notes",
-  "category": "MIDI / control",
+  "category": "MIDI & Control",
   "ports": [
     {
       "id": "pitch",

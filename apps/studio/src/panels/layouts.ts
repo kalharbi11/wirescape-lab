@@ -13,7 +13,7 @@ export type Role =
 
 export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'slider' | 'number';
 export type KnobTier = 'L' | 'M' | 'S';
-export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove';
+export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo';
 /** Card proportion (DESIGN §7): `tall` stacks displays above controls, `wide` puts them side by side. */
 export type CardShape = 'tall' | 'wide';
 
@@ -49,8 +49,10 @@ export function sectionRows(s: PanelSection): string[][] {
 /**
  * Panel accent tokens (LR-4, #931). A panel names one; Studio defines each as a CSS custom
  * property per look (`--accent-<name>` in theme/tokens.css). No free colour values.
+ * `standard` is the stock look (no header tint, ink code badge and hero knob), so a panel can
+ * keep an accent entry and still match the stock modules.
  */
-export const ACCENT_TOKENS = ['blue', 'olive', 'plum', 'ochre', 'slate', 'teal'] as const;
+export const ACCENT_TOKENS = ['standard', 'blue', 'olive', 'plum', 'ochre', 'slate', 'teal'] as const;
 export type AccentToken = typeof ACCENT_TOKENS[number];
 export const isAccentToken = (v: unknown): v is AccentToken => (ACCENT_TOKENS as readonly unknown[]).includes(v);
 
@@ -68,6 +70,8 @@ export interface PanelOverride {
   sections?: PanelSection[];
   /** Shorter labels for cramped controls. */
   short?: Record<string, string>;
+  /** Labels for parameter nodes on the left rail only (falls back to `short`, then the name). */
+  railLabels?: Record<string, string>;
   roles?: Record<string, Role>;
   /** Force a widget kind (older overrides; `roles` is preferred). */
   widgets?: Record<string, WidgetKind>;
@@ -113,7 +117,7 @@ const CELL_PAD = 11;
 const BAND_PAD = 12;
 /** Footprint of each control, in px. Heights are measured; widths decide the card width. */
 const W_TIER: Record<KnobTier, number> = { L: 150, M: 84, S: 58 };
-const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060 };
+const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264 };
 
 /** Vertical distance between side-rail ports. Touch needs more room. */
 export let portMinPitch = 30;
@@ -210,7 +214,7 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
   const panes = ov?.panes ?? [];
   const shape: CardShape = ov?.layout ?? 'tall';
   // Parameter nodes share the left rail, so their labels count too (owner, 3.5 review).
-  const gutterIn = gutter([...inputs(d).map(p => p.name), ...d.parameters.filter(p => p.modulatable).map(p => short[p.id] ?? p.name)]);
+  const gutterIn = gutter([...inputs(d).map(p => p.name), ...d.parameters.filter(p => p.modulatable).map(p => ov?.railLabels?.[p.id] ?? short[p.id] ?? p.name)]);
   const gutterOut = gutter(outputs(d).map(p => p.name));
 
   // Width: the widest row of controls, or the widest pane.

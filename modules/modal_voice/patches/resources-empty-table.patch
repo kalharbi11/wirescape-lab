@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# eurorack f4cfa7697095a28d292bff758beb51deb49b5a86. An empty array initialiser is a GNU
+# extension (MSVC C2466). The table is never read; one null entry keeps it a valid array.
+--- a/elements/resources.cc
++++ b/elements/resources.cc
+@@ -174,4 +174,5 @@
+ 
+ const uint32_t* lookup_table_uint32_table[] = {
++  NULL,
+ };
+ 

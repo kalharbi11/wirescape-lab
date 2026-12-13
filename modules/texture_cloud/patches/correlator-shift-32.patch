@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# eurorack f4cfa7697095a28d292bff758beb51deb49b5a86; a shift by 32 (offset_bits == 0) is undefined.
+# Define it as the firmware's Cortex-M4 result: no bits from the next word. Unpatched MSVC Release
+# code mixes both results (vector and scalar paths differ), so no definition keeps its bits.
+--- a/clouds/dsp/correlator.cc
++++ b/clouds/dsp/correlator.cc
+@@ -57,7 +57,9 @@
+     uint32_t source_bits = source[i];
+     uint32_t destination_bits = 0;
+     destination_bits |= destination[i] << offset_bits;
+-    destination_bits |= destination[i + 1] >> (32 - offset_bits);
++    if (offset_bits) {
++      destination_bits |= destination[i + 1] >> (32 - offset_bits);
++    }
+     uint32_t count = ~(source_bits ^ destination_bits);
+     count = count - ((count >> 1) & 0x55555555);
+     count = (count & 0x33333333) + ((count >> 2) & 0x33333333);

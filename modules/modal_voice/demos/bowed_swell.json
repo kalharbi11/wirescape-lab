@@ -1,0 +1,200 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Modal Voice bowed swell: a three-note bowed chord that swells in with delayed vibrato, held, then released",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 9,
+  "seed": 7,
+  "peak_limit": 1.2,
+  "events": [
+    {
+      "frame": 12000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 48
+    },
+    {
+      "frame": 12000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 55
+    },
+    {
+      "frame": 12000,
+      "type": "noteOn",
+      "node": 1,
+      "key": 64
+    },
+    {
+      "frame": 288000,
+      "type": "noteOff",
+      "node": 1,
+      "key": 48
+    },
+    {
+      "frame": 288000,
+      "type": "noteOff",
+      "node": 1,
+      "key": 55
+    },
+    {
+      "frame": 288000,
+      "type": "noteOff",
+      "node": 1,
+      "key": 64
+    }
+  ],
+  "windows": [
+    {
+      "kind": "silent",
+      "start": 0,
+      "end": 9600,
+      "channel": 0
+    },
+    {
+      "kind": "silent",
+      "start": 0,
+      "end": 9600,
+      "channel": 1
+    },
+    {
+      "kind": "active",
+      "start": 72000,
+      "end": 278400,
+      "channel": 0
+    },
+    {
+      "kind": "active",
+      "start": 72000,
+      "end": 278400,
+      "channel": 1
+    }
+  ],
+  "frequencies": [],
+  "stereo": "independent",
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Modal Voice bowed swell: a three-note bowed chord that swells in with delayed vibrato, held, then released",
+    "modules": [
+      {
+        "id": 1,
+        "module": "host.keyboard",
+        "version": 1,
+        "parameters": {}
+      },
+      {
+        "id": 2,
+        "module": "essentials.notes_to_cv",
+        "version": 1,
+        "parameters": {
+          "voices": 4
+        }
+      },
+      {
+        "id": 3,
+        "module": "ports.modal_voice",
+        "version": 1,
+        "parameters": {
+          "model": 0,
+          "envelope": 0.62,
+          "bow": 0.6,
+          "bow_timbre": 0.45,
+          "strike": 0,
+          "strength": 0.3,
+          "vibrato_depth": 18,
+          "vibrato_delay": 0.6,
+          "geometry": 0.45,
+          "brightness": 0.45,
+          "damping": 0.4,
+          "position": 0.35,
+          "space": 0.6
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 5,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "event",
+        "from": {
+          "module": 1,
+          "port": "notes"
+        },
+        "to": {
+          "module": 2,
+          "port": "notes"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "pitch"
+        },
+        "to": {
+          "module": 3,
+          "port": "pitch"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "gate"
+        },
+        "to": {
+          "module": 3,
+          "port": "gate"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "left"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "right"
+        },
+        "to": {
+          "module": 5,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 4,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 5,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  }
+}

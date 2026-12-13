@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.compare",
   "name": "Compare",
-  "category": "Utility",
+  "category": "Logic & Math",
   "ports": [
     {
       "id": "a",

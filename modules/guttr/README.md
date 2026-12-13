@@ -8,7 +8,8 @@ with closure-time instability (jitter, shimmer, growl, creak, fry, register brea
 flutter noise, ten parallel resonators from a 34-section tube model, a pitch-following high-pass, drive,
 and a place in space (distance, azimuth, inter-ear delay, head shadow). The throats are mixed into one
 stereo pair with early reflections and an eight-line room, body and air shelves, a low-mid guard, DC
-blocking, an optional post-grit and a 2.5 ms look-ahead limiter (ceiling about −1 dBFS).
+blocking, an optional post-grit, a fixed +12 dB makeup (a note sits near −12 dBFS RMS, like the other voices)
+and a 2.5 ms look-ahead limiter (ceiling about −1 dBFS).
 
 - **Module ID** `guttr`, name `GUTTR`, version 1, category Instrument. Kind `new`. GPL-3.0-only.
 - **Latency** `round(0.0025 × sample rate)` frames: 110 at 44.1 kHz, 120 at 48 kHz, 240 at 96 kHz.

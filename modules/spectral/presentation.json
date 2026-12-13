@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "sound.spectral",
   "name": "Spectral",
-  "category": "Two-source",
+  "category": "Effect",
   "ports": [
     {
       "id": "a",

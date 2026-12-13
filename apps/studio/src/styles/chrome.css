@@ -229,3 +229,8 @@ body { font: 13px/1.45 var(--sans); }
 .status-osc.warn { color: var(--rust); }
 .about .action { margin-top: 8px; }
 .status-tempo { width: 56px; height: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line, currentColor); border-radius: 3px; padding: 0 4px; text-align: right; font: inherit; }
+
+/* Settings › Audio › Output level (capability outputGain, workshop) */
+.settings-level { display: flex; align-items: center; gap: 8px; min-width: 220px; }
+.settings-level input[type='range'] { flex: 1; min-width: 120px; accent-color: currentColor; }
+.settings-level .muted { min-width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }

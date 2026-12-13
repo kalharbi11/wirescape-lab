@@ -2,7 +2,7 @@
   "SPDX-License-Identifier": "GPL-3.0-only",
   "id": "essentials.stereo_tool",
   "name": "Stereo Tool",
-  "category": "Utility",
+  "category": "Mixing",
   "ports": [
     {
       "id": "left",

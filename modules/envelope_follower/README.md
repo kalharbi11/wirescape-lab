@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Envelope Follower
 
-Module ID: `essentials.envelope_follower` (ABI 2, version 1). Category: Dynamics. Proposal 0038 (A260), section 3.7.
+Module ID: `essentials.envelope_follower` (ABI 2, version 1). Category: Envelope. Proposal 0038 (A260), section 3.7.
 
 **Status: DSP landed (MIX-7).** The ports and parameters below are the permanent contract, unchanged since the MIX-0 scaffold.
 

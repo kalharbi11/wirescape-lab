@@ -92,6 +92,8 @@ struct RawDevice {
 };
 // Read-only Windows registry names; no PortAudio init or device opening. Linux returns empty.
 std::vector<std::string> installed_asio_drivers();
+// Plain output endpoint names (Windows MME list), read without PortAudio or opening a device. Linux: empty.
+std::vector<std::string> output_names();
 // Pure, device-off comparison shared by the real enumerator and fake-backend tests.
 using AsioNames = std::vector<std::string>;
 inline AsioNames unavailable_asio_drivers(const AsioNames &installed, const std::vector<RawDevice> &visible) {

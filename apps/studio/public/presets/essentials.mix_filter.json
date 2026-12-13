@@ -1,0 +1,22 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {
+   "name": "Sub feed",
+   "params": {
+    "hp_freq": 25,
+    "lp_freq": 90,
+    "slope": 1
+   }
+  },
+  {
+   "name": "Rumble cut",
+   "params": {
+    "hp_freq": 35,
+    "lp_freq": 20000,
+    "slope": 1
+   }
+  }
+ ]
+}

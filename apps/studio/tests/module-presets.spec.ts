@@ -52,7 +52,7 @@ test.describe('module preset data validation (#539)', () => {
 test.describe('presets.json data (A154)', () => {
   test('every loaded presets file names known parameters with in-range values', () => {
     const ids = Object.keys(MODULE_PRESETS);
-    expect(ids.sort()).toEqual(['essentials.chaos_lite', 'guttr']);
+    expect(ids.sort()).toEqual(['essentials.chaos_lite', 'essentials.mix_filter', 'guttr']);
     for (const id of ids) {
       const d = catalogue.modules.find(m => m.id === id) as ModuleDescriptor | undefined;
       expect(d, id).toBeTruthy();
@@ -68,6 +68,13 @@ test.describe('presets.json data (A154)', () => {
       .toThrow('Unknown preset parameter: guttr:nope');
     expect(() => resolvePreset(guttr, { ...first, params: { ...first.params, pressure: 5 } }))
       .toThrow('Invalid preset value: guttr:pressure');
+  });
+
+  test('Mix Filter ships Sub feed and Rumble cut (eq-presets)', () => {
+    expect(MODULE_PRESETS['essentials.mix_filter']).toEqual([
+      { name: 'Sub feed', params: { hp_freq: 25, lp_freq: 90, slope: 1 } },
+      { name: 'Rumble cut', params: { hp_freq: 35, lp_freq: 20000, slope: 1 } },
+    ]);
   });
 
   test('GUTTR ships 11 presets and the file ignores description and tags', () => {

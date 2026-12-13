@@ -50,16 +50,23 @@
     "midi_to_cv",
     "min_max",
     "mix_filter",
+    "modal_resonator",
+    "modal_voice",
+    "multi_output",
     "notes_to_cv",
+    "quad_pan",
     "quad_vca",
     "quantizer",
     "random",
+    "random_sampler",
     "reverb",
     "rhythm_lanes",
     "sample_hold",
     "saturator",
+    "shape_lfo",
     "spectral",
     "stereo_tool",
+    "texture_cloud",
     "transient_shaper"
   ]
 }

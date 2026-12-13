@@ -1,0 +1,76 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "SLF",
+  "layout": "tall",
+  "accent": "standard",
+  "panes": [
+    "shapelfo"
+  ],
+  "sections": [
+    {
+      "label": "RATE",
+      "rows": [
+        [
+          "sync",
+          "division"
+        ],
+        [
+          "rate"
+        ]
+      ]
+    },
+    {
+      "label": "SHAPE",
+      "rows": [
+        [
+          "depth",
+          "offset",
+          "phase"
+        ]
+      ]
+    },
+    {
+      "label": "SKEW",
+      "rows": [
+        [
+          "skew"
+        ]
+      ]
+    },
+    {
+      "label": "STEPS",
+      "rows": [
+        [
+          "steps",
+          "change"
+        ],
+        [
+          "levels"
+        ]
+      ]
+    }
+  ],
+  "railLabels": {
+    "division": "Div"
+  },
+  "roles": {
+    "rate": "primary",
+    "depth": "primary",
+    "offset": "trim",
+    "phase": "secondary",
+    "skew": "secondary",
+    "steps": "secondary",
+    "change": "secondary"
+  },
+  "hidden": [
+    "shape",
+    "seed",
+    "clock_ppq"
+  ],
+  "modPorts": [
+    "division",
+    "rate",
+    "depth",
+    "change"
+  ]
+}

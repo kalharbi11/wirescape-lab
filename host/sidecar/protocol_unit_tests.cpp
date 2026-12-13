@@ -744,6 +744,107 @@ void output_channels_options() {
     std::filesystem::remove_all(dir);
 }
 
+// setOutputChannels under --null-audio: accepted and persisted, nothing opened,
+// gen unchanged; the next launch reads it and --output-channels still wins.
+void set_output_channels_null_audio() {
+    const auto dir = std::filesystem::temp_directory_path() / "ws_set_out_channels";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto file = (dir / "settings.json").string();
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << R"({"audio":{"sampleRate":48000},"owner":"kept"})";
+    auto parse = [&](std::vector<std::string> args) {
+        args.insert(args.begin(), "wirescape-engine");
+        args.push_back("--null-audio");
+        args.push_back("--settings");
+        args.push_back(file);
+        std::vector<char *> argv;
+        for (auto &a : args) argv.push_back(a.data());
+        return parse_options(int(argv.size()), argv.data());
+    };
+    auto saved = [&] {
+        std::ifstream in(file, std::ios::binary);
+        return Json::parse(in);
+    };
+    {
+        Session session(parse({}));
+        session.start();
+        auto call = [&](Json channels) {
+            return session.reply({{{"v", 0}, {"id", "ch"}, {"type", "setOutputChannels"}, {"channels", channels}}, {}, {}});
+        };
+        const auto gen = session.status()["gen"];
+        const auto ok = call(6);
+        check(ok["ok"] == true && !ok.contains("result") && ok["gen"] == gen);
+        check(!session.status()["status"]["audio"].contains("outputChannels")); // nothing opened
+        auto prefs = saved();
+        check(prefs["audio"]["outputChannels"] == 6 && prefs["audio"]["sampleRate"] == 48000 && prefs["owner"] == "kept");
+        for (const Json &bad : {Json(1), Json(17), Json("4"), Json(4.5)}) {
+            const auto refused = call(bad);
+            check(refused["ok"] == false && refused["code"] == "invalid");
+        }
+        check(saved()["audio"]["outputChannels"] == 6); // refusals never persist
+        check(call(6)["ok"] == true);                   // same value: no-op
+        session.shutdown();
+    }
+    check(parse({}).output_channels == 6);                              // next launch
+    check(parse({"--output-channels", "3"}).output_channels == 3);     // the flag wins
+    std::filesystem::remove_all(dir);
+}
+
+// setOutputGain (workshop output-level): validated, persisted, live value set, gen unchanged; status reports
+// outputGainDb only when it is not 0; the next session restores it; bad stored values mean 0 dB.
+void set_output_gain_null_audio() {
+    const auto dir = std::filesystem::temp_directory_path() / "ws_set_out_gain";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto file = (dir / "settings.json").string();
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << R"({"audio":{"sampleRate":48000},"owner":"kept"})";
+    auto parse = [&] {
+        std::vector<std::string> args{"wirescape-engine", "--null-audio", "--settings", file};
+        std::vector<char *> argv;
+        for (auto &a : args) argv.push_back(a.data());
+        return parse_options(int(argv.size()), argv.data());
+    };
+    auto saved = [&] {
+        std::ifstream in(file, std::ios::binary);
+        return Json::parse(in);
+    };
+    {
+        Session session(parse());
+        session.start();
+        check(std::abs(ws_output_gain_target.load() - 1.f) < 1e-6f); // unity by default
+        check(!session.status()["status"]["audio"].contains("outputGainDb"));
+        auto call = [&](Json db) {
+            return session.reply({{{"v", 0}, {"id", "g"}, {"type", "setOutputGain"}, {"db", db}}, {}, {}});
+        };
+        const auto gen = session.status()["gen"];
+        const auto ok = call(-6.5);
+        check(ok["ok"] == true && !ok.contains("result") && ok["gen"] == gen);
+        check(std::abs(ws_output_gain_target.load() - ws_output_gain_from_db(-6.5)) < 1e-6f);
+        check(session.status()["status"]["audio"]["outputGainDb"] == -6.5);
+        auto prefs = saved();
+        check(prefs["audio"]["outputGainDb"] == -6.5 && prefs["audio"]["sampleRate"] == 48000 && prefs["owner"] == "kept");
+        for (const Json &bad : {Json(-41), Json(12.5), Json("3"), Json(nullptr)}) {
+            const auto refused = call(bad);
+            check(refused["ok"] == false && refused["code"] == "invalid");
+        }
+        check(saved()["audio"]["outputGainDb"] == -6.5); // refusals never persist
+        check(std::abs(ws_output_gain_target.load() - ws_output_gain_from_db(-6.5)) < 1e-6f);
+        session.shutdown();
+    }
+    {
+        Session session(parse()); // next launch restores it
+        check(std::abs(ws_output_gain_target.load() - ws_output_gain_from_db(-6.5)) < 1e-6f);
+        session.shutdown();
+    }
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << R"({"audio":{"outputGainDb":40}})";
+    {
+        Session session(parse()); // out of range: 0 dB
+        check(std::abs(ws_output_gain_target.load() - 1.f) < 1e-6f);
+        session.shutdown();
+    }
+    std::filesystem::remove_all(dir);
+}
+
 // --asio-diagnose gating and the pure report builder (#1353).
 void asio_diagnose_gating() {
     const auto dir = std::filesystem::temp_directory_path() / "ws_asio_diag_opts";
@@ -815,6 +916,8 @@ int run_tests() {
     asio_unsupported_elsewhere();
 #endif
     output_channels_options();
+    set_output_channels_null_audio();
+    set_output_gain_null_audio();
     readout_catalogue_bounds();
     controller_stream_control_port();
     midi_learn_observation();

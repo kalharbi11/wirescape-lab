@@ -28,7 +28,48 @@ struct Chord {
         ws::param("enable3", "Enable 3", 0, 1, 0, "", kStepped, WS2_LINEAR, 4, 4, 1),
         ws::param("shift3", "Shift 3", -24, 24, 12, "st", kStepped, WS2_LINEAR, 5, 4, 1),
         ws::param("enable4", "Enable 4", 0, 1, 0, "", kStepped, WS2_LINEAR, 6, 4, 1),
-        ws::param("shift4", "Shift 4", -24, 24, -12, "st", kStepped, WS2_LINEAR, 7, 4, 1)};
+        ws::param("shift4", "Shift 4", -24, 24, -12, "st", kStepped, WS2_LINEAR, 7, 4, 1),
+        // Appended (chord-ui). Defaults keep mode 0 (Shifts), so old patches play exactly as before.
+        ws::param("mode", "Mode", 0, 2, 0, "", kStepped, WS2_LINEAR, 8, 4, 1),
+        ws::param("c0", "C", 0, 15, 1, "", kStepped, WS2_LINEAR, 9, 4, 1),
+        ws::param("c1", "C\xE2\x99\xAF", 0, 15, 0, "", kStepped, WS2_LINEAR, 10, 4, 1),
+        ws::param("c2", "D", 0, 15, 2, "", kStepped, WS2_LINEAR, 11, 4, 1),
+        ws::param("c3", "E\xE2\x99\xAD", 0, 15, 0, "", kStepped, WS2_LINEAR, 12, 4, 1),
+        ws::param("c4", "E", 0, 15, 2, "", kStepped, WS2_LINEAR, 13, 4, 1),
+        ws::param("c5", "F", 0, 15, 1, "", kStepped, WS2_LINEAR, 14, 4, 1),
+        ws::param("c6", "F\xE2\x99\xAF", 0, 15, 0, "", kStepped, WS2_LINEAR, 15, 4, 1),
+        ws::param("c7", "G", 0, 15, 1, "", kStepped, WS2_LINEAR, 16, 4, 1),
+        ws::param("c8", "A\xE2\x99\xAD", 0, 15, 0, "", kStepped, WS2_LINEAR, 17, 4, 1),
+        ws::param("c9", "A", 0, 15, 2, "", kStepped, WS2_LINEAR, 18, 4, 1),
+        ws::param("c10", "B\xE2\x99\xAD", 0, 15, 0, "", kStepped, WS2_LINEAR, 19, 4, 1),
+        ws::param("c11", "B", 0, 15, 3, "", kStepped, WS2_LINEAR, 20, 4, 1),
+        ws::param("inversion", "Inversion", 0, 3, 0, "", kStepped, WS2_LINEAR, 21, 4, 1),
+        ws::param("voicing", "Voicing", 0, 3, 0, "", kStepped, WS2_LINEAR, 22, 4, 1),
+        ws::param("octave", "Octave", -2, 2, 0, "", kStepped, WS2_LINEAR, 23, 4, 1),
+        ws::param("key", "Key", 0, 11, 0, "", kStepped, WS2_LINEAR, 24, 4, 1),
+        ws::param("scale", "Scale", 0, 12, 1, "", kStepped, WS2_LINEAR, 25, 4, 1),
+        ws::param("size", "Size", 0, 1, 0, "", kStepped, WS2_LINEAR, 26, 4, 1)};
+    enum : uint32_t { kMode = 8, kC0 = 9, kInversion = 21, kVoicing = 22, kOctave = 23, kKey = 24, kScale = 25, kSize = 26 };
+    // 0029 readouts, written at the end of every process(). The pane rebuilds the chord from these and the params.
+    static constexpr std::array readouts{
+        ws::readout("root", "Root", -1, 127, "", 0, 0),        // root of the latest accepted chord (snapped in mode 2), -1 none
+        ws::readout("quality", "Chord", 0, 15, "", 0, 0),      // mode 1: the c value used; 0 in modes 0 and 2
+        ws::readout("held", "Held", 0, 16, "", 2, 0),          // active input activations
+        ws::readout("count", "Count", 0, 16777215, "", 0, 0)}; // +1 per accepted chord, wraps at 2^24
+
+    // Chord qualities in apps/studio/src/groove/chords.ts QUALITIES order; c = 1..15 selects entry c - 1.
+    struct Quality {
+        uint32_t n;
+        int intervals[5];
+    };
+    static constexpr std::array<Quality, 15> qualities{{{3, {0, 4, 7}},      {3, {0, 3, 7}},       {3, {0, 3, 6}},
+                                                        {3, {0, 4, 8}},      {3, {0, 2, 7}},       {3, {0, 5, 7}},
+                                                        {2, {0, 7}},         {4, {0, 4, 7, 11}},   {4, {0, 3, 7, 10}},
+                                                        {4, {0, 4, 7, 10}},  {4, {0, 3, 6, 10}},   {4, {0, 4, 7, 9}},
+                                                        {4, {0, 3, 7, 9}},   {4, {0, 4, 7, 14}},   {5, {0, 3, 7, 10, 14}}}};
+    // Scale masks (bit k = k semitones above the key), the Quantizer `scale` enum 0..12 (no Custom).
+    static constexpr std::array<uint16_t, 13> scale_masks{
+        0xFFF, 0xAB5, 0x5AD, 0x9AD, 0x6AD, 0x5AB, 0xAD5, 0x6B5, 0x56B, 0x295, 0x4A9, 0x4E9, 0x555};
 
     static constexpr uint32_t kActivations = 16, kNotes = 5, kPending = 80, kSeqMask = (1u << 20) - 1;
     struct Voice {
@@ -47,6 +88,8 @@ struct Chord {
     std::array<ws2_event, kPending> pending{};
     uint32_t pending_count = 0, tag = 0, seq = 0;
     uint64_t order = 0;
+    int last_root = -1;
+    uint32_t last_quality = 0, chords = 0;
 
     // Control-side adapter supplies a unique graph instance number as four LE bytes.
     // Without it, a fan-in of two Chord instances could alias note identities.
@@ -63,6 +106,9 @@ struct Chord {
         pending_count = 0;
         seq = 0;
         order = 0;
+        last_root = -1;
+        last_quality = 0;
+        chords = 0;
     }
     uint32_t active_voice_count() const {
         uint32_t n = 0;
@@ -137,11 +183,19 @@ struct Chord {
 
         int keys[kNotes]{e.key};
         uint32_t count = 1;
-        for (uint32_t i = 0; i < 4; ++i) {
-            if (b.param(2 * i).value(0, e.offset) < 0.5f) continue;
-            const int delta = std::clamp(static_cast<int>(std::lround(b.param(2 * i + 1).value(0, e.offset))), -24, 24);
-            const int key = e.key + delta;
-            if (key >= 0 && key <= 127) keys[count++] = key;
+        int root = e.key;
+        uint32_t quality = 0;
+        const int mode = stepped(b, kMode, e.offset, 0, 2);
+        if (mode == 0) {
+            for (uint32_t i = 0; i < 4; ++i) {
+                if (b.param(2 * i).value(0, e.offset) < 0.5f) continue;
+                const int delta =
+                    std::clamp(static_cast<int>(std::lround(b.param(2 * i + 1).value(0, e.offset))), -24, 24);
+                const int key = e.key + delta;
+                if (key >= 0 && key <= 127) keys[count++] = key;
+            }
+        } else {
+            count = build_chord(b, e, mode, keys, root, quality);
         }
         // Every accepted attack reserves future release space, even if the engine
         // subsequently refuses several NOTE_ON events in this chord.
@@ -166,7 +220,92 @@ struct Chord {
             const auto out = outbound(e, {keys[i], id}, WS2_NOTE_ON);
             if (b.emit(0, out)) a.voices[a.count++] = {keys[i], id};
         }
-        if (a.count) *slot = a;
+        if (a.count) {
+            *slot = a;
+            last_root = root;
+            last_quality = quality;
+            chords = (chords + 1) & 0xFFFFFFu;
+        }
+    }
+    static int stepped(const ws::Block &b, uint32_t slot, uint32_t offset, int lo, int hi) {
+        return std::clamp(static_cast<int>(std::lround(b.param(slot).value(0, offset))), lo, hi);
+    }
+    // chords.ts snapKey: nearest scale note, the one below on a tie. `mask` is absolute (bit p = pitch class p).
+    static bool in_scale(int k, uint32_t mask) { return (mask >> (k % 12)) & 1u; }
+    static int snap_key(int k, uint32_t mask) {
+        if (in_scale(k, mask)) return k;
+        for (int d = 1; d < 12; ++d) {
+            if (k - d >= 0 && in_scale(k - d, mask)) return k - d;
+            if (k + d <= 127 && in_scale(k + d, mask)) return k + d;
+        }
+        return k;
+    }
+    // chords.ts degreeStep(k, 2): the second scale note above k, or -1 past 127.
+    static int third_above(int k, uint32_t mask) {
+        for (int n = 2; n > 0;) {
+            if (++k > 127) return -1;
+            if (in_scale(k, mask)) --n;
+        }
+        return k;
+    }
+    static void sort_small(int *v, uint32_t n) {
+        for (uint32_t i = 1; i < n; ++i)
+            for (uint32_t j = i; j > 0 && v[j] < v[j - 1]; --j) std::swap(v[j], v[j - 1]);
+    }
+    // Modes 1 and 2 (mirrored by apps/studio/src/theory/chordVoicing.ts): offsets, inversion, voicing, octave.
+    uint32_t build_chord(const ws::Block &b, const ws2_event &e, int mode, int (&keys)[kNotes], int &root,
+                         uint32_t &quality) const {
+        int offs[kNotes]{0};
+        uint32_t n = 1;
+        root = e.key;
+        quality = 0;
+        if (mode == 1) {
+            quality = static_cast<uint32_t>(stepped(b, kC0 + uint32_t(e.key % 12), e.offset, 0, 15));
+            if (quality) {
+                const auto &q = qualities[quality - 1];
+                n = q.n;
+                for (uint32_t i = 0; i < n; ++i) offs[i] = q.intervals[i];
+            }
+        } else {
+            const int key = stepped(b, kKey, e.offset, 0, 11);
+            const uint32_t rel = scale_masks[size_t(stepped(b, kScale, e.offset, 0, 12))];
+            uint32_t mask = 0;
+            for (int p = 0; p < 12; ++p)
+                if ((rel >> ((p - key + 12) % 12)) & 1u) mask |= 1u << p;
+            root = snap_key(e.key, mask);
+            const uint32_t want = stepped(b, kSize, e.offset, 0, 1) ? 4u : 3u;
+            for (int k = root; n < want;) {
+                k = third_above(k, mask);
+                if (k < 0) break;
+                offs[n++] = k - root;
+            }
+        }
+        const uint32_t inversion = std::min<uint32_t>(uint32_t(stepped(b, kInversion, e.offset, 0, 3)), n - 1);
+        for (uint32_t i = 0; i < inversion; ++i) {
+            offs[0] += 12;
+            sort_small(offs, n);
+        }
+        switch (stepped(b, kVoicing, e.offset, 0, 3)) {
+        case 1: // Drop 2
+            if (n >= 3) offs[n - 2] -= 12;
+            break;
+        case 2: // Spread
+            offs[0] -= 12;
+            break;
+        case 3: // Open
+            if (n > 1) offs[1] += 12;
+            if (n > 3) offs[3] += 12;
+            break;
+        default: break;
+        }
+        sort_small(offs, n);
+        const int shift = 12 * stepped(b, kOctave, e.offset, -2, 2);
+        uint32_t count = 0;
+        for (uint32_t i = 0; i < n; ++i) {
+            const int k = root + offs[i] + shift;
+            if (k >= 0 && k <= 127) keys[count++] = k;
+        }
+        return count;
     }
     void other(const ws::Block &b, const ws2_event &e) {
         if (e.type == WS2_NOTE_OFF) {
@@ -206,6 +345,13 @@ struct Chord {
                 if (p->type == WS2_NOTE_ON) note_on(b, *p);
             it = last;
         }
+        uint32_t held = 0;
+        for (const auto &a : active) held += a.used ? 1u : 0u;
+        auto r = b.readouts();
+        r.set(0, static_cast<float>(last_root));
+        r.set(1, static_cast<float>(last_quality));
+        r.set(2, static_cast<float>(held));
+        r.set(3, static_cast<float>(chords));
     }
     int save_state(ws::Writer w) { return w.u32(1) ? WS2_OK : WS2_CAPACITY; }
     int load_state(ws::Reader r) {

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+# Parasites 32fa66f5acce1bff2f0a7bdd041e29bad3222557, applied to the build overlay copy only.
+# Parasites' and eurorack's clouds/resources.h share the include guard CLOUDS_RESOURCES_H_, so
+# whichever comes first hides the other. oliverb_resources.h (this module) includes eurorack's
+# resources.h and declares the one table the oscillator needs, lut_raised_cos.
+--- a/clouds/dsp/random_oscillator.h
++++ b/clouds/dsp/random_oscillator.h
+@@ -26,7 +26,7 @@
+ //
+ // Smoothed random oscillator
+ 
+-#include "../resources.h"
++#include "oliverb_resources.h"
+ #include "stmlib/utils/random.h"
+ #include "stmlib/dsp/dsp.h"
+ 
