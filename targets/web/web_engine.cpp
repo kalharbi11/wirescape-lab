@@ -3,10 +3,12 @@
 // behind a tiny C API for an AudioWorklet. Commands and renders run on the same
 // (worklet) thread, so there is no cross-thread state. This is a demo build:
 // graph commits allocate on that thread and crossfade instead of the sidecar's
-// D5/live-replan paths. MIDI, OSC, devices and files do not exist here.
+// D5/live-replan paths. MIDI arrives from Web MIDI through the page (wsw_midi);
+// OSC, audio devices and files do not exist here.
 #include "web_engine.h"
 #include "../../host/document/telemetry_taps.h"
 #include "app_engine.h"
+#include "midi_release.h"
 #include "runtime_patch.h"
 #include <algorithm>
 #include <cmath>
@@ -61,9 +63,23 @@ Json identity(const Json &c) {
     return Json::array({c.at("from").at("module"), c.at("from").at("port"), c.at("to").at("module"),
                         c.at("to").at("port"), c.value("kind", "signal")});
 }
-// Browser AudioWorklet has neither MIDI devices nor an OSC UDP ingress worker.
+// Browser AudioWorklet has no OSC UDP ingress worker. MIDI comes from Web MIDI (wsw_midi).
 // Keep the live catalogue and loadGraph/addModule validation on the same gate.
-bool web_module(const char *id) { return std::strncmp(id, "midi.", 5) != 0 && std::strncmp(id, "osc.", 4) != 0; }
+bool web_module(const char *id) { return std::strncmp(id, "osc.", 4) != 0; }
+
+// Web MIDI ingress, mirroring host/midi (Service::midi1 + Service::send) and
+// engine/control/midi_host.cpp (subscriptions): midi.in nodes take raw UMP from
+// the endpoint their config names (or every enabled input); host.keyboard nodes
+// take Note On/Off from every enabled input.
+struct MidiRoute {
+    uint32_t node = 0;
+    bool all = true, keyboard = false;
+    std::string name, system_name;
+};
+struct MidiSource {
+    uint32_t id = 0;
+    std::string name, system_name;
+};
 
 struct Web {
     double rate = 48000;
@@ -75,6 +91,8 @@ struct Web {
     float left[kMaxFrames]{}, right[kMaxFrames]{}, scratch_l[kMaxFrames]{}, scratch_r[kMaxFrames]{};
     float peak = 0;
     std::set<uint32_t> held;
+    std::vector<MidiRoute> routes;   // rebuilt on every commit
+    std::vector<MidiSource> sources; // enabled Web MIDI inputs, set by the page
     std::string reply;
     wirescape::document::telemetry::Sampler telemetry;
 
@@ -169,7 +187,101 @@ struct Web {
         telemetry.swap(next_telemetry); // Reset cumulative event cursors on every commit.
         patch = std::move(candidate);
         held.clear();
+        routes.clear();
+        for (const auto &m : patch["modules"]) {
+            const auto type = m.at("module").get<std::string>();
+            MidiRoute r;
+            r.node = integer(m.at("id"));
+            if (type == "host.keyboard") r.keyboard = true;
+            else if (type == "midi.in") {
+                const auto c = m.value("config", Json::object());
+                r.name = c.is_object() ? c.value("endpoint", std::string("all_enabled")) : "all_enabled";
+                r.system_name = c.is_object() ? c.value("system_name", std::string()) : "";
+                r.all = r.name == "all_enabled";
+            } else continue;
+            routes.push_back(std::move(r));
+        }
         ++generation;
+    }
+    // One event from one source to every matching route (host/midi Service::send).
+    bool midi_send(const MidiSource &source, const ws2_event &packet) {
+        if (!live) return false;
+        bool delivered = false;
+        auto &engine = app_engine_native(live.get());
+        for (const auto &route : routes) {
+            const bool matching = route.all || (!route.system_name.empty() ? route.system_name == source.system_name
+                                                                             : route.name == source.name);
+            if (!matching) continue;
+            auto event = packet;
+            if (route.keyboard && event.type != WS2_NOTE_CHOKE) {
+                const auto word = event.ump[0];
+                const auto status = (word >> 20) & 15, velocity = word & 127;
+                if ((word >> 28) != 2 || (status != 8 && status != 9)) continue;
+                event.type = status == 8 || !velocity ? WS2_NOTE_OFF : WS2_NOTE_ON;
+                event.channel = int((word >> 16) & 15);
+                event.key = int((word >> 8) & 127);
+                event.note_id = -1;
+                event.value = float(velocity) / 127.f;
+                event.ump_words = event.bytes = 0;
+                event.data = nullptr;
+            }
+            const int result = engine.enqueue(0, route.node, WS2_DIRECT_PORT, event, 0,
+                                              wirescape::engine2::Timing::Immediate);
+            if (result == WS2_OK) delivered = true;
+            else if (event.type == WS2_NOTE_OFF || event.type == WS2_NOTE_CHOKE ||
+                     wirescape::engine2::midi_release(event))
+                app_engine_panic(live.get()); // a lost release must not leave a stuck note
+        }
+        return delivered;
+    }
+    void midi_choke(const MidiSource &source) {
+        ws2_event e{};
+        e.struct_size = sizeof(e);
+        e.type = WS2_NOTE_CHOKE;
+        e.source_id = source.id;
+        e.channel = -1;
+        e.note_id = -1;
+        midi_send(source, e);
+    }
+    // MIDI 1.0 bytes as Service::midi1 validates them: no SysEx, no running status.
+    int midi(uint32_t id, uint32_t bytes, uint32_t size) {
+        auto source = std::find_if(sources.begin(), sources.end(), [&](const MidiSource &s) { return s.id == id; });
+        if (source == sources.end()) return 0;
+        if (size == 0) {
+            midi_choke(*source);
+            return 1;
+        }
+        const uint32_t status = bytes & 0xff, d1 = (bytes >> 8) & 0xff, d2 = (bytes >> 16) & 0xff;
+        const uint32_t wanted = status >= 0xf8 ? 1 : ((status & 0xf0) == 0xc0 || (status & 0xf0) == 0xd0 ? 2 : 3);
+        if (status < 0x80 || (status >= 0xf0 && status < 0xf8) || size != wanted || (size > 1 && d1 > 127) ||
+            (size > 2 && d2 > 127))
+            return 0;
+        ws2_event e{};
+        e.struct_size = sizeof(e);
+        e.type = WS2_MIDI;
+        e.source_id = id;
+        e.channel = -1;
+        e.note_id = -1;
+        e.ump_words = 1;
+        e.ump[0] = (status < 0xf0 ? 0x20000000u : 0x10000000u) | status << 16 | (size > 1 ? d1 << 8 : 0u) |
+                   (size > 2 ? d2 : 0u);
+        return midi_send(*source, e) ? 1 : 0;
+    }
+    // The page's enabled inputs. A source that leaves the list releases its notes first.
+    void midi_sources(const Json &list) {
+        need(list.is_array() && list.size() <= 16, "limit", "At most 16 MIDI inputs");
+        std::vector<MidiSource> next;
+        for (const auto &s : list) {
+            need(s.is_object());
+            MidiSource source{integer(s.at("source"), 1), s.at("name").get<std::string>(),
+                              s.value("system_name", std::string())};
+            for (const auto &other : next) need(other.id != source.id, "duplicate", "Duplicate MIDI source");
+            next.push_back(std::move(source));
+        }
+        for (const auto &old : sources)
+            if (std::none_of(next.begin(), next.end(), [&](const MidiSource &s) { return s.id == old.id; }))
+                midi_choke(old);
+        sources = std::move(next);
     }
     void keyboard(bool on, uint32_t key, float velocity) {
         if (!live) return;
@@ -196,6 +308,7 @@ struct Web {
             held.clear();
             return;
         }
+        if (type == "web.midiSources") return midi_sources(command.at("sources"));
         if (type == "noteOn" || type == "noteOff") {
             auto key = integer(command.at("note"), 0, 127);
             float velocity = type == "noteOn" ? float(number(command.at("velocity"), 0, 1)) : 0.f;
@@ -448,6 +561,7 @@ float *wsw_render(uint32_t frames) {
     return web->left;
 }
 float *wsw_right() { return web ? web->right : nullptr; }
+int wsw_midi(uint32_t source, uint32_t bytes, uint32_t size) { return web ? web->midi(source, bytes, size) : 0; }
 float wsw_peak() { return web ? web->peak : 0.f; }
 char *wsw_alloc(uint32_t bytes) { return static_cast<char *>(::operator new(bytes, std::nothrow)); }
 void wsw_free(char *p) { ::operator delete(p); }

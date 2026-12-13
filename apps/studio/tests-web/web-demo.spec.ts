@@ -37,7 +37,8 @@ test('web demo plays a curated step progression immediately after loading', asyn
   await expect.poll(() => peak(page), { timeout: 15_000 }).toBeGreaterThan(0.001);
 });
 
-test('web demo refuses MIDI modules without breaking the live patch', async ({ page }) => {
+// Web MIDI feeds midi.* (tests-web/web-midi.spec.ts); adding one must not break the live patch.
+test('web demo accepts MIDI modules without breaking the live patch', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('web-start').click();
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
@@ -47,8 +48,7 @@ test('web demo refuses MIDI modules without breaking the live patch', async ({ p
     const off = w.onMessage(m => { if (m.re === 'midi-add') { off(); resolve(m); } });
     w.send({ v: 0, id: 'midi-add', type: 'addModule', moduleId: 9000, moduleType: 'midi.in' });
   }));
-  expect(reply.ok).toBe(false);
-  expect(reply.code).toBe('unknown-module');
+  expect(reply.ok).toBe(true);
   await send(page, { v: 0, id: 'on2', type: 'noteOn', note: 64, velocity: 1 });
   await expect.poll(() => peak(page), { timeout: 15_000 }).toBeGreaterThan(0.001);
 });
@@ -166,7 +166,7 @@ test('web demo lists only starters and modules its engine can play', async ({ pa
   expect(ids).toContain('keyboard-voice');
   const catalogue = await page.evaluate(() =>
     (window as unknown as { __wirescapeTest: { registry: { all: { id: string }[] } } }).__wirescapeTest.registry.all.map(m => m.id));
-  expect(catalogue.some(id => id.startsWith('midi.'))).toBe(false);
+  expect(catalogue.some(id => id.startsWith('midi.'))).toBe(true);
   expect(catalogue.some(id => id.startsWith('osc.'))).toBe(false);
   const starters = await page.evaluate(() =>
     (window as unknown as { __wirescapeTest: { starters: { id: string; patch(): { modules: { module: string }[] } }[] } })
@@ -176,7 +176,8 @@ test('web demo lists only starters and modules its engine can play', async ({ pa
     expect(ids.includes(s.id), s.id).toBe(playable);
   }
   expect(starters.some(s => s.modules.some(m => m.startsWith('midi.')))).toBe(true);
-  await expect(page.getByTestId('library-item-midi.in')).toHaveCount(0);
+  expect(ids).toContain('midi-keys-and-knobs');
+  await expect(page.getByTestId('library-item-midi.in')).toHaveCount(1);
   await expect(page.getByTestId('library-item-essentials.vco')).toHaveCount(1);
 });
 

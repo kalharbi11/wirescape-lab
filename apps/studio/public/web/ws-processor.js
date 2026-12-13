@@ -80,7 +80,17 @@ class WirescapeProcessor extends AudioWorkletProcessor {
       this.error = String(e && e.message ? e.message : e);
       this.port.postMessage({ kind: 'failed', message: this.error });
     }
-    this.port.onmessage = event => this.command(event.data);
+    this.port.onmessage = event => this.receive(event.data);
+  }
+  receive(message) {
+    const x = this.state.exports;
+    if (!x || !message) return;
+    // Web MIDI from the page: one MIDI 1.0 message, or the list of enabled inputs. No reply.
+    if (message.kind === 'midi') {
+      if (x.wsw_midi) x.wsw_midi(message.source >>> 0, message.bytes >>> 0, message.size >>> 0);
+    } else if (message.kind === 'midiSources') {
+      if (x.wsw_midi) this.call(x.wsw_command, JSON.stringify({ type: 'web.midiSources', sources: message.sources }));
+    } else this.command(message);
   }
   text(ptr) { return decode(new Uint8Array(this.state.exports.memory.buffer), ptr); }
   call(fn, text) {

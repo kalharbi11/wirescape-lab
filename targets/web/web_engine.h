@@ -12,6 +12,10 @@ const char *wsw_telemetry();
 float *wsw_render(uint32_t frames);
 float *wsw_right();
 float wsw_peak();
+// Web MIDI: one MIDI 1.0 message (bytes packed status | data1 << 8 | data2 << 16, size 1..3) from an
+// input the page listed with the "web.midiSources" command. size 0 releases that input's notes.
+// Returns 1 when the message reached at least one midi.in / host.keyboard route, else 0.
+int wsw_midi(uint32_t source, uint32_t bytes, uint32_t size);
 char *wsw_alloc(uint32_t bytes);
 void wsw_free(char *);
 }

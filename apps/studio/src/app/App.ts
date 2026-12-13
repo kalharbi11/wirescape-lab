@@ -13,6 +13,7 @@ import { RealEngine, sameConfig, type DeferredCompletion } from '../engine/RealE
 import { EngineRefusal, type SystemStatus, type EngineClient, type Device } from '../engine/EngineClient';
 import { Ticker } from '../runtime/Ticker';
 import { PatchCanvas, type Selection } from '../canvas/PatchCanvas';
+import { findFreeSpot, type Rect } from '../canvas/freeSpot';
 import { CanvasPane } from '../panels/widgets/canvasBase';
 import type { PortDirection } from '../modules/types';
 import { Library } from './Library';
@@ -2162,13 +2163,31 @@ export class App {
     this.trackRollback(() => this.doc.removeModule(id));
     if (centre) {
       const card = this.canvas.cardFor(id);
-      if (card) this.doc.setPosition(id, world.x - card.width / 2, world.y - card.height / 2);
+      if (card) this.placeInFreeSpace(id, world.x - card.width / 2, world.y - card.height / 2, card.width, card.height);
     }
     this.canvas.selectModule(id, false);
     this.canvas.invalidateAnchors();
     this.setLibraryOpen(false);
     this.toasts.show(`${d.name} added.`);
     return id;
+  }
+
+  /** Position a just-added card at the wanted spot, or the nearest free spot if that overlaps other cards. */
+  private placeInFreeSpace(id: number, x: number, y: number, w: number, h: number): void {
+    const occupied: Rect[] = [];
+    for (const other of this.doc.modules.keys()) {
+      if (other === id) continue;
+      const c = this.canvas.cardFor(other);
+      if (!c) continue;
+      const [ox, oy] = this.doc.position(other);
+      occupied.push({ x: ox, y: oy, w: c.width, h: c.height });
+    }
+    const vp = this.canvas.viewport;
+    const r = vp.rect();
+    const tl = vp.toWorld(r.left, r.top), br = vp.toWorld(r.right, r.bottom);
+    const bounds = { x: tl.x, y: tl.y, w: br.x - tl.x, h: br.y - tl.y };
+    const spot = findFreeSpot({ x, y, w, h }, occupied, 24, bounds);
+    this.doc.setPosition(id, spot.x, spot.y);
   }
 
   /** SC1: one graph addition with explicitly authored defaults; old patches and paste stay unchanged. */
@@ -2188,7 +2207,7 @@ export class App {
       this.doc.setIoFields(id, edit.authored.config, edit.authored.data);
       if (centre) {
         const card = this.canvas.cardFor(id);
-        if (card) this.doc.setPosition(id, world.x - card.width / 2, world.y - card.height / 2);
+        if (card) this.placeInFreeSpace(id, world.x - card.width / 2, world.y - card.height / 2, card.width, card.height);
       }
       this.history.flush();
       await this.applyAuthoredGraph(before, this.doc.toJSON());
@@ -2664,7 +2683,7 @@ export class App {
     const midiLoading = el('div', 'muted', 'Listing MIDI devices…');
     midiLoading.dataset.testid = 'midi-loading';
     midiFields.append(midiLoading);
-    void engine.listMidiDevices().then(devices => {
+    const listMidi = () => void engine.listMidiDevices().then(devices => {
       if (!b.contains(midiFields)) return;
       midiLoading.remove();
       if (!devices.length) {
@@ -2706,6 +2725,37 @@ export class App {
     }).catch(() => {
       if (b.contains(midiFields)) midiFields.textContent = 'MIDI devices could not be listed.';
     });
+    // Web demo: the browser asks for MIDI access only after this click (Chrome and Edge; Safari has no Web MIDI).
+    const webMidi = window.wirescape?.webMidi;
+    if (webMidi && webMidi.state !== 'granted') {
+      midiLoading.remove();
+      const note = el('div', 'muted', webMidi.state === 'unsupported'
+        ? 'This browser has no Web MIDI. Use Chrome or Edge on a computer to play from a MIDI keyboard or controller.'
+        : webMidi.state === 'denied'
+          ? 'MIDI access was blocked. Allow MIDI for this site in the browser, then try again.'
+          : 'Play from a MIDI keyboard or controller. The browser asks for permission first.');
+      note.dataset.testid = 'web-midi-note';
+      midiFields.append(note);
+      if (webMidi.state !== 'unsupported') {
+        const connect = el('button', 'action', 'Connect MIDI') as HTMLButtonElement;
+        connect.type = 'button';
+        connect.dataset.testid = 'web-midi-connect';
+        connect.addEventListener('click', () => {
+          connect.disabled = true;
+          void webMidi.connect().then(() => {
+            if (!b.contains(midiFields)) return;
+            if (webMidi.state !== 'granted') {
+              connect.disabled = false;
+              note.textContent = 'MIDI access was blocked. Allow MIDI for this site in the browser, then try again.';
+              return;
+            }
+            midiFields.replaceChildren(midiLoading);
+            listMidi();
+          });
+        });
+        midiFields.append(connect);
+      }
+    } else listMidi();
 
     const osc = this.lastStatus?.osc;
     if (osc && engine.setOsc) {

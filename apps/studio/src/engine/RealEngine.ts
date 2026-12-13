@@ -16,6 +16,14 @@ export interface WirescapeBridge {
   readonly platform: 'linux' | 'win32' | 'darwin';
   /** Set only by the web demo bridge (D14). */
   readonly web?: boolean;
+  /** Web demo only: browser MIDI access, asked for from a user gesture (Settings › MIDI). */
+  readonly webMidi?: WebMidiControl;
+}
+/** `unsupported`: the browser has no Web MIDI; `idle`: not asked yet; `denied`: the browser refused. */
+export interface WebMidiControl {
+  readonly state: 'unsupported' | 'idle' | 'granted' | 'denied';
+  /** Resolves once the browser answered; read `state` afterwards. Never rejects. */
+  connect(): Promise<void>;
 }
 declare global { interface Window { wirescape?: WirescapeBridge } }
 

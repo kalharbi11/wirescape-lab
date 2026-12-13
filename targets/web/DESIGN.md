@@ -25,9 +25,22 @@ reference. `web_engine.cpp::execution` mirrors `Session::execution`. Keep them i
 step when the protocol changes; the shared Studio conformance work (#250) is the
 long-term fix for drift.
 
-**Scope.** `midi.*` and `osc.*` modules are hidden from the catalogue and refused as
-`unknown-module`. Device and OSC commands are answered by the TS bridge
-(empty device lists, ignored selections).
+**Scope.** `osc.*` modules are hidden from the catalogue and refused as
+`unknown-module`. Audio-device and OSC commands are answered by the TS bridge
+(empty audio device list, ignored selections).
+
+**Web MIDI.** `WebBridge.ts` owns `navigator.requestMIDIAccess` (asked only from a click),
+answers `listMidiDevices` / `setMidiEnabled` with the browser's inputs (`Device.id` is
+`name|port id`, `system_name` the port id) and pushes `devices` on changes. It posts each
+1-3 byte MIDI 1.0 message to the worklet, which calls `wsw_midi(source, bytes, size)`, and
+the list of enabled inputs, which becomes the internal `web.midiSources` command. The engine
+side mirrors the desktop path: MIDI 1.0 bytes become UMP as in `host/midi` `Service::midi1`
+(SysEx and malformed bytes dropped), and routes are rebuilt on every commit as in
+`engine/control/midi_host.cpp` `subscriptions()`: `midi.in` gets raw UMP from its configured
+`endpoint`/`system_name` or every enabled input, `host.keyboard` gets Note On/Off from every
+enabled input. Events are enqueued `Immediate` on producer 0 (the worklet thread is the only
+thread); a refused release panics the graph. An input that is switched off or unplugged is
+released with a source choke first.
 
 **Third-party.** The same pins as the native build: nlohmann/json `9cca280`
 (MIT) and pichenettes eurorack `f4cfa76` / stmlib `e3bd7c9` (MIT), with the
