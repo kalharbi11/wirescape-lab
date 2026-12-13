@@ -249,7 +249,66 @@ static void scratch_kept_node(){
  staged_replan(live,candidate,block);
  VERIFY(M::prepares==before&&M::ptr==nullptr);
 }
+// A single-threaded host (Config::inline_adoption, the browser worklet) adopts
+// inside replan()/refresh_latency(). Its output must be bit-identical to a
+// threaded host whose render adopts the same layouts at the same block boundary:
+// across an edit that removes a sounding node (tail) and adds one (ramp in),
+// through the ramps, and across settling.
+static void inline_adoption(){
+ Config inline_cfg;inline_cfg.inline_adoption=true;
+ auto build=[](Engine&e,bool edited){
+  VERIFY(e.add_node(1,ws::Module<ws2ports::Vco>::descriptor()));VERIFY(e.add_node(2,ws::Module<ws2ports::Vcf>::descriptor()));
+  VERIFY(e.connect(1,0,2,0));VERIFY(e.output(2,1,0));
+  // Rows 9 changes config in the edit: a replacement that adopts its predecessor's state and
+  // crossfades, plus a new modulation cable from it, next to a removed and an added node.
+  VERIFY(e.add_node(9,ws::Module<Rows>::descriptor(),{uint8_t(edited?2:3)}));VERIFY(e.output(9,0,0));
+  if(!edited){VERIFY(e.add_node(5,ws::Module<ws2ports::Vco>::descriptor()));VERIFY(e.output(5,0,0));}
+  else{VERIFY(e.add_node(6,ws::Module<ws2ports::Vcf>::descriptor()));VERIFY(e.connect(1,0,6,0));VERIFY(e.output(6,1,0));
+       VERIFY(e.modulate(9,0,2,0,.25f));}
+  VERIFY(e.register_producer()==0);VERIFY(e.prepare());
+ };
+ Engine threaded,single(inline_cfg);build(threaded,false);build(single,false);
+ static constexpr uint32_t frames=17;
+ float x[frames]{},y[frames]{};float*xo[]={x};float*yo[]={y};
+ auto lockstep=[&]{VERIFY(threaded.render(xo,1,frames)==WS2_OK);VERIFY(single.render(yo,1,frames)==WS2_OK);VERIFY(std::memcmp(x,y,sizeof(x))==0);};
+ // Run op on a control thread while this thread renders the threaded engine, and
+ // find the block that adopted (setup_bytes moves only on adoption). Then render
+ // the single-thread engine through the same blocks, running op inline right
+ // before that block, and compare every sample. Under load the render thread can miss
+ // the three-block publication deadline; the engine then withdraws the layout unchanged,
+ // so those blocks replay without the op and the op runs again.
+ auto edit=[&](auto threaded_op,auto inline_op){
+  for(int attempt=0;;++attempt){
+   VERIFY(attempt<50);
+   const auto before=threaded.meter().setup_bytes;
+   std::vector<std::array<float,frames>>recorded;size_t adopted_at=SIZE_MAX;
+   std::atomic<bool>done{false};bool accepted=false;
+   std::thread control([&]{accepted=threaded_op();done.store(true,std::memory_order_release);});
+   const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+   do{VERIFY(threaded.render(xo,1,frames)==WS2_OK);recorded.emplace_back();std::memcpy(recorded.back().data(),x,sizeof(x));
+      if(adopted_at==SIZE_MAX&&threaded.meter().setup_bytes!=before)adopted_at=recorded.size()-1;std::this_thread::yield();}
+   while(!done.load(std::memory_order_acquire)&&std::chrono::steady_clock::now()<deadline);
+   control.join();VERIFY(adopted_at==SIZE_MAX||accepted);
+   for(size_t k=0;k<recorded.size();++k){
+    if(k==adopted_at){VERIFY(inline_op());VERIFY(single.meter().setup_bytes==threaded.meter().setup_bytes);}
+    VERIFY(single.render(yo,1,frames)==WS2_OK);VERIFY(std::memcmp(recorded[k].data(),y,sizeof(y))==0);
+   }
+   if(adopted_at!=SIZE_MAX)return;
+  }
+ };
+ for(int i=0;i<7;++i)lockstep();
+ Engine threaded_candidate,single_candidate(inline_cfg);build(threaded_candidate,true);build(single_candidate,true);
+ const auto live_bytes=single.meter().setup_bytes;
+ edit([&]{return threaded.replan(threaded_candidate,16000000);},[&]{return single.replan(single_candidate,16000000);});
+ const auto transition_bytes=single.meter().setup_bytes;VERIFY(transition_bytes>live_bytes); // node 5 is a fading tail
+ for(int i=0;i<30;++i)lockstep(); // past the 5 ms ramps (240 frames)
+ edit([&]{threaded.refresh_latency();return true;},[&]{single.refresh_latency();return true;});
+ VERIFY(single.meter().setup_bytes<transition_bytes); // settled: the tail is gone
+ for(int i=0;i<10;++i)lockstep();
+ VERIFY(single.meter().faults==0&&threaded.meter().faults==0);
+}
 int main() {
+    inline_adoption();
     latency();
     dynamic_latency();
     for (uint32_t frames : {1u, 17u, 256u})

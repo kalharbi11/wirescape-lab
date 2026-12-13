@@ -5,7 +5,8 @@
 extern "C" {
 int wsw_init(double sample_rate);
 const char *wsw_catalogue();
-// Protocol v0 command object (type + fields). Returns {"ok":bool,"gen":"N"[,"code","message"]}.
+// Protocol v0 command object (type + fields). Returns {"ok":bool,"gen":"N"[,"code","message"][,"result"]};
+// "result" is present only for commands whose reply carries data (applyGraph).
 const char *wsw_command(const char *json);
 const char *wsw_telemetry();
 // Renders frames (<= 1024) and returns the left buffer; wsw_right() is the right buffer.
@@ -18,4 +19,11 @@ float wsw_peak();
 int wsw_midi(uint32_t source, uint32_t bytes, uint32_t size);
 char *wsw_alloc(uint32_t bytes);
 void wsw_free(char *);
+#ifndef __EMSCRIPTEN__
+// Native tests only (never exported to the worklet): destroy the engine so wsw_init can start
+// a fresh one in the same process, and reach the live engine to read its meter.
+struct AppEngine;
+void wsw_shutdown();
+AppEngine *wsw_live_engine();
+#endif
 }

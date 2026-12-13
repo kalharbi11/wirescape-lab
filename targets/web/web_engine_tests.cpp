@@ -2,6 +2,7 @@
 // Native tests for the browser demo engine's C surface (device-free).
 #include "web_engine.h"
 #include "app_engine.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -14,6 +15,7 @@
 #include <nlohmann/json.hpp>
 #include <sstream>
 #include <string>
+#include <vector>
 
 using Json = nlohmann::json;
 static int failures = 0;
@@ -151,10 +153,418 @@ static int midi_ingress(const std::string &examples) {
     return failures ? 1 : 0;
 }
 
+// ---- Live structural edits (inline replan) -------------------------------------------------
+// Each run starts a fresh engine (wsw_shutdown), so an edited run can be compared sample for
+// sample with an unedited run of the same patch.
+struct Run {
+    std::vector<float> samples; // left then right, per 128-frame block
+    std::vector<Json> telemetry;
+};
+static void record(Run &run, int blocks) {
+    for (int i = 0; i < blocks; ++i) {
+        const float *left = wsw_render(128);
+        const float *right = wsw_right();
+        run.samples.insert(run.samples.end(), left, left + 128);
+        run.samples.insert(run.samples.end(), right, right + 128);
+    }
+}
+static Json observe(Run &run) {
+    run.telemetry.push_back(Json::parse(wsw_telemetry()));
+    return run.telemetry.back();
+}
+static void fresh_engine() {
+    wsw_shutdown();
+    CHECK(wsw_init(48000) == 1);
+}
+static uint64_t setup_bytes() { return app_engine_get_meter(wsw_live_engine()).setup_bytes; }
+static Json signal(uint32_t from, const char *out, uint32_t to, const char *in) {
+    return {{"kind", "signal"}, {"from", {{"module", from}, {"port", out}}}, {"to", {{"module", to}, {"port", in}}}};
+}
+static bool ok(const Json &reply, const char *what) {
+    if (reply["ok"] != true) std::printf("%s refused: %s\n", what, reply.dump().c_str());
+    return reply["ok"] == true;
+}
+
+// VCO -> VCF (LFO on cutoff) -> Delay -> Output, plus a Keyboard -> ADSR -> VCA voice on the right.
+static Json live_patch() {
+    return Json::parse(R"json({
+        "format": "wirescape.native.patch", "version": 2, "settings": {},
+        "modules": [
+            {"id": 7, "module": "essentials.output"},
+            {"id": 9, "module": "essentials.vco", "parameters": {"frequency": 110}},
+            {"id": 10, "module": "essentials.lfo", "parameters": {"rate": 3}},
+            {"id": 11, "module": "essentials.vcf", "parameters": {"cutoff": 800, "resonance": 0.5}},
+            {"id": 12, "module": "fx.delay", "parameters": {"time": 0.05, "feedback": 0.6, "mix": 0.5}},
+            {"id": 13, "module": "host.keyboard"},
+            {"id": 14, "module": "essentials.adsr", "parameters": {"attack": 0.001, "sustain": 0.5}},
+            {"id": 15, "module": "essentials.vca"},
+            {"id": 16, "module": "essentials.vco", "parameters": {"frequency": 330}},
+            {"id": 17, "module": "midi.in", "config": {"endpoint": "all_enabled"}}],
+        "connections": [
+            {"kind": "signal", "from": {"module": 9, "port": "audio"}, "to": {"module": 11, "port": "audio"}},
+            {"kind": "modulation", "from": {"module": 10, "port": "control"},
+             "to": {"module": 11, "port": "cutoff"}, "amount": 0.3},
+            {"kind": "signal", "from": {"module": 11, "port": "low24"}, "to": {"module": 12, "port": "left"}},
+            {"kind": "signal", "from": {"module": 12, "port": "left"}, "to": {"module": 7, "port": "audio"}},
+            {"kind": "signal", "from": {"module": 13, "port": "gate"}, "to": {"module": 14, "port": "gate"}},
+            {"kind": "signal", "from": {"module": 14, "port": "envelope"}, "to": {"module": 15, "port": "gain_cv"}},
+            {"kind": "signal", "from": {"module": 16, "port": "audio"}, "to": {"module": 15, "port": "audio"}}],
+        "outputs": [
+            {"module": 7, "port": "audio", "bus_channel": 0},
+            {"module": 15, "port": "audio", "bus_channel": 1}]})json");
+}
+
+// The same sequence with and without unrelated edits: add, connect, disconnect, remove modules
+// that never reach the output. With edits=false nothing but renders and telemetry reads run.
+static Run unrelated_edits(bool edits) {
+    Run run;
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", live_patch()}}), "live patch"));
+    CHECK(command({{"type", "noteOn"}, {"note", 60}, {"velocity", 0.8}})["ok"] == true);
+    record(run, 40);
+    observe(run);
+    if (edits) {
+        CHECK(ok(command({{"type", "addModule"}, {"moduleId", 20}, {"moduleType", "essentials.vco"}}), "add 20"));
+        CHECK(ok(command({{"type", "addModule"}, {"moduleId", 21}, {"moduleType", "essentials.vca"}}), "add 21"));
+        CHECK(ok(command({{"type", "connect"}, {"connection", signal(20, "audio", 21, "audio")}}), "connect"));
+        CHECK(ok(command({{"type", "connect"}, {"connection", signal(9, "audio", 21, "gain_cv")}}), "tap 9"));
+        // A held note and the patch's state survive; the edits bump the generation each time.
+        auto held = Json::parse(wsw_telemetry());
+        run.telemetry.push_back(held);
+    }
+    record(run, 3);
+    observe(run);
+    if (edits) {
+        CHECK(ok(command({{"type", "disconnect"}, {"connection", signal(20, "audio", 21, "audio")}}), "disconnect"));
+        CHECK(ok(command({{"type", "removeModule"}, {"moduleId", 21}}), "remove 21"));
+        CHECK(ok(command({{"type", "removeModule"}, {"moduleId", 20}}), "remove 20"));
+    }
+    record(run, 60);
+    observe(run);
+    return run;
+}
+
+static void live_edit_continuity() {
+    const Run reference = unrelated_edits(false);
+    const Run edited = unrelated_edits(true);
+    // Bit-identical output on both sides, through the edits and after them.
+    CHECK(reference.samples.size() == edited.samples.size());
+    CHECK(reference.samples == edited.samples);
+    size_t first_difference = 0;
+    while (first_difference < reference.samples.size() && first_difference < edited.samples.size() &&
+           reference.samples[first_difference] == edited.samples[first_difference])
+        ++first_difference;
+    if (first_difference != reference.samples.size())
+        std::printf("live edit: first differing sample %zu of %zu\n", first_difference, reference.samples.size());
+    float loud = 0;
+    for (float v : edited.samples) loud = std::fmax(loud, std::fabs(v));
+    CHECK(loud > 0.001f); // the comparison is not between two silent runs
+    // The LFO's phase carries on: identical to the unedited run, not restarted at zero.
+    const auto &before = edited.telemetry[0], &after = edited.telemetry[2];
+    CHECK(before["phase"].contains("10") && after["phase"].contains("10"));
+    CHECK(after["phase"]["10"] == reference.telemetry[1]["phase"]["10"]);
+    if (after["phase"].contains("10")) {
+        const double phase = after["phase"]["10"].get<double>();
+        CHECK(phase > 0.3); // 43 blocks at 3 Hz; a restarted LFO would read about 0.02
+        std::printf("live edit: LFO phase %.4f before edits, %.4f after\n", before["phase"]["10"].get<double>(), phase);
+    }
+    // The held note is still held, and its envelope still sustains on the same instance.
+    CHECK(edited.telemetry[1]["heldNotes"] == Json::array({60}));
+    CHECK(after["heldNotes"] == Json::array({60}));
+    CHECK(after["envelope"].value("14", 0.f) > 0.4f);
+    CHECK(after["envelope"] == reference.telemetry[1]["envelope"]);
+}
+
+// After a live edit the same engine still takes params, mod amounts, keys and Web MIDI.
+static void live_edit_controls() {
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", live_patch()}}), "live patch"));
+    CHECK(command({{"type", "web.midiSources"}, {"sources", Json::array({{{"source", 1}, {"name", "Keys"}}})}})["ok"] ==
+          true);
+    loudest(20);
+    const auto bytes_before = setup_bytes();
+    auto reply = command({{"type", "addModule"}, {"moduleId", 30}, {"moduleType", "essentials.lfo"}});
+    CHECK(ok(reply, "add 30"));
+    CHECK(reply["gen"] == "2");
+    CHECK(setup_bytes() >= bytes_before);
+    loudest(1);
+    CHECK(Json::parse(wsw_telemetry())["phase"].value("10", -1.) > 0.15); // 21 blocks at 3 Hz: kept, not restarted
+    CHECK(command({{"type", "setParam"}, {"moduleId", 9}, {"paramId", "frequency"}, {"value", 220}})["ok"] == true);
+    CHECK(command({{"type", "setParam"}, {"moduleId", 30}, {"paramId", "rate"}, {"value", 2}})["ok"] == true);
+    Json modulation = {{"kind", "modulation"},
+                       {"from", {{"module", 10}, {"port", "control"}}},
+                       {"to", {{"module", 11}, {"port", "cutoff"}}}};
+    CHECK(ok(command({{"type", "setModAmount"}, {"connection", modulation}, {"amount", 0.6}}), "setModAmount"));
+    CHECK(command({{"type", "noteOn"}, {"note", 64}, {"velocity", 0.9}})["ok"] == true);
+    CHECK(wsw_midi(1, pack(0x90, 67, 100), 3) == 1); // the keyboard route was rebuilt
+    loudest(1);
+    auto t = Json::parse(wsw_telemetry());
+    CHECK(t["heldNotes"] == Json::array({64}));
+    CHECK(t["eventActivity"].value("13:notes", 0.f) == 1.f);
+    CHECK(t["eventActivity"].value("17:midi", 0.f) == 1.f);
+    CHECK(t["phase"].contains("30")); // the new LFO reports
+    loudest(4);                        // parameter smoothing settles
+    t = Json::parse(wsw_telemetry());
+    CHECK(std::fabs(t["effective_pitch"].value("9", 0.) - 57.) < .02); // 220 Hz on the retained VCO
+    CHECK(t["effective"]["11"].contains("cutoff"));                    // the modulated cutoff
+    CHECK(loudest(50) > 0.001f);
+    // A new cable from the new module ramps in; removing it again keeps the engine.
+    Json cable = {{"kind", "modulation"},
+                  {"from", {{"module", 30}, {"port", "control"}}},
+                  {"to", {{"module", 16}, {"port", "frequency"}}},
+                  {"amount", 0.1}};
+    CHECK(ok(command({{"type", "connect"}, {"connection", cable}}), "mod connect"));
+    loudest(3);
+    CHECK(Json::parse(wsw_telemetry())["effective"]["16"].contains("frequency"));
+    CHECK(ok(command({{"type", "disconnect"}, {"connection", cable}}), "mod disconnect"));
+    CHECK(command({{"type", "noteOff"}, {"note", 64}})["ok"] == true);
+    CHECK(Json::parse(wsw_telemetry())["heldNotes"].empty());
+}
+
+// VCO -> Output, then remove the VCO: its contribution ramps to zero over 5 ms (240 frames at
+// 48 kHz) as a linear gain on the unedited signal, with no step and nothing after it.
+static void live_remove_ramp() {
+    Json patch = Json::parse(R"json({
+        "format": "wirescape.native.patch", "version": 2, "settings": {},
+        "modules": [{"id": 7, "module": "essentials.output"},
+                    {"id": 9, "module": "essentials.vco", "parameters": {"frequency": 50}}],
+        "connections": [{"kind": "signal", "from": {"module": 9, "port": "audio"},
+                         "to": {"module": 7, "port": "audio"}}]})json");
+    Run reference, edited;
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", patch}}), "ramp patch"));
+    record(reference, 20);
+    reference.samples.clear();
+    record(reference, 6);
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", patch}}), "ramp patch"));
+    record(edited, 20);
+    edited.samples.clear();
+    CHECK(ok(command({{"type", "removeModule"}, {"moduleId", 9}}), "remove 9"));
+    record(edited, 6);
+    constexpr uint32_t ramp = 240;
+    double worst = 0, largest = 0;
+    bool silent_after = true;
+    for (uint32_t block = 0; block < 6; ++block)
+        for (uint32_t i = 0; i < 128; ++i) {
+            const uint32_t frame = block * 128 + i;
+            const float f = reference.samples[block * 256 + i], e = edited.samples[block * 256 + i];
+            largest = std::max(largest, double(std::fabs(f)));
+            if (frame < ramp) worst = std::max(worst, std::fabs(e - f * (1. - double(frame + 1) / ramp)));
+            else silent_after &= e == 0.f;
+        }
+    std::printf("live remove: largest %.4f, worst ramp deviation %.2e\n", largest, worst);
+    CHECK(largest > 0.1);
+    CHECK(worst < 1e-5);
+    CHECK(silent_after);
+}
+
+// A removed module keeps rendering as a fading tail only until the ramps finish: the next
+// telemetry read settles the layout and frees it (Engine::refresh_latency).
+static void live_settle() {
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", live_patch()}}), "live patch"));
+    loudest(10);
+    (void)wsw_telemetry();
+    const auto steady = setup_bytes();
+    CHECK(ok(command({{"type", "removeModule"}, {"moduleId", 12}}), "remove delay"));
+    const auto transition = setup_bytes();
+    CHECK(transition == steady); // the delay is still rendering as a tail
+    loudest(1);
+    (void)wsw_telemetry();
+    CHECK(setup_bytes() == transition); // ramps not finished after 128 frames
+    loudest(2);                          // 384 frames > 240
+    CHECK(setup_bytes() == transition); // settling happens between renders, not in them
+    (void)wsw_telemetry();
+    std::printf("live settle: setup bytes %llu with tail, %llu settled\n",
+                static_cast<unsigned long long>(transition), static_cast<unsigned long long>(setup_bytes()));
+    CHECK(setup_bytes() < transition);
+    CHECK(loudest(10) >= 0);
+}
+
+// Re-adding a removed ID while its tail fades builds a fresh instance next to the tail
+// (Studio never does this through addModule; an applyGraph undo can). A third audible
+// generation of one ID inside one fade is A75 busy for replan. The common way to get
+// there is two quick config edits to one module; RealEngine would roll a busy edit back,
+// so the web engine crossfades instead (path restart), as every edit did before.
+static void live_busy() {
+    fresh_engine();
+    Json patch = Json::parse(R"json({
+        "format": "wirescape.native.patch", "version": 2, "settings": {},
+        "modules": [{"id": 7, "module": "essentials.output"}, {"id": 50, "module": "essentials.vco"},
+                    {"id": 51, "module": "essentials.vca"},
+                    {"id": 52, "module": "midi.cc_to_cv", "config": {"rows": [{"channel": 1, "controller": 7}]}},
+                    {"id": 53, "module": "essentials.lfo", "parameters": {"rate": 1}}],
+        "connections": [
+            {"kind": "signal", "from": {"module": 50, "port": "audio"}, "to": {"module": 51, "port": "audio"}},
+            {"kind": "signal", "from": {"module": 52, "port": "cc1"}, "to": {"module": 51, "port": "gain_cv"}},
+            {"kind": "signal", "from": {"module": 51, "port": "audio"}, "to": {"module": 7, "port": "audio"}}]})json");
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", patch}}), "busy patch"));
+    loudest(40);
+    // LFO 53's phase tells the paths apart: a replan keeps it, a crossfade starts it at zero.
+    auto lfo = [] { return Json::parse(wsw_telemetry())["phase"].value("53", -1.); };
+    CHECK(lfo() > 0.05); // 40 blocks at 1 Hz is 0.107
+    const auto cable = signal(50, "audio", 51, "audio");
+    const auto steady = setup_bytes();
+    CHECK(ok(command({{"type", "removeModule"}, {"moduleId", 50}}), "remove 50"));
+    CHECK(ok(command({{"type", "addModule"}, {"moduleId", 50}, {"moduleType", "essentials.vco"}}), "re-add 50"));
+    CHECK(setup_bytes() > steady); // the old VCO's tail and the new VCO, side by side
+    CHECK(ok(command({{"type", "connect"}, {"connection", cable}}), "reconnect 50"));
+    loudest(1); // both are audible now: one fading out, one fading in
+    CHECK(ok(command({{"type", "removeModule"}, {"moduleId", 50}}), "remove 50 again"));
+    auto reply = command({{"type", "applyGraph"}, {"patch", patch}});
+    CHECK(ok(reply, "third generation"));
+    CHECK(reply["gen"] == "6");
+    CHECK(reply["result"] == Json({{"path", "restart"}, {"replaced", Json::array()}, {"unapplied", Json::array()}}));
+    loudest(1);
+    CHECK(lfo() < 0.01); // one block from zero at 1 Hz is 0.003
+    loudest(40);
+    (void)wsw_telemetry();
+    // A config change replaces the instance and is reported in `replaced`.
+    auto changed = patch;
+    changed["modules"][3]["config"]["rows"][0]["controller"] = 8;
+    reply = command({{"type", "applyGraph"}, {"patch", changed}});
+    CHECK(ok(reply, "replace 52"));
+    CHECK(reply["result"] == Json({{"path", "live"}, {"replaced", Json::array({52})}, {"unapplied", Json::array()}}));
+    reply = command({{"type", "applyGraph"}, {"patch", changed}});
+    CHECK(ok(reply, "reapply") && reply["result"]["path"] == "live" && reply["result"]["replaced"] == Json::array());
+    // Two quick tempo edits on a Groove that plays into the output (the sidecar's A78 case):
+    // RealEngine sends a queued applyGraph as soon as the previous reply arrives, so no
+    // block need run in between, and the second replacement finds the first still fading.
+    auto groove = [](int bpm) {
+        return Json{{"id", 2}, {"module", "sequencing.groove"},
+                    {"config", {{"version", 1}, {"bpm", bpm},
+                                {"tracks", Json::array({{{"steps", Json::array({{{"kind", "note"}, {"key", 60},
+                                                                                 {"velocity", 1}}})}}})}}}};
+    };
+    Json tempo = {{"format", "wirescape.native.patch"}, {"version", 2}, {"settings", Json::object()},
+                  {"modules", Json::array({{{"id", 1}, {"module", "essentials.output"}}, groove(120),
+                                           {{"id", 53}, {"module", "essentials.lfo"}, {"parameters", {{"rate", 1}}}}})},
+                  {"connections", Json::array({signal(2, "t1_mod1", 1, "audio")})}};
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", tempo}}), "groove patch"));
+    loudest(40);
+    CHECK(lfo() > 0.05);
+    auto bpm = [&](int value) {
+        auto p = tempo;
+        p["modules"][1] = groove(value);
+        return command({{"type", "applyGraph"}, {"patch", p}});
+    };
+    reply = bpm(160);
+    CHECK(ok(reply, "bpm 160"));
+    CHECK(reply["result"] == Json({{"path", "live"}, {"replaced", Json::array({2})}, {"unapplied", Json::array()}}));
+    reply = bpm(200);
+    CHECK(ok(reply, "bpm 200"));
+    std::printf("live busy: second tempo edit %s\n", reply["result"].dump().c_str());
+    CHECK(reply["result"] == Json({{"path", "restart"}, {"replaced", Json::array({2})}, {"unapplied", Json::array()}}));
+    loudest(1);
+    CHECK(lfo() < 0.01); // one block from zero at 1 Hz is 0.003
+    loudest(40);
+    (void)wsw_telemetry();
+    reply = bpm(200);
+    CHECK(ok(reply, "bpm 200 again") && reply["result"]["path"] == "live" && reply["result"]["replaced"] == Json::array());
+    // Once the fade is over, the same edit is live again.
+    reply = bpm(240);
+    CHECK(reply["result"] == Json({{"path", "live"}, {"replaced", Json::array({2})}, {"unapplied", Json::array()}}));
+    loudest(1);
+    CHECK(lfo() > 0.05);
+    CHECK(loudest(4) >= 0);
+}
+
+// applyGraph: same namespace, live replan, param diff as live events, `unapplied` when the
+// queue is full, and the crossfade when replan refuses.
+static void live_apply_graph() {
+    fresh_engine();
+    auto document = live_patch();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", document}}), "live patch"));
+    CHECK(command({{"type", "noteOn"}, {"note", 60}, {"velocity", 0.8}})["ok"] == true);
+    loudest(30);
+    const double phase_before = Json::parse(wsw_telemetry())["phase"].value("10", -1.);
+    // A param change on a kept instance, a MIDI endpoint change and a new module.
+    auto next = document;
+    next["modules"][1]["parameters"]["frequency"] = 220; // VCO 9
+    next["modules"][9]["config"]["endpoint"] = "Pads";   // midi.in 17
+    next["modules"].push_back({{"id", 40}, {"module", "essentials.noise"}});
+    auto reply = command({{"type", "applyGraph"}, {"patch", next}});
+    CHECK(ok(reply, "applyGraph"));
+    CHECK(reply["gen"] == "2");
+    // midi.in's endpoint is routing (its construction bytes are empty), so nothing is replaced.
+    CHECK(reply["result"] == Json({{"path", "live"}, {"replaced", Json::array()}, {"unapplied", Json::array()}}));
+    loudest(4);
+    auto t = Json::parse(wsw_telemetry());
+    CHECK(std::fabs(t["effective_pitch"].value("9", 0.) - 57.) < .02);
+    CHECK(t["phase"].value("10", -1.) > phase_before); // kept, not restarted
+    CHECK(t["heldNotes"] == Json::array({60}));
+    // Fill producer 0's queue, then applyGraph: every change from the first refusal on is
+    // unapplied, and the document keeps its old value (a later applyGraph still sees the diff).
+    int queued = 0;
+    while (queued < 4096 &&
+           command({{"type", "setParam"}, {"moduleId", 9}, {"paramId", "frequency"}, {"value", 220}})["ok"] == true)
+        ++queued;
+    std::printf("live applyGraph: %d param events fill the queue\n", queued);
+    CHECK(queued > 0 && queued < 4096);
+    auto full = next;
+    full["modules"][1]["parameters"]["frequency"] = 330; // VCO 9
+    full["modules"][2]["parameters"]["rate"] = 5;        // LFO 10, later in document order
+    reply = command({{"type", "applyGraph"}, {"patch", full}});
+    CHECK(ok(reply, "applyGraph (full)"));
+    CHECK(reply["gen"] == "3");
+    CHECK(reply["result"]["path"] == "live");
+    CHECK(reply["result"]["replaced"] == Json::array());
+    CHECK(reply["result"]["unapplied"] == Json::array({{{"moduleId", 9}, {"paramId", "frequency"}},
+                                                       {{"moduleId", 10}, {"paramId", "rate"}}}));
+    loudest(4);
+    CHECK(std::fabs(Json::parse(wsw_telemetry())["effective_pitch"].value("9", 0.) - 57.) < .02); // still 220 Hz
+    // One free slot: the first change applies, the later one is unapplied.
+    for (int i = 0; i + 1 < queued; ++i)
+        CHECK(command({{"type", "setParam"}, {"moduleId", 9}, {"paramId", "frequency"}, {"value", 220}})["ok"] == true);
+    reply = command({{"type", "applyGraph"}, {"patch", full}});
+    CHECK(reply["result"]["unapplied"] == Json::array({{{"moduleId", 10}, {"paramId", "rate"}}}));
+    loudest(4);
+    CHECK(std::fabs(Json::parse(wsw_telemetry())["effective_pitch"].value("9", 0.) - 64.02) < .02); // 330 Hz
+    reply = command({{"type", "applyGraph"}, {"patch", full}});
+    CHECK(reply["result"]["unapplied"] == Json::array());
+    // Settings that change engine limits refuse the replan: the crossfade restarts every
+    // instance (path restart), held notes are released, and the LFO starts again.
+    auto reseeded = full;
+    reseeded["settings"]["seed"] = 7;
+    reply = command({{"type", "applyGraph"}, {"patch", reseeded}});
+    CHECK(ok(reply, "applyGraph (restart)"));
+    CHECK(reply["result"] == Json({{"path", "restart"}, {"replaced", Json::array()}, {"unapplied", Json::array()}}));
+    loudest(1);
+    t = Json::parse(wsw_telemetry());
+    CHECK(t["heldNotes"].empty());
+    CHECK(t["phase"].value("10", 1.) < .02); // one block at 5 Hz from zero is 0.013
+    CHECK(loudest(20) > 0.001f);
+    // Refusals leave graph and generation alone; loadGraph still restarts.
+    const auto gen = reply["gen"];
+    auto invalid = full;
+    invalid["modules"].push_back({{"id", 41}, {"module", "osc.in"}});
+    reply = command({{"type", "applyGraph"}, {"patch", invalid}});
+    CHECK(reply["code"] == "unknown-module" && reply["gen"] == gen);
+    reply = command({{"type", "loadGraph"}, {"patch", document}});
+    CHECK(ok(reply, "loadGraph") && !reply.contains("result"));
+}
+
+static int live_edits() {
+    CHECK(wsw_init(48000) == 1);
+    auto catalogue = Json::parse(wsw_catalogue());
+    CHECK(catalogue["capabilities"] == Json::array({"applyGraph"}));
+    live_edit_continuity();
+    live_edit_controls();
+    live_remove_ramp();
+    live_settle();
+    live_busy();
+    live_apply_graph();
+    wsw_shutdown();
+    std::printf(failures ? "web live edits: %d failure(s)\n" : "web live edits: ok\n", failures);
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && std::string(argv[1]) == "--macro-44100") return macro_rate(44100);
     if (argc > 1 && std::string(argv[1]) == "--macro-48000") return macro_rate(48000);
     if (argc > 2 && std::string(argv[1]) == "--midi") return midi_ingress(argv[2]);
+    if (argc > 1 && std::string(argv[1]) == "--live") return live_edits();
     const std::string examples = argc > 1 ? argv[1] : "host/examples";
     CHECK(wsw_command("{}") != nullptr);
     CHECK(wsw_init(1) == 0);
@@ -220,6 +630,8 @@ int main(int argc, char **argv) {
         CHECK(std::distance(fs::directory_iterator(staging), fs::directory_iterator{}) == 1);
         CHECK(!fs::exists(copied.string() + ".bak-v1"));
         CHECK(!fs::exists(copied.string() + ".v1.json"));
+        input.close(); // Windows cannot delete a file that is still open.
+        recheck.close();
         fs::remove_all(staging);
     }
 
