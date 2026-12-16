@@ -133,5 +133,15 @@ carries their GPL-3.0-only SPDX statement.
 - Workshop shape-lfo (local only, not upstream): `s0_catalogue.ndjson` 117898 -> 121202 bytes, sha256
   `3fdda72bf5e3a7af0f7b8941a6835fddaea59f4eff7986b3a83ca636c9dddc51`; one workshop ID added
   (`essentials.shape_lfo`); the other modules byte-identical. Regenerated from the Release engine's `hello.catalogue` after merging `batch/modules-1`.
+- Workshop glue (local only, not upstream): `s0_catalogue.ndjson` 121214 -> 123590 bytes, sha256
+  `bf2664607204304d745883b33a6e20eca12296869fedc009d994f1730fd5df09`; one workshop ID added
+  (`essentials.glue`); the other modules byte-identical. Captured from the Release engine's `hello.catalogue`
+  (`app/local/glue_check.py --write-s0`).
+- Workshop ember (local only, not upstream): `s0_catalogue.ndjson` 121214 -> 124739 bytes, sha256
+  `3d67758cd88f16f11318d4ca85d0966d64eb15e4e4eb6ad0dcf88d798e4defef`; one workshop ID added (`essentials.ember`);
+  the other modules byte-identical. Captured from the Release engine's `hello.catalogue` (`app/local/ember_check.py --write-s0`).
 
 Signed: gpt-builder4, 2026-11-16
+- Workshop batch/modules-2 (glue + ember, after the lab base 02fe15d keywords update): `s0_catalogue.ndjson` -> 127115 bytes,
+  sha256 `88c786431ae513592b50efdbdce3259e01ba244be19795b0727c5d4060d48fbc`; exactly `essentials.glue` and `essentials.ember`
+  added vs `main`, every other module identical. Captured with `app/local/glue_check.py --write-s0`.

@@ -1,0 +1,269 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.glue",
+ "name": "Glue",
+ "category": "Dynamics",
+ "keywords": ["compressor", "bus", "buss", "glue", "vca", "ssl", "dynamics", "drums", "pump", "squash", "sidechain", "parallel", "slam", "mix bus", "colour"],
+ "ports": [
+  {
+   "id": "left",
+   "name": "In L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "right",
+   "name": "In R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "sidechain",
+   "name": "Sidechain",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": null
+  },
+  {
+   "id": "left",
+   "name": "Out L",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "right",
+   "name": "Out R",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "gain_reduction",
+   "name": "Gain Reduction",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  }
+ ],
+ "parameters": [
+  {
+   "id": "threshold",
+   "name": "Threshold",
+   "minimum": -40,
+   "maximum": 0,
+   "default": -16,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "ratio",
+   "name": "Ratio",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 3,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1:1"
+    },
+    {
+     "value": 1,
+     "label": "1.5:1"
+    },
+    {
+     "value": 2,
+     "label": "2:1"
+    },
+    {
+     "value": 3,
+     "label": "4:1"
+    },
+    {
+     "value": 4,
+     "label": "10:1"
+    },
+    {
+     "value": 5,
+     "label": "20:1"
+    }
+   ]
+  },
+  {
+   "id": "attack",
+   "name": "Attack",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "0.1 ms"
+    },
+    {
+     "value": 1,
+     "label": "0.3 ms"
+    },
+    {
+     "value": 2,
+     "label": "1 ms"
+    },
+    {
+     "value": 3,
+     "label": "3 ms"
+    },
+    {
+     "value": 4,
+     "label": "10 ms"
+    },
+    {
+     "value": 5,
+     "label": "30 ms"
+    }
+   ]
+  },
+  {
+   "id": "release",
+   "name": "Release",
+   "minimum": 0,
+   "maximum": 4,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "0.1 s"
+    },
+    {
+     "value": 1,
+     "label": "0.3 s"
+    },
+    {
+     "value": 2,
+     "label": "0.6 s"
+    },
+    {
+     "value": 3,
+     "label": "1.2 s"
+    },
+    {
+     "value": 4,
+     "label": "Auto"
+    }
+   ]
+  },
+  {
+   "id": "makeup",
+   "name": "Makeup",
+   "minimum": -12,
+   "maximum": 24,
+   "default": 0,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "mix",
+   "name": "Mix",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "sc_hpf",
+   "name": "SC HPF",
+   "minimum": 20,
+   "maximum": 500,
+   "default": 20,
+   "unit": "Hz",
+   "taper": "log",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "range",
+   "name": "Range",
+   "minimum": 1,
+   "maximum": 40,
+   "default": 40,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "colour",
+   "name": "Colour",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.25,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "voice",
+   "name": "Voice",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Glue"
+    },
+    {
+     "value": 1,
+     "label": "Slam"
+    }
+   ]
+  }
+ ]
+}
