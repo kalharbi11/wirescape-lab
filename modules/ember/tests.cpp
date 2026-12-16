@@ -471,7 +471,7 @@ void test_diode_lows_ignore_emphasis() {
 // Unpatching R freezes the right side; repatching it must start from silence, not replay old state.
 void test_mono_to_stereo_starts_clean() {
     const double rate = 48000;
-    const size_t a = 24000, b = 48000, c = 24000, n = a + b + c;
+    const size_t a = 94 * 256, b = 188 * 256, c = 94 * 256, n = a + b + c; // whole 256-frame blocks
     Vec x = noise(n, .8, 3), zero(n, 0.f);
     for (size_t i = a; i < n; ++i) x[i] = 0.f;
     Inst inst(rate);
