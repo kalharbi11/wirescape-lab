@@ -39,6 +39,9 @@ export class WebBridge implements WirescapeBridge {
   private tick = 0;
   /** Last output peak (0..1+), for tests and the splash meter. */
   peak = 0;
+  /** True only after suspend(): the page asked for silence, so taps must not resume it. */
+  private held = false;
+  private audioStateCbs = new Set<(running: boolean) => void>();
   private midiState: WebMidiControl['state'] =
     typeof navigator !== 'undefined' && typeof (navigator as { requestMIDIAccess?: unknown }).requestMIDIAccess === 'function'
       ? 'idle' : 'unsupported';
@@ -58,6 +61,10 @@ export class WebBridge implements WirescapeBridge {
     // Plaits Macro Oscillator is prepared only at 48 kHz. Ask the browser to
     // resample at the device boundary, not inside the module DSP. Unsupported
     // requested-rate constructors fall back to the device's real sample rate.
+    // iOS: the default Web Audio session is "ambient", which the ringer (silent) switch mutes and
+    // other audio interrupts. "playback" plays like a media app. Safari 16.4+; elsewhere absent.
+    const session = (navigator as { audioSession?: { type?: string } }).audioSession;
+    if (session && 'type' in session) { try { session.type = 'playback'; } catch { /* read-only */ } }
     let context: AudioContext;
     try {
       context = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 });
@@ -108,6 +115,7 @@ export class WebBridge implements WirescapeBridge {
     }
     this.context = context;
     this.node = node;
+    this.keepRunning(context);
     node.onprocessorerror = () =>
       this.emit({ v: 0, type: 'app.engineExited', session: this.session, message: 'Audio engine stopped.' });
     node.port.onmessage = e => this.receive(e.data as Message);
@@ -314,7 +322,40 @@ export class WebBridge implements WirescapeBridge {
     }
   }
 
-  async suspend(): Promise<void> { await this.context?.suspend(); }
+  async suspend(): Promise<void> { this.held = true; await this.context?.suspend(); }
+
+  /** Called with false when the browser has paused audio (tap to resume) and true once it runs again. */
+  onAudioState(cb: (running: boolean) => void): () => void {
+    this.audioStateCbs.add(cb);
+    return () => this.audioStateCbs.delete(cb);
+  }
+
+  /**
+   * Browsers, iOS above all, stop an AudioContext on their own: switching apps, locking the
+   * screen, a call, Siri or another tab's audio leave it "suspended" or "interrupted" and
+   * nothing restarts it. Resume when the page is visible again and on the next tap or key
+   * (iOS only allows resume() inside a gesture), and tell the page while it is paused.
+   */
+  private keepRunning(context: AudioContext): void {
+    const resume = () => {
+      if (this.held || context.state === 'running' || context.state === 'closed') return;
+      void context.resume().catch(() => undefined);
+    };
+    for (const type of ['pointerdown', 'touchend', 'mousedown', 'keydown']) {
+      window.addEventListener(type, resume, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('focus', resume);
+    let reported = true;
+    context.addEventListener('statechange', () => {
+      const running = context.state === 'running';
+      if (!running && document.visibilityState === 'visible') resume();
+      if (running === reported || this.held) return;
+      reported = running;
+      for (const cb of [...this.audioStateCbs]) cb(running);
+    });
+  }
 }
 
 function inputName(input: MidiInput): string { return (input.name || 'MIDI input').slice(0, 200); }

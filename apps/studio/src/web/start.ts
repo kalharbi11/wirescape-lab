@@ -39,7 +39,11 @@ export function startWeb(): Promise<void> {
       border-radius:6px;border:0;background:#e8b04a;color:#111;cursor:pointer}
     .web-splash-error{color:#ff8a7a;overflow-wrap:anywhere}
     .web-splash-narrow{display:none}@media(max-width:700px){.web-splash-narrow{display:block}}
-    @media(max-height:500px){.web-splash-card{padding:1rem}.web-splash-card .muted{font-size:.8rem}}`;
+    @media(max-height:500px){.web-splash-card{padding:1rem}.web-splash-card .muted{font-size:.8rem}}
+    .web-audio-paused{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);
+      z-index:10001;max-width:calc(100vw - 32px);box-sizing:border-box;padding:.6rem 1rem;border:0;border-radius:6px;
+      background:#e8b04a;color:#111;font:500 .9rem "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;
+      box-shadow:0 2px 10px rgba(0,0,0,.3)}`;
   document.head.append(style);
   document.body.append(splash);
   const bridge = new WebBridge();
@@ -52,7 +56,7 @@ export function startWeb(): Promise<void> {
       button.disabled = true;
       button.textContent = 'Starting…';
       bridge.start(base, (window as unknown as { __wirescapeWebTest?: { readyTimeoutMs?: number; processorUrl?: string } })
-        .__wirescapeWebTest ?? {}).then(() => { splash.remove(); resolve(); }, (e: unknown) => {
+        .__wirescapeWebTest ?? {}).then(() => { splash.remove(); showPausedAudio(bridge); resolve(); }, (e: unknown) => {
         button.disabled = false;
         button.textContent = 'Try again';
         error.hidden = false;
@@ -61,4 +65,14 @@ export function startWeb(): Promise<void> {
       });
     });
   });
+}
+
+/** A notice while the browser has paused audio; any tap resumes it (WebBridge.keepRunning). */
+function showPausedAudio(bridge: WebBridge): void {
+  const note = document.createElement('button');
+  note.type = 'button';
+  note.className = 'web-audio-paused';
+  note.dataset.testid = 'web-audio-paused';
+  note.textContent = 'Sound paused by the browser. Tap to resume.';
+  bridge.onAudioState(running => { if (running) note.remove(); else document.body.append(note); });
 }
