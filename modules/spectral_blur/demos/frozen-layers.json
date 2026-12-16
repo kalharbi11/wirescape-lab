@@ -1,0 +1,223 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Spectral Blur frozen layers",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 10,
+  "seed": 7,
+  "peak_limit": 2.0,
+  "stereo": "independent",
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 48000,
+      "end": 480000
+    }
+  ],
+  "frequencies": [],
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Spectral Blur frozen layers",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 96,
+          "ticks_per_beat": 2,
+          "duty": 0.3
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.random",
+        "version": 1,
+        "parameters": {
+          "division": 10,
+          "depth": 0.5,
+          "slew": 0,
+          "seed": 11
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.quantizer",
+        "version": 1,
+        "parameters": {
+          "scale": 5
+        }
+      },
+      {
+        "id": 4,
+        "module": "ports.macro_oscillator",
+        "version": 1,
+        "parameters": {
+          "model": 11,
+          "coarse": 0,
+          "decay": 0.6,
+          "harmonics": 0.4,
+          "timbre": 0.4
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.chaos_lite",
+        "version": 1,
+        "parameters": {
+          "octave_a": -1,
+          "octave_b": -2,
+          "level": 0.35,
+          "cutoff": 900,
+          "lfo_rate": 0.1
+        }
+      },
+      {
+        "id": 6,
+        "module": "essentials.mixer",
+        "version": 2,
+        "parameters": {
+          "level_a": 0.35,
+          "level_b": 0.25
+        }
+      },
+      {
+        "id": 7,
+        "module": "fx.spectral_blur",
+        "version": 1,
+        "parameters": {
+          "blur": 0.75,
+          "time": 8,
+          "spread": 0.2
+        }
+      },
+      {
+        "id": 8,
+        "module": "essentials.lfo",
+        "version": 2,
+        "parameters": {
+          "rate": 0.1,
+          "depth": 0.5,
+          "offset": 0.5
+        }
+      },
+      {
+        "id": 9,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 20,
+          "ticks_per_beat": 1,
+          "duty": 0.5
+        }
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "clock"
+        },
+        "to": {
+          "module": 2,
+          "port": "clock"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "stepped"
+        },
+        "to": {
+          "module": 3,
+          "port": "pitch"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "pitch"
+        },
+        "to": {
+          "module": 4,
+          "port": "pitch"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "clock"
+        },
+        "to": {
+          "module": 4,
+          "port": "trigger"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 4,
+          "port": "main"
+        },
+        "to": {
+          "module": 6,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 5,
+          "port": "left"
+        },
+        "to": {
+          "module": 6,
+          "port": "b"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 6,
+          "port": "audio"
+        },
+        "to": {
+          "module": 7,
+          "port": "left"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 9,
+          "port": "clock"
+        },
+        "to": {
+          "module": 7,
+          "port": "freeze"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 7,
+        "port": "left",
+        "bus_channel": 0
+      },
+      {
+        "module": 7,
+        "port": "right",
+        "bus_channel": 1
+      }
+    ]
+  }
+}

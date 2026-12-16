@@ -1,0 +1,26 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {
+   "name": "Mix bus glue",
+   "params": {"threshold": -12, "ratio": 2, "attack": 5, "release": 4, "makeup": 2, "mix": 1, "sc_hpf": 90, "range": 40, "colour": 0.2, "voice": 0}
+  },
+  {
+   "name": "Drum bus punch",
+   "params": {"threshold": -19, "ratio": 3, "attack": 4, "release": 1, "makeup": 4, "mix": 1, "sc_hpf": 20, "range": 40, "colour": 0.35, "voice": 0}
+  },
+  {
+   "name": "Psych drum squash",
+   "params": {"threshold": -26, "ratio": 5, "attack": 1, "release": 4, "makeup": 9, "mix": 1, "sc_hpf": 20, "range": 40, "colour": 0.7, "voice": 1}
+  },
+  {
+   "name": "Parallel smash",
+   "params": {"threshold": -28, "ratio": 4, "attack": 0, "release": 1, "makeup": 10, "mix": 0.4, "sc_hpf": 60, "range": 40, "colour": 0.5, "voice": 1}
+  },
+  {
+   "name": "Warm drive",
+   "params": {"threshold": 0, "ratio": 0, "attack": 4, "release": 4, "makeup": 0, "mix": 1, "sc_hpf": 20, "range": 40, "colour": 0.6, "voice": 0}
+  }
+ ]
+}

@@ -20,7 +20,7 @@ type Input = { input: MidiInput; source: number; enabled: boolean; handler: (e: 
 const NO_DEVICES = new Set(['listAudioDevices']);
 const IGNORED = new Set(['selectAudioDevice', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
 /** Capabilities the engine itself may declare (wsw_catalogue's `capabilities`); an older wasm declares none. */
-const ENGINE_CAPABILITIES = new Set(['applyGraph']);
+const ENGINE_CAPABILITIES = new Set(['applyGraph', 'telemetry.readouts']);
 /** The engine routes at most 16 inputs, like the desktop MIDI service. */
 const MAX_INPUTS = 16;
 
@@ -307,6 +307,7 @@ export class WebBridge implements WirescapeBridge {
           heldNotes: t.heldNotes ?? [],
           outputs: t.outputs ?? {},
           playhead: t.playhead ?? {}, groove: t.groove ?? {},
+          ...(t.readouts ? { readouts: t.readouts } : {}),
         },
       });
     } else if (m.kind === 'failed') {

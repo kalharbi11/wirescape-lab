@@ -1,0 +1,147 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "EMBER",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "label": "DRIVE",
+      "cells": [
+        {
+          "label": "01 / DRIVE",
+          "rows": [
+            [
+              "drive"
+            ],
+            [
+              "emphasis"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "CIRCUIT",
+      "cells": [
+        {
+          "label": "02 / CIRCUIT",
+          "rows": [
+            [
+              "circuit"
+            ],
+            [
+              "character"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "FILTER",
+      "cells": [
+        {
+          "label": "03 / FILTER",
+          "rows": [
+            [
+              "filter_type"
+            ],
+            [
+              "cutoff",
+              "resonance"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "EQ",
+      "cells": [
+        {
+          "label": "04 / EQ",
+          "rows": [
+            [
+              "low",
+              "high"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MOD",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "05 / ENVELOPE",
+          "rows": [
+            [
+              "env_drive",
+              "env_filter"
+            ],
+            [
+              "env_attack",
+              "env_release"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "OUT",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "06 / OUTPUT",
+          "rows": [
+            [
+              "auto_gain",
+              "width"
+            ],
+            [
+              "output",
+              "mix"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "character": "CHAR",
+    "emphasis": "EMPH",
+    "filter_type": "FILTER",
+    "resonance": "RES",
+    "env_drive": "> DRIVE",
+    "env_filter": "> FILTER",
+    "env_attack": "ATTACK",
+    "env_release": "RELEASE",
+    "auto_gain": "AUTO GAIN"
+  },
+  "railLabels": {
+    "env_drive": "ENV>DRV",
+    "env_filter": "ENV>FLT"
+  },
+  "roles": {
+    "drive": "hero",
+    "emphasis": "secondary",
+    "circuit": "select",
+    "character": "primary",
+    "filter_type": "select",
+    "cutoff": "primary",
+    "resonance": "secondary",
+    "low": "secondary",
+    "high": "secondary",
+    "env_drive": "secondary",
+    "env_filter": "secondary",
+    "env_attack": "trim",
+    "env_release": "trim",
+    "auto_gain": "trim",
+    "width": "trim",
+    "output": "secondary",
+    "mix": "secondary"
+  },
+  "modPorts": [
+    "drive",
+    "cutoff"
+  ]
+}

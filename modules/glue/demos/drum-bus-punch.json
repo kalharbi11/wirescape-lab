@@ -1,0 +1,252 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Glue drum bus punch",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 2.0,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Glue drum bus punch",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 120,
+          "ticks_per_beat": 1,
+          "duty": 0.1
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.adsr",
+        "version": 2,
+        "parameters": {
+          "attack": 0.0005,
+          "decay": 0.25,
+          "sustain": 0,
+          "release": 0.05
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 55
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.vca",
+        "version": 2,
+        "parameters": {
+          "gain": 0.9
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 120,
+          "ticks_per_beat": 4,
+          "duty": 0.1
+        }
+      },
+      {
+        "id": 6,
+        "module": "essentials.adsr",
+        "version": 2,
+        "parameters": {
+          "attack": 0.0005,
+          "decay": 0.04,
+          "sustain": 0,
+          "release": 0.02
+        }
+      },
+      {
+        "id": 7,
+        "module": "essentials.noise",
+        "version": 2,
+        "parameters": {
+          "level": 0.6
+        }
+      },
+      {
+        "id": 8,
+        "module": "essentials.vca",
+        "version": 2,
+        "parameters": {
+          "gain": 0.5
+        }
+      },
+      {
+        "id": 9,
+        "module": "essentials.mixer",
+        "version": 2,
+        "parameters": {
+          "level_a": 1,
+          "level_b": 1
+        }
+      },
+      {
+        "id": 10,
+        "module": "essentials.glue",
+        "version": 1,
+        "parameters": {
+          "threshold": -19,
+          "ratio": 3,
+          "attack": 4,
+          "release": 1,
+          "makeup": 4,
+          "mix": 1,
+          "sc_hpf": 20,
+          "range": 40,
+          "colour": 0.35,
+          "voice": 0
+        }
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "clock"
+        },
+        "to": {
+          "module": 2,
+          "port": "gate"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "audio"
+        },
+        "to": {
+          "module": 4,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "envelope"
+        },
+        "to": {
+          "module": 4,
+          "port": "gain_cv"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 5,
+          "port": "clock"
+        },
+        "to": {
+          "module": 6,
+          "port": "gate"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 7,
+          "port": "audio"
+        },
+        "to": {
+          "module": 8,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 6,
+          "port": "envelope"
+        },
+        "to": {
+          "module": 8,
+          "port": "gain_cv"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 4,
+          "port": "audio"
+        },
+        "to": {
+          "module": 9,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 8,
+          "port": "audio"
+        },
+        "to": {
+          "module": 9,
+          "port": "b"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 9,
+          "port": "audio"
+        },
+        "to": {
+          "module": 10,
+          "port": "left"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 9,
+          "port": "audio"
+        },
+        "to": {
+          "module": 10,
+          "port": "right"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 10,
+        "port": "left",
+        "bus_channel": 0
+      },
+      {
+        "module": 10,
+        "port": "right",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 12000,
+      "end": 180000
+    }
+  ],
+  "frequencies": []
+}

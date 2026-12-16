@@ -1,0 +1,189 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Tape loop that wears out",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 10,
+  "seed": 7,
+  "peak_limit": 2.0,
+  "stereo": "independent",
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Tape loop that wears out",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.clock",
+        "version": 2,
+        "parameters": {
+          "bpm": 20,
+          "ticks_per_beat": 1,
+          "duty": 0.5
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.adsr",
+        "version": 2,
+        "parameters": {
+          "attack": 0.05,
+          "decay": 0.6,
+          "sustain": 0.6,
+          "release": 0.4
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 220
+        }
+      },
+      {
+        "id": 4,
+        "module": "essentials.vco",
+        "version": 2,
+        "parameters": {
+          "frequency": 329.6
+        }
+      },
+      {
+        "id": 5,
+        "module": "essentials.mixer",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 6,
+        "module": "essentials.vca",
+        "version": 2,
+        "parameters": {
+          "gain": 0.25
+        }
+      },
+      {
+        "id": 7,
+        "module": "essentials.tape",
+        "version": 1,
+        "parameters": {
+          "often": 2,
+          "pull": 0.5,
+          "motion": 0.35,
+          "weight": 0.4,
+          "catch_up": 0.5,
+          "tuning": 0,
+          "snag": 0.2,
+          "vary": 0.5,
+          "react": 0.5,
+          "hold": 0,
+          "drive": 3,
+          "age": 0.15,
+          "wear": 0.45,
+          "wow": 0.35,
+          "flutter": 0.2,
+          "time": 3.2,
+          "repeats": 1,
+          "smear": 0,
+          "echo": 1,
+          "spread": 0.5,
+          "output": -3,
+          "mix": 1
+        }
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "clock"
+        },
+        "to": {
+          "module": 2,
+          "port": "gate"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "audio"
+        },
+        "to": {
+          "module": 5,
+          "port": "a"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 4,
+          "port": "audio"
+        },
+        "to": {
+          "module": 5,
+          "port": "b"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 5,
+          "port": "audio"
+        },
+        "to": {
+          "module": 6,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "envelope"
+        },
+        "to": {
+          "module": 6,
+          "port": "gain_cv"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 6,
+          "port": "audio"
+        },
+        "to": {
+          "module": 7,
+          "port": "left"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 7,
+        "port": "left",
+        "bus_channel": 0
+      },
+      {
+        "module": 7,
+        "port": "right",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 12000,
+      "end": 470000
+    }
+  ],
+  "frequencies": []
+}
