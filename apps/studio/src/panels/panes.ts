@@ -16,6 +16,8 @@ import { QuantizerPane } from './widgets/QuantizerPane';
 import { GroovePane, type GrooveHost } from './widgets/GroovePane';
 import { ChordPane } from './widgets/ChordPane';
 import { ShapeLfoPane } from './widgets/ShapeLfoPane';
+import { TapePane } from './widgets/TapePane';
+import { SoundFieldPane } from './widgets/SoundFieldPane';
 
 /** Everything a display pane may read or write. Values go through the engine via `setValue`. */
 export interface PaneContext {
@@ -112,6 +114,10 @@ export function buildPane(kind: PaneKind, c: PaneContext): Pane | null {
     case 'chord': return new ChordPane(c);
     case 'shapelfo':
       return c.param('shape') ? new ShapeLfoPane(c) : null;
+    case 'tape':
+      return c.param('hold') ? new TapePane(c) : null;
+    case 'soundfield':
+      return c.param('c1_x') && c.param('t1_source') ? new SoundFieldPane(c) : null;
     default: return null;
   }
 }

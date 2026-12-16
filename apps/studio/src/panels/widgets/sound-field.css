@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Sound Field. Each cloud has one colour on the field, its grains and its chip; ink marks the selection, rust is live. */
+.sf-pane {
+  --sf-cloud-1: var(--accent-teal); --sf-cloud-2: var(--accent-ochre);
+  --sf-cloud-3: var(--accent-plum); --sf-cloud-4: var(--accent-blue);
+  width: 100%; min-width: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 10px;
+  font-family: var(--sans); color: var(--ink); user-select: none; -webkit-user-select: none;
+}
+.sf-field {
+  position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 10px;
+  background: var(--card2); touch-action: none; -webkit-touch-callout: none;
+}
+.sf-field::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: .5px solid var(--hair); pointer-events: none; }
+.sf-canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.sf-canvas canvas { display: block; }
+.sf-pane.dragging .sf-field { cursor: grabbing !important; }
+
+/* Keyboard and screen-reader stand-ins for what the canvas draws; pointers go to the field. */
+.sf-spot { position: absolute; padding: 0; border: 0; background: transparent; transform: translate(-50%, -50%); pointer-events: none; outline: 0; }
+.sf-spot[hidden] { display: none; }
+.sf-spot-cloud { width: 34px; height: 34px; border-radius: 50%; }
+.sf-spot-tile { width: 30%; height: 26%; border-radius: 10px; }
+.sf-pane:not(.by-pointer) .sf-spot:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.sf-bar { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.sf-chips { display: flex; gap: 8px; }
+.sf-chip {
+  appearance: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--sf-cloud); background: transparent; color: var(--sf-cloud); font: 600 12px var(--sans);
+  touch-action: manipulation;
+}
+.sf-chip:not(.audible) { border-style: dashed; border-width: 1px; }
+.sf-chip.audible { background: var(--sf-cloud); color: var(--card); }
+.sf-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--ink); }
+.sf-chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.sf-add:focus-visible, .sf-option:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sf-caption { flex: 1; font-size: 11.5px; color: var(--mute); }
+.sf-add {
+  appearance: none; height: 32px; padding: 0 14px; border: .5px solid var(--hair); border-radius: 8px;
+  background: transparent; color: var(--ink); font: 500 11.5px var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.sf-add:hover { background: var(--card2); }
+.sf-add[hidden] { display: none; }
+
+/* Both faces of the strip share one grid cell, so choosing a tile never changes the card's height. */
+.sf-strip { display: grid; }
+.sf-controls, .sf-picker { grid-area: 1 / 1; display: grid; align-content: start; }
+.sf-controls[hidden], .sf-picker[hidden] { display: grid; visibility: hidden; }
+.sf-controls { grid-template-columns: repeat(3, 1fr); gap: 4px 20px; }
+.sf-slider { min-width: 0; height: 40px; padding: 2px 6px 0; border-radius: 7px; cursor: ew-resize; outline: 0; touch-action: none; }
+.sf-slider:focus-visible { box-shadow: 0 0 0 1.5px var(--ink); }
+.sf-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; line-height: 18px; white-space: nowrap; }
+.sf-slider-name { font-size: 11px; color: var(--mute); }
+.sf-slider-value { font: 11px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.sf-slider-track { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--hair2); }
+.sf-slider-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--ink); }
+.sf-slider-thumb { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-sizing: border-box; box-shadow: 0 0 0 .5px var(--ink); }
+.sf-slider-live { display: none; position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--rust); pointer-events: none; }
+.sf-picker { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sf-option {
+  appearance: none; min-width: 0; height: 38px; padding: 0 8px; border: .5px solid var(--hair); border-radius: 8px; background: transparent;
+  color: var(--ink); font: 500 11.5px var(--sans); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: manipulation;
+}
+.sf-option:hover { background: var(--card2); }
+.sf-option[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+
+[data-hit="touch"] .sf-chip { width: 44px; height: 44px; font-size: 14px; }
+[data-hit="touch"] .sf-add { height: 44px; }
+[data-hit="touch"] .sf-chips { gap: 10px; }
+[data-hit="touch"] .sf-slider { height: 48px; padding-top: 5px; }
+[data-hit="touch"] .sf-slider-thumb { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+[data-hit="touch"] .sf-option { height: 46px; }

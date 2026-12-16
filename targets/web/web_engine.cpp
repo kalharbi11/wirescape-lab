@@ -100,6 +100,7 @@ struct Web {
     std::vector<MidiSource> sources; // enabled Web MIDI inputs, set by the page
     std::string reply;
     wirescape::document::telemetry::Sampler telemetry;
+    std::set<uint32_t> readouts; // subscribeReadouts: the instances whose readouts telemetry carries
 
     const ws2_descriptor *descriptor(const Json &m) {
         auto type = m.at("module").get<std::string>();
@@ -441,6 +442,7 @@ struct Web {
         auto type = command.at("type").get<std::string>();
         if (type == "loadGraph") {
             commit(command.at("patch"), false);
+            readouts.clear(); // a new document: the client subscribes again, as on the sidecar
             return nullptr;
         }
         if (type == "panic") {
@@ -459,6 +461,20 @@ struct Web {
             return nullptr;
         }
         need(bool(live), "unavailable", "No graph loaded");
+        // Replace semantics, at most 8 instances (Session, ENGINE_PROTOCOL subscribeReadouts).
+        if (type == "subscribeReadouts") {
+            const auto &ids = command.at("moduleIds");
+            need(ids.is_array(), "invalid", "Invalid moduleIds");
+            need(ids.size() <= 8, "limit", "At most 8 readout subscriptions");
+            std::set<uint32_t> next;
+            for (const auto &id : ids) {
+                const auto module = integer(id);
+                node(patch, module); // not-found for an unknown instance
+                next.insert(module);
+            }
+            readouts.swap(next);
+            return nullptr;
+        }
         if (type == "setParam") {
             auto id = integer(command.at("moduleId"));
             auto &m = node(patch, id);
@@ -628,12 +644,14 @@ Json catalogue_json(AppEngine *engine) {
             }
             params.push_back(value);
         }
-        result.push_back(
-            {{"id", d->id}, {"name", d->name}, {"category", wirescape_sidecar_category(d->id)}, {"ports", ports}, {"parameters", params}});
+        Json entry = {{"id", d->id}, {"name", d->name}, {"category", wirescape_sidecar_category(d->id)}, {"ports", ports}, {"parameters", params}};
+        if (auto table = wirescape::document::telemetry::readout_catalogue(d); !table.empty())
+            entry["readouts"] = std::move(table);
+        result.push_back(std::move(entry));
     }
     // What this engine implements beyond the bridge's own list; WebBridge advertises it in
-    // hello.capabilities, so an older wasm never claims applyGraph.
-    return {{"modules", result}, {"capabilities", Json::array({"applyGraph"})}};
+    // hello.capabilities, so an older wasm never claims applyGraph or telemetry.readouts.
+    return {{"modules", result}, {"capabilities", Json::array({"applyGraph", "telemetry.readouts"})}};
 }
 } // namespace
 
@@ -710,7 +728,7 @@ const char *wsw_telemetry() {
                 }
         }
     }
-    auto snapshot = web->telemetry.sample(web->live.get());
+    auto snapshot = web->telemetry.sample(web->live.get(), &web->readouts);
     Json result = {{"meters", meters}, {"scope", scope}, {"outputs", outputs}, {"heldNotes", Json(web->held)}};
     result.update(snapshot); // Complete render-backed maps; never reuse the previous graph.
     web->reply = result.dump();

@@ -315,7 +315,7 @@ export class Panel {
     // Declared readouts (0029 §5): rows appear only once a value arrives, so a static card is unchanged.
     const decls = readoutsOf(d);
     if (decls.length) {
-      this.readouts = new ReadoutsPane(moduleId, decls, host.ticker, this.root);
+      this.readouts = new ReadoutsPane(moduleId, decls, host.ticker, this.root, this.layout.readoutRows);
     }
     this.refreshVisibility();
   }

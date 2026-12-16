@@ -1,0 +1,47 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "Sound Field as it opens",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 8,
+  "seed": 7,
+  "peak_limit": 1.0,
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "Sound Field as it opens",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.sound_field",
+        "version": 1,
+        "parameters": {}
+      }
+    ],
+    "connections": [],
+    "outputs": [
+      {
+        "module": 1,
+        "port": "left",
+        "bus_channel": 0
+      },
+      {
+        "module": 1,
+        "port": "right",
+        "bus_channel": 1
+      }
+    ]
+  },
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 96000,
+      "end": 384000
+    }
+  ],
+  "frequencies": []
+}

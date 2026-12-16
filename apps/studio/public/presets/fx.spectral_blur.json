@@ -1,0 +1,66 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "format": 1,
+  "presets": [
+    {
+      "name": "Halo",
+      "params": {
+        "blur": 0.3,
+        "time": 8,
+        "spread": 0.05,
+        "tone": -0.1,
+        "width": 0.8,
+        "freeze": 0,
+        "mix": 1
+      }
+    },
+    {
+      "name": "Half dissolved",
+      "params": {
+        "blur": 0.6,
+        "time": 14,
+        "spread": 0.1,
+        "tone": -0.15,
+        "width": 0.7,
+        "freeze": 0,
+        "mix": 1
+      }
+    },
+    {
+      "name": "One wash",
+      "params": {
+        "blur": 1,
+        "time": 20,
+        "spread": 0.1,
+        "tone": -0.2,
+        "width": 0.8,
+        "freeze": 0,
+        "mix": 1
+      }
+    },
+    {
+      "name": "Dark cluster",
+      "params": {
+        "blur": 1,
+        "time": 40,
+        "spread": 0.6,
+        "tone": -0.5,
+        "width": 1,
+        "freeze": 0,
+        "mix": 1
+      }
+    },
+    {
+      "name": "Quick smear",
+      "params": {
+        "blur": 0.75,
+        "time": 2,
+        "spread": 0,
+        "tone": 0,
+        "width": 0.6,
+        "freeze": 0,
+        "mix": 1
+      }
+    }
+  ]
+}

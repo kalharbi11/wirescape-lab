@@ -1,0 +1,174 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "code": "FIELD",
+ "accent": "standard",
+ "layout": "tall",
+ "panes": [
+  "soundfield"
+ ],
+ "readouts": "hidden",
+ "sections": [
+  {
+   "cells": [
+    {
+     "label": "MOTION",
+     "grow": 3,
+     "params": [
+      "drift",
+      "drift_rate"
+     ]
+    },
+    {
+     "label": "GRAINS",
+     "grow": 3,
+     "params": [
+      "scatter",
+      "reverse"
+     ]
+    },
+    {
+     "label": "OUTPUT",
+     "grow": 4,
+     "params": [
+      "tone",
+      "space",
+      "level"
+     ]
+    }
+   ]
+  }
+ ],
+ "short": {
+  "drift_rate": "Rate"
+ },
+ "railLabels": {
+  "c1_x": "C1 X",
+  "c1_y": "C1 Y",
+  "c1_reach": "C1 Reach",
+  "c1_size": "C1 Size",
+  "c1_density": "C1 Dens",
+  "c1_pitch": "C1 Pitch",
+  "c1_spread": "C1 Spread",
+  "c1_level": "C1 Level",
+  "c2_x": "C2 X",
+  "c2_y": "C2 Y",
+  "c2_reach": "C2 Reach",
+  "c2_size": "C2 Size",
+  "c2_density": "C2 Dens",
+  "c2_pitch": "C2 Pitch",
+  "c2_spread": "C2 Spread",
+  "c2_level": "C2 Level",
+  "c3_x": "C3 X",
+  "c3_y": "C3 Y",
+  "c3_reach": "C3 Reach",
+  "c3_size": "C3 Size",
+  "c3_density": "C3 Dens",
+  "c3_pitch": "C3 Pitch",
+  "c3_spread": "C3 Spread",
+  "c3_level": "C3 Level",
+  "c4_x": "C4 X",
+  "c4_y": "C4 Y",
+  "c4_reach": "C4 Reach",
+  "c4_size": "C4 Size",
+  "c4_density": "C4 Dens",
+  "c4_pitch": "C4 Pitch",
+  "c4_spread": "C4 Spread",
+  "c4_level": "C4 Level",
+  "t1_x": "T1 X",
+  "t1_y": "T1 Y",
+  "t2_x": "T2 X",
+  "t2_y": "T2 Y",
+  "t3_x": "T3 X",
+  "t3_y": "T3 Y",
+  "t4_x": "T4 X",
+  "t4_y": "T4 Y",
+  "t5_x": "T5 X",
+  "t5_y": "T5 Y",
+  "t6_x": "T6 X",
+  "t6_y": "T6 Y",
+  "t7_x": "T7 X",
+  "t7_y": "T7 Y",
+  "drift_rate": "Rate"
+ },
+ "roles": {
+  "drift": "trim",
+  "drift_rate": "trim",
+  "scatter": "trim",
+  "reverse": "trim",
+  "tone": "trim",
+  "space": "trim",
+  "level": "trim"
+ },
+ "hidden": [
+  "c1_x",
+  "c1_y",
+  "c1_reach",
+  "c1_size",
+  "c1_density",
+  "c1_pitch",
+  "c1_spread",
+  "c1_level",
+  "c2_x",
+  "c2_y",
+  "c2_reach",
+  "c2_size",
+  "c2_density",
+  "c2_pitch",
+  "c2_spread",
+  "c2_level",
+  "c3_x",
+  "c3_y",
+  "c3_reach",
+  "c3_size",
+  "c3_density",
+  "c3_pitch",
+  "c3_spread",
+  "c3_level",
+  "c4_x",
+  "c4_y",
+  "c4_reach",
+  "c4_size",
+  "c4_density",
+  "c4_pitch",
+  "c4_spread",
+  "c4_level",
+  "t1_source",
+  "t1_x",
+  "t1_y",
+  "t2_source",
+  "t2_x",
+  "t2_y",
+  "t3_source",
+  "t3_x",
+  "t3_y",
+  "t4_source",
+  "t4_x",
+  "t4_y",
+  "t5_source",
+  "t5_x",
+  "t5_y",
+  "t6_source",
+  "t6_x",
+  "t6_y",
+  "t7_source",
+  "t7_x",
+  "t7_y"
+ ],
+ "modPorts": [
+  "c1_x",
+  "c1_y",
+  "drift"
+ ],
+ "paneOptions": {
+  "soundfield": {
+   "recordings": [
+    {"name": "Blackbird", "seconds": 17.0, "peaks": "342a477f81cacfc2bbd598f1ff6433a090814030282726272d2e2a2b3936333b3b354548416b6cb296d2f35cbc93fc7cac5b7d472f2c312e2a2d2f32372f2929257da1b8d8e0687e67b4c67cecc8d27ca4a9472e333140364140392f39362e2e"},
+    {"name": "Song thrush", "seconds": 17.0, "peaks": "369745a592588cd7636dd6a92e2bc3d22c2b28a1969395292c2728288eafb3a48d272b2824262c26252f273a2d4245334f493b30272222232cff86c389a62ff8e8a94dbfe981a4312897c5886f7d74debf4729272c25292e2a24212923242e2e"},
+    {"name": "Tawny owl", "seconds": 17.0, "peaks": "bfb5c0cbc1c9805c584e4b4d4f524b504b4e574e4d56504b4e585577714e4bc2dde5e1d8d2ffe7b7544d5353505458595762574b51524f464651484d4d4d4f4544a1afbca461434b4f4844474446475c584b4d484d4c50504b4c4457484741bf"},
+    {"name": "Waterfall", "seconds": 17.0, "peaks": "b3bbc7bcc7c4bea7b0bfffc3c8c0b6b9b2b3a0abb1bdb6b2cfd8bcc2bed4c4cbbbc1b4c0b1c0cac8b2b5bbcabeb0c4bdc3b7c2c8c8c8bee5bec2c1c5b3b0c6cdcfb5c9e1a9b4b7bdd1b7b6ddacd4b0d5c2b5ccabc9d1b3b9baacb5abbac7aecf"},
+    {"name": "Wind in leaves", "seconds": 17.0, "peaks": "b3a1ac7f80cd7ba4999c939fffa8a6d4b08bb5937d858e9395c6c8b7857793849694ae8062d992848f91b2caa5e7b8c3aeba94a0b687818fc2d6afaea0b9c0d1c1dfd06f95bebac798cda57fc5aebeaaba98bea198948475899298a78ca1b49d"},
+    {"name": "Forest song", "seconds": 17.0, "peaks": "3e3e3f43414e70939ca4bfd8c6ffe2efcbd85c545a564f4f464440404a3f40453f4243454145413e46454d4a4a46455975b1c7b9b4b9cfe9f7d4c8c29d66424141403c463e43443e45454145494957585d515256524944484649584a40424241"}
+   ]
+  }
+ }
+}

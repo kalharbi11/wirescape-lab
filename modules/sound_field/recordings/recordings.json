@@ -1,0 +1,67 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "note": "The order of this list is permanent once shipped: patches store a recording by its position (source 2 = first, 3 = second, ...). Only append; never rename ids, remove or reorder. Edit with recordings.py, not by hand. The web app is public: CC0, public domain or your own recordings only.",
+ "sampleRate": 22050,
+ "recordings": [
+  {
+   "id": "blackbird",
+   "name": "Blackbird",
+   "what": "Solo blackbird song in a forest, south of France (Freesound: 'Blackbird song, solo, Good quality, Forest South of France')",
+   "author": "Sacha.Julien",
+   "link": "https://freesound.org/people/Sacha.Julien/sounds/725332/",
+   "licence": "Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/), as shown in the licence box of the sound's own Freesound page",
+   "fetched": "2026-12-16",
+   "changes": "cut to 18.5 s from 0.5 s into the file; from the 128 kbps HQ preview MP3 offered on the page; mixed to mono, low-passed and resampled to 22050 Hz, high-passed at 90 Hz, level matched (RMS -26 dBFS, peak at most -1.5 dBFS), end crossfaded into the start (up to 1.5 s)"
+  },
+  {
+   "id": "song_thrush",
+   "name": "Song thrush",
+   "what": "Song thrush with other woodland birds (Freesound: 'Song Thrush')",
+   "author": "richwise",
+   "link": "https://freesound.org/people/richwise/sounds/795708/",
+   "licence": "Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/), as shown in the licence box of the sound's own Freesound page",
+   "fetched": "2026-12-16",
+   "changes": "cut to 18.5 s from 18 s into the file; from the 128 kbps HQ preview MP3 offered on the page; mixed to mono, low-passed and resampled to 22050 Hz, high-passed at 90 Hz, level matched (RMS -26 dBFS, peak at most -1.5 dBFS), end crossfaded into the start (up to 1.5 s)"
+  },
+  {
+   "id": "tawny_owl",
+   "name": "Tawny owl",
+   "what": "Tawny owl hooting at night (Freesound: 'Tawny owl hooting')",
+   "author": "Patrick_Corra",
+   "link": "https://freesound.org/people/Patrick_Corra/sounds/745208/",
+   "licence": "Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/), as shown in the licence box of the sound's own Freesound page",
+   "fetched": "2026-12-16",
+   "changes": "cut to 18.5 s from 0 s into the file; from the 128 kbps HQ preview MP3 offered on the page; low-passed at 4000 Hz (6th order) to take out hiss; mixed to mono, low-passed and resampled to 22050 Hz, high-passed at 90 Hz, level matched (RMS -26 dBFS, peak at most -1.5 dBFS), end crossfaded into the start (up to 1.5 s)"
+  },
+  {
+   "id": "waterfall",
+   "name": "Waterfall",
+   "what": "Steady waterfall ambience (Freesound: 'Ambiance_Waterfall_Loop_04.wav'), stereo mixed to mono",
+   "author": "Nox_Sound",
+   "link": "https://freesound.org/people/Nox_Sound/sounds/511075/",
+   "licence": "Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/), as shown in the licence box of the sound's own Freesound page",
+   "fetched": "2026-12-16",
+   "changes": "cut to 18.5 s from 3 s into the file; from the 128 kbps HQ preview MP3 offered on the page; mixed to mono, low-passed and resampled to 22050 Hz, high-passed at 90 Hz, level matched (RMS -26 dBFS, peak at most -1.5 dBFS), end crossfaded into the start (up to 1.5 s)"
+  },
+  {
+   "id": "wind_leaves",
+   "name": "Wind in leaves",
+   "what": "Wind in rustling leaves (Freesound: 'Rustling leaves'), stereo mixed to mono",
+   "author": "Kinoton",
+   "link": "https://freesound.org/people/Kinoton/sounds/347557/",
+   "licence": "Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/), as shown in the licence box of the sound's own Freesound page",
+   "fetched": "2026-12-16",
+   "changes": "cut to 18.5 s from 0.2 s into the file; from the 128 kbps HQ preview MP3 offered on the page; mixed to mono, low-passed and resampled to 22050 Hz, high-passed at 90 Hz, level matched (RMS -26 dBFS, peak at most -1.5 dBFS), end crossfaded into the start (up to 1.5 s)"
+  },
+  {
+   "id": "forest_song",
+   "name": "Forest song",
+   "what": "Forest ambience with a bird singing, Warsaw suburb (Freesound: 'Forest ambient with a birdsong'), stereo mixed to mono",
+   "author": "unfa",
+   "link": "https://freesound.org/people/unfa/sounds/160280/",
+   "licence": "Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/), as shown in the licence box of the sound's own Freesound page",
+   "fetched": "2026-12-16",
+   "changes": "cut to 18.5 s from 20 s into the file; from the 128 kbps HQ preview MP3 offered on the page; mixed to mono, low-passed and resampled to 22050 Hz, high-passed at 90 Hz, level matched (RMS -26 dBFS, peak at most -1.5 dBFS), end crossfaded into the start (up to 1.5 s)"
+  }
+ ]
+}

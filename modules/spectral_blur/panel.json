@@ -1,0 +1,63 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "BLUR",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "cells": [
+        {
+          "label": "01 / BLUR",
+          "rows": [
+            [
+              "blur"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "label": "02 / WASH",
+          "rows": [
+            [
+              "time",
+              "spread"
+            ],
+            [
+              "tone",
+              "width"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "tone": "band",
+      "cells": [
+        {
+          "label": "03 / OUT",
+          "rows": [
+            [
+              "freeze",
+              "mix"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "blur": "hero",
+    "time": "primary",
+    "spread": "primary",
+    "tone": "secondary",
+    "width": "secondary",
+    "freeze": "toggle",
+    "mix": "secondary"
+  },
+  "modPorts": [
+    "blur"
+  ]
+}

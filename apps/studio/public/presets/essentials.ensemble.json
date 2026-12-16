@@ -1,0 +1,156 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "format": 1,
+  "presets": [
+    {
+      "name": "Classic one",
+      "params": {
+        "mode": 0,
+        "depth": 0.5,
+        "speed": 1,
+        "shimmer": 0,
+        "drift": 0,
+        "size": 1,
+        "warmth": 0.3,
+        "bloom": 0,
+        "width": 1,
+        "mix": 0.5
+      }
+    },
+    {
+      "name": "Classic two",
+      "params": {
+        "mode": 1,
+        "depth": 0.5,
+        "speed": 1,
+        "shimmer": 0,
+        "drift": 0,
+        "size": 1,
+        "warmth": 0.3,
+        "bloom": 0,
+        "width": 1,
+        "mix": 0.5
+      }
+    },
+    {
+      "name": "Spinning",
+      "params": {
+        "mode": 2,
+        "depth": 0.55,
+        "speed": 1,
+        "shimmer": 0,
+        "drift": 0.2,
+        "size": 1,
+        "warmth": 0.4,
+        "bloom": 0,
+        "width": 1,
+        "mix": 0.8
+      }
+    },
+    {
+      "name": "String machine",
+      "params": {
+        "mode": 3,
+        "depth": 0.5,
+        "speed": 1,
+        "shimmer": 0.55,
+        "drift": 0.3,
+        "size": 1,
+        "warmth": 0.45,
+        "bloom": 0,
+        "width": 1,
+        "mix": 0.75
+      }
+    },
+    {
+      "name": "Wide orchestra",
+      "params": {
+        "mode": 4,
+        "depth": 0.5,
+        "speed": 1,
+        "shimmer": 0.35,
+        "drift": 0.3,
+        "size": 1,
+        "warmth": 0.4,
+        "bloom": 0,
+        "width": 1.3,
+        "mix": 0.6
+      }
+    },
+    {
+      "name": "Slow tide",
+      "params": {
+        "mode": 4,
+        "depth": 0.75,
+        "speed": 0.3,
+        "shimmer": 0.15,
+        "drift": 0.6,
+        "size": 1.8,
+        "warmth": 0.55,
+        "bloom": 0,
+        "width": 1,
+        "mix": 0.65
+      }
+    },
+    {
+      "name": "Dark choir",
+      "params": {
+        "mode": 4,
+        "depth": 0.6,
+        "speed": 1,
+        "shimmer": 0.45,
+        "drift": 0.3,
+        "size": 2,
+        "warmth": 0.85,
+        "bloom": 0.35,
+        "width": 1,
+        "mix": 0.8
+      }
+    },
+    {
+      "name": "Dissolve",
+      "params": {
+        "mode": 4,
+        "depth": 0.65,
+        "speed": 0.5,
+        "shimmer": 0.3,
+        "drift": 0.8,
+        "size": 4,
+        "warmth": 0.6,
+        "bloom": 0.85,
+        "width": 1.4,
+        "mix": 0.85
+      }
+    },
+    {
+      "name": "Seasick",
+      "params": {
+        "mode": 3,
+        "depth": 0.95,
+        "speed": 1.4,
+        "shimmer": 0.2,
+        "drift": 0.7,
+        "size": 1.5,
+        "warmth": 0.6,
+        "bloom": 0,
+        "width": 1,
+        "mix": 0.9
+      }
+    },
+    {
+      "name": "Silver flange",
+      "params": {
+        "mode": 0,
+        "depth": 0.45,
+        "speed": 0.2,
+        "shimmer": 0,
+        "drift": 0.2,
+        "size": 0.5,
+        "warmth": 0.15,
+        "bloom": 0.8,
+        "width": 1,
+        "mix": 0.5
+      }
+    }
+  ]
+}

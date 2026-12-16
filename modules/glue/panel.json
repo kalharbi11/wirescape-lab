@@ -1,0 +1,80 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "GLUE",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "cells": [
+        {
+          "label": "01 / DETECT",
+          "grow": 2,
+          "rows": [
+            [
+              "threshold"
+            ],
+            [
+              "ratio",
+              "sc_hpf"
+            ]
+          ]
+        },
+        {
+          "label": "02 / TIME",
+          "rows": [
+            [
+              "attack"
+            ],
+            [
+              "release"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "label": "03 / CHARACTER",
+          "rows": [
+            [
+              "voice"
+            ],
+            [
+              "colour"
+            ]
+          ]
+        },
+        {
+          "label": "04 / OUTPUT",
+          "rows": [
+            [
+              "makeup",
+              "mix"
+            ],
+            [
+              "range"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "threshold": "THRESH",
+    "sc_hpf": "SC HPF",
+    "colour": "COLOUR"
+  },
+  "roles": {
+    "threshold": "hero",
+    "ratio": "select",
+    "sc_hpf": "trim",
+    "attack": "select",
+    "release": "select",
+    "voice": "mode",
+    "colour": "primary",
+    "makeup": "secondary",
+    "mix": "secondary",
+    "range": "trim"
+  }
+}

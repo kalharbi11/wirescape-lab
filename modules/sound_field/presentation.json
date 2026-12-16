@@ -1,0 +1,1027 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.sound_field",
+ "name": "Sound Field",
+ "category": "Synth Voice",
+ "keywords": [
+  "granular",
+  "grains",
+  "sampler",
+  "sample",
+  "field recording",
+  "nature",
+  "forest",
+  "birds",
+  "texture",
+  "ambient",
+  "cloud",
+  "soundscape"
+ ],
+ "ports": [
+  {
+   "id": "live_left",
+   "name": "Live L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": "live"
+  },
+  {
+   "id": "live_right",
+   "name": "Live R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": "live"
+  },
+  {
+   "id": "record",
+   "name": "Record",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "sum",
+   "stereo_pair": null
+  },
+  {
+   "id": "left",
+   "name": "Out L",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "right",
+   "name": "Out R",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  }
+ ],
+ "parameters": [
+  {
+   "id": "c1_x",
+   "name": "Cloud 1 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.22,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c1_y",
+   "name": "Cloud 1 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.24,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c1_reach",
+   "name": "Cloud 1 Reach",
+   "minimum": 0.005,
+   "maximum": 0.5,
+   "default": 0.07,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c1_size",
+   "name": "Cloud 1 Size",
+   "minimum": 0.03,
+   "maximum": 6,
+   "default": 2.2,
+   "unit": "s",
+   "taper": "log",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c1_density",
+   "name": "Cloud 1 Density",
+   "minimum": 0.25,
+   "maximum": 12,
+   "default": 4,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c1_pitch",
+   "name": "Cloud 1 Pitch",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c1_spread",
+   "name": "Cloud 1 Spread",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.7,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c1_level",
+   "name": "Cloud 1 Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.8,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c2_x",
+   "name": "Cloud 2 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.6,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c2_y",
+   "name": "Cloud 2 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c2_reach",
+   "name": "Cloud 2 Reach",
+   "minimum": 0.005,
+   "maximum": 0.5,
+   "default": 0.06,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c2_size",
+   "name": "Cloud 2 Size",
+   "minimum": 0.03,
+   "maximum": 6,
+   "default": 3.0,
+   "unit": "s",
+   "taper": "log",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c2_density",
+   "name": "Cloud 2 Density",
+   "minimum": 0.25,
+   "maximum": 12,
+   "default": 4,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c2_pitch",
+   "name": "Cloud 2 Pitch",
+   "minimum": -24,
+   "maximum": 24,
+   "default": -12,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c2_spread",
+   "name": "Cloud 2 Spread",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c2_level",
+   "name": "Cloud 2 Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.55,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c3_x",
+   "name": "Cloud 3 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.34,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c3_y",
+   "name": "Cloud 3 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.8,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c3_reach",
+   "name": "Cloud 3 Reach",
+   "minimum": 0.005,
+   "maximum": 0.5,
+   "default": 0.04,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c3_size",
+   "name": "Cloud 3 Size",
+   "minimum": 0.03,
+   "maximum": 6,
+   "default": 1.2,
+   "unit": "s",
+   "taper": "log",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c3_density",
+   "name": "Cloud 3 Density",
+   "minimum": 0.25,
+   "maximum": 12,
+   "default": 3,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c3_pitch",
+   "name": "Cloud 3 Pitch",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c3_spread",
+   "name": "Cloud 3 Spread",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.8,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c3_level",
+   "name": "Cloud 3 Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c4_x",
+   "name": "Cloud 4 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.8,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c4_y",
+   "name": "Cloud 4 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.3,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c4_reach",
+   "name": "Cloud 4 Reach",
+   "minimum": 0.005,
+   "maximum": 0.5,
+   "default": 0.03,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "c4_size",
+   "name": "Cloud 4 Size",
+   "minimum": 0.03,
+   "maximum": 6,
+   "default": 0.4,
+   "unit": "s",
+   "taper": "log",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c4_density",
+   "name": "Cloud 4 Density",
+   "minimum": 0.25,
+   "maximum": 12,
+   "default": 3,
+   "unit": "",
+   "taper": "log",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c4_pitch",
+   "name": "Cloud 4 Pitch",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "c4_spread",
+   "name": "Cloud 4 Spread",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.8,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "c4_level",
+   "name": "Cloud 4 Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "t1_source",
+   "name": "Tile 1 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 2,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t1_x",
+   "name": "Tile 1 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.19,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t1_y",
+   "name": "Tile 1 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.2,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t2_source",
+   "name": "Tile 2 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 3,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t2_x",
+   "name": "Tile 2 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.52,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t2_y",
+   "name": "Tile 2 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.17,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t3_source",
+   "name": "Tile 3 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t3_x",
+   "name": "Tile 3 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.82,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t3_y",
+   "name": "Tile 3 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.24,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t4_source",
+   "name": "Tile 4 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 5,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t4_x",
+   "name": "Tile 4 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.25,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t4_y",
+   "name": "Tile 4 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.53,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t5_source",
+   "name": "Tile 5 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 6,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t5_x",
+   "name": "Tile 5 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.62,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t5_y",
+   "name": "Tile 5 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.52,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t6_source",
+   "name": "Tile 6 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 7,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t6_x",
+   "name": "Tile 6 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.3,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t6_y",
+   "name": "Tile 6 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.84,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t7_source",
+   "name": "Tile 7 Sound",
+   "minimum": 0,
+   "maximum": 7,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Empty"
+    },
+    {
+     "value": 1,
+     "label": "Live input"
+    },
+    {
+     "value": 2,
+     "label": "Blackbird"
+    },
+    {
+     "value": 3,
+     "label": "Song thrush"
+    },
+    {
+     "value": 4,
+     "label": "Tawny owl"
+    },
+    {
+     "value": 5,
+     "label": "Waterfall"
+    },
+    {
+     "value": 6,
+     "label": "Wind in leaves"
+    },
+    {
+     "value": 7,
+     "label": "Forest song"
+    }
+   ]
+  },
+  {
+   "id": "t7_x",
+   "name": "Tile 7 X",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.78,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "t7_y",
+   "name": "Tile 7 Y",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.84,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "drift",
+   "name": "Drift",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.25,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "drift_rate",
+   "name": "Drift Rate",
+   "minimum": 0.005,
+   "maximum": 0.5,
+   "default": 0.03,
+   "unit": "Hz",
+   "taper": "log",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "scatter",
+   "name": "Scatter",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.25,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "reverse",
+   "name": "Reverse",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "tone",
+   "name": "Tone",
+   "minimum": -1,
+   "maximum": 1,
+   "default": -0.15,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "space",
+   "name": "Space",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.3,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "level",
+   "name": "Level",
+   "minimum": -40,
+   "maximum": 12,
+   "default": 0,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "code": "LUSH",
+ "layout": "tall",
+ "accent": "standard",
+ "sections": [
+  {
+   "label": "SPACE",
+   "cells": [
+    {
+     "label": "01 / SPACE",
+     "rows": [
+      [
+       "space"
+      ],
+      [
+       "size",
+       "decay"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "CLOUD",
+   "cells": [
+    {
+     "label": "02 / CLOUD",
+     "rows": [
+      [
+       "smear",
+       "bloom"
+      ],
+      [
+       "predelay"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "MOTION",
+   "cells": [
+    {
+     "label": "03 / MOTION",
+     "rows": [
+      [
+       "motion",
+       "rate"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "TONE",
+   "cells": [
+    {
+     "label": "04 / INPUT",
+     "rows": [
+      [
+       "low_cut",
+       "high_cut"
+      ]
+     ]
+    },
+    {
+     "label": "05 / TAIL",
+     "rows": [
+      [
+       "low_damp",
+       "high_damp"
+      ],
+      [
+       "damp_freq"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "OUT",
+   "tone": "band",
+   "cells": [
+    {
+     "label": "06 / OUTPUT",
+     "rows": [
+      [
+       "freeze"
+      ],
+      [
+       "width",
+       "level"
+      ],
+      [
+       "mix"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "short": {
+  "predelay": "PRE",
+  "low_cut": "LOW CUT",
+  "high_cut": "HIGH CUT",
+  "low_damp": "LOW",
+  "high_damp": "HIGH",
+  "damp_freq": "FREQ"
+ },
+ "roles": {
+  "space": "select",
+  "size": "primary",
+  "decay": "hero",
+  "smear": "primary",
+  "bloom": "primary",
+  "predelay": "trim",
+  "motion": "secondary",
+  "rate": "trim",
+  "low_cut": "trim",
+  "high_cut": "trim",
+  "low_damp": "trim",
+  "high_damp": "secondary",
+  "damp_freq": "trim",
+  "freeze": "select",
+  "width": "trim",
+  "level": "trim",
+  "mix": "primary"
+ },
+ "modPorts": [
+  "size",
+  "decay",
+  "freeze"
+ ]
+}
