@@ -2518,6 +2518,15 @@ export class App {
       const reported = this.lastStatus?.audio.unavailableDrivers;
       const unavailable = Array.isArray(reported) ? reported.filter(d =>
         d && typeof d.hostApi === 'string' && typeof d.name === 'string') : [];
+      if (!devices.length && !unavailable.length && window.wirescape?.web) {
+        // A browser offers no device list: it plays through the system's current output.
+        const rate = this.lastStatus?.audio.sampleRate;
+        const web = el('div', 'muted', `Browser audio${rate ? ` · ${(rate / 1000).toFixed(1)} kHz` : ''}. ` +
+          'Sound plays through this device\'s current output; choose speakers or headphones in its sound settings.');
+        web.dataset.testid = 'audio-web-output';
+        audioFields.append(web);
+        return;
+      }
       if (!devices.length && !unavailable.length) {
         const missing = this.lastStatus?.audio.deviceId;
         const empty = el('div', 'muted', missing
