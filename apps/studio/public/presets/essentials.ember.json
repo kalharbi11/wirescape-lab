@@ -1,0 +1,226 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {
+   "name": "Warm bus",
+   "params": {
+    "drive": 6,
+    "circuit": 2,
+    "character": 0.4,
+    "emphasis": -0.2,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 1.5,
+    "high": -1,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 0.7
+   }
+  },
+  {
+   "name": "Tape crisp",
+   "params": {
+    "drive": 14,
+    "circuit": 1,
+    "character": 0.7,
+    "emphasis": 0.3,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 0,
+    "high": 2,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 1
+   }
+  },
+  {
+   "name": "Tube drums",
+   "params": {
+    "drive": 18,
+    "circuit": 3,
+    "character": 0.6,
+    "emphasis": 0,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 2,
+    "high": 0,
+    "env_attack": 2,
+    "env_release": 80,
+    "env_drive": 6,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 0.85
+   }
+  },
+  {
+   "name": "Fuzz wreck",
+   "params": {
+    "drive": 30,
+    "circuit": 6,
+    "character": 0.8,
+    "emphasis": 0,
+    "filter_type": 1,
+    "cutoff": 3500,
+    "resonance": 0.4,
+    "low": -2,
+    "high": 0,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": -3,
+    "mix": 1
+   }
+  },
+  {
+   "name": "Filtered grit",
+   "params": {
+    "drive": 22,
+    "circuit": 4,
+    "character": 0.5,
+    "emphasis": 0,
+    "filter_type": 2,
+    "cutoff": 900,
+    "resonance": 0.6,
+    "low": 0,
+    "high": 0,
+    "env_attack": 3,
+    "env_release": 120,
+    "env_drive": 0,
+    "env_filter": 2.5,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 1
+   }
+  },
+  {
+   "name": "Clip snap",
+   "params": {
+    "drive": 16,
+    "circuit": 5,
+    "character": 0.3,
+    "emphasis": 0,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 0,
+    "high": 1.5,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 1
+   }
+  },
+  {
+   "name": "Folded bells",
+   "params": {
+    "drive": 12,
+    "circuit": 7,
+    "character": 0.2,
+    "emphasis": 0,
+    "filter_type": 5,
+    "cutoff": 2500,
+    "resonance": 0.5,
+    "low": 0,
+    "high": 0,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 0.6
+   }
+  },
+  {
+   "name": "Clean boost",
+   "params": {
+    "drive": 10,
+    "circuit": 0,
+    "character": 0.3,
+    "emphasis": 0,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 0,
+    "high": 0,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 1
+   }
+  },
+  {
+   "name": "Ducked dirt",
+   "params": {
+    "drive": 26,
+    "circuit": 3,
+    "character": 0.7,
+    "emphasis": 0,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 0,
+    "high": 0,
+    "env_attack": 1,
+    "env_release": 200,
+    "env_drive": -14,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1,
+    "output": 0,
+    "mix": 1
+   }
+  },
+  {
+   "name": "Wide grit",
+   "params": {
+    "drive": 16,
+    "circuit": 4,
+    "character": 0.8,
+    "emphasis": 0.5,
+    "filter_type": 0,
+    "cutoff": 1200,
+    "resonance": 0.3,
+    "low": 0,
+    "high": -2,
+    "env_attack": 5,
+    "env_release": 150,
+    "env_drive": 0,
+    "env_filter": 0,
+    "auto_gain": 1,
+    "width": 1.6,
+    "output": 0,
+    "mix": 0.8
+   }
+  }
+ ]
+}

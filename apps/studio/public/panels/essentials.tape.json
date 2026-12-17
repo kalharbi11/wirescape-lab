@@ -1,0 +1,124 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "TAPE",
+  "layout": "tall",
+  "accent": "standard",
+  "panes": [
+    "tape"
+  ],
+  "sections": [
+    {
+      "cells": [
+        {
+          "label": "01 / PULL",
+          "rows": [
+            [
+              "often",
+              "pull"
+            ],
+            [
+              "motion",
+              "weight",
+              "catch_up"
+            ]
+          ]
+        },
+        {
+          "label": "02 / FEEL",
+          "rows": [
+            [
+              "tuning",
+              "hold"
+            ],
+            [
+              "react",
+              "vary",
+              "snag"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "tone": "band",
+      "cells": [
+        {
+          "label": "03 / TAPE",
+          "rows": [
+            [
+              "drive",
+              "age",
+              "wear"
+            ],
+            [
+              "wow",
+              "flutter"
+            ]
+          ]
+        },
+        {
+          "label": "04 / ECHO",
+          "rows": [
+            [
+              "time",
+              "repeats"
+            ],
+            [
+              "smear",
+              "echo"
+            ]
+          ]
+        },
+        {
+          "label": "05 / OUT",
+          "rows": [
+            [
+              "spread"
+            ],
+            [
+              "output",
+              "mix"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "short": {
+    "often": "OFTEN",
+    "catch_up": "CATCH UP",
+    "time": "TIME"
+  },
+  "railLabels": {
+    "often": "Often",
+    "time": "Time"
+  },
+  "roles": {
+    "often": "primary",
+    "pull": "primary",
+    "motion": "secondary",
+    "weight": "secondary",
+    "catch_up": "secondary",
+    "tuning": "mode",
+    "hold": "toggle",
+    "react": "secondary",
+    "vary": "secondary",
+    "snag": "secondary",
+    "drive": "secondary",
+    "age": "secondary",
+    "wear": "secondary",
+    "wow": "secondary",
+    "flutter": "secondary",
+    "time": "secondary",
+    "repeats": "secondary",
+    "smear": "secondary",
+    "echo": "secondary",
+    "spread": "trim",
+    "output": "trim",
+    "mix": "trim"
+  },
+  "modPorts": [
+    "often",
+    "motion"
+  ]
+}

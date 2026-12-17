@@ -1,0 +1,51 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# Ensemble: design
+
+Code: `bbd.h` (filters and delay line), `engine.h` (modes, motion, mixing), `dsp.h` (SDK adapter). The DSP has no SDK
+dependency; the caller passes in the cell memory. "Ours" marks a choice made here.
+
+## Sources
+| What | Source | Licence, and how it was used |
+|---|---|---|
+| Bucket-brigade line with input and output filters | M. Holters, J. D. Parker, "A Combined Model for a Bucket Brigade Device and its Input and Output Filters", DAFx-18 | Paper: equations and table 1 (filter poles and residues of the Juno-60 chorus) |
+| The same, in C++ | https://github.com/jpcima/string-machine commit `7050cb1516fbaf5aaaa2c6cc9999fe5ac100d746`, `sources/bbd/` | Boost Software License 1.0 (`LICENSE`, read in the repo; the plugin metadata says GPL-2.0-or-later, also compatible). Its tick loop and table method are followed in `bbd.h`, and the signs of table 1 come from it. Text kept in `LICENSE-BOOST.txt` |
+| Chorus I / II / I+II rates and delays | https://github.com/pendragon-andyh/Juno60 commit `beab865`, `Chorus/README.md`, refined in https://github.com/jpcima/rc-effect-playground/issues/2 | MIT; measurements only |
+| Three phases, slow plus fast LFO | J. Haible, "Triple Chorus", http://jhaible.com/legacy/triple_chorus/triple_chorus.html | Description only |
+| Saturation grows with the chip, with even and odd harmonics | C. Raffel, J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx-10, 4.5 | Idea only; our curve is different |
+
+Read and not used: junox (GPL-3.0, plain delay), junologue-chorus (MIT), Ultramaster KR-106 (GPL-3.0; its Juno-6 measurement
+disagrees with the above on depth), ChowDSP utils (GPL-3.0, needs JUCE and SIMD), Surge XT's ensemble (GPL-3.0-or-later, built on ChowDSP), Airwindows (MIT, not a BBD model).
+
+**How sure the numbers are.** Chorus rates and delays come from one set of recordings of one machine that most projects copy.
+No measurement of an original string machine was found, so the rates and delays of Strings and Orchestra are ours.
+
+## Signal flow
+```
+in -> per line: (left/right by its pan) + bloom from the neighbour -> tracking low-pass -> BBD (input filter, cells
+   with saturation, output filter) -> Warmth low-pass -> pan -> DC block -> width (side only, nothing below 90 Hz)
+   -> lows swapped for the input's own -> equal-power mix with the dry signal
+```
+
+- **BBD.** The filters run at the audio rate and are evaluated at the exact time of every clock edge, from a 128-step table. Both are
+  normalised to unity gain at DC. One real pole and two conjugate pairs per filter, single precision.
+- **Delay and clock.** A line has a fixed number of cells; its delay sets the clock. We use 76 samples per ms at Size 1,
+  about twice the 256-stage chip of the original (ours: the real chip's aliasing is not missed). Longer
+  delay means a slower clock, and a 4-pole low-pass at 0.28 of it keeps that darker instead of gritty.
+- **Modes.** I and II: two lines, 3.36 ms +- 1.85, triangle, opposite phase, 0.513 and 0.863 Hz. I+II: 3.43 ms +- 0.18, sine, 9.75 Hz;
+  the original moves both sides together, here they are a quarter cycle apart so it stays stereo (ours). Strings: 6.1 / 7.3 / 8.7 ms, 0.61 Hz and
+  5.9 Hz, 120 degrees apart. Orchestra: two such sets at 0.43 and 0.29 Hz turning in opposite directions, 6.3 to 15.1 ms.
+- **Depth curve.** 0 at 0, the mode's own sway at 0.5, seven times at 1. When the sway needs more room, the centre delay moves out, so it is never clipped.
+- **Saturation.** A rational tanh with a small bias, applied to each stored cell, so the output filter and the chip rate (not the
+  audio rate) decide what aliases. Make-up gain holds a -12 dBFS peak. A 12 Hz DC blocker removes the offset.
+- **Bloom.** Each line feeds the next, every other one inverted; loop gain at most 0.9, and the cells limit it.
+- **Bass.** Delayed lows cancel the dry ones: a 55 Hz note lost up to 17 dB in Orchestra. So below a crossover the wet sound is replaced
+  by the input's own lows. A first-order crossover at 170 Hz cut a new notch near 200 Hz (found in review). The second-order one used now sits at
+  170 Hz (Chorus I, II, Orchestra), 110 Hz (I+II) and 220 Hz (Strings), picked from a model of the average and worst level of 60-500 Hz tones at several mixes.
+  Chorus I+II hardly moves its delay, so at equal mix it keeps a fixed notch near 190 Hz, as any dry-plus-delay sum does; a higher Mix removes it.
+- **Drift** is seeded per instance, so two Ensembles don't wander together.
+- **Mode changes.** A second set of lines starts, fills for one delay length unheard, then crossfades in 40 ms. Another change waits until then.
+- **Control rate.** LFOs, smoothing and filters update every 16 frames with linear ramps between, so faster modulation is followed at 1/16 of the sample rate.
+  Depth and Size glide over about 200 ms, the rest 30 ms.
+
+## Measured
+`app/local/ensemble/reports/measure.md`, regenerated by `measure.py`: response, level, mono sum, level swing, pitch sway, aliasing, harmonics, CPU.

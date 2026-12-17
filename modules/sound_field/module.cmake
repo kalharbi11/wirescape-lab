@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Built-in registry hook (engine/control/module_registry.cmake): this folder's recordings.
+include(${CMAKE_CURRENT_LIST_DIR}/recordings.cmake)
+target_link_libraries(${module_target} PRIVATE sound_field_recordings)

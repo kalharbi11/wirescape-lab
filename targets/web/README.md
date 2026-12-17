@@ -13,6 +13,9 @@ Actions. Internals: [DESIGN.md](DESIGN.md).
   prefix. A newly registered module appears in the browser with no extra change.
 - Browsers: Chrome, Edge and other Chromium browsers; Firefox and Firefox-based browsers (Zen).
   Safari is not tested.
+- Audio the browser stops by itself (iPhone: app switch, screen lock, a call, the silent switch)
+  comes back when the page is visible again or on the next tap; a "Sound paused" notice shows
+  meanwhile (`WebBridge.keepRunning`). Simulated in `audio-resume.spec.ts`, not run on an iPhone.
 - MIDI input through Web MIDI (Chrome, Edge, other Chromium browsers, Firefox and Firefox-based
   browsers; Firefox first asks to install a small site-permission add-on). Settings › MIDI ›
   Connect MIDI asks the browser for access (only on that click; a visitor who already allowed it

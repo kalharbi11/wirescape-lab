@@ -13,7 +13,7 @@ export type Role =
 
 export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'slider' | 'number';
 export type KnobTier = 'L' | 'M' | 'S';
-export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo';
+export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo' | 'tape' | 'soundfield';
 /** Card proportion (DESIGN §7): `tall` stacks displays above controls, `wide` puts them side by side. */
 export type CardShape = 'tall' | 'wide';
 
@@ -82,6 +82,8 @@ export interface PanelOverride {
   hidden?: string[];
   /** Modulatable parameters that always have a node on the left rail. Default: hero + primary, at most 2. */
   modPorts?: string[];
+  /** `hidden`: no number rows for the module's readouts (a pane draws them). The subscription still runs. */
+  readouts?: 'hidden';
   /** Rail options per side: how many ports show when collapsed, which first, editable CC numbers. */
   ports?: Partial<Record<'input' | 'output', { shown?: number; priority?: string[]; assign?: 'cc' }>>;
 }
@@ -102,6 +104,8 @@ export interface ResolvedLayout {
   tiers: Record<string, KnobTier>;
   panes: PaneKind[];
   paneOptions: Partial<Record<PaneKind, Record<string, unknown>>>;
+  /** Show a row per declared readout (false: `readouts: 'hidden'`). */
+  readoutRows: boolean;
 }
 
 /* ---- geometry (recorded in DESIGN.md "Card sizing") -------------------- */
@@ -117,7 +121,7 @@ const CELL_PAD = 11;
 const BAND_PAD = 12;
 /** Footprint of each control, in px. Heights are measured; widths decide the card width. */
 const W_TIER: Record<KnobTier, number> = { L: 150, M: 84, S: 58 };
-const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264 };
+const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264, tape: 264, soundfield: 560 };
 
 /** Vertical distance between side-rail ports. Touch needs more room. */
 export let portMinPitch = 30;
@@ -258,7 +262,7 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
 
   return {
     width, minHeight, shape, accent: isAccentToken(ov?.accent) ? ov!.accent : undefined, gutterIn, gutterOut, sections, short, roles, widgets, tiers,
-    panes, paneOptions: ov?.paneOptions ?? {},
+    panes, paneOptions: ov?.paneOptions ?? {}, readoutRows: ov?.readouts !== 'hidden',
   };
 }
 

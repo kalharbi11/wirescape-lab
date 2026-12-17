@@ -20,7 +20,7 @@ type Input = { input: MidiInput; source: number; enabled: boolean; handler: (e: 
 const NO_DEVICES = new Set(['listAudioDevices']);
 const IGNORED = new Set(['selectAudioDevice', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
 /** Capabilities the engine itself may declare (wsw_catalogue's `capabilities`); an older wasm declares none. */
-const ENGINE_CAPABILITIES = new Set(['applyGraph']);
+const ENGINE_CAPABILITIES = new Set(['applyGraph', 'telemetry.readouts']);
 /** The engine routes at most 16 inputs, like the desktop MIDI service. */
 const MAX_INPUTS = 16;
 
@@ -315,6 +315,7 @@ export class WebBridge implements WirescapeBridge {
           heldNotes: t.heldNotes ?? [],
           outputs: t.outputs ?? {},
           playhead: t.playhead ?? {}, groove: t.groove ?? {},
+          ...(t.readouts ? { readouts: t.readouts } : {}),
         },
       });
     } else if (m.kind === 'failed') {
@@ -332,29 +333,53 @@ export class WebBridge implements WirescapeBridge {
 
   /**
    * Browsers, iOS above all, stop an AudioContext on their own: switching apps, locking the
-   * screen, a call, Siri or another tab's audio leave it "suspended" or "interrupted" and
-   * nothing restarts it. Resume when the page is visible again and on the next tap or key
-   * (iOS only allows resume() inside a gesture), and tell the page while it is paused.
+   * screen, a call, Siri or another tab's audio leave it "suspended" or "interrupted", or
+   * "running" with a frozen clock, and nothing restarts it. Resume when the page is visible
+   * again and on the next tap or key (iOS only allows resume() inside a gesture), and tell the
+   * page while it is paused.
    */
   private keepRunning(context: AudioContext): void {
+    let stalled = false, reported = true, markTime = 0, markAt = 0;
+    const mark = () => { markTime = context.currentTime; markAt = performance.now(); };
+    mark();
+    const report = () => {
+      const running = context.state === 'running' && !stalled;
+      if (running === reported || this.held || context.state === 'closed') return;
+      reported = running;
+      for (const cb of [...this.audioStateCbs]) cb(running);
+    };
     const resume = () => {
-      if (this.held || context.state === 'running' || context.state === 'closed') return;
+      if (this.held || context.state === 'closed' || (context.state === 'running' && !stalled)) return;
+      // "Running" with a frozen clock: resume() alone is a no-op, so cycle it. Both calls are
+      // made here, synchronously, to stay inside the tap.
+      if (context.state === 'running') void context.suspend().catch(() => undefined);
       void context.resume().catch(() => undefined);
     };
     for (const type of ['pointerdown', 'touchend', 'mousedown', 'keydown']) {
       window.addEventListener(type, resume, { capture: true, passive: true });
     }
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
+    document.addEventListener('visibilitychange', () => {
+      mark();
+      if (document.visibilityState === 'visible') resume();
+    });
     window.addEventListener('pageshow', resume);
     window.addEventListener('focus', resume);
-    let reported = true;
     context.addEventListener('statechange', () => {
-      const running = context.state === 'running';
-      if (!running && document.visibilityState === 'visible') resume();
-      if (running === reported || this.held) return;
-      reported = running;
-      for (const cb of [...this.audioStateCbs]) cb(running);
+      mark();
+      if (context.state !== 'running' && document.visibilityState === 'visible') resume();
+      report();
     });
+    setInterval(() => {
+      if (document.visibilityState !== 'visible' || context.state !== 'running') { mark(); return; }
+      // Only a moving clock ends a stall; a fresh mark is too recent to prove one.
+      if (context.currentTime !== markTime) { stalled = false; mark(); }
+      else if (!stalled && performance.now() - markAt > 900) {
+        stalled = true;
+        resume(); // one try without a tap; after that the notice asks for one
+      }
+      report();
+    }, 1000);
+    report();
   }
 }
 

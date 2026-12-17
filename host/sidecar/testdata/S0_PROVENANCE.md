@@ -133,5 +133,30 @@ carries their GPL-3.0-only SPDX statement.
 - Workshop shape-lfo (local only, not upstream): `s0_catalogue.ndjson` 117898 -> 121202 bytes, sha256
   `3fdda72bf5e3a7af0f7b8941a6835fddaea59f4eff7986b3a83ca636c9dddc51`; one workshop ID added
   (`essentials.shape_lfo`); the other modules byte-identical. Regenerated from the Release engine's `hello.catalogue` after merging `batch/modules-1`.
+- Workshop glue (local only, not upstream): `s0_catalogue.ndjson` 121214 -> 123590 bytes, sha256
+  `bf2664607204304d745883b33a6e20eca12296869fedc009d994f1730fd5df09`; one workshop ID added
+  (`essentials.glue`); the other modules byte-identical. Captured from the Release engine's `hello.catalogue`
+  (`app/local/glue_check.py --write-s0`).
+- Workshop ember (local only, not upstream): `s0_catalogue.ndjson` 121214 -> 124739 bytes, sha256
+  `3d67758cd88f16f11318d4ca85d0966d64eb15e4e4eb6ad0dcf88d798e4defef`; one workshop ID added (`essentials.ember`);
+  the other modules byte-identical. Captured from the Release engine's `hello.catalogue` (`app/local/ember_check.py --write-s0`).
 
 Signed: gpt-builder4, 2026-11-16
+- Workshop batch/modules-2 (glue + ember, after the lab base 02fe15d keywords update): `s0_catalogue.ndjson` -> 127115 bytes,
+  sha256 `88c786431ae513592b50efdbdce3259e01ba244be19795b0727c5d4060d48fbc`; exactly `essentials.glue` and `essentials.ember`
+  added vs `main`, every other module identical. Captured with `app/local/glue_check.py --write-s0`.
+- Workshop lush-reverb (local only, not upstream): `s0_catalogue.ndjson` -> 130251 bytes, sha256
+  `bd543e80ff32f991227f6e536b42990c332c1b755b318e0f796bdfcc4aaf0ccd`; one workshop ID added (`essentials.lush_reverb`).
+  Captured from the Release engine's `hello.catalogue` (`app/local/lush_reverb_check.py <engine> --write-s0 <file>`).
+- Workshop tape (after lush-reverb): `s0_catalogue.ndjson` 130251 -> 135076 bytes, sha256
+  `9b474eec29827a342c5aa3bcfbeb88c54a07021cf619c37d669d88988f0e9bb3`; one workshop ID added (`essentials.tape`);
+  every other module identical. Captured from the Release engine's `hello.catalogue` (`app/local/tape_check.py --write-s0`).
+- Workshop sound-field (local only, not upstream): `s0_catalogue.ndjson` -> 146196 bytes, sha256
+  `ef4207c2207bef6f64bd230f0e352f60b0ce607a1f3edc47e439d800ff66a98c`; one workshop ID added (`essentials.sound_field`).
+  Captured from the Release engine's `hello.catalogue` (`app/local/sound_field_check.py --write-s0`).
+- Workshop ensemble (local only, not upstream): `s0_catalogue.ndjson` 146196 -> 148232 bytes, sha256
+  `12d9bfd04664635d51178934a10d1aa1cf920a44d8662eb06ee1884ef9f8a6d7`; exactly `essentials.ensemble` added, every other module identical.
+  Captured with `app/local/ensemble_check.py --write-s0`.
+- Workshop spectral-blur (local only, not upstream): `s0_catalogue.ndjson` 148232 -> 149946 bytes, sha256
+  `f102c21e8d54789a42df8344fa89688265669a1a3962444be6a0bd1a15145d90`; exactly `fx.spectral_blur` added, every other module identical.
+  Captured with `app/local/spectral_blur_check.py <engine> --write-s0 <file>`.

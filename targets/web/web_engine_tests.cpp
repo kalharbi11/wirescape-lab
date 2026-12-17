@@ -545,16 +545,59 @@ static void live_apply_graph() {
     CHECK(ok(reply, "loadGraph") && !reply.contains("result"));
 }
 
+// subscribeReadouts and telemetry.readouts mean what they mean on the sidecar (ENGINE_PROTOCOL).
+static void readout_subscription() {
+    const Json patch = Json::parse(R"json({
+        "format": "wirescape.native.patch", "version": 2,
+        "modules": [{"id": 1, "module": "essentials.output"}, {"id": 2, "module": "essentials.shape_lfo"}],
+        "connections": []})json");
+    auto subscribe = [](const Json &ids) { return command({{"type", "subscribeReadouts"}, {"moduleIds", ids}}); };
+    // Only modules that declare readouts list them in the catalogue.
+    const auto catalogue = Json::parse(wsw_catalogue());
+    for (const auto &m : catalogue["modules"]) {
+        if (m["id"] == "essentials.output") CHECK(!m.contains("readouts"));
+        if (m["id"] == "essentials.shape_lfo") CHECK(m.contains("readouts") && m["readouts"][0]["id"] == "phase");
+    }
+    CHECK(command({{"type", "loadGraph"}, {"patch", patch}})["ok"] == true);
+    loudest(1);
+    CHECK(!Json::parse(wsw_telemetry()).contains("readouts")); // nothing without a subscription
+    const auto generation = command({{"type", "panic"}})["gen"];
+    const auto reply = subscribe(Json::array({2}));
+    CHECK(reply["ok"] == true && reply["gen"] == generation); // no graph change
+    loudest(1);
+    const auto values = Json::parse(wsw_telemetry())["readouts"];
+    CHECK(values.contains("2") && values["2"].contains("phase") && values["2"]["phase"].is_number());
+    CHECK(Json::parse(wsw_telemetry())["readouts"] == Json::object()); // no new frame: present, empty
+    // A refused list keeps the previous one.
+    CHECK(subscribe(Json::array({99}))["code"] == "not-found");
+    CHECK(subscribe(Json::array({1, 1, 1, 1, 1, 1, 1, 1, 1}))["code"] == "limit");
+    CHECK(subscribe("2")["code"] == "invalid");
+    loudest(1);
+    CHECK(Json::parse(wsw_telemetry())["readouts"].contains("2"));
+    // An edit keeps the subscription, a new document and an empty list end it.
+    CHECK(command({{"type", "addModule"}, {"moduleId", 3}, {"moduleType", "essentials.vco"}})["ok"] == true);
+    loudest(1);
+    CHECK(Json::parse(wsw_telemetry())["readouts"].contains("2"));
+    CHECK(subscribe(Json::array())["ok"] == true);
+    loudest(1);
+    CHECK(!Json::parse(wsw_telemetry()).contains("readouts"));
+    CHECK(subscribe(Json::array({2}))["ok"] == true);
+    CHECK(command({{"type", "loadGraph"}, {"patch", patch}})["ok"] == true);
+    loudest(1);
+    CHECK(!Json::parse(wsw_telemetry()).contains("readouts"));
+}
+
 static int live_edits() {
     CHECK(wsw_init(48000) == 1);
     auto catalogue = Json::parse(wsw_catalogue());
-    CHECK(catalogue["capabilities"] == Json::array({"applyGraph"}));
+    CHECK(catalogue["capabilities"] == Json::array({"applyGraph", "telemetry.readouts"}));
     live_edit_continuity();
     live_edit_controls();
     live_remove_ramp();
     live_settle();
     live_busy();
     live_apply_graph();
+    readout_subscription();
     wsw_shutdown();
     std::printf(failures ? "web live edits: %d failure(s)\n" : "web live edits: ok\n", failures);
     return failures ? 1 : 0;

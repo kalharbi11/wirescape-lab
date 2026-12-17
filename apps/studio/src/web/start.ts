@@ -47,6 +47,7 @@ export function startWeb(): Promise<void> {
   document.head.append(style);
   document.body.append(splash);
   const bridge = new WebBridge();
+  showPausedAudio(bridge);
   window.wirescape = bridge;
   window.__wirescapeWeb = bridge;
   const button = splash.querySelector('button')!;
@@ -56,7 +57,7 @@ export function startWeb(): Promise<void> {
       button.disabled = true;
       button.textContent = 'Starting…';
       bridge.start(base, (window as unknown as { __wirescapeWebTest?: { readyTimeoutMs?: number; processorUrl?: string } })
-        .__wirescapeWebTest ?? {}).then(() => { splash.remove(); showPausedAudio(bridge); resolve(); }, (e: unknown) => {
+        .__wirescapeWebTest ?? {}).then(() => { splash.remove(); resolve(); }, (e: unknown) => {
         button.disabled = false;
         button.textContent = 'Try again';
         error.hidden = false;
@@ -74,5 +75,10 @@ function showPausedAudio(bridge: WebBridge): void {
   note.className = 'web-audio-paused';
   note.dataset.testid = 'web-audio-paused';
   note.textContent = 'Sound paused by the browser. Tap to resume.';
-  bridge.onAudioState(running => { if (running) note.remove(); else document.body.append(note); });
+  // Short delay: a pause the bridge undoes by itself should not flash a notice.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  bridge.onAudioState(running => {
+    clearTimeout(timer);
+    if (running) note.remove(); else timer = setTimeout(() => document.body.append(note), 400);
+  });
 }

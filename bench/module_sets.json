@@ -52,6 +52,9 @@
   "essentials.limiter",
   "essentials.gate",
   "essentials.saturator",
+  "essentials.ember",
+  "essentials.ensemble",
+  "essentials.tape",
   "essentials.stereo_tool",
   "essentials.envelope_follower",
   "essentials.mix_filter",
@@ -68,6 +71,10 @@
   "ports.random_sampler",
   "ports.modal_resonator",
   "ports.modal_voice",
-  "essentials.shape_lfo"
+  "essentials.shape_lfo",
+  "essentials.glue",
+  "essentials.lush_reverb",
+  "essentials.sound_field",
+  "fx.spectral_blur"
  ]
 }

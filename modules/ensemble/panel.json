@@ -1,0 +1,85 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "ENSM",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "label": "MODE",
+      "cells": [
+        {
+          "label": "01 / MODE",
+          "rows": [
+            [
+              "mode"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MOTION",
+      "cells": [
+        {
+          "label": "02 / MOTION",
+          "rows": [
+            [
+              "depth"
+            ],
+            [
+              "speed",
+              "shimmer",
+              "drift"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "TONE",
+      "cells": [
+        {
+          "label": "03 / TONE",
+          "rows": [
+            [
+              "size",
+              "warmth",
+              "bloom"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "OUT",
+      "tone": "band",
+      "cells": [
+        {
+          "label": "04 / OUT",
+          "rows": [
+            [
+              "width",
+              "mix"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "mode": "select",
+    "depth": "hero",
+    "speed": "primary",
+    "shimmer": "secondary",
+    "drift": "secondary",
+    "size": "primary",
+    "warmth": "primary",
+    "bloom": "secondary",
+    "width": "secondary",
+    "mix": "secondary"
+  },
+  "modPorts": [
+    "depth",
+    "size"
+  ]
+}

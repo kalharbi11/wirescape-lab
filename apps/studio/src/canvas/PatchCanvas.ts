@@ -12,7 +12,7 @@ import { Viewport, clampZoom, boxesOverlap, type Box } from './Viewport';
 import { CanvasPane } from '../panels/widgets/canvasBase';
 import { CableLayer, type Point, type Resolved } from './CableLayer';
 import { ModuleCard } from './ModuleCard';
-import { el, motionOff } from '../app/dom';
+import { el, motionOff, type TouchSurface } from '../app/dom';
 import type { OscStatus } from '../engine/EngineClient';
 
 export type Selection =
@@ -997,6 +997,10 @@ export class PatchCanvas {
     let pinch: { distance: number; scale: number; anchor: Point } | null = null;
     this.root.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch') return;
+      // A playable surface (the Sound Field pane) keeps the fingers that land on something it
+      // can move; every other finger still belongs to the canvas.
+      const surface = (e.target as HTMLElement).closest<TouchSurface>('[data-own-touch]');
+      if (surface?.ownsTouch?.(e)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size < 2) return;
       if (touches.size === 2) {
