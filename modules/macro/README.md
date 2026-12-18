@@ -3,7 +3,15 @@
 
 Eight macro knobs. Each knob's effective value (base plus modulation) appears on its output. New
 module from wirescape-test MOD-5 (lab `proposals/0024` §3.1). A patch can hold any number of Macro
-modules: page *n* is the *n*-th Macro module in the patch's `modules` array.
+modules: page *n* is the *n*-th Macro module in the patch's `modules` array. Studio numbers the knobs on
+from page to page: the first is 1-8, the second 9-16, the third 17-24. The IDs stay `knob1` … `knob8` and
+`out1` … `out8` on every page, and nothing about the numbers is stored in the patch.
+
+## Card
+`panel.json` puts the knobs in two rows of four, with all eight modulation inputs and outputs on the rails.
+Under each knob Studio writes what moves it ("from CC 21 …") and every parameter it moves, looking through
+Scale/Offset, Slew, Arithmetic and similar control modules to the parameters behind them. A knob with no
+cable says "not mapped". More than four targets fold into "+n more"; click it to see them all.
 
 ## Ports
 | Dir | ID | Hint | Meaning |

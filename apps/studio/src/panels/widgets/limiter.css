@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Limiter display: level bars, ceiling line, gain reduction. Displays have no box (displays.css). */
+.limiter-pane { width: 100%; min-width: 0; margin: 0 0 10px; flex: none; }
+.limiter-canvas { height: 73px; }

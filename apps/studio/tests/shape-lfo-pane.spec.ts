@@ -18,7 +18,7 @@ const READOUTS = [
   R('pat0', 'P0', 0, 16777215, 0), R('pat1', 'P1', 0, 16777215, 0), R('pat2', 'P2', 0, 16777215, 0), R('pat3', 'P3', 0, 16777215, 0),
 ];
 
-async function loadBare(page: Page, withReadouts = false): Promise<void> {
+async function loadBare(page: Page, withReadouts = false, parameters?: Record<string, number>): Promise<void> {
   await boot(page);
   if (withReadouts) {
     await page.evaluate(({ type, readouts }) => {
@@ -26,11 +26,11 @@ async function loadBare(page: Page, withReadouts = false): Promise<void> {
       api.registry.replace(api.registry.all.map((d: any) => d.id === type ? { ...d, readouts } : d));
     }, { type: TYPE, readouts: READOUTS });
   }
-  await page.evaluate(type => window.__wirescapeTest.load({
+  await page.evaluate(({ type, parameters }) => window.__wirescapeTest.load({
     format: 'wirescape.native.patch', version: 2,
-    modules: [{ id: 1, module: type }], connections: [],
+    modules: [{ id: 1, module: type, ...(parameters ? { parameters } : {}) }], connections: [],
     ui: { positions: { 1: [80, 60] }, view: { x: 0, y: 0, zoom: 1 } },
-  }, 'Shape LFO'), TYPE);
+  }, 'Shape LFO'), { type: TYPE, parameters });
   await settle(page);
 }
 
@@ -58,6 +58,27 @@ test('rate: caption RATE with a DIV jack; Sync shows divisions, 1/8T writes 15, 
   await expect(knob(page, id, 'rate')).toBeVisible();
   await expect(division).toBeHidden();
   await expect(page.getByTestId(`slfo-label-${id}`)).toHaveText('1.00 Hz');
+});
+
+test('Slower: three minutes a cycle, synced or free, and the display says so', async ({ page }) => {
+  await loadBare(page, true);
+  const label = page.getByTestId('slfo-label-1'), slow = page.getByTestId('select-1-slow');
+  await expect(slow).toHaveValue('0');
+  await slow.selectOption({ label: '÷8' });
+  await expect.poll(async () => (await params(page, 1)).slow).toBe(3);
+  await expect(label).toHaveText('8 bars');
+  await page.getByTestId('select-1-division').selectOption({ label: '1/8T' });
+  await expect(label).toHaveText('1/8T ÷8');
+  await page.getByTestId('select-1-division').selectOption({ label: '16' });
+  await page.evaluate(() => { window.__wirescapeTest.engine.readoutValues[1] = { phase: 0.25, cycle_s: 256 }; });
+  await expect(label).toHaveText('128 bars · 4 min 16 s');
+  await page.getByTestId('seg-1-sync-0').click();
+  await expect(label).toHaveText('0.13 Hz · 8.00 s');
+  await loadBare(page, false, { sync: 0, rate: 32 / 180, slow: 5 });
+  await expect(label).toHaveText('0.0056 Hz · 3 min');
+  // An old patch has no `slow` and reads as before.
+  await loadBare(page);
+  await expect(page.getByTestId('slfo-label-1')).toHaveText('1 bar');
 });
 
 test('shape strip: Random steps shows Steps, Change and Levels; the dice is one undo step', async ({ page }) => {

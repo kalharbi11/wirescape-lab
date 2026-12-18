@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { ADD_AMOUNT, moduleName, paramName, type MappingView } from '../app/mappings';
+import { controlsOf, isMappable, mappableParams } from './MapLabels';
 import type { Connection, Endpoint } from '../patch/types';
 import { connKey } from '../patch/types';
 import type { PatchDoc, PatchEvent } from '../patch/PatchDoc';
@@ -102,7 +104,9 @@ export class PatchCanvas {
       if (!cable) return;
       e.preventDefault(); e.stopPropagation();
       this.select({ kind: 'cable', c: cable });
-      this.showMenu(e, [['Remove cable', () => {
+      this.showMenu(e, [...(cable.kind === 'modulation' && this.s.doc.mappingView(cable) === 'cable'
+        ? [['Show as a label', () => { if (this.s.canEdit()) this.s.doc.setMappingView(cable, 'label'); }] as [string, () => void]] : []),
+      ['Remove cable', () => {
         if (!this.s.canEdit()) return;
         if (this.s.disconnectMapping?.(cable)) return;
         this.s.doc.disconnect(cable);
@@ -141,8 +145,16 @@ export class PatchCanvas {
     this.updateVisibility();
   }
 
-  /** "Show mappings" (0024 3.5): hidden mapping nodes and their dashed cables are drawn. */
+  /** "Show mapping cables": mappings drawn as labels get their cables back (dashed), and hidden mapping nodes their cards. */
   private showMappings = false;
+  /** The hidden cable drawn while its label is under the pointer. */
+  private peeked: string | null = null;
+  peekCable(c: Connection | null): void {
+    const key = c ? connKey(c) : null;
+    if (key === this.peeked) return;
+    this.peeked = key;
+    this.syncCables();
+  }
   setShowMappings(on: boolean): void { if (this.showMappings !== on) { this.showMappings = on; this.rebuild(); } }
   isShowingMappings(): boolean { return this.showMappings; }
 
@@ -167,6 +179,7 @@ export class PatchCanvas {
         p.addEventListener('contextmenu', e => this.portMenu(e as MouseEvent, p));
       },
       onPortsChanged: () => { this.clearModAnchors(id); this.syncCables(); },
+      cablesDrawn: () => this.showMappings,
     });
     const [x, y] = this.s.doc.position(id);
     card.root.style.left = `${x}px`;
@@ -177,9 +190,12 @@ export class PatchCanvas {
         return;
       this.selectModule(id, e.shiftKey);
     });
-    // Modulatable knobs act as cable targets, and as mapping targets / sources.
-    for (const k of card.root.querySelectorAll<HTMLElement>('.knob-unit[data-modulatable="true"]')) {
-      k.addEventListener('pointerup', () => { if (this.pending) this.dropOnKnob(id, k.dataset.param!); });
+    // Every control of a modulatable parameter is a cable target and a mapping target: knobs, sliders, fields, segments.
+    for (const k of controlsOf(card.root)) {
+      const ok = isMappable(d ?? undefined, k.dataset.param!);
+      k.dataset.modulatable = String(ok);
+      if (!ok) continue;
+      if (k.classList.contains('knob-unit')) k.addEventListener('pointerup', () => { if (this.pending) this.dropOnKnob(id, k.dataset.param!); });
       k.addEventListener('contextmenu', e => this.knobMenu(e, id, k.dataset.param!));
     }
     this.cardLayer.append(card.root);
@@ -236,6 +252,19 @@ export class PatchCanvas {
   // ---- document events --------------------------------------------------
 
   private onDocEvent(e: PatchEvent): void {
+    this.applyDocEvent(e);
+    // Macros and mapping labels write names from all over the patch: targets, sources, and the Macros page number.
+    if (!['module-added', 'module-removed', 'connection-added', 'connection-removed', 'label', 'config', 'mod-amount', 'mapping-view'].includes(e.t)) return;
+    let changed = false;
+    for (const [id, card] of this.cards) {
+      if (card.root.dataset.type === 'essentials.macro') card.refreshMacro();
+      else if (!card.refreshMapLabels()) continue;
+      card.measure(); this.clearModAnchors(id); changed = true;
+    }
+    if (changed) this.syncCables();
+  }
+
+  private applyDocEvent(e: PatchEvent): void {
     switch (e.t) {
       case 'reset': this.rebuild(); break;
       case 'module-added':
@@ -266,7 +295,14 @@ export class PatchCanvas {
         this.syncCables();
         this.refreshKnobsFor(e.c);
         break;
-      case 'mod-amount': this.syncCables(); this.placeCableTools(); break;
+      case 'mod-amount': this.refreshKnobsFor(e.c); this.syncCables(); this.placeCableTools(); break;
+      case 'mapping-view': {
+        const card = this.cards.get(e.c.to.module);
+        if (card?.syncPorts(false)) { card.measure(); this.clearModAnchors(e.c.to.module); }
+        if (this.selection.kind === 'cable' && !this.cableDrawn(this.selection.c)) this.select({ kind: 'none' });
+        this.syncCables();
+        break;
+      }
       case 'config': {
         const card = this.cards.get(e.id);
         card?.refreshCcLabels();
@@ -361,7 +397,13 @@ export class PatchCanvas {
     return p;
   }
 
+  /** A mapping drawn as a label has no cable, unless the switch is on or its label is under the pointer. */
+  private cableDrawn(c: Connection): boolean {
+    return this.showMappings || this.s.doc.mappingView(c) === 'cable' || this.peeked === connKey(c);
+  }
+
   private resolveCable(c: Connection): Resolved | null {
+    if (!this.cableDrawn(c)) return null;
     const from = this.endpointPoint(c.from, 'output', c.kind);
     const to = this.endpointPoint(c.to, 'input', c.kind);
     if (!from || !to) return null;
@@ -371,24 +413,19 @@ export class PatchCanvas {
     return {
       from, to,
       style: { color: this.s.cableColor(c), kind: c.kind, feedback: false, stereo: !!port?.stereo_pair,
-        mapping: this.showMappings && c.kind === 'modulation' && this.s.doc.mappingNodes().includes(c.from.module) },
+        mapping: this.s.doc.mappingView(c) === 'label' },
     };
   }
 
   private describeConnection(c: Connection): string {
-    const name = (id: number) => {
-      const m = this.s.doc.modules.get(id);
-      return this.s.doc.label(id) ?? this.s.registry.get(m?.module ?? '')?.name ?? m?.module ?? `#${id}`;
-    };
-    const portName = (id: number, port: string, dir: PortDirection) => {
+    const portName = (id: number, port: string) => {
       const m = this.s.doc.modules.get(id);
       const d = m && this.s.registry.get(m.module);
-      if (!d) return port;
-      if (c.kind === 'modulation' && dir === 'input') return findParam(d, port)?.name ?? port;
-      return findPort(d, dir, port)?.name ?? port;
+      return (d && findPort(d, 'input', port)?.name) ?? port;
     };
     const amt = c.kind === 'modulation' ? `  (${(c.amount ?? 0) >= 0 ? '+' : ''}${(c.amount ?? 0).toFixed(2)})` : '';
-    return `${name(c.from.module)} ${portName(c.from.module, c.from.port, 'output')}  →  ${name(c.to.module)} ${portName(c.to.module, c.to.port, 'input')}${amt}`;
+    const into = c.kind === 'modulation' ? paramName(this.s.doc.view(), this.s.registry, c.to) : portName(c.to.module, c.to.port);
+    return `${this.s.describeSource(c)}  →  ${moduleName(this.s.doc.view(), this.s.registry, c.to.module)} ${into}${amt}`;
   }
 
   // ---- selection --------------------------------------------------------
@@ -472,7 +509,7 @@ export class PatchCanvas {
 
     // A parameter node: pull its modulation cable off, or start one from it.
     if (kind === 'param') {
-      const mods = this.s.doc.connections.filter(c => c.kind === 'modulation' && c.to.module === module && c.to.port === port);
+      const mods = this.s.doc.connections.filter(c => c.kind === 'modulation' && c.to.module === module && c.to.port === port && this.cableDrawn(c));
       if (mods.length && !e.altKey) { this.beginGrabEnd(mods.at(-1)!, e); return; }
       this.startDrag(e, { module, port, direction: 'input', kind: 'param', hint: 'cv_bi' });
       return;
@@ -571,7 +608,7 @@ export class PatchCanvas {
     if (ev) {
       const el2 = document.elementFromPoint(ev.clientX, ev.clientY);
       const port = el2?.closest<HTMLElement>('.port');
-      const knob = el2?.closest<HTMLElement>('.knob-unit');
+      const knob = el2?.closest<HTMLElement>('[data-param]:not(.port)');
       if (port) invalid = !this.portCompatible(o, port);
       else if (knob) invalid = knob.dataset.modulatable !== 'true' || o.kind !== 'signal' || o.direction !== 'output';
     }
@@ -598,7 +635,7 @@ export class PatchCanvas {
       for (const p of card.allPorts()) {
         p.classList.toggle('candidate', this.portCompatible(o, p));
       }
-      for (const k of card.root.querySelectorAll<HTMLElement>('.knob-unit')) {
+      for (const k of controlsOf(card.root)) {
         const ok = o.kind === 'signal' && o.direction === 'output' && k.dataset.modulatable === 'true'
           && Number(k.closest<HTMLElement>('.module')?.dataset.id) !== o.module;
         k.classList.toggle('candidate', ok);
@@ -611,7 +648,7 @@ export class PatchCanvas {
   private clearHighlights(): void {
     for (const card of this.cards.values()) {
       for (const p of card.allPorts()) p.classList.remove('candidate', 'armed');
-      for (const k of card.root.querySelectorAll<HTMLElement>('.knob-unit')) k.classList.remove('candidate');
+      for (const k of controlsOf(card.root)) k.classList.remove('candidate');
     }
   }
 
@@ -620,7 +657,7 @@ export class PatchCanvas {
     if (!pending) return;
     const under = document.elementFromPoint(ev.clientX, ev.clientY);
     const portEl = under?.closest<HTMLElement>('.port');
-    const knobEl = under?.closest<HTMLElement>('.knob-unit');
+    const knobEl = under?.closest<HTMLElement>('[data-param]:not(.port)');
 
     if (portEl) {
       const handled = await this.dropOnPort(portEl, ev.shiftKey);
@@ -674,7 +711,7 @@ export class PatchCanvas {
       if (target.kind === 'param' && o.direction === 'output' && o.kind === 'signal') {
         this.dropOnKnob(target.module, target.port);
       } else if (o.kind === 'param' && target.direction === 'output' && target.kind === 'signal') {
-        this.commitMapping({ module: target.module, port: target.port }, { module: o.module, param: o.port }, 0.3);
+        this.commitMapping({ module: target.module, port: target.port }, { module: o.module, param: o.port }, ADD_AMOUNT);
       } else {
         this.s.toast('A parameter node takes a signal output.', 'error');
       }
@@ -730,8 +767,12 @@ export class PatchCanvas {
     { outA: string; outB: string; inA: string; inB: string } | null {
     const od = this.descriptorOf(outMod), idd = this.descriptorOf(inMod);
     if (!od || !idd) return null;
-    const outs = od.ports.filter(p => p.direction === 'output' && p.stereo_pair === 'stereo');
-    const insP = idd.ports.filter(p => p.direction === 'input' && p.stereo_pair === 'stereo');
+    // Ports pair by the name they share; a module with several pairs names each one (Channel Mixer's ch1..ch8).
+    const group = (d: typeof od, dir: PortDirection, id: string) => {
+      const name = d.ports.find(p => p.direction === dir && p.id === id)?.stereo_pair;
+      return name ? d.ports.filter(p => p.direction === dir && p.stereo_pair === name) : [];
+    };
+    const outs = group(od, 'output', outPort), insP = group(idd, 'input', inPort);
     if (outs.length !== 2 || insP.length !== 2) return null;
     const oi = outs.findIndex(p => p.id === outPort);
     const ii = insP.findIndex(p => p.id === inPort);
@@ -758,26 +799,29 @@ export class PatchCanvas {
     const p = d && findParam(d, paramId);
     if (!p) return;
     if (!p.modulatable) { this.s.toast(`${p.name} cannot be modulated.`, 'error'); return; }
-    this.commitMapping({ module: o.module, port: o.port }, { module: moduleId, param: paramId }, pending.detached?.amount ?? 0.3);
+    this.commitMapping({ module: o.module, port: o.port }, { module: moduleId, param: paramId }, pending.detached?.amount ?? ADD_AMOUNT);
     this.pending = null;
   }
 
-  /** Create a modulation (from a cable drop, a parameter node or the Map gesture). */
-  private commitMapping(from: { module: number; port: string }, to: { module: number; param: string }, amount: number): void {
+  /** Create a modulation. A dragged cable stays a cable (a macro's, CC's or OSC row's is a label by default);
+   * the Map gesture passes `label`, so no cable appears whatever the source. */
+  commitMapping(from: { module: number; port: string }, to: { module: number; param: string }, amount = ADD_AMOUNT,
+    view: MappingView | null = null): void {
     if (from.module === to.module) { this.s.toast('Connect two different modules.', 'error'); return; }
     const d = this.descriptorOf(to.module);
     const p = d && findParam(d, to.param);
     if (!p) return;
     if (!p.modulatable) { this.s.toast(`${p.name} cannot be modulated.`, 'error'); return; }
-    this.commitConnection({ kind: 'modulation', from: { ...from }, to: { module: to.module, port: to.param }, amount }, true);
+    this.commitConnection({ kind: 'modulation', from: { ...from }, to: { module: to.module, port: to.param }, amount }, true, view);
   }
 
   // ---- mapping (owner, 3.5 review) ---------------------------------------
   //
   // Right-click a signal output → "Map to a parameter…": every modulatable
-  // knob on the other modules lights up; click one to map it (a parameter
-  // node appears on that module's rail and the cable lands there). Or the
-  // other way round: right-click a knob → "Map from a source…", then click an
+  // control on the other modules lights up; click one and a label under it
+  // says what moves it. Clicking anywhere else on a card lists all of that
+  // module's parameters, for the ones its panel does not show. Or the other
+  // way round: right-click a control → "Map from a source…", then click an
   // output. Esc, or a click on empty canvas, cancels.
 
   private mapping: { from?: { module: number; port: string }; to?: { module: number; param: string } } | null = null;
@@ -793,6 +837,8 @@ export class PatchCanvas {
   private knobMenu(e: MouseEvent, moduleId: number, param: string): void {
     e.preventDefault(); e.stopPropagation();
     const items: [string, () => void][] = [['Map from a source…', () => this.beginMapping({ to: { module: moduleId, param } })]];
+    const control = e.currentTarget as HTMLElement;
+    if (this.s.doc.modsInto(moduleId, param).length) items.push(['Edit mapping…', () => this.s.editMappings?.({ module: moduleId, port: param }, control)]);
     const learn = this.s.midiLearn;
     const p = this.descriptorOf(moduleId) && findParam(this.descriptorOf(moduleId)!, param);
     if (learn?.available() && p?.modulatable) {
@@ -802,9 +848,9 @@ export class PatchCanvas {
     this.showMenu(e, items);
   }
 
-  private showMenu(e: MouseEvent, items: [string, () => void][]): void {
+  private showMenu(e: MouseEvent, items: [string, () => void][], cls = ''): void {
     this.closeMenu();
-    const m = el('div', 'ctx-menu');
+    const m = el('div', `ctx-menu ${cls}`);
     m.dataset.testid = 'context-menu';
     for (const [label, act] of items) {
       const b = el('button', 'ctx-item', label);
@@ -812,29 +858,34 @@ export class PatchCanvas {
       b.addEventListener('pointerdown', ev => { ev.stopPropagation(); this.closeMenu(); act(); });
       m.append(b);
     }
-    m.style.left = `${e.clientX}px`; m.style.top = `${e.clientY}px`;
     document.body.append(m);
+    m.style.left = `${Math.max(4, Math.min(e.clientX, window.innerWidth - m.offsetWidth - 4))}px`;
+    m.style.top = `${Math.max(4, Math.min(e.clientY, window.innerHeight - m.offsetHeight - 4))}px`;
     this.menuEl = m;
-    setTimeout(() => window.addEventListener('pointerdown', this.closeMenuBound, { once: true }), 0);
+    setTimeout(() => window.addEventListener('pointerdown', this.closeMenuBound), 0);
   }
-  private closeMenuBound = () => this.closeMenu();
-  private closeMenu(): void { this.menuEl?.remove(); this.menuEl = null; }
+  private closeMenuBound = (e: Event) => { if (!this.menuEl?.contains(e.target as Node)) this.closeMenu(); };
+  private closeMenu(): void {
+    this.menuEl?.remove(); this.menuEl = null;
+    window.removeEventListener('pointerdown', this.closeMenuBound);
+  }
 
-  private beginMapping(m: NonNullable<PatchCanvas['mapping']>): void {
+  beginMapping(m: NonNullable<PatchCanvas['mapping']>): void {
     this.endMapping();
     this.mapping = m;
     this.root.classList.add('mapping');
     for (const [mid, card] of this.cards) {
       if (m.from) {
         if (mid === m.from.module) continue;
-        for (const k of card.root.querySelectorAll<HTMLElement>('.knob-unit[data-modulatable="true"]')) k.classList.add('map-target');
+        for (const k of controlsOf(card.root)) if (k.dataset.modulatable === 'true') k.classList.add('map-target');
         for (const p of card.allPorts()) if (p.dataset.kind === 'param') p.classList.add('map-target');
       } else if (m.to) {
         if (mid === m.to.module) continue;
         for (const p of card.allPorts()) if (p.dataset.direction === 'output' && p.dataset.kind === 'signal') p.classList.add('map-target');
       }
     }
-    this.s.toast(m.from ? 'Click a parameter to map it. Esc cancels.' : 'Click an output to map from. Esc cancels.');
+    this.s.toast(m.from ? 'Click a parameter to map it, or a module for the list of all its parameters. Esc cancels.'
+      : 'Click an output to map from, or a module for the list of its outputs. Esc cancels.');
     window.addEventListener('pointerdown', this.mapClick, true);
     window.addEventListener('keydown', this.mapKey, true);
   }
@@ -847,11 +898,27 @@ export class PatchCanvas {
     e.preventDefault(); e.stopPropagation();
     if (hit) {
       const mid = Number(hit.closest<HTMLElement>('.module')?.dataset.id ?? hit.dataset.module);
-      if (m.from) this.commitMapping(m.from, { module: mid, param: hit.dataset.param! }, 0.3);
-      else if (m.to) this.commitMapping({ module: mid, port: hit.dataset.port! }, m.to, 0.3);
+      if (m.from) this.commitMapping(m.from, { module: mid, param: hit.dataset.param! }, ADD_AMOUNT, 'label');
+      else if (m.to) this.commitMapping({ module: mid, port: hit.dataset.port! }, m.to, ADD_AMOUNT, 'label');
+    } else {
+      const id = Number(t.closest<HTMLElement>('.module')?.dataset.id);
+      if (id && m.from) this.pickParam(e, id, param => this.commitMapping(m.from!, { module: id, param }, ADD_AMOUNT, 'label'));
+      else if (id && m.to) this.pickOutput(e, id, port => this.commitMapping({ module: id, port }, m.to!, ADD_AMOUNT, 'label'));
     }
     this.endMapping();
   };
+  /** All parameters of one module that can be mapped, whether or not its panel shows them. */
+  pickParam(e: MouseEvent, id: number, pick: (param: string) => void): void {
+    const d = this.descriptorOf(id), list = d ? mappableParams(d) : [];
+    if (!list.length) { this.s.toast(`${d?.name ?? 'This module'} has no parameter to map.`, 'error'); return; }
+    this.showMenu(e, list.map(p => [p.name, () => pick(p.id)]), 'map-pick');
+  }
+  private pickOutput(e: MouseEvent, id: number, pick: (port: string) => void): void {
+    const d = this.descriptorOf(id), list = d ? outputs(d).filter(p => p.kind === 'signal') : [];
+    if (!list.length) { this.s.toast(`${d?.name ?? 'This module'} has no output to map from.`, 'error'); return; }
+    this.showMenu(e, list.map(p => [p.name, () => pick(p.id)]), 'map-pick');
+  }
+
   private mapKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this.endMapping(); } };
 
   private endMapping(): void {
@@ -910,15 +977,19 @@ export class PatchCanvas {
    * Add one cable, honouring the replace-or-add rule: a signal input
    * takes one cable by default, and shift-drop adds alongside.
    */
-  private commitConnection(c: Connection, additive: boolean): void {
+  private commitConnection(c: Connection, additive: boolean, view: MappingView | null = null): void {
     if (!this.s.canEdit()) return;
     const pending = this.pending;
+    // A cable pulled off one knob and dropped on another keeps how it was drawn.
+    if (pending?.detached?.kind === 'modulation' && c.kind === 'modulation') view = this.s.doc.mappingView(pending.detached);
     if (pending?.detachedMapping && pending.detached) {
+      this.s.doc.setMappingView(c, view);
       this.s.reconnectMapping?.(pending.detached, c);
       this.pending = null;
       return;
     }
     if (this.s.doc.has(c)) { this.s.toast('Already connected.'); return; }
+    if (c.kind === 'modulation') this.s.doc.setMappingView(c, view);
     if (this.s.connectMapping?.(c)) return;
     const replaced: Connection[] = [];
     if (c.kind !== 'modulation' && !additive) {
@@ -931,7 +1002,7 @@ export class PatchCanvas {
     this.s.doc.connect(c);
     try {
       this.s.engineConnect(c);
-      this.s.toast(c.kind === 'modulation' ? 'Modulation connected.' : 'Connected.');
+      this.s.toast(c.kind !== 'modulation' ? 'Connected.' : this.s.doc.mappingView(c) === 'label' ? 'Mapped.' : 'Modulation connected.');
       const from = this.cards.get(c.from.module), to = this.cards.get(c.to.module);
       from?.pulsePort('output', c.from.port);
       if (c.kind !== 'modulation') to?.pulsePort('input', c.to.port);

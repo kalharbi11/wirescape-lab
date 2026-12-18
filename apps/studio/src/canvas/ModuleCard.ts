@@ -10,6 +10,8 @@ import type { Telemetry, OscStatus } from '../engine/EngineClient';
 import { readOscConfig, type OscRow } from '../app/OscEditor';
 import { oscProjection } from '../patch/ioProjection';
 import { readOscRaw } from '../app/oscCapture';
+import { macroNames } from '../app/mappings';
+import { MapLabels } from './MapLabels';
 import { routePortFor, BUS_COUNT } from '../patch/PatchDoc';
 
 export interface PortAnchor { x: number; y: number }
@@ -26,6 +28,8 @@ export interface CardOptions {
   onEditOsc?(): void;
   onOscKind?(row: number, kind: OscRow['kind']): Promise<boolean>;
   oscStatus?(): OscStatus | undefined;
+  /** The "Show mapping cables" switch is on. */
+  cablesDrawn?(): boolean;
   /** Wire a port node's gestures (called once per node, when it is created). */
   wirePort?(node: HTMLElement): void;
   /** The rails changed (a node appeared or went): re-measure and reroute. */
@@ -35,8 +39,10 @@ export interface CardOptions {
 /** A rail with more ports than this collapses to a few plus + / − (owner, 3.5 review). */
 export const COLLAPSE_AT = 5;
 const SHOW_DEFAULT = 4;
+/** Nodes inside a strip sit closer than on a plain rail, as a share of the normal pitch. */
+const GROUP_PITCH = 0.72;
 
-interface RailItem { dir: PortDirection; id: string; node: HTMLElement; param?: boolean; ctl?: boolean }
+interface RailItem { dir: PortDirection; id: string; node: HTMLElement; param?: boolean; ctl?: boolean; group?: number }
 
 /** Per-side rail options from `panels/<id>.json` → `ports`. */
 export interface RailOptions {
@@ -52,6 +58,13 @@ export interface RailOptions {
    * none at first). A parameter something modulates keeps its node whatever the count.
    */
   params?: string[];
+  /**
+   * Input side only: ports and parameter nodes that belong to one strip of the panel (a mixer channel), in rail
+   * order. Group n lines up with the panel element `data-rail-group="n"`; the rail never collapses. The parameter
+   * `groupCount` says how many strips show; a strip with a cable shows whatever it says.
+   */
+  groups?: string[][];
+  groupCount?: string;
 }
 
 /** Short module code for the header: `VCF`, `LFO`, `MO` (DESIGN §7 header A). */
@@ -88,6 +101,7 @@ export class ModuleCard {
   private readonly anchors = new Map<string, PortAnchor>();
   private readonly polyBadge: HTMLElement;
   private readonly info: { destroy(): void } | null = null;
+  private readonly mapLabels: MapLabels;
   private monitorOff: (() => void) | null = null;
   private oscRows: { label: HTMLElement; kind: HTMLSelectElement; dot: HTMLElement; received?: number }[] = [];
   private oscClampOff: (() => void) | null = null;
@@ -137,6 +151,7 @@ export class ModuleCard {
     let coreEl: HTMLElement;
     if (d) {
       this.panel = new Panel(o.host, o.moduleId, d, o.override, () => {
+        if (this.railOpt('input').groups) this.syncPorts(false);
         this.measure();
         o.onPortsChanged?.();
       });
@@ -238,6 +253,7 @@ export class ModuleCard {
       this.body.append(box);
       this.setOscStatus(o.oscStatus?.());
     }
+    this.mapLabels = new MapLabels(this.root, this.body, o.host, o.moduleId, d, () => { this.measure(); o.onPortsChanged?.(); });
     this.sigIns = ins;
     this.sigOuts = outs;
     // The rails set their own height in syncPorts (a collapsed rail is short), so the base only keeps two rows.
@@ -259,7 +275,12 @@ export class ModuleCard {
       }, o.host.ticker, `module-info-${o.moduleId}`);
     }
     this.refreshHeader();
+    this.refreshMacro();
+    this.mapLabels.refresh();
   }
+
+  /** Redraw the mapping labels; true when the card's height may have changed. */
+  refreshMapLabels(): boolean { return this.mapLabels.refresh(); }
 
   /** Direct-input Monitor log: bounded snapshots from the engine; no inferred signal values. */
   private mountMonitorLog(): void {
@@ -349,14 +370,16 @@ export class ModuleCard {
   measure(): void {
     if (!this.root.isConnected) return;
     this.root.style.height = '';
+    this.mapLabels.layout();
     this.height = Math.max(this.minHeight, Math.ceil(this.root.offsetHeight));
     this.root.style.height = `${this.height}px`;
     const bodyH = this.height - HEADER_H;
     this.anchors.clear();
     for (const dir of ['input', 'output'] as const) {
       const items = this.rail[dir];
+      const grouped = dir === 'input' && this.railOpt('input').groups ? this.groupedRows(items, bodyH) : undefined;
       items.forEach((it, i) => {
-        const y = ((i + 1) * bodyH) / (items.length + 1);
+        const y = grouped?.[i] ?? ((i + 1) * bodyH) / (items.length + 1);
         it.node.style.top = `${y}px`;
         if (it.ctl) return;
         this.anchors.set(it.param ? pkey(it.id) : key(dir, it.id), { x: dir === 'input' ? 0 : this.width, y: HEADER_H + y });
@@ -365,6 +388,69 @@ export class ModuleCard {
   }
 
   /* ---- rails: ports, parameter nodes, collapse --------------------------- */
+
+  private groupEl(g: number): HTMLElement | null {
+    return this.root.querySelector<HTMLElement>(`[data-rail-group="${g}"]`);
+  }
+
+  /** How many grouped strips show: the count parameter, or more when a later strip has a cable. */
+  private groupsShown(groups: string[][]): number {
+    const id = this.o.moduleId, doc = this.o.host.doc, param = this.railOpt('input').groupCount;
+    const saved = param ? doc.param(id, param) ?? findParam(this.o.descriptor!, param)?.default : undefined;
+    let n = Math.min(groups.length, Math.round(saved ?? groups.length));
+    for (const c of doc.connections) {
+      if (c.to.module === id) n = Math.max(n, groups.findIndex(g => g.includes(c.to.port)) + 1);
+    }
+    return n;
+  }
+
+  /** Input items of a module with grouped strips, strip by strip, then whatever belongs to none. */
+  private groupedItems(groups: string[][]): RailItem[] {
+    const params = this.paramNodes(), placed = new Set(groups.flat());
+    const item = (id: string, group?: number): RailItem | undefined => {
+      const port = this.sigIns.find(p => p.id === id);
+      if (port) return { dir: 'input', id, group, node: this.portNode('input', port) };
+      const param = params.find(p => p.id === id);
+      return param && { dir: 'input', id, group, param: true, node: this.paramNode(param) };
+    };
+    const rest = [...this.sigIns, ...params].filter(p => !placed.has(p.id)).map(p => item(p.id));
+    return [...groups.slice(0, this.groupsShown(groups)).flatMap((ids, g) => ids.map(id => item(id, g))), ...rest]
+      .filter((x): x is RailItem => !!x);
+  }
+
+  /** Show each strip and make it tall enough for its nodes. */
+  private sizeGroups(groups: string[][]): void {
+    const shown = this.groupsShown(groups);
+    groups.forEach((_, g) => {
+      const node = this.groupEl(g);
+      if (!node) return;
+      node.style.display = g < shown ? '' : 'none';
+      node.style.minHeight = `${Math.ceil(this.rail.input.filter(it => it.group === g).length * portMinPitch * GROUP_PITCH)}px`;
+    });
+  }
+
+  /** Vertical place of each input: spread inside its strip; the rest share the space under the last strip. */
+  private groupedRows(items: RailItem[], bodyH: number): number[] {
+    const top = (node: HTMLElement) => {
+      let y = 0;
+      for (let n: HTMLElement | null = node; n && n !== this.body; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+      return y;
+    };
+    let below = 0;
+    const spans = new Map<number, [number, number]>();
+    for (const g of new Set(items.map(it => it.group))) {
+      const node = g === undefined ? null : this.groupEl(g);
+      if (!node) continue;
+      const y = top(node);
+      spans.set(g!, [y, node.offsetHeight]);
+      below = Math.max(below, y + node.offsetHeight);
+    }
+    return items.map(it => {
+      const mates = items.filter(o => o.group === it.group);
+      const [y, h] = (it.group === undefined ? undefined : spans.get(it.group)) ?? [below, bodyH - below];
+      return y + ((mates.indexOf(it) + 0.5) * h) / mates.length;
+    });
+  }
 
   private connected(dir: PortDirection, port: string): boolean {
     const id = this.o.moduleId;
@@ -399,14 +485,16 @@ export class ModuleCard {
   /**
    * Parameter nodes (owner, 3.5 review): a few essential modulatable
    * parameters always have a node; any other parameter gets one the moment
-   * something modulates it, and loses it when the last cable goes.
+   * something modulates it, and loses it when the last cable goes. A mapping
+   * drawn as a label needs no node (`cablesDrawn` overrides that for all).
    */
   private paramNodes(): ModuleParam[] {
     const d = this.o.descriptor;
     if (!d) return [];
     const id = this.o.moduleId;
     const modulated = new Set(this.o.host.doc.connections
-      .filter(c => c.kind === 'modulation' && c.to.module === id).map(c => c.to.port));
+      .filter(c => c.kind === 'modulation' && c.to.module === id && (this.o.cablesDrawn?.() || this.o.host.doc.mappingView(c) === 'cable'))
+      .map(c => c.to.port));
     const essential = new Set([...this.essentialParams(), ...this.extraParams().slice(0, this.paramsShown())]);
     return d.parameters.filter(p => p.modulatable && (essential.has(p.id) || modulated.has(p.id)));
   }
@@ -440,10 +528,13 @@ export class ModuleCard {
   syncPorts(notify = true): boolean {
     const before = (['input', 'output'] as const).map(d => this.rail[d].map(r => (r.param ? 'p:' : '') + r.id).join(',')).join('|');
     const next: Record<PortDirection, RailItem[]> = { input: [], output: [] };
+    const groups = this.o.descriptor ? this.railOpt('input').groups : undefined;
     for (const dir of ['input', 'output'] as const) {
+      if (dir === 'input' && groups) { next.input = this.groupedItems(groups); continue; }
       const list = dir === 'input' ? this.sigIns : this.sigOuts;
       let shown = list;
-      const collapsible = list.length > COLLAPSE_AT;
+      // Macros always shows its eight outputs, level with its eight knob inputs.
+      const collapsible = list.length > COLLAPSE_AT && this.o.savedType !== 'essentials.macro';
       if (collapsible) shown = this.shownPorts(dir, this.shownCount(dir, list.length));
       for (const p of shown) next[dir].push({ dir, id: p.id, node: this.portNode(dir, p) });
       if (dir === 'input') {
@@ -462,7 +553,8 @@ export class ModuleCard {
       }
     }
     this.rail = next;
-    const rows = Math.max(next.input.length, next.output.length);
+    if (groups) this.sizeGroups(groups);
+    const rows = Math.max(groups ? 0 : next.input.length, next.output.length);
     this.minHeight = Math.max(this.baseMinHeight, HEADER_H + (rows + 1) * portMinPitch);
     this.root.style.minHeight = `${this.minHeight}px`;
     const after = (['input', 'output'] as const).map(d => this.rail[d].map(r => (r.param ? 'p:' : '') + r.id).join(',')).join('|');
@@ -812,10 +904,27 @@ export class ModuleCard {
     const d = this.o.descriptor;
     // A name that only repeats the code ("VCF  VCF") gives way to the category ("VCF  Filter").
     const code = d ? moduleCode(d.id, this.o.override?.code) : '';
-    const base = d ? (d.name.toUpperCase() === code ? d.category : d.name) : this.o.savedType;
+    const macro = this.o.savedType === 'essentials.macro' ? macroNames(this.o.host.doc.view(), this.o.moduleId) : undefined;
+    const base = macro ? macro.title : d ? (d.name.toUpperCase() === code ? d.category : d.name) : this.o.savedType;
     this.titleEl.textContent = label ?? base;
     this.titleEl.title = label ? `${label} — ${base} · double-click to rename` : 'Double-click to rename';
     this.titleEl.dataset.testid = `module-title-${this.o.moduleId}`;
+  }
+
+  /** Macros: page title, knob numbers (9-16 on the second page) and the mapping text under each knob. */
+  refreshMacro(): void {
+    if (this.o.savedType !== 'essentials.macro') return;
+    const { first } = macroNames(this.o.host.doc.view(), this.o.moduleId);
+    for (const port of this.nodePool.values()) {
+      const row = /(knob|out)([1-8])$/.exec(port.dataset.port ?? '');
+      const label = row && port.querySelector('.port-label');
+      if (!row || !label) continue;
+      const name = `${row[1] === 'out' ? 'Out' : 'Knob'} ${first + Number(row[2]) - 1}`;
+      label.textContent = name;
+      port.title = row[1] === 'out' ? `Output: ${name}` : `Modulation input: ${name}. Drag an output here, or right-click an output and choose Map.`;
+    }
+    this.refreshHeader();
+    this.panel?.refresh();
   }
 
   private refreshOscIndicators(route?: NonNullable<OscStatus['routes']>[number]): void {
@@ -957,7 +1066,7 @@ export class ModuleCard {
     });
   }
 
-  destroy(): void { this.monitorOff?.(); this.oscClampOff?.(); this.info?.destroy(); this.panel?.destroy(); this.root.remove(); }
+  destroy(): void { this.mapLabels.destroy(); this.monitorOff?.(); this.oscClampOff?.(); this.info?.destroy(); this.panel?.destroy(); this.root.remove(); }
 
   static describeValue = formatValue;
 }

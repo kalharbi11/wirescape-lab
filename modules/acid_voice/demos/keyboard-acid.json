@@ -1,0 +1,279 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "Acid Voice played from a keyboard",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 5,
+ "seed": 7,
+ "peak_limit": 1.9,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7
+  },
+  "name": "Acid Voice played from a keyboard",
+  "modules": [
+   {
+    "id": 1,
+    "module": "midi.to_cv",
+    "version": 1,
+    "parameters": {
+     "allocation_mode": 3,
+     "legato": 1,
+     "voice_count": 1
+    }
+   },
+   {
+    "id": 2,
+    "module": "essentials.acid_voice",
+    "version": 1,
+    "parameters": {
+     "slide_mode": 0,
+     "cutoff": 500,
+     "resonance": 65,
+     "env_mod": 70,
+     "decay": 300,
+     "accent": 75,
+     "slide_time": 60,
+     "level": -12
+    }
+   },
+   {
+    "id": 3,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   },
+   {
+    "id": 4,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   }
+  ],
+  "connections": [
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "pitch"
+    },
+    "to": {
+     "module": 2,
+     "port": "pitch"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "gate"
+    },
+    "to": {
+     "module": 2,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "velocity"
+    },
+    "to": {
+     "module": 2,
+     "port": "velocity"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "trig"
+    },
+    "to": {
+     "module": 2,
+     "port": "trigger"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "out"
+    },
+    "to": {
+     "module": 3,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "out"
+    },
+    "to": {
+     "module": 4,
+     "port": "audio"
+    }
+   }
+  ],
+  "outputs": [
+   {
+    "module": 3,
+    "port": "audio",
+    "bus_channel": 0
+   },
+   {
+    "module": 4,
+    "port": "audio",
+    "bus_channel": 1
+   }
+  ]
+ },
+ "events": [
+  {
+   "frame": 12000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546316620
+   ]
+  },
+  {
+   "frame": 30000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545267968
+   ]
+  },
+  {
+   "frame": 36000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546317388
+   ]
+  },
+  {
+   "frame": 54000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545268736
+   ]
+  },
+  {
+   "frame": 60000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546318463
+   ]
+  },
+  {
+   "frame": 78000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545269760
+   ]
+  },
+  {
+   "frame": 84000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546316620
+   ]
+  },
+  {
+   "frame": 96000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546319692
+   ]
+  },
+  {
+   "frame": 96500,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545267968
+   ]
+  },
+  {
+   "frame": 120000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545271040
+   ]
+  },
+  {
+   "frame": 126000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546317900
+   ]
+  },
+  {
+   "frame": 138000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    546319231
+   ]
+  },
+  {
+   "frame": 138500,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545269248
+   ]
+  },
+  {
+   "frame": 162000,
+   "node": 1,
+   "type": "midi",
+   "words": [
+    545270528
+   ]
+  }
+ ],
+ "windows": [
+  {
+   "kind": "silent",
+   "start": 0,
+   "end": 11000
+  },
+  {
+   "kind": "active",
+   "start": 13000,
+   "end": 30000
+  },
+  {
+   "kind": "active",
+   "start": 61000,
+   "end": 78000
+  },
+  {
+   "kind": "active",
+   "start": 97000,
+   "end": 120000
+  },
+  {
+   "kind": "active",
+   "start": 139000,
+   "end": 162000
+  }
+ ],
+ "frequencies": [],
+ "stereo": "mirrored"
+}

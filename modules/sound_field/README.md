@@ -12,6 +12,12 @@ moments, stretching them into beds and blending whatever lies underneath. It sou
 - **Size** and **Density** are the character. Long, dense grains give a smooth bed. Density under 1 leaves gaps: single
   calls with air between them. Short grains with a small reach turn one moment into a held tone.
 - **Drift** keeps the clouds wandering slowly without being touched.
+- **Play** has three positions. *Always*: a cloud with no sound under it (a gap between tiles, or a Live tile with
+  nothing recorded) plays the tile nearest to it, and the clouds start at full strength at once. *Tiles*: clouds sound
+  only where a tile holds something, so the gaps are silent places to move into. *Off*: the clouds fade out and the
+  space rings on. Modules added in Studio start on Always; patches saved before Play existed load as Tiles. Density
+  under 1 still leaves its gaps, because that is what it is for.
+- **Level CV** scales the whole output: 0 is silent, 1 (and unpatched) is full. For fades, envelopes and slow LFOs.
 - **Live tile:** patch a signal into Live L (and R) and the tile keeps its last 12 seconds for the clouds to play. With
   a cable in Record it records only while that is high. The tape empties when the patch is reloaded.
 
@@ -20,6 +26,7 @@ moments, stretching them into beds and blending whatever lies underneath. It sou
 | `live_left` | input | audio | 0 |
 | `live_right` | input | audio | reads `live_left` |
 | `record` | input | gate | records all the time while a live signal is patched |
+| `level_cv` | input | cv 0 to 1 | 1. Negative reads as 0, above 1 as 1 |
 | `left`, `right` | output | audio | |
 
 Inputs sum their voices and the output is one stereo voice.
@@ -41,8 +48,9 @@ Inputs sum their voices and the output is one stereo voice.
 | `tone` | -1 to 1 | -0.15 | left darker, right thinner |
 | `space` | 0 to 1 | 0.3 | a small built-in reverb |
 | `level` | -40 to 12 dB | 0 | |
+| `play` | 0 Off, 1 Tiles, 2 Always | 1 (Studio adds new modules with 2) | stepped, not modulatable |
 
-Everything except the tiles' sounds can be modulated. Nothing is saved beyond the parameters. Readouts `g1` to `g4` and
+Everything except the tiles' sounds and Play can be modulated. Nothing is saved beyond the parameters. Readouts `g1` to `g4` and
 `p1` to `p4` carry packed positions for the Studio pane ([DESIGN.md](DESIGN.md)).
 
 ## Adding your own recordings
@@ -69,7 +77,8 @@ grains from Robert Henke's notes on Granulator. The code is our own; [DESIGN.md]
 ## Tests and tools
 `tests.cpp` (44.1, 48, 96 and 192 kHz): even loudness from density 3 to 12; the right place in the recording and silence
 outside tiles; pitch, forwards and backwards; no steps faster than the recording's own while controls are thrown about;
-grains stay clear of the record head (16,000 random cases); the space dies away; block-size invariance; reset; the live
+grains stay clear of the record head (16,000 random cases); the space dies away; block-size invariance; reset; Always
+sounds in every gap and starts at once; Play switches without clicks; Level CV; the live
 tape; readouts; random extremes with non-finite input; no allocation.
 `sound_field_render` (`render.cpp`) renders to a file and times the module. `app/local/sound_field_check.py` runs the demos
 in the real engine with no device. The listening pack is made by `app/local/sound-field/listen.py`.

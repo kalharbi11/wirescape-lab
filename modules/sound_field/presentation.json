@@ -15,7 +15,8 @@
   "texture",
   "ambient",
   "cloud",
-  "soundscape"
+  "soundscape",
+  "drone"
  ],
  "ports": [
   {
@@ -42,6 +43,15 @@
    "direction": "input",
    "kind": "signal",
    "hint": "gate",
+   "poly": "sum",
+   "stereo_pair": null
+  },
+  {
+   "id": "level_cv",
+   "name": "Level CV",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
    "poly": "sum",
    "stereo_pair": null
   },
@@ -1022,6 +1032,32 @@
    "step": 0,
    "decimals": 1,
    "modulatable": true
+  },
+  {
+   "id": "play",
+   "name": "Play",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "Tiles"
+    },
+    {
+     "value": 2,
+     "label": "Always"
+    }
+   ]
   }
  ]
 }

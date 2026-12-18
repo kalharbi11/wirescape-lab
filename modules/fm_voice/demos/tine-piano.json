@@ -1,0 +1,252 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "FM Voice Tine Piano",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 6,
+ "seed": 7,
+ "peak_limit": 1.5,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7
+  },
+  "name": "FM Voice Tine Piano",
+  "modules": [
+   {
+    "id": 1,
+    "module": "essentials.notes_to_cv",
+    "version": 1,
+    "parameters": {}
+   },
+   {
+    "id": 2,
+    "module": "essentials.fm_voice",
+    "version": 1,
+    "parameters": {
+     "patch": 0
+    }
+   },
+   {
+    "id": 3,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   },
+   {
+    "id": 4,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   }
+  ],
+  "connections": [
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "pitch"
+    },
+    "to": {
+     "module": 2,
+     "port": "pitch"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "gate"
+    },
+    "to": {
+     "module": 2,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "velocity"
+    },
+    "to": {
+     "module": 2,
+     "port": "velocity"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "out"
+    },
+    "to": {
+     "module": 3,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "out"
+    },
+    "to": {
+     "module": 4,
+     "port": "audio"
+    }
+   }
+  ],
+  "outputs": [
+   {
+    "module": 3,
+    "port": "audio",
+    "bus_channel": 0
+   },
+   {
+    "module": 4,
+    "port": "audio",
+    "bus_channel": 1
+   }
+  ]
+ },
+ "events": [
+  {
+   "frame": 24000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 48,
+   "velocity": 0.7
+  },
+  {
+   "frame": 24000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 55,
+   "velocity": 0.6
+  },
+  {
+   "frame": 24000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 64,
+   "velocity": 0.65
+  },
+  {
+   "frame": 81600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 48
+  },
+  {
+   "frame": 81600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 55
+  },
+  {
+   "frame": 81600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 64
+  },
+  {
+   "frame": 96000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 45,
+   "velocity": 0.8
+  },
+  {
+   "frame": 96000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 52,
+   "velocity": 0.6
+  },
+  {
+   "frame": 96000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 60,
+   "velocity": 0.7
+  },
+  {
+   "frame": 153600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 45
+  },
+  {
+   "frame": 153600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 52
+  },
+  {
+   "frame": 153600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 60
+  },
+  {
+   "frame": 168000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 72,
+   "velocity": 0.9
+  },
+  {
+   "frame": 180000,
+   "type": "noteOff",
+   "node": 1,
+   "key": 72
+  },
+  {
+   "frame": 182400,
+   "type": "noteOn",
+   "node": 1,
+   "key": 76,
+   "velocity": 0.5
+  },
+  {
+   "frame": 194400,
+   "type": "noteOff",
+   "node": 1,
+   "key": 76
+  },
+  {
+   "frame": 196799,
+   "type": "noteOn",
+   "node": 1,
+   "key": 79,
+   "velocity": 0.7
+  },
+  {
+   "frame": 254400,
+   "type": "noteOff",
+   "node": 1,
+   "key": 79
+  }
+ ],
+ "windows": [
+  {
+   "kind": "silent",
+   "start": 0,
+   "end": 20000
+  },
+  {
+   "kind": "active",
+   "start": 26000,
+   "end": 70000
+  },
+  {
+   "kind": "active",
+   "start": 100000,
+   "end": 160000
+  }
+ ],
+ "frequencies": [],
+ "stereo": "mirrored"
+}

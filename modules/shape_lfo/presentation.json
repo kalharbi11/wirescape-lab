@@ -3,7 +3,7 @@
  "id": "essentials.shape_lfo",
  "name": "Shape LFO",
  "category": "Modulation",
- "keywords": ["lfo", "oscillator", "modulation", "wobble", "sine", "triangle", "saw", "square", "tempo", "synced", "vibrato", "tremolo"],
+ "keywords": ["lfo", "oscillator", "modulation", "wobble", "sine", "triangle", "saw", "square", "tempo", "synced", "vibrato", "tremolo", "slow", "ambient"],
  "ports": [
   {
    "id": "clock",
@@ -439,6 +439,44 @@
    "step": 1,
    "decimals": 0,
    "modulatable": false
+  },
+  {
+   "id": "slow",
+   "name": "Slower",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "÷2"
+    },
+    {
+     "value": 2,
+     "label": "÷4"
+    },
+    {
+     "value": 3,
+     "label": "÷8"
+    },
+    {
+     "value": 4,
+     "label": "÷16"
+    },
+    {
+     "value": 5,
+     "label": "÷32"
+    }
+   ]
   }
  ]
 }

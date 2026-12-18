@@ -2,6 +2,7 @@
 import type { Ticker } from '../../runtime/Ticker';
 import { CanvasPane, makeLayer } from './canvasBase';
 import { el } from '../../app/dom';
+import { multiFilterQ, multiFilterResp } from './multiFilterCurve';
 
 export interface FilterOptions {
   moduleId: number;
@@ -11,6 +12,10 @@ export interface FilterOptions {
   resonance: string;
   /** Optional filter-mode param (0 LP, 1 BP, 2 HP, 3 notch). Default low-pass. */
   mode?: string;
+  /** Optional 12/24 dB param (0/1). Naming it selects the Multi Filter's curve instead of the VCF's. */
+  slope?: string;
+  /** Optional left/right cutoff distance in octaves: the right side gets its own line. */
+  spread?: string;
   /** Offer the KNOBS / GRAPH header switch. */
   graph: boolean;
   get(id: string): number;
@@ -124,7 +129,11 @@ export class FilterDisplay {
     const cl = d || isNaN(this.live.c) ? cs : this.live.c;
     const rl = d || isNaN(this.live.r) ? rs : this.live.r;
     const mode = o.mode ? Math.round(o.get(o.mode)) : 0;
-    const sig = `${cs}|${rs}|${cl}|${rl}|${mode}`;
+    const slope = o.slope ? Math.round(o.get(o.slope)) : 0;
+    const spread = o.spread ? o.get(o.spread) : 0;
+    const curve = (f: number, fc: number, res: number) =>
+      o.slope ? multiFilterResp(f, fc, res, mode, slope) : resp(f, fc, res, mode);
+    const sig = `${cs}|${rs}|${cl}|${rl}|${mode}|${slope}|${spread}`;
     if (sig === this.sig) return;
     this.sig = sig;
 
@@ -157,7 +166,7 @@ export class FilterDisplay {
     const path = (fc: number, res: number) => {
       ctx.beginPath();
       for (let i = 0; i <= 110; i++) {
-        const f = FMIN * Math.pow(FRANGE, i / 110), y = dy(resp(f, fc, res, mode));
+        const f = FMIN * Math.pow(FRANGE, i / 110), y = dy(curve(f, fc, res));
         i ? ctx.lineTo(i / 110 * w, y) : ctx.moveTo(0, y);
       }
     };
@@ -166,9 +175,12 @@ export class FilterDisplay {
     if (modded) {
       path(cs, rS); ctx.strokeStyle = pal.mute; ctx.lineWidth = 0.6; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]);
     }
-    path(cl, rL); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+    // With spread, the filled curve is the left side and the thin line the right.
+    const left = cl * Math.pow(2, -spread / 2), right = cl * Math.pow(2, spread / 2);
+    if (spread > 0) { path(right, rL); ctx.strokeStyle = pal.graph; ctx.lineWidth = 1; ctx.stroke(); }
+    path(left, rL); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
     ctx.fillStyle = pal.rust2; ctx.fill();
-    path(cl, rL); ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.stroke();
+    path(left, rL); ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.stroke();
 
     let x = fx(cs);
     ctx.strokeStyle = pal.graph; ctx.lineWidth = 0.6; ctx.setLineDash([1, 2]);
@@ -178,11 +190,11 @@ export class FilterDisplay {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
     }
     if (graph) {
-      const pk = dy(resp(cs, cs, rS, mode));
+      const pk = dy(curve(cs, cs, rS));
       ctx.fillStyle = pal.card; ctx.strokeStyle = pal.ink; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(fx(cs), clamp(pk, 6, h - 6), 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = pal.rust; ctx.font = `9px ${pal.mono}`; ctx.textAlign = 'right';
-      ctx.fillText(`fc ${fmtHz(cl)} Hz · Q ${(0.5 * Math.pow(36, rL)).toFixed(2)}`, w - 4, 10);
+      ctx.fillText(`fc ${fmtHz(cl)} Hz · Q ${(o.slope ? multiFilterQ(rL, slope) : 0.5 * Math.pow(36, rL)).toFixed(2)}`, w - 4, 10);
     }
   }
 

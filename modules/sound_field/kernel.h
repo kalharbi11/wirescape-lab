@@ -36,6 +36,8 @@ struct FieldSettings {
     std::array<CloudSettings, kClouds> clouds;
     std::array<TileSettings, kTiles> tiles;
     float drift, drift_rate, scatter, reverse, tone, space, level; // level is linear gain
+    bool playing = true; // false: no new grains, and the sounding ones fade; the space rings out
+    bool always = false; // clouds that find no sound under them play the nearest tile, and start at full strength
 };
 
 // PCG32 in its public reference form (O'Neill 2014).
@@ -74,10 +76,17 @@ inline float tile_gain(const TileSettings &t, float x, float y) noexcept {
     return edge_gain(tile_place(t, x), .08f) * edge_gain((y - t.y) / kTileH + .5f, .3f);
 }
 
+// Folds v back and forth into lo..hi, so that points beyond an edge spread over the inside instead of piling up on it.
+inline float fold(float v, float lo, float hi) noexcept {
+    const float span = hi - lo, t = std::fmod(std::abs(v - lo), 2.f * span);
+    return lo + (t <= span ? t : 2.f * span - t);
+}
+
 // Fixed-length stereo tape for the live input. The record head keeps its place between takes.
 class LiveTape {
     int16_t *data_ = nullptr;
     uint32_t frames_ = 0, head_ = 0, held_ = 0, clean_ = 0; // clean_: frames already wiped since a reset
+    uint32_t quiet_ = UINT32_MAX;                           // frames recorded since the last audible one
     float rate_ = 0, fade_ = 0, step_ = 0;
     bool filled_ = false;
     static int16_t to16(float v) noexcept { return int16_t(std::lrintf(std::clamp(v, -1.f, 1.f) * 32767.f)); }
@@ -97,6 +106,7 @@ public:
         head_ = held_ = 0;
         fade_ = 0;
         filled_ = false;
+        quiet_ = UINT32_MAX;
     }
     // Once per chunk, before that chunk's writes: notes where the head is, and after a reset wipes the old sound a piece
     // at a time (a reset can come from the render thread). The wipe runs 32 times faster than the head, so it never
@@ -116,10 +126,14 @@ public:
         int16_t *p = data_ + size_t(head_) * 2;
         p[0] = to16(float(p[0]) * (1.f / 32767.f) * (1.f - fade_) + std::clamp(l, -1.f, 1.f) * fade_);
         p[1] = to16(float(p[1]) * (1.f / 32767.f) * (1.f - fade_) + std::clamp(r, -1.f, 1.f) * fade_);
+        if (std::max(std::abs(l), std::abs(r)) > .001f) quiet_ = 0;
+        else if (quiet_ != UINT32_MAX) ++quiet_;
         if (++head_ == frames_) head_ = 0;
         filled_ = true;
     }
     bool filled() const noexcept { return filled_ && clean_ >= frames_; }
+    // Something louder than -60 dB is still on the tape.
+    bool audible() const noexcept { return filled() && quiet_ < frames_; }
     bool recording() const noexcept { return fade_ > 0.f; }
     uint32_t head() const noexcept { return head_; }
     float head_position() const noexcept { return frames_ ? float(head_) / float(frames_) : 0.f; }
@@ -292,6 +306,7 @@ class Field {
         double wait = 0; // output frames until the next grain
         float level = 0, ramp_from = 0, ramp_step = 0, x = .5f, y = .5f;
         std::array<double, 6> drift{};
+        bool active = false;
         GrainMark mark;
     };
     static constexpr uint32_t kTable = 1024;
@@ -346,7 +361,35 @@ class Field {
         if (v.age >= v.length) v.on = false;
     }
 
-    void start_grain(const FieldSettings &s, const LiveTape &tape, uint32_t index, uint32_t offset, uint32_t frames) noexcept {
+    // Moves a point that found no sound onto the tile nearest to its cloud, well inside its faded edges. The cloud's own
+    // scatter is kept, folded into that tile. Without any sound on the field the point stays where it is.
+    static void seek(const FieldSettings &s, const Cloud &cloud, float &px, float &py) noexcept {
+        constexpr float kInX = kTileW * .44f, kInY = kTileH * .3f;
+        float nearest = 1e9f, x = px, y = py;
+        for (const auto &t : s.tiles) {
+            if (!t.view.samples || t.view.frames < 64) continue;
+            const float qx = std::clamp(cloud.x, t.x - kInX, t.x + kInX), qy = std::clamp(cloud.y, t.y - kInY, t.y + kInY);
+            const float away = std::hypot(qx - cloud.x, (qy - cloud.y) / kAspect);
+            if (away >= nearest) continue;
+            nearest = away;
+            x = fold(qx + px - cloud.x, t.x - kInX, t.x + kInX);
+            y = fold(qy + py - cloud.y, t.y - kInY, t.y + kInY);
+        }
+        px = x;
+        py = y;
+    }
+
+    // Starts a cloud as if it had been playing all along, so a long grain's slow rise isn't heard as a late start.
+    // The cloud's level rises from 0 at this moment, which hides the grains' sudden entry.
+    void start_bed(const FieldSettings &s, const LiveTape &tape, uint32_t index, uint32_t frames) noexcept {
+        const double gap = every(s.clouds[index], rate_), length = double(s.clouds[index].size) * rate_;
+        start_grain(s, tape, index, 0, frames, std::min(gap, length) * .5);
+        for (double age = gap * 1.5; age < length; age += gap) start_grain(s, tape, index, 0, frames, age);
+        clouds_[index].wait = gap * .5;
+    }
+
+    void start_grain(const FieldSettings &s, const LiveTape &tape, uint32_t index, uint32_t offset, uint32_t frames,
+                     double age = 0) noexcept {
         const auto &c = s.clouds[index];
         auto &cloud = clouds_[index];
         // A cloud that only partly covers a tile looks for sound under it: the best of a few points, so that grains
@@ -364,6 +407,7 @@ class Field {
                 py = y;
             }
         }
+        if (s.always && best < .35f) seek(s, cloud, px, py);
         const float stretch = 1.f + .35f * s.scatter * dice_.bi();
         const bool backwards = dice_.uni() < s.reverse;
         const float pan = std::clamp(c.spread * dice_.bi(), -1.f, 1.f);
@@ -386,9 +430,14 @@ class Field {
             g.at = std::fmod(tile_place(t, px) * n - g.step * .5 * g.length, n);
             if (g.at < 0) g.at += n;
             if (t.live) tape.keep_clear(g.at, g.step, g.length);
+            if (age > 0) { // already under way: move it on to where it would be by now
+                if (age >= g.length) continue;
+                g.at = std::fmod(g.at + g.step * age, n);
+                if (g.at < 0) g.at += n;
+            }
             if (!(g.at >= 0 && g.at < n)) g.at = 0;
             g.view = view;
-            g.age = 0;
+            g.age = uint32_t(age);
             g.cloud = index;
             g.on = true;
             const float turn = (pan + 1.f) * .78539816f;
@@ -420,8 +469,9 @@ class Field {
             }
             c.x = std::clamp(p.x + .22f * s.drift * dx, 0.f, 1.f);
             c.y = std::clamp(p.y + .22f * s.drift * dy, 0.f, 1.f);
-            const float target = p.level * p.level, next = glide(c.level, target);
-            c.ramp_from = primed_ ? c.level : target;
+            const float target = s.playing ? p.level * p.level : 0.f;
+            const float next = !primed_ && s.always ? smooth_ * target : glide(c.level, target);
+            c.ramp_from = primed_ ? c.level : s.always ? 0.f : target;
             c.ramp_step = (next - c.ramp_from) / float(kChunk);
             c.level = next;
             c.wait = std::min(c.wait, every(p, rate_) * 1.9); // a shortened grain doesn't wait out the old long gap
@@ -486,11 +536,16 @@ public:
             if (v.on) read_grain(v, 0, frames, bus_l_[v.cloud].data(), bus_r_[v.cloud].data());
         for (uint32_t k = 0; k < kClouds; ++k) {
             auto &c = clouds_[k];
-            if (s.clouds[k].level <= 0.f) {
+            const bool active = s.playing && s.clouds[k].level > 0.f, begins = active && !c.active;
+            c.active = active;
+            if (!active) {
                 // Ready to speak soon after it returns, but switching it on and off can't pile up grains.
                 c.wait = std::max(0.0, c.wait - double(frames));
                 continue;
             }
+            if (begins && s.always &&
+                std::none_of(voices_.begin(), voices_.end(), [k](const Voice &v) { return v.on && v.cloud == k; }))
+                start_bed(s, tape, k, frames);
             while (c.wait < double(frames)) {
                 start_grain(s, tape, k, uint32_t(std::max(0.0, c.wait)), frames);
                 // Even spacing first; scatter only loosens it.

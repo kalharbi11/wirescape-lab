@@ -11,11 +11,16 @@ BANNED = ('vector', 'string', 'thread', 'mutex', 'iostream', 'filesystem', 'map'
 PATTERN = re.compile(r'^\s*#\s*include\s*[<"](' + '|'.join(BANNED) + r')[>"]', re.M)
 
 
+def is_host_only(file):
+    # Host-side test and tool sources: tests.cpp, a tests/ folder, and render.cpp listening-pack tools.
+    return file.name in ('tests.cpp', 'render.cpp') or 'tests' in file.parent.parts
+
+
 def violations(root):
     return [(file.relative_to(root).as_posix(), match.group(1))
             for directory in ('modules', 'sdk', 'engine/voice')
             for file in sorted((root / directory).rglob('*'))
-            if (directory != 'modules' or file.name != 'tests.cpp') and file.is_file() and file.suffix in ('.h', '.hpp', '.c', '.cpp', '.cc')
+            if (directory != 'modules' or not is_host_only(file)) and file.is_file() and file.suffix in ('.h', '.hpp', '.c', '.cpp', '.cc')
             for match in PATTERN.finditer(re.sub(r'/\*.*?\*/|//[^\n]*', '', file.read_text(), flags=re.S))]
 
 

@@ -2,6 +2,7 @@
 import type { PatchV2, PatchModule, PatchUi, Connection, Endpoint } from './types';
 import { EMPTY_PATCH, connKey } from './types';
 import { ccEffectiveRows } from '../app/ioData';
+import { defaultMappingView, type MappingView } from '../app/mappings';
 import catalogue from '../../public/wirescape_modules.json' with { type: 'json' };
 
 const descriptors = new Map(catalogue.modules.map(m => [m.id, m]));
@@ -44,6 +45,7 @@ export type PatchEvent =
   | { t: 'param'; id: number; paramId: string; value: number }
   | { t: 'config'; id: number }
   | { t: 'mod-amount'; c: Connection; amount: number }
+  | { t: 'mapping-view'; c: Connection }
   | { t: 'position'; id: number }
   | { t: 'label'; id: number }
   | { t: 'ui'; id: number }
@@ -148,6 +150,12 @@ export class PatchDoc {
     this.emit({ t: 'reset' });
   }
 
+  /** The document's own arrays in patch shape, uncloned: for reading names and cables while painting. */
+  view(): PatchV2 {
+    return { format: 'wirescape.native.patch', version: 2, modules: [...this.modules.values()],
+      connections: this.connections, ui: this.ui };
+  }
+
   toJSON(): PatchV2 {
     // Defaults belong to the engine execution copy (protocol §5). A read/save
     // must not author settings, routes, descriptor versions or UI metadata.
@@ -197,9 +205,12 @@ export class PatchDoc {
     this.emit({ t: 'module-removed', id });
   }
 
-  /** Studio-only `ui.mappingNodes` (0024 3.5): modules the canvas does not draw. Read-only here. */
+  /** Studio-only `ui.mappingNodes` (0024 3.5): modules the canvas does not draw. Read-only here.
+   * Macros are always drawn, also when an older "Add Macro page" listed them: a hidden page left only
+   * the first Macros on screen after a reload, with no way to use the second. */
   mappingNodes(): number[] {
-    return Array.isArray(this.ui.mappingNodes) ? this.ui.mappingNodes.filter((n): n is number => typeof n === 'number') : [];
+    return Array.isArray(this.ui.mappingNodes) ? this.ui.mappingNodes.filter((n): n is number =>
+      typeof n === 'number' && this.modules.get(n)?.module !== 'essentials.macro') : [];
   }
 
   position(id: number): [number, number] { return this.ui.positions?.[String(id)] ?? [0, 0]; }
@@ -213,6 +224,23 @@ export class PatchDoc {
     const map = { ...(this.ui.cableColors ?? {}) };
     if (name) map[key] = name; else delete map[key];
     this.ui.cableColors = map;
+  }
+
+  /** Is this modulation drawn as a label on its knob or as a cable? Cables into ordinary inputs are always cables. */
+  mappingView(c: Connection): MappingView {
+    if (c.kind !== 'modulation') return 'cable';
+    const saved = (this.ui.mappingView as Record<string, unknown> | undefined)?.[connKey(c)];
+    return saved === 'label' || saved === 'cable' ? saved : defaultMappingView(this.modules.get(c.from.module)?.module);
+  }
+  /** Saved in `ui.mappingView` only where it differs from the default; null goes back to the default. */
+  setMappingView(c: Connection, view: MappingView | null): void {
+    const fallback = defaultMappingView(this.modules.get(c.from.module)?.module), key = connKey(c);
+    const map = { ...(this.ui.mappingView as Record<string, unknown> | undefined) };
+    const next = view === null || view === fallback ? undefined : view;
+    if (map[key] === next) return;
+    if (next) map[key] = next; else delete map[key];
+    if (Object.keys(map).length) this.ui.mappingView = map; else delete this.ui.mappingView;
+    this.emit({ t: 'mapping-view', c });
   }
 
   /** The Groove scale helper saved for `id`, if it is well formed. */

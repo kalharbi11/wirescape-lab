@@ -154,7 +154,7 @@ export class ShapeLfoPane {
   private draw(): void {
     const g = (pid: string) => this.c.getValue(pid);
     const sync = g('sync');
-    const label = rateLabel({ sync, division: g('division'), rate: g('rate'), cycleS: sync >= 0.5 ? this.cycleS : null });
+    const label = rateLabel({ sync, division: g('division'), rate: g('rate'), slow: g('slow'), cycleS: sync >= 0.5 ? this.cycleS : null });
     if (label !== this.lastLabel) { this.lastLabel = label; this.label.textContent = label; }
 
     const p = this.pane;

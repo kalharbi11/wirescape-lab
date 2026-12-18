@@ -4,6 +4,7 @@
 #include "../../tests/native/abi2/allocation_watch.h"
 #include "dsp.h"
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <complex>
 #include <limits>
@@ -533,6 +534,66 @@ static int benchmark() {
     std::printf("],\"worst_us\":%.3f}\n", worst);
     return worst < 666.666667 ? 0 : 1;
 }
+// Six-op tuning fixes (patches/tuning-48k.patch, voice-transpose-detune.patch):
+// one sine carrier, measured by zero crossings at the engine's own rate.
+static double fm_sine_hz(int note, int transpose, int detune) {
+    uint8_t syx[128]{};
+    for (int op = 0; op < 6; ++op) {
+        uint8_t *o = syx + op * 17;
+        for (int j = 0; j < 4; ++j) o[j] = 99;
+        const bool on = op == 5; // data starts at OP6; OP1 sounds
+        o[4] = o[5] = o[6] = on ? 99 : 0;
+        o[12] = uint8_t(detune << 3);
+        o[14] = on ? 99 : 0;
+        o[15] = 1 << 1; // ratio 1.00
+    }
+    for (int j = 0; j < 4; ++j) syx[102 + j] = 99, syx[106 + j] = 50;
+    syx[110] = 31; // algorithm 32: all carriers
+    syx[117] = uint8_t(transpose);
+    static plaits::fm::Algorithms<6> algorithms;
+    algorithms.Init();
+    static plaits::fm::Patch patch;
+    patch.Unpack(syx);
+    static plaits::fm::Voice<6> voice;
+    voice.Init(&algorithms, plaits::kCorrectedSampleRate);
+    voice.SetPatch(&patch);
+    plaits::fm::Voice<6>::Parameters p{};
+    p.gate = true;
+    p.note = float(note);
+    p.velocity = 1.f;
+    p.brightness = .5f;
+    p.envelope_control = .5f;
+    std::vector<float> out;
+    float temp[36];
+    for (int block = 0; block < 8000; ++block) {
+        std::fill_n(temp, 36, 0.f);
+        voice.Render(p, temp, 12);
+        out.insert(out.end(), temp, temp + 12);
+    }
+    double first = -1, last = -1;
+    int crossings = 0;
+    for (size_t i = 48000; i + 1 < out.size(); ++i) {
+        if (out[i] <= 0.f && out[i + 1] > 0.f) {
+            const double t = double(i) + out[i] / double(out[i] - out[i + 1]);
+            if (first < 0) first = t;
+            last = t;
+            ++crossings;
+        }
+    }
+    REQUIRE(crossings > 10);
+    return (crossings - 1) / (last - first) * 48000.;
+}
+static void six_op_tuning() {
+    auto cents = [](double hz, double ref) { return 1200. * std::log2(hz / ref); };
+    const double a4 = fm_sine_hz(69, 24, 7);
+    REQUIRE(std::fabs(cents(a4, 440.)) < .2);                       // in tune at 48 kHz
+    REQUIRE(std::fabs(cents(fm_sine_hz(57, 36, 7), 440.)) < .2);     // transpose +12
+    REQUIRE(std::fabs(cents(fm_sine_hz(81, 12, 7), 440.)) < .2);     // transpose -12
+    const double low = cents(fm_sine_hz(36, 24, 14), 440. * std::pow(2., -33. / 12.));
+    const double high = cents(fm_sine_hz(96, 24, 14), 440. * std::pow(2., 27. / 12.));
+    REQUIRE(low > 12.5 && low < 15.5);  // DX7 Mark I: wide detune low,
+    REQUIRE(high > 2.5 && high < 4.5);  // narrow high
+}
 int main(int argc, char **argv) {
     if (argc == 2 && std::string(argv[1]) == "--benchmark") return benchmark();
     if (argc == 2 && std::string(argv[1]) == "--shift-hashes") {
@@ -551,5 +612,6 @@ int main(int argc, char **argv) {
     unmodified_rng_oracle();
     isolated_rng();
     host_seed_high_bits();
+    six_op_tuning();
     std::puts("Macro Oscillator upstream reference, FIFO, matrices and isolation passed");
 }

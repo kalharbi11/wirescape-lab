@@ -18,10 +18,57 @@ static void lfo(){
  a->process.transport=&t;t.flags=0;t.beat=.25;a->run(17);for(int i=0;i<17;++i)VERIFY(a->output[0][0][i]==1);t.beat=.5;a->run(17);for(int i=0;i<17;++i)VERIFY(std::abs(a->output[0][0][i])<1.e-6f);t.flags=WS2_PLAYING;t.beat=0;a->run(17);VERIFY(a->output[0][0][0]==0&&a->output[0][0][1]>0);
 }
 static void vca(){
- for(uint32_t mask=0;mask<8;++mask){auto f=std::make_unique<DspFixture>(ws::Module<ws2ports::Vca>::descriptor(),48000,4);f->ins[0].flags=WS2_CONNECTED|((mask&1)?WS2_CONSTANT:0);f->ins[1].flags=WS2_CONNECTED|((mask&2)?WS2_CONSTANT:0);f->pars[0].flags=(mask&4)?WS2_CONSTANT:0;
+ for(uint32_t mask=0;mask<8;++mask){auto f=std::make_unique<DspFixture>(ws::Module<ws2ports::Vca>::descriptor(),48000,4);f->ins[0].flags=WS2_CONNECTED|((mask&1)?WS2_CONSTANT:0);f->ins[1].flags=WS2_CONNECTED|((mask&2)?WS2_CONSTANT:0);f->pars[0].flags=(mask&4)?WS2_CONSTANT:0;f->ins[2].flags=WS2_CONSTANT;
   for(int c=0;c<4;++c)for(int i=0;i<17;++i){f->input[0][c][i]=1.f+i*.125f;f->input[1][c][i]=.25f+i*.015625f;f->parameter[0][c][i]=.5f+i*.03125f;}f->run(17);VERIFY(bool(f->outs[0].flags&WS2_CONSTANT)==(mask==7));
   for(int c=0;c<4;++c)for(int i=0;i<(mask==7?1:17);++i)VERIFY(f->output[0][c][i]==f->input[0][c][(mask&1)?0:i]*f->input[1][c][(mask&2)?0:i]*f->parameter[0][0][(mask&4)?0:i]);
  }
+}
+// CV 2, its amount and the two ways to combine, per voice. Audio may be negative (a CV through the audio input).
+static std::unique_ptr<DspFixture> vca_rig(bool cv1,bool cv2,float amount,float combine,uint32_t voices=4){
+    auto f=std::make_unique<DspFixture>(ws::Module<ws2ports::Vca>::descriptor(),48000,voices);
+    f->ins[1].flags=cv1?WS2_CONNECTED:WS2_CONSTANT;f->ins[2].flags=cv2?WS2_CONNECTED:WS2_CONSTANT;
+    for(uint32_t c=0;c<voices;++c)for(int i=0;i<256;++i){
+        f->input[0][c][i]=.5f-.005f*i;f->input[1][c][i]=cv1?.2f*(c+1)-.004f*i:1.f;f->input[2][c][i]=cv2?.6f-.005f*i:0.f;
+    }
+    f->parameter[0][0][0]=.8f;f->parameter[1][0][0]=amount;f->parameter[2][0][0]=combine;
+    return f;
+}
+static void vca_two_sources(){
+    for(int mask=0;mask<4;++mask)for(float amount:{0.f,.5f,1.f})for(float combine:{0.f,1.f}){
+        const bool cv1=mask&1,cv2=mask&2;
+        auto f=vca_rig(cv1,cv2,amount,combine);
+        f->run();
+        for(int c=0;c<4;++c)for(int i=0;i<256;++i){
+            const float audio=f->input[0][c][i],one=f->input[1][c][cv1?i:0],two=f->input[2][c][cv2?i:0];
+            if(!cv2){VERIFY(f->output[0][c][i]==audio*one*.8f);continue;} // exactly the old VCA, negative values included
+            const float control=std::max(0.f,combine>0?one*(1-amount+amount*two):(cv1?one:0.f)+amount*two);
+            VERIFY(std::abs(f->output[0][c][i]-audio*control*.8f)<1e-6f);
+        }
+    }
+}
+// Patching CV 2, unpatching it and switching Combine glide: with steady inputs no output sample jumps.
+static void vca_no_clicks(){
+    auto f=vca_rig(false,false,1,0,2);
+    auto steady=[&](int port,float value,bool connected){f->ins[port].flags=WS2_CONSTANT|(connected?WS2_CONNECTED:0);for(int c=0;c<2;++c)f->input[port][c][0]=value;};
+    steady(0,1,true);steady(1,1,false);steady(2,0,false);
+    float last=.8f;
+    auto settle=[&](float level){
+        for(int block=0;block<4;++block){
+            f->run(100);
+            const bool constant=f->outs[0].flags&WS2_CONSTANT;
+            for(int i=0;i<100;++i){const float v=f->output[0][1][constant?0:i];VERIFY(std::abs(v-last)<.02f);last=v;}
+        }
+        VERIFY(std::abs(last-level)<1e-5f);
+    };
+    settle(.8f);
+    steady(2,.25f,true);settle(.2f);            // CV 2 alone sets the gain
+    steady(1,1.f,true);settle(1.f);              // Add: 1 + .25
+    f->parameter[2][0][0]=1;settle(.2f);         // Multiply: 1 * .25
+    // The engine fades a removed cable to the unpatched value before it disconnects the port.
+    for(int c=0;c<2;++c)for(int i=0;i<256;++i)f->input[2][c][i]=.25f*(255-i)/255;
+    f->ins[2].flags=WS2_CONNECTED;f->run();
+    for(int i=0;i<256;++i){const float v=f->output[0][1][i];VERIFY(std::abs(v-last)<.02f);last=v;}
+    steady(2,0.f,false);settle(.8f);
 }
 static void vcf(){
  auto f=std::make_unique<DspFixture>(ws::Module<ws2ports::Vcf>::descriptor());f->input[0][0][0]=NAN;VERIFY(f->d->process(f->state,&f->process)==WS2_INVALID);for(int p=0;p<2;++p)VERIFY((f->outs[p].flags&WS2_CONSTANT)&&f->output[p][0][0]==0);
@@ -228,6 +275,8 @@ int main() {
     adsr();
     lfo();
     vca();
+    vca_two_sources();
+    vca_no_clicks();
     vcf();
     vco();
     cv();

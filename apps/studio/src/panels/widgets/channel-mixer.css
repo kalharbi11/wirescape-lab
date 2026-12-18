@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Channel Mixer: strips side by side with their jacks (the card sets each strip's minimum height). */
+.cmix { width: 100%; min-width: 0; user-select: none; }
+.cmix-strip, .cmix-foot { display: flex; align-items: center; gap: 12px; border-bottom: .5px solid var(--hair); }
+.cmix-foot { border-bottom: 0; padding-top: 12px; }
+.cmix-main { flex: 1; min-width: 0; }
+.cmix-strip > .knob-unit { flex: none; width: 58px; }
+.cmix-head {
+  display: flex; align-items: baseline; gap: 6px; height: 12px;
+  font: 500 8.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
+}
+.cmix-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
+.cmix-strip.empty .cmix-number { color: var(--mute); }
+.cmix .cmix-level { display: block; width: 100%; border-radius: 3px; }
+.cmix-level .control-slider { width: 100%; grid-template-columns: 1fr 52px; }
+.cmix-level .slider-label { display: none; }
+.cmix-level .slider-track { height: 24px; }
+.cmix-level.candidate { box-shadow: 0 0 0 1px var(--graph); }
+.mapping .cmix-level.map-target { box-shadow: 0 0 0 1px var(--rust); cursor: pointer; }
+.cmix-meter { position: relative; display: grid; gap: 2px; margin-right: 60px; }
+.cmix-bar {
+  position: relative; height: 4px; overflow: hidden;
+  background: linear-gradient(90deg, var(--graph) 0 var(--warm), var(--accent-ochre) var(--warm) var(--zero), var(--rust) var(--zero));
+}
+.cmix-cover, .cmix-hold { position: absolute; inset: 0; will-change: transform; }
+.cmix-cover { inset: -1px 0; background: var(--hair2); }
+.cmix-hold { opacity: 0; }
+.cmix-hold::before { content: ''; position: absolute; left: -1px; top: 0; bottom: 0; width: 1px; background: var(--ink); }
+.cmix-meter::after { content: ''; position: absolute; left: var(--zero); top: -2px; bottom: -2px; width: .5px; background: var(--ink); opacity: .5; }
+.cmix-step { flex: none; width: 58px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; font: 500 8.5px var(--mono); color: var(--mute); white-space: nowrap; }
+.cmix-btn {
+  width: calc(18px * var(--hit-scale)); height: calc(18px * var(--hit-scale)); padding: 0; border-radius: 50%;
+  border: .5px solid var(--graph); background: var(--card); color: var(--ink); font: 500 12px/1 var(--mono); cursor: pointer;
+}
+.cmix-btn:hover:not(:disabled) { background: var(--ink); color: var(--card); }
+.cmix-btn:disabled { opacity: .35; cursor: default; }

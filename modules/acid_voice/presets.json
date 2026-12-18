@@ -1,0 +1,12 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {"name": "Classic Acid", "params": {"waveform": 0, "cutoff": 500, "resonance": 65, "env_mod": 70, "decay": 300, "accent": 75, "slide_time": 60, "level": -9, "tune": 0, "transpose": 0, "accent_decay": 200, "attack": 0, "accent_attack": 15, "amp_decay": 1230, "fb_highpass": 150, "slide_mode": 0}},
+  {"name": "Squelch", "params": {"waveform": 0, "cutoff": 300, "resonance": 85, "env_mod": 90, "decay": 180, "accent": 80, "slide_time": 60, "level": -9, "tune": 0, "transpose": 0, "accent_decay": 120, "attack": 0, "accent_attack": 15, "amp_decay": 1230, "fb_highpass": 150, "slide_mode": 0}},
+  {"name": "Clean Sub", "params": {"waveform": 0.8, "cutoff": 250, "resonance": 10, "env_mod": 15, "decay": 900, "accent": 40, "slide_time": 60, "level": -9, "tune": 0, "transpose": 0, "accent_decay": 200, "attack": 0, "accent_attack": 15, "amp_decay": 2500, "fb_highpass": 60, "slide_mode": 0}},
+  {"name": "Long Decay Bass", "params": {"waveform": 0, "cutoff": 400, "resonance": 50, "env_mod": 40, "decay": 1800, "accent": 65, "slide_time": 60, "level": -9, "tune": 0, "transpose": 0, "accent_decay": 900, "attack": 0, "accent_attack": 15, "amp_decay": 3000, "fb_highpass": 150, "slide_mode": 0}},
+  {"name": "Slide Lead", "params": {"waveform": 0, "cutoff": 1500, "resonance": 60, "env_mod": 45, "decay": 350, "accent": 60, "slide_time": 180, "level": -9, "tune": 0, "transpose": 12, "accent_decay": 200, "attack": 0, "accent_attack": 15, "amp_decay": 1230, "fb_highpass": 150, "slide_mode": 0}},
+  {"name": "Driven Rubber", "params": {"waveform": 0.2, "cutoff": 450, "resonance": 70, "env_mod": 100, "decay": 350, "accent": 100, "slide_time": 60, "level": -9, "tune": 0, "transpose": 0, "accent_decay": 200, "attack": 0, "accent_attack": 15, "amp_decay": 1230, "fb_highpass": 300, "slide_mode": 0}}
+ ]
+}

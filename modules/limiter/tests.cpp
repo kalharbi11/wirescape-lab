@@ -81,6 +81,7 @@ struct Rig {
     float values[PARAMS]{};
     const float *param_rows[PARAMS]{};
     ws2_signal params[PARAMS]{};
+    float readouts[5]{};
     ws2_process ctx{};
 
     explicit Rig(double sample_rate = 48000) : rate(sample_rate) {
@@ -110,6 +111,8 @@ struct Rig {
         ctx.inputs = inputs;
         ctx.outputs = outputs;
         ctx.params = params;
+        ctx.readouts = readouts;
+        ctx.readout_count = 5;
     }
     ~Rig() { descriptor->destroy(state); }
     void connect_right() { inputs[1].flags = WS2_CONNECTED; }
@@ -442,6 +445,40 @@ void test_parameter_smoothing() {
         REQUIRE(std::abs(previous - .02f * 15.848932f) < 1e-3f);
     }
 }
+
+// The panel's meters: settled levels, a short peak that outlasts the gap between two telemetry reads, then the fall.
+void test_readouts() {
+    const char *ids[5] = {"in_l", "in_r", "out_l", "out_r", "gr"};
+    const ws2_descriptor *d = ws::Module<Mod>::descriptor();
+    REQUIRE(d->readout_count == 5);
+    for (int i = 0; i < 5; ++i) REQUIRE(std::strcmp(d->readouts[i].id, ids[i]) == 0);
+    for (double rate : kRates) {
+        Rig r(rate);
+        r.values[0] = 12.f;
+        r.values[1] = -6.f;
+        r.connect_right();
+        auto hold = [&](float left, float right, double seconds) {
+            for (double t = 0; t < seconds; t += kFrames / rate) {
+                std::fill_n(r.data->input[0], kFrames, left);
+                std::fill_n(r.data->input[1], kFrames, right);
+                r.run(kFrames);
+            }
+        };
+        hold(.5f, .05f, .5);
+        const float in = float(20 * std::log10(.5)) + 12.f;
+        REQUIRE(std::abs(r.readouts[0] - in) < .01f && std::abs(r.readouts[1] - (in - 20)) < .01f);
+        REQUIRE(std::abs(r.readouts[2] + 6.f) < .01f && std::abs(r.readouts[3] + 26.f) < .01f);
+        REQUIRE(std::abs(r.readouts[4] - (in + 6)) < .01f);
+        hold(0.f, 0.f, .03); // still held
+        REQUIRE(std::abs(r.readouts[0] - in) < .01f && std::abs(r.readouts[4] - (in + 6)) < .01f);
+        hold(0.f, 0.f, 2.0);
+        for (int i = 0; i < 4; ++i) REQUIRE(r.readouts[i] == -60.f);
+        REQUIRE(r.readouts[4] < .001f);
+        r.descriptor->reset(r.state);
+        hold(0.f, 0.f, .01);
+        REQUIRE(r.readouts[0] == -60.f && r.readouts[4] == 0.f);
+    }
+}
 } // namespace
 
 int main() {
@@ -457,5 +494,6 @@ int main() {
     test_reset_and_block_independence();
     test_constant_inputs();
     test_parameter_smoothing();
+    test_readouts();
     std::puts("Limiter: descriptor, latency, ceiling guarantee, exact delay, reference model, release, link, extremes, reset, smoothing and no allocations PASS");
 }

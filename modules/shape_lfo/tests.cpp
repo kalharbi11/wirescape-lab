@@ -15,7 +15,7 @@
 using Mod = ws::Module<wsmod::ShapeLfo>;
 using namespace wsmod::shape_lfo;
 
-enum P : uint32_t { SHAPE, SYNC, DIVISION, RATE, DEPTH, OFFSET, PHASE, SKEW, STEPS, CHANGE, LEVELS, SEED, PPQ };
+enum P : uint32_t { SHAPE, SYNC, DIVISION, RATE, DEPTH, OFFSET, PHASE, SKEW, STEPS, CHANGE, LEVELS, SEED, PPQ, SLOW };
 static bool near(double a, double b, double tol = 1e-5) { return std::abs(a - b) <= tol; }
 
 // ---- pure functions
@@ -100,16 +100,16 @@ static std::vector<size_t> wraps(const std::vector<float> &phase) {
 static void descriptor() {
     const auto *d = Mod::descriptor();
     VERIFY(!std::strcmp(d->id, "essentials.shape_lfo") && !std::strcmp(d->name, "Shape LFO") && d->version == 1);
-    VERIFY(d->input_count == 2 && d->output_count == 3 && d->param_count == 13 && d->readout_count == 8);
+    VERIFY(d->input_count == 2 && d->output_count == 3 && d->param_count == 14 && d->readout_count == 8);
     const char *ins[] = {"clock", "reset"}, *outs[] = {"out", "phase", "step"};
     for (uint32_t i = 0; i < 2; ++i) VERIFY(!std::strcmp(d->inputs[i].id, ins[i]) && d->inputs[i].poly == WS2_FIRST);
     for (uint32_t i = 0; i < 3; ++i) VERIFY(!std::strcmp(d->outputs[i].id, outs[i]));
     const char *ids[] = {"shape", "sync", "division", "rate", "depth", "offset", "phase", "skew",
-                         "steps", "change", "levels", "seed", "clock_ppq"};
-    const float lo[] = {0, 0, 0, .01f, 0, -1, 0, 0, 1, 0, 1, 0, 1}, hi[] = {6, 1, 20, 40, 1, 1, 360, 1, 16, 1, 16, 65535, 24};
-    const float def[] = {0, 1, 5, 1, 1, 0, 0, .5f, 8, 0, 1, 0, 1};
-    const bool step[] = {1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1}, mod[] = {1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0};
-    for (uint32_t p = 0; p < 13; ++p) {
+                         "steps", "change", "levels", "seed", "clock_ppq", "slow"};
+    const float lo[] = {0, 0, 0, .01f, 0, -1, 0, 0, 1, 0, 1, 0, 1, 0}, hi[] = {6, 1, 20, 40, 1, 1, 360, 1, 16, 1, 16, 65535, 24, 5};
+    const float def[] = {0, 1, 5, 1, 1, 0, 0, .5f, 8, 0, 1, 0, 1, 0};
+    const bool step[] = {1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1}, mod[] = {1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0};
+    for (uint32_t p = 0; p < 14; ++p) {
         const auto &q = d->params[p];
         VERIFY(!std::strcmp(q.id, ids[p]) && q.legacy_index == p && q.minimum == lo[p] && q.maximum == hi[p] && q.initial == def[p]);
         VERIFY(bool(q.flags & WS2_STEPPED) == step[p] && bool(q.flags & WS2_MODULATABLE) == mod[p] && (q.flags & WS2_AUTOMATABLE));
@@ -187,6 +187,31 @@ static void free_rate_and_switching() {
     s.run(1);
     const double beat = s.f->transport.beat - 1 * 120. / (60 * 48000);  // the beat at that sample
     VERIFY(near(s.phase.back(), std::fmod(beat, 1.), 1e-6));
+}
+
+// `slow` makes any cycle 2^slow times longer, and changing it while free keeps the phase.
+static void slower() {
+    Rig s;  // synced: 1/4 at 120 BPM is 0.5 s; 8 times longer is 4 s
+    s.play();
+    s.set(DIVISION, 10);
+    s.set(SLOW, 3);
+    s.run(192000 * 2 + 100);
+    const auto w = wraps(s.phase);
+    VERIFY(w.size() == 2 && w[0] == 192000 && w[1] == 384000);
+    VERIFY(near(s.f->readouts[3], 4, 1e-6));
+    Rig f;  // free: 3 minutes a cycle, from a rate a knob can show
+    f.set(SYNC, 0); f.set(RATE, 32.f / 180); f.set(SLOW, 5);
+    f.run(48000 * 45);
+    VERIFY(near(f.phase.back(), .25, 1e-5) && near(f.out.back(), 1, 1e-5) && near(f.f->readouts[3], 180, 1e-3));
+    for (size_t i = 1; i < f.phase.size(); ++i) VERIFY(f.phase[i] >= f.phase[i - 1] && f.out[i] - f.out[i - 1] < 2e-6f);
+    const float before = f.phase.back();
+    f.set(SLOW, 0);
+    f.run(2);
+    VERIFY(f.phase.back() > before && f.phase.back() - before < 1e-4f);
+    Rig longest;  // the slowest of all still reads out its length
+    longest.set(SYNC, 0); longest.set(RATE, .01f); longest.set(SLOW, 5);
+    longest.run(10);
+    VERIFY(near(longest.f->readouts[3], 3200, .1));
 }
 
 // Random steps: entries of the step trigger, and the out value at each entry.
@@ -391,7 +416,7 @@ static void extremes() {
     r.f->pars[SHAPE].flags = 0;  // shape by cable: a value per sample
     const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
     for (float v : {nan, inf, -inf, 1e30f, -1e30f, 0.f, 6.f}) {
-        for (uint32_t p = 0; p < 13; ++p) std::fill_n(r.f->parameter[p][0], 256, v);
+        for (uint32_t p = 0; p < 14; ++p) std::fill_n(r.f->parameter[p][0], 256, v);
         for (uint32_t i = 0; i < 256; ++i) r.f->input[0][0][i] = r.f->input[1][0][i] = (i & 1) ? v : 0.f;
         r.f->ins[0].flags = WS2_CONNECTED;
         r.run(256);
@@ -446,6 +471,7 @@ int main() {
     sync_cycle_lengths();
     sync_follows_transport();
     free_rate_and_switching();
+    slower();
     steps_loop_and_change();
     seeds_and_reset();
     levels_and_smooth();
@@ -455,6 +481,6 @@ int main() {
     extremes();
     clock_cable();
     zero_allocations();
-    std::puts("PASS essentials.shape_lfo: shapes, sync and free rates, switching, random steps, seeds, levels, readouts, state, extremes, no allocations");
+    std::puts("PASS essentials.shape_lfo: shapes, sync and free rates, slower, switching, random steps, seeds, levels, readouts, state, extremes, no allocations");
     return 0;
 }

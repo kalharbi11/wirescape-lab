@@ -64,7 +64,8 @@
     "reverse": 0,
     "tone": -0.15,
     "space": 0.6,
-    "level": 0
+    "level": 0,
+    "play": 2
    }
   },
   {
@@ -129,7 +130,8 @@
     "reverse": 0,
     "tone": -0.3,
     "space": 0.65,
-    "level": 0
+    "level": 0,
+    "play": 2
    }
   },
   {
@@ -194,7 +196,8 @@
     "reverse": 0,
     "tone": -0.35,
     "space": 0.5,
-    "level": 0
+    "level": 0,
+    "play": 2
    }
   },
   {
@@ -259,7 +262,8 @@
     "reverse": 0,
     "tone": -0.15,
     "space": 0.7,
-    "level": 0
+    "level": 0,
+    "play": 2
    }
   },
   {
@@ -324,7 +328,8 @@
     "reverse": 0,
     "tone": -0.15,
     "space": 0.5,
-    "level": 0
+    "level": 0,
+    "play": 2
    }
   }
  ]

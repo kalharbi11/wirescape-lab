@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# eurorack f4cfa7697095a28d292bff758beb51deb49b5a86; six-op voice: apply patch transpose, DX7 pitch-dependent detune (Dexed/MSFA formula, Apache-2.0).
+--- a/plaits/dsp/fm/dx_units.h
++++ b/plaits/dsp/fm/dx_units.h
+@@ -76,7 +76,7 @@ inline float Pow2Fast(float x) {
+   } else if (order == 3) {
+     r.f = 1.0f + x * (0.6958f + x * (0.2251f + x * 0.0791f));
+   }
+-  r.w += static_cast<int32_t>(static_cast<uint32_t>(x_integral) << 23);
++  r.w += static_cast<int32_t>(static_cast<uint32_t>(x_integral) << 23);
+   return r.f;
+ }
+ 
+@@ -186,6 +186,15 @@ inline float KeyboardScaling(float note, const Patch::KeyboardScaling& ks) {
+   return t * depth * 0.02677f;
+ }
+ 
++// Wirescape: DX7 Mark I ratio-mode detune in semitones per detune step,
++// as a function of the note's frequency. Formula measured on a DX7 by Pascal
++// Gauthier (Dexed, source/msfa/dx7note.cc, Apache-2.0):
++// octaves = 0.0209 * exp(-0.396 * log2(f)) / 7 * log2(f) per step.
++inline float DetuneSemitonesPerStep(float note) {
++  const float log2_f = std::max((note - 69.0f) / 12.0f + 8.78136f, 1.0f);
++  return 12.0f * 0.0209f / 7.0f * expf(-0.396f * log2_f) * log2_f;
++}
++
+ inline float FrequencyRatio(const Patch::Operator& op) {
+   const float detune = op.mode == 0 && op.fine
+       ? 1.0f + 0.01f * float(op.fine)
+@@ -194,7 +203,12 @@ inline float FrequencyRatio(const Patch::Operator& op) {
+   float base = op.mode == 0
+       ? lut_coarse[op.coarse]
+       : float(int(op.coarse & 3) * 100 + op.fine) * 0.39864f;
+-  base += (float(op.detune) - 7.0f) * 0.015f;
++  // Wirescape: ratio-mode detune depends on the played pitch (DetuneSemitones,
++  // applied per note in Voice). Fixed mode: +0.96 cents per step above 7 only
++  // (measured values from Dexed/MSFA, Apache-2.0).
++  if (op.mode != 0 && op.detune > 7) {
++    base += float(op.detune - 7) * 0.0096250f;
++  }
+ 
+   return stmlib::SemitonesToRatioSafe(base) * detune;
+ }
+--- a/plaits/dsp/fm/voice.h
++++ b/plaits/dsp/fm/voice.h
+@@ -86,6 +86,8 @@ class Voice {
+     gate_ = false;
+     note_ = 48.0f;
+     normalized_velocity_ = 10.0f;
++    detune_per_step_ = DetuneSemitonesPerStep(note_);
++    for (int i = 0; i < num_operators; ++i) detune_[i] = 0.0f;
+     
+     dirty_ = true;
+   }
+@@ -121,6 +123,7 @@ class Voice {
+       // (1Hz or the root note) as the sign of the ratio.
+       float sign = op.mode == 0 ? 1.0f : -1.0f;
+       ratios_[i] = sign * FrequencyRatio(op);
++      detune_[i] = op.mode == 0 ? float(op.detune) - 7.0f : 0.0f;
+     }
+     dirty_ = false;
+     return true;
+@@ -178,8 +181,11 @@ class Voice {
+               ad_scale,
+               r_scale);
+     const float pitch_mod = pitch_envelope + parameters.pitch_mod;
++    // Wirescape: apply the patch's transpose (24 = none), as the DX7 does to
++    // the key number: pitch, keyboard level scaling and rate scaling.
++    const float note = parameters.note + float(patch_->transpose) - 24.0f;
+     const float f0 = a0_ * 0.25f * stmlib::SemitonesToRatioSafe(
+-        parameters.note - 9.0f + pitch_mod * 12.0f);
++        note - 9.0f + pitch_mod * 12.0f);
+     
+     // Sample the note and velocity (used for scaling) only when a trigger
+     // is received, or constantly when we are in free-running mode.
+@@ -187,7 +193,8 @@ class Voice {
+     gate_ = parameters.gate;
+     if (note_on || parameters.sustain) {
+       normalized_velocity_ = NormalizeVelocity(parameters.velocity);
+-      note_ = parameters.note;
++      note_ = note;
++      detune_per_step_ = DetuneSemitonesPerStep(note_);
+     }
+     
+     // Reset operator phase if a note on is detected & if the patch requires it.
+@@ -204,6 +211,9 @@ class Voice {
+       const Patch::Operator& op = patch_->op[i];
+       
+       f[i] = ratios_[i] * (ratios_[i] < 0.0f ? -one_hz_ : f0);
++      if (detune_[i] != 0.0f) {
++        f[i] *= stmlib::SemitonesToRatioSafe(detune_[i] * detune_per_step_);
++      }
+ 
+       const float rate_scaling = RateScaling(note_, op.rate_scaling);
+       float level = parameters.sustain
+@@ -269,6 +279,8 @@ class Voice {
+   float note_;
+   
+   float ratios_[num_operators];
++  float detune_[num_operators];
++  float detune_per_step_;
+   float level_headroom_[num_operators];
+   float level_[num_operators];
+   

@@ -106,18 +106,42 @@ export function divisionLabel(division: number): string {
   return l === '1' ? '1 bar' : `${l} bars`;
 }
 
+/** A cycle length: `0.50 s`, `32.0 s`, `3 min`, `2 min 8 s`, `1 h 4 min`. */
+export function cycleTime(seconds: number): string {
+  if (seconds < 59.95) return `${seconds.toFixed(seconds < 9.995 ? 2 : 1)} s`;
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
+  if (h) return m ? `${h} h ${m} min` : `${h} h`;
+  return s ? `${m} min ${s} s` : `${m} min`;
+}
+
+/** A synced cycle after `slow` (2^slow times longer): whole bars when it comes out even, else `1/4T ÷8`. */
+export function slowedDivisionLabel(division: number, slow: number): string {
+  const longer = slowFactor(slow);
+  if (longer === 1) return divisionLabel(division);
+  const i = clamp(Math.round(Number.isFinite(division) ? division : 5), 0, DIVISION_BEATS.length - 1);
+  const bars = DIVISION_BEATS[i]! * longer / 4;
+  if (!Number.isInteger(bars)) return `${divisionLabel(division)} ÷${longer}`;
+  return bars === 1 ? '1 bar' : `${bars} bars`;
+}
+
+/** How many times longer the `slow` parameter makes the cycle. */
+export const slowFactor = (slow: number): number => 2 ** clamp(Math.round(Number.isFinite(slow) ? slow : 0), 0, 5);
+
 /**
  * The display label: `1/4`, `1 bar`, `2 bars` when synced (with `· 0.50 s` once the
- * `cycle_s` readout arrives), `2.00 Hz` when free.
+ * `cycle_s` readout arrives), `2.00 Hz` when free, with the time once a cycle takes over a second.
  */
-export function rateLabel(o: { sync: number; division: number; rate: number; cycleS?: number | null }): string {
+export function rateLabel(o: { sync: number; division: number; rate: number; slow?: number; cycleS?: number | null }): string {
+  const slow = o.slow ?? 0;
   if (o.sync >= 0.5) {
-    const base = divisionLabel(o.division);
+    const base = slowedDivisionLabel(o.division, slow);
     const c = o.cycleS;
-    return typeof c === 'number' && Number.isFinite(c) && c > 0 ? `${base} · ${c.toFixed(2)} s` : base;
+    return typeof c === 'number' && Number.isFinite(c) && c > 0 ? `${base} · ${cycleTime(c)}` : base;
   }
-  const r = Number.isFinite(o.rate) ? o.rate : 1;
-  return `${r.toFixed(2)} Hz`;
+  const r = (Number.isFinite(o.rate) && o.rate > 0 ? o.rate : 1) / slowFactor(slow);
+  const hz = `${r < 0.1 ? Number(r.toPrecision(2)) : r.toFixed(2)} Hz`;
+  return r < 0.995 ? `${hz} · ${cycleTime(1 / r)}` : hz;
 }
 
 /** A fixed pattern the shape-strip glyphs draw for 5 and 6. */

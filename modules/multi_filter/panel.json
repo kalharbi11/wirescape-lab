@@ -1,0 +1,63 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "MFLT",
+  "layout": "tall",
+  "accent": "standard",
+  "panes": [
+    "filter"
+  ],
+  "paneOptions": {
+    "filter": {
+      "cutoff": "cutoff",
+      "resonance": "resonance",
+      "mode": "mode",
+      "slope": "slope",
+      "spread": "spread"
+    }
+  },
+  "sections": [
+    {
+      "rows": [
+        [
+          "mode",
+          "slope"
+        ]
+      ]
+    },
+    {
+      "rows": [
+        [
+          "cutoff"
+        ],
+        [
+          "resonance",
+          "drive"
+        ]
+      ]
+    },
+    {
+      "label": "MOVEMENT",
+      "rows": [
+        [
+          "spread",
+          "drift",
+          "track"
+        ]
+      ]
+    }
+  ],
+  "roles": {
+    "mode": "mode",
+    "slope": "mode",
+    "cutoff": "hero",
+    "resonance": "primary",
+    "drive": "primary",
+    "spread": "secondary",
+    "drift": "secondary",
+    "track": "secondary"
+  },
+  "modPorts": [
+    "cutoff",
+    "resonance"
+  ]
+}

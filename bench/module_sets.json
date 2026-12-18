@@ -58,6 +58,7 @@
   "essentials.stereo_tool",
   "essentials.envelope_follower",
   "essentials.mix_filter",
+  "essentials.multi_filter",
   "essentials.transient_shaper",
   "essentials.compare",
   "essentials.logic",
@@ -65,6 +66,7 @@
   "essentials.arithmetic",
   "essentials.sample_hold",
   "essentials.ab_switch",
+  "essentials.channel_mixer",
   "essentials.quad_pan",
   "essentials.multi_output",
   "ports.texture_cloud",
@@ -75,6 +77,8 @@
   "essentials.glue",
   "essentials.lush_reverb",
   "essentials.sound_field",
-  "fx.spectral_blur"
+  "fx.spectral_blur",
+  "essentials.fm_voice",
+  "essentials.acid_voice"
  ]
 }

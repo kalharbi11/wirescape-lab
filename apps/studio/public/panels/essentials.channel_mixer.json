@@ -1,0 +1,121 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "code": "MIX",
+ "layout": "tall",
+ "accent": "standard",
+ "panes": [
+  "channelmixer"
+ ],
+ "readouts": "hidden",
+ "hidden": [
+  "level1",
+  "pan1",
+  "level2",
+  "pan2",
+  "level3",
+  "pan3",
+  "level4",
+  "pan4",
+  "level5",
+  "pan5",
+  "level6",
+  "pan6",
+  "level7",
+  "pan7",
+  "level8",
+  "pan8",
+  "master",
+  "channels"
+ ],
+ "modPorts": [
+  "pan1",
+  "pan2",
+  "pan3",
+  "pan4",
+  "pan5",
+  "pan6",
+  "pan7",
+  "pan8"
+ ],
+ "railLabels": {
+  "level1": "1 Fader",
+  "level2": "2 Fader",
+  "level3": "3 Fader",
+  "level4": "4 Fader",
+  "level5": "5 Fader",
+  "level6": "6 Fader",
+  "level7": "7 Fader",
+  "level8": "8 Fader",
+  "pan1": "1 Pan",
+  "pan2": "2 Pan",
+  "pan3": "3 Pan",
+  "pan4": "4 Pan",
+  "pan5": "5 Pan",
+  "pan6": "6 Pan",
+  "pan7": "7 Pan",
+  "pan8": "8 Pan"
+ },
+ "ports": {
+  "input": {
+   "groups": [
+    [
+     "in1_l",
+     "in1_r",
+     "level1_cv",
+     "level1",
+     "pan1"
+    ],
+    [
+     "in2_l",
+     "in2_r",
+     "level2_cv",
+     "level2",
+     "pan2"
+    ],
+    [
+     "in3_l",
+     "in3_r",
+     "level3_cv",
+     "level3",
+     "pan3"
+    ],
+    [
+     "in4_l",
+     "in4_r",
+     "level4_cv",
+     "level4",
+     "pan4"
+    ],
+    [
+     "in5_l",
+     "in5_r",
+     "level5_cv",
+     "level5",
+     "pan5"
+    ],
+    [
+     "in6_l",
+     "in6_r",
+     "level6_cv",
+     "level6",
+     "pan6"
+    ],
+    [
+     "in7_l",
+     "in7_r",
+     "level7_cv",
+     "level7",
+     "pan7"
+    ],
+    [
+     "in8_l",
+     "in8_r",
+     "level8_cv",
+     "level8",
+     "pan8"
+    ]
+   ],
+   "groupCount": "channels"
+  }
+ }
+}

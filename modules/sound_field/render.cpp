@@ -39,6 +39,7 @@ struct Rig {
         }
         for (uint32_t p = 0; p < IN; ++p) {
             in_rows[p] = in[p];
+            for (float &x : in[p]) x = Mod::inputs[p].unpatched_value;
             inputs[p] = {sizeof(ws2_signal), &in_rows[p], 1, live && p < 2 ? uint32_t(WS2_CONNECTED) : uint32_t(WS2_CONSTANT)};
         }
         for (uint32_t p = 0; p < OUT; ++p) {

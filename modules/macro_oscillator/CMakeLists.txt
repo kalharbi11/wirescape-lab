@@ -1,5 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 include(FetchContent)
+# The patch step only re-runs when its command changes, so the command carries
+# a hash of every patch: adding or editing one re-applies them on existing builds.
+file(GLOB macro_patch_files ${CMAKE_CURRENT_SOURCE_DIR}/patches/*.patch)
+list(SORT macro_patch_files)
+set(macro_patch_text "")
+foreach(macro_patch IN LISTS macro_patch_files)
+  file(READ ${macro_patch} macro_patch_body)
+  string(REPLACE "\r\n" "\n" macro_patch_body "${macro_patch_body}")
+  string(APPEND macro_patch_text "${macro_patch_body}")
+endforeach()
+string(SHA256 macro_patch_set "${macro_patch_text}")
 find_package(Git REQUIRED)
 FetchContent_Declare(macro_eurorack
   URL https://codeload.github.com/pichenettes/eurorack/tar.gz/f4cfa7697095a28d292bff758beb51deb49b5a86
@@ -7,6 +18,7 @@ FetchContent_Declare(macro_eurorack
   PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=<SOURCE_DIR>
     -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
     -DPATCH_DIR=${CMAKE_CURRENT_SOURCE_DIR}/patches
+    -DPATCH_SET=${macro_patch_set}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/patches/apply.cmake
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_Declare(macro_stmlib
