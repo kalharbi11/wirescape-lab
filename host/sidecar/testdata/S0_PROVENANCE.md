@@ -160,3 +160,21 @@ Signed: gpt-builder4, 2026-11-16
 - Workshop spectral-blur (local only, not upstream): `s0_catalogue.ndjson` 148232 -> 149946 bytes, sha256
   `f102c21e8d54789a42df8344fa89688265669a1a3962444be6a0bd1a15145d90`; exactly `fx.spectral_blur` added, every other module identical.
   Captured with `app/local/spectral_blur_check.py <engine> --write-s0 <file>`.
+- Workshop channel-mixer (local only, not upstream): `s0_catalogue.ndjson` 149946 -> 156452 bytes, sha256
+  `a318a900adc4a805c70a775c8bb2663ae0360045a1863c233dc40e4391964ee9`; exactly `essentials.channel_mixer` added, every other module identical.
+  Captured with `app/local/channel_mixer_check.py <engine> --write-s0 <file>`.
+- Workshop sound-field and shape-lfo (local only, not upstream): `s0_catalogue.ndjson` 156452 -> 156857 bytes, sha256
+  `34301347bda24db7c0fd28697137b7af22261c284b1b9dcea8a01ed1173e23eb`; only `essentials.sound_field` (`play`, `level_cv`) and `essentials.shape_lfo` (`slow`, longer cycle readout) changed.
+  Captured with `app/local/sound_field_check.py <engine> --write-s0 <file>`.
+- Workshop limiter-vca (local only, not upstream): `s0_catalogue.ndjson` 156857 -> 157742 bytes, sha256
+  `15b8a077672f15d130d8c7d276c4ba75aa9666020fa9f76e18ca546a90441c52`; only `essentials.limiter` (five readouts) and `essentials.vca` (CV 1 name, `cv2`, two parameters) changed.
+  Captured with `app/local/limiter_vca_check.py <engine> --write-s0 <file>`.
+- Workshop multi-filter (local only, not upstream): `s0_catalogue.ndjson` 157754 -> 159630 bytes, sha256
+  `f8b6bee40373902cf31518759e5a66794ff7a32e107aea4db4fae41e8541d542`; exactly `essentials.multi_filter` added, every other module identical.
+  Captured with `app/local/multi_filter_check.py <engine> --write-s0 <file>`.
+- Workshop fm-voice (local only, not upstream): `s0_catalogue.ndjson` 159630 -> 162153 bytes, sha256
+  `2a6bbeb227e5597663728415d51eab68732a90577feff41463f3dd66814e6086`; exactly `essentials.fm_voice` added, every other module identical.
+  Captured with `app/local/fm_voice_check.py <engine> --write-s0 <file>`.
+- Workshop acid-voice (local only, not upstream): `s0_catalogue.ndjson` 162165 -> 165506 bytes, sha256
+  `29c750205179e26f02a762b631b7e71a8fd6846c7e81861d2cac3772dd87af87`; exactly `essentials.acid_voice` added, every other module identical.
+  Captured with `app/local/fm_voice_check.py <engine> --write-s0 <file>` (any module check script with that flag works).

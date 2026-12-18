@@ -31,8 +31,13 @@ Random. Workshop module (brief H); Studio draws the wave and a playhead from its
 | 10 | `levels` | 1–16 | 1 (`Off`) | random shapes: 2..16 snap the values to that many even levels across −1..1 |
 | 11 | `seed` | 0–65535 | 0 | 0 = the engine's per-instance seed, 1..65535 = a fixed pattern |
 | 12 | `clock_ppq` | 1–24 | 1 | clock edges per beat |
+| 13 | `slow` | 0–5 | 0 (`Off`) | Slower: the cycle gets 2, 4, 8, 16 or 32 times longer, synced or free |
 
-All are automatable; `sync`, `seed` and `clock_ppq` are not modulatable.
+All are automatable; `sync`, `seed`, `clock_ppq` and `slow` are not modulatable.
+
+## Slow cycles
+Set Slower, then the rate. The display shows the cycle's real length. Three minutes: `Hz`, 0.18 Hz, `÷32`; or `Sync`,
+`8` bars, `÷8` (64 bars, 2 min 8 s at 120 BPM). The longest are 512 bars synced and 53 minutes free.
 
 ## Behaviour
 - **Sync** locks the cycle to the bar grid: phase = `fract(beat / division + phase/360)`, the beat as in

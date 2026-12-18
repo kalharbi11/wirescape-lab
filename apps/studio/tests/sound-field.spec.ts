@@ -2,7 +2,7 @@
 // @ts-expect-error Node is provided by Playwright; Studio's app tsconfig is browser-only.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { boot, settle, state } from './helpers';
+import { addModuleAt, boot, settle, state } from './helpers';
 
 // Sound Field (`essentials.sound_field`): the 'soundfield' pane. The module is injected from its own
 // folder, so the spec runs before the catalogue is regenerated and keeps testing the same thing after.
@@ -81,6 +81,18 @@ const publish = (page: Page, values: Record<string, number>) => page.evaluate(v 
   const e = window.__wirescapeTest.engine;
   e.readoutValues[1] = { ...e.readoutValues[1], ...v };
 }, values);
+
+test('a new one always plays; a saved one without Play keeps its silent places', async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId('seg-1-play-1')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('port-1-input-level_cv')).toBeVisible();
+  expect((await state(page)).modules[0].parameters?.play).toBeUndefined();
+  const id = await addModuleAt(page, TYPE, 560, 40);
+  expect((await state(page)).modules.find((m: any) => m.id === id).parameters.play).toBe(2);
+  await expect(page.getByTestId(`seg-${id}-play-2`)).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId(`seg-${id}-play-0`).click();
+  expect((await state(page)).modules.find((m: any) => m.id === id).parameters.play).toBe(0);
+});
 
 test.describe('mouse', () => {
   test('dragging a cloud moves it, keeps the card and the view still, and is one undo step', async ({ page }) => {

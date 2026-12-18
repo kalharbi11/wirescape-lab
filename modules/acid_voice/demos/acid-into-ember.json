@@ -1,0 +1,321 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "Acid Voice through Ember",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 6,
+ "seed": 7,
+ "peak_limit": 1.9,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7
+  },
+  "name": "Acid Voice through Ember",
+  "modules": [
+   {
+    "id": 1,
+    "module": "sequencing.groove",
+    "version": 1,
+    "parameters": {
+     "run": 0
+    },
+    "config": {
+     "version": 2,
+     "bpm": 128,
+     "tracks": [
+      {
+       "length": 16,
+       "steps": [
+        {
+         "kind": "note",
+         "key": 33,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 33,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 45,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 1.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 33,
+         "velocity": 0.8,
+         "gate": 1,
+         "mod1": 0.0,
+         "mod2": 1.0
+        },
+        {
+         "kind": "note",
+         "key": 36,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 38,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 40,
+         "velocity": 0.8,
+         "gate": 1,
+         "mod1": 1.0,
+         "mod2": 1.0
+        },
+        {
+         "kind": "note",
+         "key": 43,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 40,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 38,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 36,
+         "velocity": 0.8,
+         "gate": 1,
+         "mod1": 1.0,
+         "mod2": 1.0
+        },
+        {
+         "kind": "note",
+         "key": 33,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "rest"
+        },
+        {
+         "kind": "note",
+         "key": 43,
+         "velocity": 0.8,
+         "gate": 1,
+         "mod1": 0.0,
+         "mod2": 1.0
+        },
+        {
+         "kind": "note",
+         "key": 45,
+         "velocity": 0.8,
+         "gate": 0.75,
+         "mod1": 0.0,
+         "mod2": 0.0
+        },
+        {
+         "kind": "note",
+         "key": 40,
+         "velocity": 0.8,
+         "gate": 0.5,
+         "mod1": 1.0,
+         "mod2": 0.0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": 2,
+    "module": "essentials.acid_voice",
+    "version": 1,
+    "parameters": {
+     "slide_mode": 0,
+     "cutoff": 500,
+     "resonance": 65,
+     "env_mod": 70,
+     "decay": 300,
+     "accent": 75,
+     "slide_time": 60,
+     "level": -12
+    }
+   },
+   {
+    "id": 5,
+    "module": "essentials.ember",
+    "version": 1,
+    "parameters": {
+     "circuit": 1,
+     "drive": 6,
+     "character": 0.4,
+     "emphasis": -0.3,
+     "auto_gain": 1,
+     "mix": 0.6,
+     "output": -3
+    }
+   },
+   {
+    "id": 3,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   },
+   {
+    "id": 4,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   }
+  ],
+  "connections": [
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "t1_pitch"
+    },
+    "to": {
+     "module": 2,
+     "port": "pitch"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "t1_gate"
+    },
+    "to": {
+     "module": 2,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "t1_mod1"
+    },
+    "to": {
+     "module": 2,
+     "port": "accent"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "t1_mod2"
+    },
+    "to": {
+     "module": 2,
+     "port": "slide"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "out"
+    },
+    "to": {
+     "module": 5,
+     "port": "left"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 5,
+     "port": "left"
+    },
+    "to": {
+     "module": 3,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 5,
+     "port": "right"
+    },
+    "to": {
+     "module": 4,
+     "port": "audio"
+    }
+   }
+  ],
+  "outputs": [
+   {
+    "module": 3,
+    "port": "audio",
+    "bus_channel": 0
+   },
+   {
+    "module": 4,
+    "port": "audio",
+    "bus_channel": 1
+   }
+  ]
+ },
+ "events": [
+  {
+   "frame": 12800,
+   "type": "setParam",
+   "node": 1,
+   "parameter": "run",
+   "value": 1
+  }
+ ],
+ "windows": [
+  {
+   "kind": "silent",
+   "start": 0,
+   "end": 12000
+  },
+  {
+   "kind": "active",
+   "start": 12900,
+   "end": 102800
+  },
+  {
+   "kind": "active",
+   "start": 102800,
+   "end": 192800
+  }
+ ],
+ "frequencies": [],
+ "stereo": "mirrored"
+}

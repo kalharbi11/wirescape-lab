@@ -1,0 +1,110 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "format": 1,
+  "presets": [
+    {
+      "name": "Warm low",
+      "params": {
+        "mode": 0,
+        "cutoff": 700,
+        "resonance": 0.2,
+        "slope": 1,
+        "drive": 0.35,
+        "spread": 0,
+        "drift": 0,
+        "track": 0.5
+      }
+    },
+    {
+      "name": "Clean low",
+      "params": {
+        "mode": 0,
+        "cutoff": 1200,
+        "resonance": 0,
+        "slope": 0,
+        "drive": 0,
+        "spread": 0,
+        "drift": 0,
+        "track": 1
+      }
+    },
+    {
+      "name": "Breathing pad",
+      "params": {
+        "mode": 0,
+        "cutoff": 900,
+        "resonance": 0.35,
+        "slope": 1,
+        "drive": 0.25,
+        "spread": 0.5,
+        "drift": 0.5,
+        "track": 0.5
+      }
+    },
+    {
+      "name": "Singing peak",
+      "params": {
+        "mode": 0,
+        "cutoff": 500,
+        "resonance": 0.8,
+        "slope": 1,
+        "drive": 0.3,
+        "spread": 0,
+        "drift": 0.15,
+        "track": 1
+      }
+    },
+    {
+      "name": "Band window",
+      "params": {
+        "mode": 1,
+        "cutoff": 900,
+        "resonance": 0.3,
+        "slope": 0,
+        "drive": 0.3,
+        "spread": 0,
+        "drift": 0,
+        "track": 0
+      }
+    },
+    {
+      "name": "Wandering band",
+      "params": {
+        "mode": 1,
+        "cutoff": 600,
+        "resonance": 0.5,
+        "slope": 1,
+        "drive": 0.25,
+        "spread": 1,
+        "drift": 0.9,
+        "track": 0
+      }
+    },
+    {
+      "name": "Clear the lows",
+      "params": {
+        "mode": 2,
+        "cutoff": 150,
+        "resonance": 0,
+        "slope": 0,
+        "drive": 0,
+        "spread": 0,
+        "drift": 0,
+        "track": 0
+      }
+    },
+    {
+      "name": "Thin mist",
+      "params": {
+        "mode": 2,
+        "cutoff": 900,
+        "resonance": 0.35,
+        "slope": 0,
+        "drive": 0.15,
+        "spread": 0.5,
+        "drift": 0.6,
+        "track": 0.5
+      }
+    }
+  ]
+}

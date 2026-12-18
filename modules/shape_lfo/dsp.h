@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // essentials.shape_lfo (workshop brief H): an LFO with seven shapes, a phase offset, rates synced to the
 // beat as musical divisions (bars, notes, dotted, triplets) or free in Hz, and controlled random steps (a
-// 16-slot pattern that loops, changes by chance per step entry, and snaps to levels). Clocking, seeds and
+// 16-slot pattern that loops, changes by chance per step entry, and snaps to levels). `slow` stretches any rate. Clocking, seeds and
 // state follow essentials.random: wsbeat::BeatClock, ws::Random, Schmitt reset, validate-then-commit.
 #pragma once
 #include "wirescape_sdk.h"
@@ -24,6 +24,9 @@ inline constexpr double kDivisionBeats[kDivisions] = {
 inline constexpr const char *kDivisionLabels[kDivisions] = {
     "16", "8", "4", "3", "2", "1", "1/2.", "1/2", "1/4.", "1/2T", "1/4",
     "1/8.", "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64"};
+
+// `slow`: the cycle gets 2^slow times longer, synced or free (0 = as the rate says, 5 = 32 times).
+inline constexpr int kSlowest = 5;
 
 enum Shape : int { Sine, Triangle, RampUp, RampDown, Square, RandomSteps, SmoothRandom, kShapes };
 inline constexpr int kSlots = 16;
@@ -100,14 +103,16 @@ struct ShapeLfo {
         ws::param("change", "Change", 0, 1, 0, "", kMod, WS2_LINEAR, 9),
         ws::param("levels", "Levels", 1, 16, 1, "", WS2_STEPPED | kMod, WS2_LINEAR, 10, 4, 1),
         ws::param("seed", "Seed", 0, 65535, 0, "", kStep, WS2_LINEAR, 11, 4, 1),
-        ws::param("clock_ppq", "Clock PPQ", 1, 24, 1, "", kStep, WS2_LINEAR, 12, 4, 1)};
+        ws::param("clock_ppq", "Clock PPQ", 1, 24, 1, "", kStep, WS2_LINEAR, 12, 4, 1),
+        ws::param("slow", "Slower", 0, shape_lfo::kSlowest, 0, "", kStep, WS2_LINEAR, 13, 4, 1)};
 
+    static constexpr float kLongest = 20000;  // seconds, for the cycle readout
     // Display data only (the Studio pane); nothing depends on them.
     static constexpr std::array readouts{
         ws::readout("phase", "Phase", 0, 1, "", 0, 3),
         ws::readout("value", "Value", -1, 1, "", 0, 3),
         ws::readout("pos", "Step", 0, 15, "", 0, 0),
-        ws::readout("cycle_s", "Cycle", 0, 6000, "s", 0, 3),
+        ws::readout("cycle_s", "Cycle", 0, kLongest, "s", 0, 3),
         ws::readout("pat0", "P0", 0, 16777215, "", 0, 0),
         ws::readout("pat1", "P1", 0, 16777215, "", 0, 0),
         ws::readout("pat2", "P2", 0, 16777215, "", 0, 0),
@@ -191,8 +196,9 @@ struct ShapeLfo {
             const double now = beat.step(connected, b.in(0).value(0, i), reset_edge, b.param(12).value(0, i),
                                          t, i, rate);
             synced = b.param(1).value(0, i) >= .5f;
-            length = division_beats(b.param(2).value(0, i));
-            hz = std::clamp(finite_or(b.param(3).value(0, i), 1.f), .01f, 40.f);
+            const int longer = 1 << stepped(b.param(13).value(0, i), 0, kSlowest, 0);
+            length = division_beats(b.param(2).value(0, i)) * longer;
+            hz = std::clamp(finite_or(b.param(3).value(0, i), 1.f), .01f, 40.f) / float(longer);
             const double offset_cycles = std::clamp(finite_or(b.param(6).value(0, i), 0.f), 0.f, 360.f) / 360.;
             if (!synced && mode == kModeSync) {  // Sync -> Hz continues from the synced phase
                 const double c = now / length;
@@ -256,7 +262,7 @@ struct ShapeLfo {
         live.set(0, std::min(static_cast<float>(last_p), 0x1.fffffep-1f));
         live.set(1, last_out);
         live.set(2, static_cast<float>(pos));
-        live.set(3, std::isfinite(cycle_s) ? static_cast<float>(std::clamp(cycle_s, 0., 6000.)) : 0.f);
+        live.set(3, std::isfinite(cycle_s) ? static_cast<float>(std::clamp(cycle_s, 0., double(kLongest))) : 0.f);
         for (uint32_t j = 0; j < 4; ++j) {
             uint32_t word = 0;
             for (uint32_t s = 0; s < 4; ++s) word |= shape_lfo::pack6(shape_lfo::snap(pattern[4 * j + s], levels)) << (6 * s);

@@ -1,0 +1,258 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "FM Voice Glass Pad into Ensemble and Lush Reverb",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 6,
+ "seed": 7,
+ "peak_limit": 1.5,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7
+  },
+  "name": "FM Voice Glass Pad into Ensemble and Lush Reverb",
+  "modules": [
+   {
+    "id": 1,
+    "module": "essentials.notes_to_cv",
+    "version": 1,
+    "parameters": {}
+   },
+   {
+    "id": 2,
+    "module": "essentials.fm_voice",
+    "version": 1,
+    "parameters": {
+     "patch": 11,
+     "attack": 0.3,
+     "release": 0.4,
+     "detune": 0.4
+    }
+   },
+   {
+    "id": 3,
+    "module": "essentials.ensemble",
+    "version": 1,
+    "parameters": {}
+   },
+   {
+    "id": 4,
+    "module": "essentials.lush_reverb",
+    "version": 1,
+    "parameters": {
+     "mix": 0.4
+    }
+   },
+   {
+    "id": 5,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   },
+   {
+    "id": 6,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   }
+  ],
+  "connections": [
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "pitch"
+    },
+    "to": {
+     "module": 2,
+     "port": "pitch"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "gate"
+    },
+    "to": {
+     "module": 2,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "velocity"
+    },
+    "to": {
+     "module": 2,
+     "port": "velocity"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "out"
+    },
+    "to": {
+     "module": 3,
+     "port": "left"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 3,
+     "port": "left"
+    },
+    "to": {
+     "module": 4,
+     "port": "left"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 3,
+     "port": "right"
+    },
+    "to": {
+     "module": 4,
+     "port": "right"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 4,
+     "port": "left"
+    },
+    "to": {
+     "module": 5,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 4,
+     "port": "right"
+    },
+    "to": {
+     "module": 6,
+     "port": "audio"
+    }
+   }
+  ],
+  "outputs": [
+   {
+    "module": 5,
+    "port": "audio",
+    "bus_channel": 0
+   },
+   {
+    "module": 6,
+    "port": "audio",
+    "bus_channel": 1
+   }
+  ]
+ },
+ "events": [
+  {
+   "frame": 9600,
+   "type": "noteOn",
+   "node": 1,
+   "key": 48,
+   "velocity": 0.6
+  },
+  {
+   "frame": 12000,
+   "type": "noteOn",
+   "node": 1,
+   "key": 55,
+   "velocity": 0.55
+  },
+  {
+   "frame": 14400,
+   "type": "noteOn",
+   "node": 1,
+   "key": 60,
+   "velocity": 0.6
+  },
+  {
+   "frame": 16800,
+   "type": "noteOn",
+   "node": 1,
+   "key": 64,
+   "velocity": 0.5
+  },
+  {
+   "frame": 153600,
+   "type": "noteOff",
+   "node": 1,
+   "key": 48
+  },
+  {
+   "frame": 156000,
+   "type": "noteOff",
+   "node": 1,
+   "key": 55
+  },
+  {
+   "frame": 158400,
+   "type": "noteOff",
+   "node": 1,
+   "key": 60
+  },
+  {
+   "frame": 160800,
+   "type": "noteOff",
+   "node": 1,
+   "key": 64
+  }
+ ],
+ "windows": [
+  {
+   "kind": "silent",
+   "start": 0,
+   "end": 8000,
+   "channel": 0
+  },
+  {
+   "kind": "silent",
+   "start": 0,
+   "end": 8000,
+   "channel": 1
+  },
+  {
+   "kind": "active",
+   "start": 60000,
+   "end": 150000,
+   "channel": 0
+  },
+  {
+   "kind": "active",
+   "start": 60000,
+   "end": 150000,
+   "channel": 1
+  },
+  {
+   "kind": "active",
+   "start": 180000,
+   "end": 280000,
+   "channel": 0
+  },
+  {
+   "kind": "active",
+   "start": 180000,
+   "end": 280000,
+   "channel": 1
+  }
+ ],
+ "frequencies": [],
+ "stereo": "independent"
+}

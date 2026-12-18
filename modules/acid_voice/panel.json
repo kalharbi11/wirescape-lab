@@ -1,0 +1,112 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "code": "AV",
+ "layout": "tall",
+ "accent": "standard",
+ "sections": [
+  {
+   "label": "TONE",
+   "cells": [
+    {
+     "label": "01 / TONE",
+     "rows": [
+      [
+       "waveform"
+      ],
+      [
+       "cutoff",
+       "resonance"
+      ],
+      [
+       "env_mod",
+       "decay"
+      ],
+      [
+       "accent"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "SLIDE & LEVEL",
+   "cells": [
+    {
+     "label": "02 / SLIDE",
+     "rows": [
+      [
+       "slide_time"
+      ],
+      [
+       "slide_mode"
+      ]
+     ]
+    },
+    {
+     "label": "03 / LEVEL",
+     "rows": [
+      [
+       "level",
+       "tune"
+      ],
+      [
+       "transpose"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "ENVELOPE",
+   "cells": [
+    {
+     "label": "04 / ENVELOPE",
+     "rows": [
+      [
+       "accent_decay",
+       "attack"
+      ],
+      [
+       "accent_attack",
+       "amp_decay"
+      ],
+      [
+       "fb_highpass"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "short": {
+  "resonance": "RESO",
+  "env_mod": "ENV MOD",
+  "slide_time": "SLIDE",
+  "slide_mode": "MODE",
+  "accent_decay": "ACC DEC",
+  "accent_attack": "ACC ATK",
+  "amp_decay": "AMP DEC",
+  "fb_highpass": "FB HP",
+  "transpose": "TRANS",
+  "waveform": "WAVE"
+ },
+ "roles": {
+  "waveform": "secondary",
+  "cutoff": "hero",
+  "resonance": "primary",
+  "env_mod": "primary",
+  "decay": "primary",
+  "accent": "primary",
+  "slide_time": "secondary",
+  "slide_mode": "select",
+  "level": "trim",
+  "tune": "trim",
+  "transpose": "trim",
+  "accent_decay": "secondary",
+  "attack": "trim",
+  "accent_attack": "trim",
+  "amp_decay": "secondary",
+  "fb_highpass": "trim"
+ },
+ "modPorts": []
+}

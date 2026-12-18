@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Limiter design
 
-Proposal 0038 (A260) section 3.3. The descriptor is the MIX-0 one and does not change.
+Proposal 0038 (A260) section 3.3. The ports and parameters are the MIX-0 ones and do not change; the readouts were added later for the panel's meters.
 
 ## Method
 A feed-forward look-ahead peak limiter built from three stages, all on one gain shared by both channels. Let `N = round(0.001 x rate)` (at most 192) and `W = N + 1`.

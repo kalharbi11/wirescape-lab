@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleParam } from '../../modules/types';
 import type { Ticker } from '../../runtime/Ticker';
+import type { Telemetry } from '../../engine/EngineClient';
 import { normToValue, quantize, valueToNorm, parseTyped, displayValue } from '../../modules/registry';
 import { el } from '../../app/dom';
 
@@ -10,6 +11,10 @@ export interface SliderOptions {
   getValue(): number;
   setValue(v: number, commit: boolean): void;
   ticker?: Ticker;
+  /** Track position for a value and back, when the parameter's own taper isn't the one to show (a fader law). */
+  travel?: { toNorm(v: number): number; toValue(n: number): number };
+  /** The live value for the rust tick, when it isn't simply the parameter's modulated value. */
+  liveValue?(t: Telemetry): number | undefined;
 }
 
 const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
@@ -31,6 +36,9 @@ export class Slider {
   private unbind: () => void = () => {};
   private live: number | undefined;
   private liveBase = NaN;
+
+  private norm(v: number): number { return this.o.travel ? this.o.travel.toNorm(v) : valueToNorm(this.o.param, v); }
+  private plain(n: number): number { return this.o.travel ? this.o.travel.toValue(n) : normToValue(this.o.param, n); }
 
   constructor(private readonly o: SliderOptions) {
     const p = o.param;
@@ -77,7 +85,7 @@ export class Slider {
     this.refresh();
     if (o.ticker) {
       this.unbind = o.ticker.bind(o.moduleId, t => {
-        const v = t.effective[o.moduleId]?.[p.id];
+        const v = o.liveValue ? o.liveValue(t) : t.effective[o.moduleId]?.[p.id];
         this.paintLive(v ?? this.o.getValue());
       });
     }
@@ -88,8 +96,8 @@ export class Slider {
   refresh(): void {
     const p = this.o.param;
     const v = this.o.getValue();
-    const n = valueToNorm(p, v);
-    const zero = p.minimum < 0 && p.maximum > 0 ? valueToNorm(p, 0) : 0;
+    const n = this.norm(v);
+    const zero = p.minimum < 0 && p.maximum > 0 && !this.o.travel ? this.norm(0) : 0;
     this.fill.style.left = `${Math.min(zero, n) * 100}%`;
     this.fill.style.width = `${Math.abs(n - zero) * 100}%`;
     this.thumb.style.left = `${n * 100}%`;
@@ -107,13 +115,13 @@ export class Slider {
     this.live = v;
     this.liveBase = base;
     this.root.classList.toggle('modded', Math.abs(v - base) > 1e-9);
-    this.ghost.style.left = `${valueToNorm(this.o.param, v) * 100}%`;
+    this.ghost.style.left = `${this.norm(v) * 100}%`;
   }
 
   /** Normalised position to a value; stepped parameters snap to whole steps. */
   private valueAt(n: number): number {
     const p = this.o.param;
-    const v = normToValue(p, clamp01(n));
+    const v = this.plain(clamp01(n));
     return p.step && p.step > 0 ? quantize(p, v) : v;
   }
 
@@ -122,7 +130,7 @@ export class Slider {
     const v = this.o.getValue();
     const next = p.step && p.step > 0
       ? quantize(p, v + dir * p.step)
-      : normToValue(p, valueToNorm(p, v) + dir * (fine ? 0.002 : 0.01));
+      : this.plain(clamp01(this.norm(v) + dir * (fine ? 0.002 : 0.01)));
     this.o.setValue(next, true);
     this.refresh();
   }
@@ -130,13 +138,12 @@ export class Slider {
   private onDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
-    const p = this.o.param;
     this.thumb.focus();
     this.track.setPointerCapture(e.pointerId);
     const box = this.track.getBoundingClientRect();
     const onThumb = e.target === this.thumb;
     const startX = e.clientX;
-    const startNorm = valueToNorm(p, this.o.getValue());
+    const startNorm = this.norm(this.o.getValue());
     // Pressing the thumb drags relative to it; pressing the track jumps there first.
     const at = (ev: PointerEvent) => onThumb
       ? startNorm + ((ev.clientX - startX) / box.width) * (ev.shiftKey ? 0.2 : 1)

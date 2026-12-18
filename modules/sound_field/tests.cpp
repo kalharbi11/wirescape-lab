@@ -271,6 +271,7 @@ struct Rig {
         REQUIRE(d->memory_requirements(&cfg, &m) == WS2_OK && store.used <= m.fast_bytes + m.large_bytes + 64);
         for (uint32_t p = 0; p < IN; ++p) {
             input_rows[p] = input[p];
+            std::fill_n(input[p], kBlock, Mod::inputs[p].unpatched_value);
             inputs[p] = {sizeof(ws2_signal), &input_rows[p], 1, WS2_CONSTANT};
         }
         for (uint32_t p = 0; p < OUT; ++p) {
@@ -336,21 +337,22 @@ Packed unpack(float v) {
 void test_descriptor() {
     const auto *d = ws::Module<Mod>::descriptor();
     REQUIRE(!std::strcmp(d->id, "essentials.sound_field") && !std::strcmp(d->name, "Sound Field") && d->version == 1);
-    REQUIRE(d->param_count == 60 && d->readout_count == 8 && d->input_count == 3 && d->output_count == 2);
-    const char *ports[5] = {"live_left", "live_right", "record", "left", "right"};
-    for (uint32_t i = 0; i < 5; ++i) REQUIRE(!std::strcmp(i < 3 ? d->inputs[i].id : d->outputs[i - 3].id, ports[i]));
+    REQUIRE(d->param_count == 61 && d->readout_count == 8 && d->input_count == 4 && d->output_count == 2);
+    const char *ports[6] = {"live_left", "live_right", "record", "level_cv", "left", "right"};
+    for (uint32_t i = 0; i < 6; ++i) REQUIRE(!std::strcmp(i < 4 ? d->inputs[i].id : d->outputs[i - 4].id, ports[i]));
     const char *cloud[8] = {"x", "y", "reach", "size", "density", "pitch", "spread", "level"};
     const char *tile[3] = {"source", "x", "y"};
-    const char *rest[7] = {"drift", "drift_rate", "scatter", "reverse", "tone", "space", "level"};
-    for (uint32_t i = 0; i < 60; ++i) {
+    const char *rest[8] = {"drift", "drift_rate", "scatter", "reverse", "tone", "space", "level", "play"};
+    for (uint32_t i = 0; i < 61; ++i) {
         char id[32];
         if (i < 32) std::snprintf(id, sizeof(id), "c%u_%s", i / 8 + 1, cloud[i % 8]);
         else if (i < 53) std::snprintf(id, sizeof(id), "t%u_%s", (i - 32) / 3 + 1, tile[(i - 32) % 3]);
         else std::snprintf(id, sizeof(id), "%s", rest[i - 53]);
         REQUIRE(!std::strcmp(d->params[i].id, id) && d->params[i].legacy_index == i);
-        const bool source = i >= 32 && i < 53 && (i - 32) % 3 == 0;
+        const bool source = (i >= 32 && i < 53 && (i - 32) % 3 == 0) || i == PLAY; // the stepped ones
         REQUIRE(bool(d->params[i].flags & WS2_MODULATABLE) == !source && (d->params[i].step == 1.f) == source);
     }
+    REQUIRE(d->params[PLAY].initial == PLAY_TILES); // patches saved before `play` existed must not change
     for (const auto &rec : kRecordings) {
         REQUIRE(rec.frames > rec.rate * 3 && rec.rate == 22050);
         // The end runs into the start, so the wrap is no bigger a step than the recording makes anyway.
@@ -373,8 +375,118 @@ void test_fresh() {
     }
 }
 
+// `play` = Always: wherever the clouds are, they sound, from the start, with nothing patched.
+void test_always() {
+    struct Place {
+        float x, y;
+    };
+    for (double rate : {48000., 96000.})
+        for (const Place at : {Place{.40f, .36f}, Place{.78f, .84f}, Place{0, 1}, Place{1, 0}, Place{.5f, .84f}, Place{.22f, .24f}}) {
+            Rig g(rate), tiles(rate);
+            for (Rig *r : {&g, &tiles}) {
+                for (uint32_t k = 0; k < kClouds; ++k) {
+                    r->values[CLOUD + k * C_COUNT + C_X] = at.x;
+                    r->values[CLOUD + k * C_COUNT + C_Y] = at.y;
+                }
+                for (uint32_t t : {0u, 1u, 2u, 5u}) r->values[TILE + t * T_COUNT] = 5.f; // the steady waterfall
+                r->values[SPACE] = 0;
+            }
+            g.values[PLAY] = PLAY_ALWAYS;
+            g.render(.25);
+            REQUIRE(db(g.rms()) > -40);
+            for (int i = 0; i < 40; ++i) {
+                g.render(.5);
+                REQUIRE(db(g.rms()) > -38);
+            }
+        }
+    // Tiles keeps its silent places. This was the silence the owner met: a gap, and a Live tile with nothing recorded.
+    for (const Place at : {Place{.40f, .36f}, Place{.78f, .84f}}) {
+        Rig g;
+        for (uint32_t k = 0; k < 2; ++k) {
+            g.values[CLOUD + k * C_COUNT + C_X] = at.x;
+            g.values[CLOUD + k * C_COUNT + C_Y] = at.y;
+            g.values[CLOUD + k * C_COUNT + C_REACH] = .01f;
+        }
+        g.values[DRIFT] = 0;
+        g.render(10);
+        REQUIRE(g.rms() < 1e-9);
+    }
+    {
+        Rig g; // a patched but silent live input is no sound either; once it plays, the cloud returns to it
+        for (uint32_t k = 0; k < 2; ++k) {
+            g.values[CLOUD + k * C_COUNT + C_X] = .78f;
+            g.values[CLOUD + k * C_COUNT + C_Y] = .84f;
+        }
+        g.values[DRIFT] = 0;
+        g.values[PLAY] = PLAY_ALWAYS;
+        g.inputs[LIVE_L].flags = WS2_CONNECTED;
+        g.render(3);
+        REQUIRE(db(g.rms()) > -45 && unpack(g.readouts[0]).x < .7);
+        for (uint32_t i = 0; i < kBlock; ++i) g.input[LIVE_L][i] = i % 32 < 16 ? .3f : -.3f;
+        g.render(12);
+        REQUIRE(unpack(g.readouts[0]).x > .65 && unpack(g.readouts[0]).y > .65);
+    }
+    {
+        Rig g; // an empty field has nothing to play
+        for (uint32_t t = 0; t < kTiles; ++t) g.values[TILE + t * T_COUNT] = 0;
+        g.values[PLAY] = PLAY_ALWAYS;
+        g.render(2);
+        REQUIRE(g.rms() < 1e-9);
+    }
+}
+
+// Off fades out without a click, and back on starts at once.
+void test_play_switch() {
+    const auto tone = sine(22050 * 4, 100, .5);
+    Bench b;
+    b.load(tone);
+    b.s.always = true;
+    auto &c = b.s.clouds[0];
+    c.size = 3;
+    std::vector<float> all;
+    const auto keep = [&] { all.insert(all.end(), b.l.begin(), b.l.end()); };
+    for (int round = 0; round < 6; ++round) {
+        b.s.playing = true;
+        b.render(.3);
+        keep();
+        REQUIRE(b.rms(.15, .3) > .02); // a 3 s grain alone would still be almost silent here
+        b.s.playing = false;
+        b.render(round % 2 ? 4. : .4);
+        keep();
+        REQUIRE(b.rms(.35, .4) < 1e-4);
+    }
+    double worst = 0;
+    for (size_t i = 1; i < all.size(); ++i) worst = std::max(worst, std::abs(double(all[i]) - all[i - 1]));
+    REQUIRE(worst * 48000 < 2 * kPi * 100 * 1.6);
+}
+
+void test_level_cv() {
+    Rig a, b;
+    a.render(3);
+    b.inputs[LEVEL_CV].flags = WS2_CONNECTED;
+    b.render(3);
+    REQUIRE(a.l == b.l && a.r == b.r); // 1 is unity, exactly
+    const auto hold = [&](float v) {
+        std::fill_n(b.input[LEVEL_CV], kBlock, v);
+        b.render(.05);
+        a.render(.05);
+        a.render(.5);
+        b.render(.5);
+    };
+    hold(.25f);
+    for (size_t i = 0; i < a.l.size(); ++i) REQUIRE(std::abs(a.l[i] * .25f - b.l[i]) < 1e-5f);
+    hold(0);
+    REQUIRE(b.rms() == 0);
+    hold(-1); // the lower half of a bipolar LFO is silence, not inverted sound
+    REQUIRE(b.rms() == 0);
+    hold(5);
+    REQUIRE(a.l == b.l);
+}
+
 void test_blocks_and_reset() {
+  for (const float play : {float(PLAY_TILES), float(PLAY_ALWAYS)}) {
     Rig a, b, c;
+    a.values[PLAY] = b.values[PLAY] = c.values[PLAY] = play;
     a.render(3, 512);
     b.render(3, 37);
     c.render(3, 64);
@@ -384,6 +496,7 @@ void test_blocks_and_reset() {
     b.d->reset(b.state);
     b.render(3, 512);
     REQUIRE(a.l == b.l && a.r == b.r);
+  }
 }
 
 void test_readouts() {
@@ -508,10 +621,13 @@ int main() {
     test_gated_level();
     test_silence();
     test_fresh();
+    test_always();
+    test_play_switch();
+    test_level_cv();
     test_blocks_and_reset();
     test_readouts();
     test_live();
     test_extremes();
-    std::puts("sound_field: descriptor, even grains, place, pitch, reverse, no clicks, record head, silence, readouts, "
+    std::puts("sound_field: descriptor, even grains, place, pitch, reverse, no clicks, record head, silence, always playing, play switch, level CV, readouts, "
               "live tape, block invariance, reset, extremes, no allocations PASS");
 }

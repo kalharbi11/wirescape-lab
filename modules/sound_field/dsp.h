@@ -13,9 +13,12 @@ enum Param : uint32_t {
     CLOUD = 0,
     TILE = CLOUD + kClouds * C_COUNT,
     DRIFT = TILE + kTiles * T_COUNT,
-    DRIFT_RATE, SCATTER, REVERSE, TONE, SPACE, LEVEL, COUNT
+    DRIFT_RATE, SCATTER, REVERSE, TONE, SPACE, LEVEL, PLAY, COUNT
 };
-enum Input : uint32_t { LIVE_L, LIVE_R, RECORD, INPUTS };
+enum Input : uint32_t { LIVE_L, LIVE_R, RECORD, LEVEL_CV, INPUTS };
+// `play`. Tiles is the default because it is what patches saved before this parameter existed did; Studio adds new
+// modules with Always.
+enum Play : uint32_t { PLAY_OFF, PLAY_TILES, PLAY_ALWAYS };
 // What a tile's sound number means. Recordings are append-only, because patches store this number.
 constexpr uint32_t kEmpty = 0, kLive = 1, kFirstRecording = 2;
 // Recordings are stored with room for their peaks; this brings a fresh field up to the level of the other voices.
@@ -46,6 +49,8 @@ class SoundField {
     float *space_ = nullptr;
     int16_t *tape_data_ = nullptr;
     FieldSettings settings_{};
+    float cv_ = 1, cv_step_ = 1;
+    bool cv_primed_ = false;
 
     static float read(const ws::Block &b, uint32_t id, uint32_t i) noexcept {
         const float v = b.param(id).value(0, i);
@@ -54,6 +59,9 @@ class SoundField {
     }
     void read_settings(const ws::Block &b, uint32_t i) noexcept {
         auto &s = settings_;
+        const auto play = uint32_t(read(b, PLAY, i) + .5f);
+        s.playing = play != PLAY_OFF;
+        s.always = play == PLAY_ALWAYS;
         for (uint32_t k = 0; k < kClouds; ++k) {
             const uint32_t at = CLOUD + k * C_COUNT;
             s.clouds[k] = {read(b, at + C_X, i),       read(b, at + C_Y, i),     read(b, at + C_REACH, i),
@@ -64,7 +72,8 @@ class SoundField {
             const uint32_t at = TILE + k * T_COUNT, source = uint32_t(read(b, at + T_SOURCE, i) + .5f);
             auto &t = s.tiles[k];
             t.live = source == kLive;
-            t.view = t.live ? tape_.view() : SampleView{};
+            // A tape of silence doesn't count as a sound when the clouds look for one.
+            t.view = t.live && (!s.always || tape_.audible()) ? tape_.view() : SampleView{};
             if (source >= kFirstRecording && source - kFirstRecording < kRecordingCount) {
                 const auto &r = kRecordings[source - kFirstRecording];
                 t.view = {r.samples, r.frames, float(r.rate), 1, kRecordingGain};
@@ -85,13 +94,26 @@ class SoundField {
         const auto q = [](float v) { return uint32_t(std::clamp(v, 0.f, 1.f) * 2047.f + .5f); };
         return float(q(x) | q(y) << 11 | (extra & 3u) << 22);
     }
+    // Multiplies the output by Level CV, 0 to 1. Two milliseconds of smoothing keep a gate or a stepped CV from clicking.
+    void apply_cv(const ws::Channel &cv, uint32_t frames, float *l, float *r) noexcept {
+        for (uint32_t i = 0; i < frames; ++i) {
+            const float v = cv.p ? cv[i] : 1.f, target = std::isfinite(v) ? std::clamp(v, 0.f, 1.f) : 1.f;
+            if (!cv_primed_) cv_ = target;
+            cv_primed_ = true;
+            cv_ += cv_step_ * (target - cv_);
+            if (std::abs(target - cv_) < 1e-5f) cv_ = target;
+            l[i] *= cv_;
+            r[i] *= cv_;
+        }
+    }
     static float finite(float v) noexcept { return std::isfinite(v) ? v : 0.f; }
 
 public:
     static constexpr ws::Info info{"essentials.sound_field", "Sound Field", 1};
     static constexpr std::array inputs{ws::port("live_left", "Live L", WS2_AUDIO, WS2_SUM, 0.f, "live"),
                                        ws::port("live_right", "Live R", WS2_AUDIO, WS2_SUM, 0.f, "live"),
-                                       ws::port("record", "Record", WS2_GATE, WS2_SUM, 0.f, nullptr)};
+                                       ws::port("record", "Record", WS2_GATE, WS2_SUM, 0.f, nullptr),
+                                       ws::port("level_cv", "Level CV", WS2_CV_UNI, WS2_SUM, 1.f, nullptr)};
     static constexpr std::array outputs{ws::port("left", "Out L", WS2_AUDIO, WS2_POLY, 0.f, "stereo"),
                                         ws::port("right", "Out R", WS2_AUDIO, WS2_POLY, 0.f, "stereo")};
     static constexpr std::array params{
@@ -112,8 +134,9 @@ public:
         ws::param("reverse", "Reverse", 0.f, 1.f, 0.f, "", kMod, WS2_LINEAR, 56),
         ws::param("tone", "Tone", -1.f, 1.f, -.15f, "", kMod, WS2_LINEAR, 57),
         ws::param("space", "Space", 0.f, 1.f, .3f, "", kMod, WS2_LINEAR, 58),
-        ws::param("level", "Level", -40.f, 12.f, 0.f, "dB", kMod, WS2_LINEAR, 59)};
-    static_assert(params.size() == COUNT && COUNT == 60);
+        ws::param("level", "Level", -40.f, 12.f, 0.f, "dB", kMod, WS2_LINEAR, 59),
+        ws::param("play", "Play", 0.f, 2.f, float(PLAY_TILES), "", WS2_STEPPED | WS2_AUTOMATABLE, WS2_LINEAR, 60, 4, 1)};
+    static_assert(params.size() == COUNT && COUNT == 61);
     // Packed positions for the Studio pane; the layout is in README.md.
     static constexpr float kPacked = 16777215.f;
     static constexpr std::array readouts{
@@ -140,12 +163,14 @@ public:
         std::memset(tape_data_, 0, tape_bytes);
         tape_.attach(tape_data_, frames, rate);
         field_.prepare(space_, rate, s.config.seed);
+        cv_step_ = 1.f - std::exp(float(-1.0 / (.002 * rate)));
         return true;
     }
     void reset() {
         tape_.reset();
         field_.reset();
         gate_.reset();
+        cv_primed_ = false;
     }
     void process(ws::Block &b) {
         const auto in_l = b.in(LIVE_L), in_r = b.in(LIVE_R), record = b.in(RECORD);
@@ -173,6 +198,7 @@ public:
             field_.render(settings_, tape_, n, l + at, r + at);
             at += n;
         }
+        apply_cv(b.in(LEVEL_CV).ch(), b.frames(), l, r);
         auto out = b.readouts();
         const auto head = uint32_t(std::min(63.f, tape_.head_position() * 64.f));
         for (uint32_t k = 0; k < kClouds; ++k) {

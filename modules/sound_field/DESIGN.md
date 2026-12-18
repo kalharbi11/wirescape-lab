@@ -36,6 +36,23 @@ channels}` views, so that a file loader can feed it later), `dsp.h` (ABI 2 adapt
   settings some content above the output's range folds back. It sits low and the tone control covers it.
 - 128 grains at most. When all are busy a new grain is skipped, and a sounding one is never cut.
 
+## Playing all the time
+With `play` on Tiles a cloud is silent wherever no tile holds a sound: between tiles, and over a Live tile with nothing on
+it. Drift can carry a cloud in and out of such a place, so the same patch can sound one minute and not the next. A
+grain's rise adds to it: at 3 s per grain the first one takes about a second to be heard.
+Always changes three things, and nothing for a cloud that already lies well on a sound:
+- A grain that found less than 0.35 of a tile's gain goes to the tile nearest to its cloud. The cloud's scatter is kept
+  and folded into the well-covered inside of that tile, so grains don't pile up on one spot.
+- A Live tile counts only if its tape holds something above -60 dB, so a patched but silent cable doesn't silence a cloud.
+- A cloud that begins (module start, level up from 0, Play on) starts as many grains as its density asks for, already
+  under way. The cloud's own level glide, 30 ms, hides their entry.
+It can't help when every tile is empty, when all clouds are at level 0, or in the gaps that a density under 1 asks for.
+The parameter's default is Tiles because old patches don't store it; Studio writes Always into new modules (`App.ts`).
+
+## Level CV
+A port, not a parameter: it reaches true silence, which `level` (-40 dB) doesn't, and needs no amount knob. Smoothed over
+2 ms and applied last, after the output bend, so it only ever turns down.
+
 ## Drift
 Each cloud wanders on three sines per axis whose rates never line up, up to 0.22 of the field at full `drift`. The
 start of each figure comes from the engine's seed and the module's instance, so a patch replays the same way.
@@ -59,6 +76,6 @@ grains modulo 4. `p1` to `p4` are where the clouds are now; `extra` of `p1` is b
 `extra` of `p2`, `p3` and `p4` are the low, middle and high two bits of the record head's place (0 to 63).
 
 ## Limits that are choices
-- Tiles have one size, and their number is fixed at seven: an ABI 2 module has at most 64 parameters and this one uses 60.
+- Tiles have one size, and their number is fixed at seven: an ABI 2 module has at most 64 parameters and this one uses 61.
   Any number of recordings can be built in, because a tile picks its recording.
 - A grain keeps the pitch, place and width it started with. Level, tone and space act on sounding grains.

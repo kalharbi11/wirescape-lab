@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Mapping labels: who moves this control and by how much, written under it instead of a cable. */
+.map-chips { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 3px; width: 0; min-width: 100%; }
+.map-chip, .map-line { font: 9.5px/1.2 var(--sans); color: var(--rust); background: none; border: 0; padding: 1px 3px;
+  border-radius: 3px; cursor: ns-resize; touch-action: none; text-align: center; overflow-wrap: anywhere; }
+.map-chip { max-width: 100%; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--rust) 45%, transparent); }
+/* In a row of knobs the labels hang under the row's common bottom line (MapLabels.layout makes the room). */
+.map-chips.hung { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); }
+[data-param]:has(> .map-chips.hung) { position: relative; }
+.map-chips.hung { min-width: max(100% + 8px, 56px); }
+/* A trim knob is narrower than most names; its label may use the gap to the next knob. */
+.tier-S > .map-chips, .tier-M > .map-chips { min-width: max(100% + 12px, 68px); }
+.map-chip span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.map-chip b, .map-line b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.map-chip:hover, .map-line:hover, .map-chip:focus-visible, .map-line:focus-visible { background: color-mix(in srgb, var(--rust) 12%, transparent); outline: none; }
+.tier-L > .map-chips .map-chip { display: inline-flex; gap: 4px; }
+/* A fader is a few pixels wide. */
+.control-fader > .map-chips:not(.hung) { width: 60px; min-width: 0; margin-inline: -24px; align-self: center; }
+/* Row-shaped controls: the labels take a line of their own under the track. */
+.control-slider:has(> .map-chips), .sf-slider:has(> .map-chips), .control-row:has(> .map-chips) { flex-wrap: wrap; }
+.control-slider > .map-chips { grid-column: 1 / -1; }
+:is(.control-slider, .sf-slider, .control-row, .cmix-level) > .map-chips { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+:is(.control-slider, .sf-slider, .control-row, .cmix-level) > .map-chips .map-chip { display: inline-flex; gap: 4px; }
+.map-strip { margin: 12px 12px 0; padding-top: 7px; border-top: .5px solid var(--hair); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.map-strip[hidden] { display: none; }
+.map-line { display: inline-flex; gap: 5px; max-width: 100%; font-size: 10.5px; }
+.map-more { border: 0; background: none; font: 10.5px var(--sans); color: var(--rust); cursor: pointer; text-decoration: underline; }
+
+.map-editor { position: fixed; z-index: 460; width: 268px; box-sizing: border-box; padding: 10px 12px; display: grid; gap: 9px;
+  background: var(--card); color: var(--ink); border: .5px solid var(--graph); border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.14); font: 12px/1.35 var(--sans); }
+.map-editor[hidden] { display: none; }
+.map-editor-head { color: var(--mute); }
+.map-editor-head strong { color: var(--ink); font-weight: 600; }
+.map-editor-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: center; padding-top: 8px; border-top: .5px solid var(--hair); }
+.map-editor-value { font-variant-numeric: tabular-nums; color: var(--rust); font-weight: 600; }
+.map-amount { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--rust); }
+.map-editor-tools { grid-column: 1 / -1; display: flex; gap: 6px; }
+.map-editor-btn, .map-editor-add { font: 11px var(--sans); color: var(--ink); background: none; border: .5px solid var(--hair); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+.map-editor-btn:hover, .map-editor-add:hover { border-color: var(--graph); }
+.map-editor-btn[aria-pressed="true"] { border-color: var(--rust); color: var(--rust); }
+.map-editor-tools > :last-child { margin-left: auto; }
+.map-editor-add { justify-self: start; }
+.map-editor-note { font-size: 11px; color: var(--mute); }
+
+/* Choosing a target: knobs already pulse; every other control gets the same dashed ring. */
+.mapping [data-param].map-target:not(.knob-unit, .port) { cursor: pointer; outline: 1px dashed var(--rust); outline-offset: 2px; border-radius: 3px; }
+.mapping .module.map-card { cursor: pointer; }
+.ctx-menu.map-pick { max-height: min(60vh, 420px); overflow-y: auto; }
+.port.map-armed .port-jack { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--rust); }

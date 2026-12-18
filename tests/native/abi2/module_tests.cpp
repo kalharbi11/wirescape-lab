@@ -20,7 +20,7 @@ static void matrix(){
   }
  }
  // Scalar reference is the same multiply order as f4, including tail lanes.
- auto a=std::make_unique<DspFixture>(descriptors[4],48000,16);a->run();
+ auto a=std::make_unique<DspFixture>(descriptors[4],48000,16);a->ins[2].flags=WS2_CONSTANT;a->run(); // CV 2 unpatched
  for(uint32_t c=0;c<16;++c)for(uint32_t i=0;i<256;++i)VERIFY(std::abs(a->output[0][c][i]-a->input[0][c][i]*a->input[1][c][i])<=1e-6f);
  // Direct DSP counter proves constant-cutoff caching, independent of the wrapper.
  ws2ports::Vcf v;v.reset();auto f=std::make_unique<DspFixture>(descriptors[2],48000,4);ws::Block block(f->process);v.process(block);VERIFY(v.coefficient_recomputes==4);v.process(block);VERIFY(v.coefficient_recomputes==4);
@@ -164,7 +164,7 @@ static void vco_keyboard_tracking() {
 }
 static void vca_broadcast(){
  for(uint32_t frames:{1u,4u,17u,256u}){
-  auto f=std::make_unique<DspFixture>(descriptors[4],48000,4);
+  auto f=std::make_unique<DspFixture>(descriptors[4],48000,4);f->ins[2].flags=WS2_CONSTANT;
   f->ins[1].flags=WS2_CONNECTED|WS2_CONSTANT;f->pars[0].flags=WS2_CONSTANT;f->pars[0].channels=4;
   for(uint32_t c=0;c<4;++c){
    std::fill_n(f->input[1][c],256,std::numeric_limits<float>::quiet_NaN());
@@ -182,7 +182,7 @@ static void vca_broadcast(){
 }
 static void vca_exact(){
  for(double rate:{44100.,48000.,96000.})for(uint32_t channels:{1u,4u,16u})for(uint32_t frames:{1u,17u,256u})for(uint32_t mask=0;mask<8;++mask){
-  auto f=std::make_unique<DspFixture>(descriptors[4],rate,channels);f->ins[0].flags=WS2_CONNECTED|((mask&1)?WS2_CONSTANT:0);f->ins[1].flags=WS2_CONNECTED|((mask&2)?WS2_CONSTANT:0);f->pars[0].flags=(mask&4)?WS2_CONSTANT:0;
+  auto f=std::make_unique<DspFixture>(descriptors[4],rate,channels);f->ins[2].flags=WS2_CONSTANT;f->ins[0].flags=WS2_CONNECTED|((mask&1)?WS2_CONSTANT:0);f->ins[1].flags=WS2_CONNECTED|((mask&2)?WS2_CONSTANT:0);f->pars[0].flags=(mask&4)?WS2_CONSTANT:0;
   for(uint32_t c=0;c<channels;++c)for(uint32_t i=0;i<frames;++i)f->parameter[0][c][i]=.25f+.001f*i;
   f->run(frames);for(uint32_t c=0;c<channels;++c)for(uint32_t i=0;i<((f->outs[0].flags&WS2_CONSTANT)?1:frames);++i){
    float expected=f->input[0][c][(mask&1)?0:i]*f->input[1][c][(mask&2)?0:i]*f->parameter[0][0][(mask&4)?0:i];VERIFY(f->output[0][c][i]==expected);
@@ -295,6 +295,8 @@ static void equivalence(const char*report){
    size_t reference_pos=0;
    // ABI1 VCO had no pitch/FM inputs: preserve the original input conditions.
    if(m==0){f->ins[0].flags=WS2_CONSTANT;f->ins[1].flags=WS2_CONSTANT;f->input[0][0][0]=f->input[1][0][0]=0;}
+   // ABI1 VCA had no CV 2.
+   if(m==4)f->ins[2].flags=WS2_CONSTANT;
    ws2_event on{};on.struct_size=sizeof(on);on.type=WS2_NOTE_ON;on.key=60;on.note_id=1;on.source_id=1;on.channel=0;on.value=1;
    if(m==3){f->ins[0].flags=WS2_CONSTANT;f->input[0][0][0]=0;f->process.events={sizeof(ws2_event_list),1,&on};}
    for(uint32_t pos=0;pos<2048;){

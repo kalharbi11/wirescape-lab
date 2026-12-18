@@ -11,6 +11,13 @@
   {
    "cells": [
     {
+     "label": "SOUND",
+     "grow": 4,
+     "params": [
+      "play"
+     ]
+    },
+    {
      "label": "MOTION",
      "grow": 3,
      "params": [

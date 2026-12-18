@@ -20,6 +20,41 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.acid_voice",
+   "inputs": {
+    "accent": "signal",
+    "gate": "signal",
+    "pitch": "signal",
+    "slide": "signal",
+    "trigger": "signal",
+    "velocity": "signal"
+   },
+   "name": "Acid Voice",
+   "outputs": {
+    "out": "signal"
+   },
+   "parameters": {
+    "accent": 5,
+    "accent_attack": 12,
+    "accent_decay": 10,
+    "amp_decay": 13,
+    "attack": 11,
+    "cutoff": 1,
+    "decay": 4,
+    "env_mod": 3,
+    "fb_highpass": 14,
+    "level": 7,
+    "resonance": 2,
+    "slide_mode": 15,
+    "slide_time": 6,
+    "transpose": 9,
+    "tune": 8,
+    "waveform": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.adsr",
    "inputs": {
     "gate": "signal",
@@ -54,6 +89,62 @@
     "sum": "signal"
    },
    "parameters": {},
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.channel_mixer",
+   "inputs": {
+    "in1_l": "signal",
+    "in1_r": "signal",
+    "in2_l": "signal",
+    "in2_r": "signal",
+    "in3_l": "signal",
+    "in3_r": "signal",
+    "in4_l": "signal",
+    "in4_r": "signal",
+    "in5_l": "signal",
+    "in5_r": "signal",
+    "in6_l": "signal",
+    "in6_r": "signal",
+    "in7_l": "signal",
+    "in7_r": "signal",
+    "in8_l": "signal",
+    "in8_r": "signal",
+    "level1_cv": "signal",
+    "level2_cv": "signal",
+    "level3_cv": "signal",
+    "level4_cv": "signal",
+    "level5_cv": "signal",
+    "level6_cv": "signal",
+    "level7_cv": "signal",
+    "level8_cv": "signal"
+   },
+   "name": "Channel Mixer",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "channels": 17,
+    "level1": 0,
+    "level2": 2,
+    "level3": 4,
+    "level4": 6,
+    "level5": 8,
+    "level6": 10,
+    "level7": 12,
+    "level8": 14,
+    "master": 16,
+    "pan1": 1,
+    "pan2": 3,
+    "pan3": 5,
+    "pan4": 7,
+    "pan5": 9,
+    "pan6": 11,
+    "pan7": 13,
+    "pan8": 15
+   },
    "version": 1
   },
   {
@@ -350,6 +441,36 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.fm_voice",
+   "inputs": {
+    "brightness_cv": "signal",
+    "gate": "signal",
+    "mod": "signal",
+    "pitch": "signal",
+    "trigger": "signal",
+    "velocity": "signal"
+   },
+   "name": "FM Voice",
+   "outputs": {
+    "out": "signal"
+   },
+   "parameters": {
+    "attack": 2,
+    "brightness": 1,
+    "decay": 3,
+    "detune": 5,
+    "feedback": 6,
+    "level": 10,
+    "patch": 0,
+    "release": 4,
+    "transpose": 9,
+    "velocity": 7,
+    "vibrato": 8
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.function_envelope",
    "inputs": {
     "gate": "signal"
@@ -627,6 +748,31 @@
     "level_b": 1
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.multi_filter",
+   "inputs": {
+    "left": "signal",
+    "pitch": "signal",
+    "right": "signal"
+   },
+   "name": "Multi Filter",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "cutoff": 1,
+    "drift": 6,
+    "drive": 4,
+    "mode": 0,
+    "resonance": 2,
+    "slope": 3,
+    "spread": 5,
+    "track": 7
+   },
+   "version": 1
   },
   {
    "abi_version": 2,
@@ -964,6 +1110,7 @@
     "seed": 11,
     "shape": 0,
     "skew": 7,
+    "slow": 13,
     "steps": 8,
     "sync": 1
    },
@@ -989,6 +1136,7 @@
    "abi_version": 2,
    "id": "essentials.sound_field",
    "inputs": {
+    "level_cv": "signal",
     "live_left": "signal",
     "live_right": "signal",
     "record": "signal"
@@ -1034,6 +1182,7 @@
     "drift": 53,
     "drift_rate": 54,
     "level": 59,
+    "play": 60,
     "reverse": 56,
     "scatter": 55,
     "space": 58,
@@ -1150,6 +1299,7 @@
    "id": "essentials.vca",
    "inputs": {
     "audio": "signal",
+    "cv2": "signal",
     "gain_cv": "signal"
    },
    "name": "VCA",
@@ -1157,6 +1307,8 @@
     "audio": "signal"
    },
    "parameters": {
+    "combine": 2,
+    "cv2_amount": 1,
     "gain": 0
    },
    "version": 2

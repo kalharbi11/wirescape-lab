@@ -183,3 +183,29 @@ Actual all-24-model pitch measurements, architecture-specific Ir rows and
 three-platform 48-kHz bit-identical Golden gate require hosted exact-head
 evidence, not a synthetic or local calculation. No numeric pitch equivalence
 or 48-kHz audible parity is asserted by this design text.
+
+## Workshop tuning fixes (2026-12-17, item `fm-voice`)
+
+Two patches change the sound on purpose; both apply to the module and to the Release oracle alike, so the
+patched-versus-original oracle still compares only the exponent shift.
+
+- `tuning-48k.patch`: Plaits sets `kCorrectedSampleRate` to its codec's real 47872.34 Hz. This port renders at
+  exactly 48 kHz, so every model played 4.6 cents sharp. It is now 48000.
+- `voice-transpose-detune.patch` (six-op models 2-4): the patch's transpose byte (24 = none) was unpacked and never
+  used, so 47 of the 96 built-in patches played in the wrong octave (two in the wrong key). It is now added to
+  the key number, which also drives keyboard level and rate scaling, as on the DX7. Ratio-mode detune was a fixed
+  1.5 cents per step; it now follows the DX7 Mark I measurement used by Dexed (`source/msfa/dx7note.cc`, Pascal
+  Gauthier, Apache-2.0): about 13.9 cents at +7 on note 36, 8.4 on note 60, 3.5 on note 96. Fixed-frequency
+  detune is +0.96 cents per step above 7 only, from the same file.
+
+`CMakeLists.txt` passes a hash of all patch files to the patch step, so adding or editing a patch re-applies them
+on an existing build. Patches must use plain `--- a/` headers, not `diff --git`: inside the workshop repo
+`git apply` reads `diff --git` paths from the repo root and silently skips them.
+
+Checks: `six_op_tuning` in `tests.cpp` (one sine operator: A4 within 0.2 cents, transpose ±12, detune width low
+and high), and `app/local/macro_oscillator_check.py` (the real engine under `--null-audio`: SOLID BASS measured
+131.15 Hz before, 65.39 Hz after, a C2).
+
+Not changed: the built-in FM banks (they include Yamaha factory patches, see `notes/research/fm-voice.md` §2),
+Coarse is still continuous (snapping it would make Studio reject saved presets with fractional values), and a
+Gate cable with no Level cable still plays every note at full velocity.

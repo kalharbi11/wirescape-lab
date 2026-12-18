@@ -1,0 +1,19 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "LIMIT",
+  "layout": "tall",
+  "accent": "standard",
+  "panes": ["limiter"],
+  "sections": [
+    { "rows": [["input_gain", "ceiling", "release"]] }
+  ],
+  "roles": {
+    "input_gain": "primary",
+    "ceiling": "primary",
+    "release": "trim"
+  },
+  "short": { "input_gain": "INPUT", "ceiling": "CEILING", "release": "RELEASE" },
+  "railLabels": { "input_gain": "Input Gain", "ceiling": "Ceiling", "release": "Release" },
+  "modPorts": ["input_gain", "ceiling"],
+  "readouts": "hidden"
+}

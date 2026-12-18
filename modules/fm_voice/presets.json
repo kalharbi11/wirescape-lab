@@ -1,0 +1,12 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {"name": "Ambient Keys", "params": {"patch": 0, "brightness": -0.2, "attack": 0, "decay": 0.3, "release": 0.55, "detune": 0.35, "feedback": 0, "velocity": 1, "vibrato": 0, "transpose": 0, "level": 0}},
+  {"name": "Distant Bells", "params": {"patch": 4, "brightness": -0.35, "attack": 0, "decay": 0.3, "release": 0.6, "detune": 0.2, "feedback": 0, "velocity": 0.8, "vibrato": 0, "transpose": 0, "level": 0}},
+  {"name": "Endless Pad", "params": {"patch": 10, "brightness": -0.1, "attack": 0.4, "decay": 0, "release": 0.7, "detune": 0.5, "feedback": 0, "velocity": 1, "vibrato": 0, "transpose": 0, "level": 0}},
+  {"name": "Swelling Glass", "params": {"patch": 2, "brightness": -0.25, "attack": 0.6, "decay": 0.5, "release": 0.6, "detune": 0.3, "feedback": 0, "velocity": 1, "vibrato": 0, "transpose": 0, "level": 0}},
+  {"name": "Soft Mallets", "params": {"patch": 6, "brightness": -0.4, "attack": 0, "decay": 0.2, "release": 0.3, "detune": 0, "feedback": 0, "velocity": 1, "vibrato": 0, "transpose": 0, "level": 0}},
+  {"name": "Dark Strings", "params": {"patch": 18, "brightness": -0.5, "attack": 0.2, "decay": 0, "release": 0.5, "detune": 0.3, "feedback": -0.5, "velocity": 1, "vibrato": 0, "transpose": 0, "level": 0}}
+ ]
+}

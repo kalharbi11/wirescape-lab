@@ -310,11 +310,11 @@ class FolderPresentationTests(unittest.TestCase):
         # Folder entries trail the stock ones, sorted by ID. Pinned explicitly (#1453 review item 2): a stock ID
         # that drifted into the folder block must fail here, so this list is not derived from the generator's output.
         folder_ids = (
-            'essentials.ab_switch', 'essentials.adsr', 'essentials.arithmetic', 'essentials.chaos_lite',
+            'essentials.ab_switch', 'essentials.acid_voice', 'essentials.adsr', 'essentials.arithmetic', 'essentials.channel_mixer', 'essentials.chaos_lite',
             'essentials.chord', 'essentials.clock_divmult', 'essentials.compare', 'essentials.compressor',
-            'essentials.cv_to_notes', 'essentials.ember', 'essentials.ensemble', 'essentials.envelope_follower', 'essentials.eq', 'essentials.function_envelope',
+            'essentials.cv_to_notes', 'essentials.ember', 'essentials.ensemble', 'essentials.envelope_follower', 'essentials.eq', 'essentials.fm_voice', 'essentials.function_envelope',
             'essentials.gate', 'essentials.glue', 'essentials.limiter', 'essentials.logic', 'essentials.lush_reverb', 'essentials.macro', 'essentials.min_max',
-            'essentials.mix_filter', 'essentials.multi_output', 'essentials.notes_to_cv', 'essentials.quad_pan', 'essentials.quad_vca', 'essentials.quantizer',
+            'essentials.mix_filter', 'essentials.multi_filter', 'essentials.multi_output', 'essentials.notes_to_cv', 'essentials.quad_pan', 'essentials.quad_vca', 'essentials.quantizer',
             'essentials.random', 'essentials.sample_hold', 'essentials.saturator', 'essentials.shape_lfo', 'essentials.sound_field', 'essentials.stereo_tool', 'essentials.tape',
             'essentials.transient_shaper', 'fx.delay', 'fx.reverb', 'fx.spectral_blur', 'guttr', 'host.keyboard', 'midi.in', 'midi.to_cv',
             'monitor', 'osc.out', 'ports.modal_resonator', 'ports.modal_voice', 'ports.random_sampler', 'ports.texture_cloud', 'sequencing.groove', 'sequencing.rhythm_lanes', 'sound.spectral',

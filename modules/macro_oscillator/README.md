@@ -38,6 +38,9 @@ upstream workspaces and raw C++ objects are never serialized. Restoring state
 restarts the sound. Custom flash/UserData banks are not supported; all 24 models
 use factory resources. No hardware flash or firmware code is run.
 
+Workshop fixes: tuned for 48 kHz, and the six-op models apply each patch's transpose and the DX7's
+pitch-dependent detune (formula from Dexed by Pascal Gauthier, Apache-2.0). See DESIGN.md.
+
 Macro Oscillator: DSP port of Mutable Instruments Plaits by Emilie Gillet,
 `pichenettes/eurorack` commit `f4cfa7697095a28d292bff758beb51deb49b5a86`;
 stmlib commit `e3bd7c9cc00e4364166f9905c0509b6ffd0535ec`.

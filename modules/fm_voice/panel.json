@@ -1,0 +1,94 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "code": "FM",
+ "layout": "tall",
+ "accent": "standard",
+ "sections": [
+  {
+   "label": "VOICE",
+   "cells": [
+    {
+     "label": "01 / PATCH",
+     "rows": [
+      [
+       "patch"
+      ],
+      [
+       "transpose",
+       "level"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "TONE",
+   "cells": [
+    {
+     "label": "02 / TONE",
+     "rows": [
+      [
+       "brightness"
+      ],
+      [
+       "feedback",
+       "detune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "ENVELOPE",
+   "cells": [
+    {
+     "label": "03 / ENVELOPE",
+     "rows": [
+      [
+       "attack",
+       "decay",
+       "release"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "PLAY",
+   "tone": "band",
+   "cells": [
+    {
+     "label": "04 / PLAY",
+     "rows": [
+      [
+       "velocity",
+       "vibrato"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "short": {
+  "brightness": "BRIGHT",
+  "feedback": "FDBK",
+  "detune": "DETUNE",
+  "velocity": "VEL",
+  "vibrato": "VIB",
+  "transpose": "TRANS"
+ },
+ "roles": {
+  "patch": "select",
+  "brightness": "hero",
+  "feedback": "secondary",
+  "detune": "secondary",
+  "attack": "primary",
+  "decay": "secondary",
+  "release": "primary",
+  "velocity": "trim",
+  "vibrato": "secondary",
+  "transpose": "trim",
+  "level": "trim"
+ },
+ "modPorts": []
+}
