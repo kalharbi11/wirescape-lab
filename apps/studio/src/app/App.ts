@@ -252,6 +252,7 @@ export class App {
       holdEdits: () => (!this.draftVisible && this.engine instanceof RealEngine) ? this.engine.holdEdits() : () => {},
       stereoStep: () => this.history.joinStep(),
       onSelectionChange: s => this.onSelectionChange(s),
+      moduleHold: () => this.selectionBar.request(),
       blankMenu: world => this.blankMenu(world),
       rename: id => this.renameModule(id),
       onEditOsc: id => this.openOscEditor(id),
