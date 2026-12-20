@@ -42,6 +42,8 @@ test('Save stores the patch in the browser library: the name and unsaved mark up
   await page.reload();
   await page.getByTestId('web-start').click();
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  // Headless Firefox can reload before the clean-close mark is stored, which offers crash recovery.
+  if (await page.getByTestId('recovery-modal').isVisible()) await page.getByTestId('recovery-decline').click();
   const listed = await page.evaluate(() => (window as any).__wirescapeWeb.openPatch({ library: 'list' }));
   expect(JSON.parse(listed.text)).toEqual(['Night drive.json']);
   await page.getByTestId('open-patch-browser').click();
