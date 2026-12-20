@@ -46,6 +46,8 @@ test('Save stores the patch in the browser library: the name and unsaved mark up
   expect(JSON.parse(listed.text)).toEqual(['Night drive.json']);
   await page.getByTestId('open-patch-browser').click();
   await page.getByTestId('user-patch-0').click();
+  // The browser closes once the patch has loaded; the restored draft may already show the same name.
+  await expect(page.getByTestId('user-patch-0')).toBeHidden();
   await expect(page.getByTestId('patch-name')).toHaveText('Night drive.json');
   // Saving under an existing name asks before replacing it.
   await page.evaluate(() => (window as any).__wirescapeWeb.openPatch({ library: 'reset' }));
