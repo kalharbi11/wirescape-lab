@@ -55,8 +55,18 @@ bool valid_tap(const Node *node, const Tap &tap) {
 
 static constexpr size_t scratch_cap_bytes = size_t(64) << 20;
 
-bool Engine::Impl::setup(Node &n) {
+const Instance *Engine::Impl::kept_by_replan(const Instance &instance) const {
+    const Impl *like = cfg.prepare_like ? cfg.prepare_like->p_.get() : nullptr;
+    if (!like || like == this || !like->prepared) return nullptr;
+    // The same test replan uses to keep an instance (edit.cpp).
+    const Node *prior = like->find(instance.id);
+    return prior && prior->instance.d == instance.d && prior->instance.config == instance.config ? &prior->instance
+                                                                                               : nullptr;
+}
+
+bool Engine::Impl::setup(Node &n, const Instance *live, bool ports_only) {
     n.instance.clear_instance();
+    n.instance.borrowed = live != nullptr || ports_only;
     n.instance.allocations.reserve(64);
     ws2_config config{sizeof(ws2_config),
                       cfg.sample_rate,
@@ -79,6 +89,10 @@ bool Engine::Impl::setup(Node &n) {
     n.instance.outputs.clear();
     if (ports.input_count) n.instance.inputs.assign(ports.inputs, ports.inputs + ports.input_count);
     if (ports.output_count) n.instance.outputs.assign(ports.outputs, ports.outputs + ports.output_count);
+    if (live || ports_only) {
+        // Borrowed: replan keeps the live instance, so this one is never prepared or rendered.
+        n.instance.latency = live ? live->latency.load(std::memory_order_relaxed) : 0;
+    } else {
     // 0031 §4 / A169 §9: scratch is borrowed for prepare only. Read the request first (memory_requirements is pure),
     // allocate here on the control thread, and free when prepare returns on every path. Never on Instance::allocations.
     {
@@ -108,6 +122,7 @@ bool Engine::Impl::setup(Node &n) {
         memory.fast_bytes < n.instance.requested_fast || memory.large_bytes < n.instance.requested_large)
         return fail("Module memory report understates requested storage");
     n.instance.latency = n.instance.d->latency_frames(n.instance.instance);
+    }
     auto check_ports = [&](const std::vector<ws2_port> &ports) {
         for (size_t i = 0; i < ports.size(); ++i) {
             const auto &p = ports[i];
@@ -410,8 +425,9 @@ bool Engine::add_node(uint32_t id, const ws2_descriptor *d, const std::vector<ui
     if (d->output_count) n->instance.outputs.assign(d->outputs, d->outputs + d->output_count);
     if (d->param_count) n->instance.parameters.assign(d->params, d->params + d->param_count);
     for (const auto &info : n->instance.parameters) n->instance.state.emplace_back(info);
-    // Resolve configuration-dependent ports quiescently before cable authoring.
-    if (!p.setup(*n)) return false;
+    // Resolve configuration-dependent ports quiescently before cable authoring. prepare() sets every node up
+    // again, so a Config::prepare_like candidate only creates and queries ports here (no module prepare).
+    if (!p.setup(*n, p.kept_by_replan(n->instance), p.cfg.prepare_like != nullptr || p.cfg.prepare_once)) return false;
     n->slot.readouts.create(readout_count);
     p.instances.emplace(id, std::move(instance));
     p.layout->nodes.push_back(std::move(n));
@@ -498,7 +514,7 @@ bool Engine::prepare() {
         return p.fail("Invalid engine2 configuration");
     p.setup_bytes = 0;
     for (auto &n : p.layout->nodes)
-        if (!p.setup(*n)) return false;
+        if (!p.setup(*n, p.kept_by_replan(n->instance))) return false;
     return p.finish_prepare();
 }
 bool Engine::set_parameter(uint32_t node, uint32_t index, float plain) {

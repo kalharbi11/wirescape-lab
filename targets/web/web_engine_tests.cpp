@@ -2,6 +2,7 @@
 // Native tests for the browser demo engine's C surface (device-free).
 #include "web_engine.h"
 #include "app_engine.h"
+#include "groove_data_migration.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -9,7 +10,9 @@
 #include <cstdlib>
 #include <fstream>
 #include <filesystem>
+#include <functional>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <set>
 #include <nlohmann/json.hpp>
@@ -331,12 +334,16 @@ static void live_remove_ramp() {
         "connections": [{"kind": "signal", "from": {"module": 9, "port": "audio"},
                          "to": {"module": 7, "port": "audio"}}]})json");
     Run reference, edited;
+    // -6 dB keeps the full-scale VCO below the output limiter's knee, so the ramp is measured linearly.
+    const Json level = {{"type", "setOutputGain"}, {"db", -6}};
     fresh_engine();
+    CHECK(ok(command(level), "level"));
     CHECK(ok(command({{"type", "loadGraph"}, {"patch", patch}}), "ramp patch"));
     record(reference, 20);
     reference.samples.clear();
     record(reference, 6);
     fresh_engine();
+    CHECK(ok(command(level), "level"));
     CHECK(ok(command({{"type", "loadGraph"}, {"patch", patch}}), "ramp patch"));
     record(edited, 20);
     edited.samples.clear();
@@ -420,12 +427,13 @@ static void live_busy() {
     CHECK(lfo() < 0.01); // one block from zero at 1 Hz is 0.003
     loudest(40);
     (void)wsw_telemetry();
-    // A config change replaces the instance and is reported in `replaced`.
+    // Legacy CC rows in config are data (migrate_io_module, as Session::execution): a row edit is a
+    // live data edit on the kept instance, not a replacement.
     auto changed = patch;
     changed["modules"][3]["config"]["rows"][0]["controller"] = 8;
     reply = command({{"type", "applyGraph"}, {"patch", changed}});
-    CHECK(ok(reply, "replace 52"));
-    CHECK(reply["result"] == Json({{"path", "live"}, {"replaced", Json::array({52})}, {"unapplied", Json::array()}}));
+    CHECK(ok(reply, "row edit 52"));
+    CHECK(reply["result"] == Json({{"path", "live"}, {"replaced", Json::array()}, {"unapplied", Json::array()}}));
     reply = command({{"type", "applyGraph"}, {"patch", changed}});
     CHECK(ok(reply, "reapply") && reply["result"]["path"] == "live" && reply["result"]["replaced"] == Json::array());
     // Two quick tempo edits on a Groove that plays into the output (the sidecar's A78 case):
@@ -587,10 +595,107 @@ static void readout_subscription() {
     CHECK(!Json::parse(wsw_telemetry()).contains("readouts"));
 }
 
+// Config::prepare_like: a live edit's candidate skips module prepare for the instances replan keeps.
+// Heavy modules (Tape, Spectral Blur, Lush Reverb) in a chain, the same unrelated edits as above: the output is
+// bit-identical with no edits, with edits, and with edits built the old way (every module prepared).
+static Json heavy_patch() {
+    const auto catalogue = Json::parse(wsw_catalogue());
+    auto ports = [&](const std::string &id, const char *direction) {
+        for (const auto &m : catalogue["modules"])
+            if (m["id"] == id)
+                for (const auto &p : m["ports"])
+                    if (p["direction"] == direction && p["kind"] == "signal" && p["hint"] == "audio") return p["id"];
+        return Json(nullptr);
+    };
+    Json patch = {{"format", "wirescape.native.patch"}, {"version", 2}, {"settings", Json::object()},
+                  {"modules", Json::array({{{"id", 1}, {"module", "essentials.vco"}, {"parameters", {{"frequency", 150}}}},
+                                           {{"id", 2}, {"module", "essentials.tape"}},
+                                           {{"id", 3}, {"module", "fx.spectral_blur"}},
+                                           {{"id", 4}, {"module", "essentials.lush_reverb"}},
+                                           {{"id", 5}, {"module", "essentials.output"}}})},
+                  {"connections", Json::array()}};
+    Json from = {1, "audio"};
+    const std::pair<uint32_t, std::string> chain[] = {{2, "essentials.tape"}, {3, "fx.spectral_blur"},
+                                                      {4, "essentials.lush_reverb"}};
+    for (const auto &[n, id] : chain) {
+        const auto in = ports(id, "input"), out = ports(id, "output");
+        CHECK(!in.is_null() && !out.is_null());
+        if (in.is_null() || out.is_null()) continue;
+        patch["connections"].push_back(signal(from[0].get<uint32_t>(), from[1].get<std::string>().c_str(), n,
+                                              in.get<std::string>().c_str()));
+        from = {n, out};
+    }
+    patch["connections"].push_back(signal(from[0].get<uint32_t>(), from[1].get<std::string>().c_str(), 5, "audio"));
+    return patch;
+}
+static Run heavy_edits(int mode) { // 0: no edits, 1: edits, 2: edits without prepare_like
+    Run run;
+    fresh_engine();
+    if (mode == 2) wsw_reuse_prepared(false);
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", heavy_patch()}}), "heavy patch"));
+    record(run, 40);
+    double build = 0;
+    if (mode) {
+        CHECK(ok(command({{"type", "addModule"}, {"moduleId", 20}, {"moduleType", "essentials.vco"}}), "add 20"));
+        build += wsw_profile()[2];
+        CHECK(ok(command({{"type", "addModule"}, {"moduleId", 21}, {"moduleType", "essentials.vca"}}), "add 21"));
+        CHECK(ok(command({{"type", "connect"}, {"connection", signal(20, "audio", 21, "audio")}}), "connect"));
+        auto graph = Json::parse(R"({"type":"applyGraph"})");
+        auto patch = heavy_patch();
+        patch["modules"][0]["parameters"]["frequency"] = 151;
+        graph["patch"] = patch;
+        auto reply = command(graph);
+        CHECK(ok(reply, "applyGraph") && reply["result"]["path"] == "live");
+    }
+    record(run, 60);
+    std::printf("heavy edits mode %d: build of the first edit %.2f ms\n", mode, build);
+    return run;
+}
+static void live_reuse() {
+    const Run plain = heavy_edits(0), reused = heavy_edits(1), full = heavy_edits(2);
+    CHECK(reused.samples == full.samples);
+    // Untouched modules stay bit-identical until the applyGraph's frequency change reaches the VCO.
+    CHECK(std::equal(plain.samples.begin(), plain.samples.begin() + 40 * 256, reused.samples.begin()));
+    float loud = 0;
+    for (float v : reused.samples) loud = std::fmax(loud, std::fabs(v));
+    CHECK(loud > 0.01);
+    wsw_reuse_prepared(true);
+}
+
+// applyGraph that only changes parameter values, modulation amounts or ui takes no new graph (retune): it sounds
+// exactly like setParam + setModAmount, and the generation still advances.
+static Run retune_run(bool graph) {
+    Run run;
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", live_patch()}}), "retune patch"));
+    record(run, 30);
+    const auto before = command({{"type", "subscribeReadouts"}, {"moduleIds", Json::array()}})["gen"];
+    if (graph) {
+        auto patch = live_patch();
+        patch["modules"][3]["parameters"]["cutoff"] = 1200;
+        patch["connections"][1]["amount"] = 0.5;
+        patch["ui"] = {{"positions", {{"7", {10, 20}}}}};
+        const auto reply = command({{"type", "applyGraph"}, {"patch", patch}});
+        CHECK(ok(reply, "retune") && reply["result"] == Json({{"path", "live"}, {"replaced", Json::array()},
+                                                              {"unapplied", Json::array()}}));
+        CHECK(reply["gen"] != before);
+    } else {
+        CHECK(ok(command({{"type", "setParam"}, {"moduleId", 11}, {"paramId", "cutoff"}, {"value", 1200}}), "p"));
+        auto mod = live_patch()["connections"][1];
+        CHECK(ok(command({{"type", "setModAmount"}, {"connection", mod}, {"amount", 0.5}}), "m"));
+    }
+    record(run, 60);
+    return run;
+}
+static void live_retune() {
+    const Run direct = retune_run(false), graph = retune_run(true);
+    CHECK(direct.samples == graph.samples);
+}
+
 static int live_edits() {
     CHECK(wsw_init(48000) == 1);
     auto catalogue = Json::parse(wsw_catalogue());
-    CHECK(catalogue["capabilities"] == Json::array({"applyGraph", "telemetry.readouts"}));
+    CHECK(catalogue["capabilities"] == Json::array({"applyGraph", "telemetry.readouts", "transport", "outputGain"}));
     live_edit_continuity();
     live_edit_controls();
     live_remove_ramp();
@@ -598,8 +703,248 @@ static int live_edits() {
     live_busy();
     live_apply_graph();
     readout_subscription();
+    live_reuse();
+    live_retune();
     wsw_shutdown();
     std::printf(failures ? "web live edits: %d failure(s)\n" : "web live edits: ok\n", failures);
+    return failures ? 1 : 0;
+}
+
+// ---- Data slots, transport and output level (setData, setTransport, setOutputGain) -----------------
+static double rms(int blocks) {
+    double sum = 0;
+    for (int i = 0; i < blocks; ++i) {
+        const float *left = wsw_render(128);
+        const float *right = wsw_right();
+        for (int j = 0; j < 128; ++j) sum += double(left[j]) * left[j] + double(right[j]) * right[j];
+    }
+    return std::sqrt(sum / (blocks * 256.));
+}
+static std::vector<float> capture(int blocks) {
+    std::vector<float> out;
+    for (int i = 0; i < blocks; ++i) {
+        const float *left = wsw_render(128);
+        const float *right = wsw_right();
+        out.insert(out.end(), left, left + 128);
+        out.insert(out.end(), right, right + 128);
+    }
+    return out;
+}
+static Json demo(const std::string &modules, const char *file) { return load(modules + "/" + file).at("patch"); }
+static Json set_data(uint32_t id, const char *slot, const Json &value) {
+    return command({{"type", "setData"}, {"moduleId", id}, {"slot", slot}, {"value", value}});
+}
+// Two runs of one patch; the second gets `edit` after `before` blocks. Returns {unedited, edited} after it.
+template <class Edit> static std::pair<std::vector<float>, std::vector<float>> ab(const Json &patch, int before,
+                                                                                  int after, Edit edit,
+                                                                                  const Json &start = nullptr) {
+    std::pair<std::vector<float>, std::vector<float>> result;
+    for (int run = 0; run < 2; ++run) {
+        fresh_engine();
+        CHECK(ok(command({{"type", "loadGraph"}, {"patch", patch}}), "ab load"));
+        if (!start.is_null()) {
+            capture(4);
+            for (const auto &c : start) {
+                CHECK(ok(command(c), "ab start"));
+                capture(1);
+            }
+        }
+        capture(before);
+        if (run == 1) edit();
+        (run ? result.second : result.first) = capture(after);
+    }
+    return result;
+}
+
+static int data_edits(const std::string &modules) {
+    CHECK(wsw_init(48000) == 1);
+    const auto catalogue = Json::parse(wsw_catalogue());
+    std::map<std::string, Json> slots;
+    for (const auto &m : catalogue["modules"])
+        if (m.contains("data_slots")) slots[m["id"].get<std::string>()] = m["data_slots"];
+    CHECK(slots["essentials.sequencer"] == Json::array({"pattern"}));
+    CHECK(slots["essentials.drum_machine"] == Json::array({"pattern"}));
+    CHECK(slots["sequencing.groove"] == Json::array({"pattern"}));
+    const auto capabilities = catalogue["capabilities"];
+    CHECK(std::find(capabilities.begin(), capabilities.end(), "transport") != capabilities.end());
+    CHECK(std::find(capabilities.begin(), capabilities.end(), "outputGain") != capabilities.end());
+
+    // Sequencer (local/sequencer_check.py A-D, in the web engine).
+    const auto melody_patch = demo(modules, "sequencer/demos/first-melody.json");
+    const auto melody = melody_patch["modules"][0]["data"]["pattern"];
+    auto empty_patch = melody_patch;
+    empty_patch["modules"][0]["data"] = {{"pattern", Json::object()}};
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", melody_patch}}), "melody"));
+    const double melody_level = rms(400);
+    CHECK(ok(set_data(1, "pattern", Json::object()), "empty pattern"));
+    rms(560); // the last note's release (local/sequencer_check.py measures the last of 2.5 s)
+    const double emptied = rms(375);
+    std::printf("sequencer: melody rms %.4f, after setData {} %.6f\n", melody_level, emptied);
+    CHECK(melody_level > 0.01);
+    CHECK(emptied < 1e-4);
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", empty_patch}}), "empty load"));
+    CHECK(rms(400) < 1e-4); // the stored (empty) data loads
+    CHECK(ok(set_data(1, "pattern", melody), "melody data"));
+    CHECK(rms(400) > 0.01);
+    // An invalid edit is refused and leaves the melody playing.
+    auto bad = melody;
+    bad["t1_steps"][0]["gate"] = 0;
+    const auto refused = set_data(1, "pattern", bad);
+    CHECK(refused["ok"] == false && refused["code"] == "invalid");
+    CHECK(set_data(1, "nope", Json::object())["code"] == "invalid");
+    CHECK(rms(400) > 0.01);
+    // Transport: stopped is silent, playing again is audible; tempo and beat are reported.
+    CHECK(ok(command({{"type", "setTransport"}, {"playing", false}}), "stop"));
+    rms(560);
+    const double halted = rms(375);
+    std::printf("sequencer: stopped rms %.6f\n", halted);
+    CHECK(halted < 1e-4);
+    auto status = Json::parse(wsw_status());
+    CHECK(status["transport"]["playing"] == false && status["transport"]["bpm"] == 120.);
+    CHECK(ok(command({{"type", "setTransport"}, {"playing", true}, {"bpm", 90}}), "play"));
+    CHECK(rms(400) > 0.01);
+    status = Json::parse(wsw_status());
+    CHECK(status["transport"]["playing"] == true && status["transport"]["bpm"] == 90.);
+    CHECK(status["transport"]["beat"].get<double>() > 0);
+    CHECK(command({{"type", "setTransport"}, {"bpm", 400}})["code"] == "refused");
+    // An edit keeps the live transport; loadGraph takes it from the document.
+    CHECK(ok(command({{"type", "addModule"}, {"moduleId", 40}, {"moduleType", "essentials.lfo"}}), "edit"));
+    CHECK(Json::parse(wsw_status())["transport"]["bpm"] == 90.);
+    auto stopped = melody_patch;
+    stopped["settings"]["transport"] = {{"bpm", 100}, {"playing", false}};
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", stopped}}), "stopped doc"));
+    status = Json::parse(wsw_status());
+    CHECK(status["transport"]["bpm"] == 100. && status["transport"]["playing"] == false);
+    rms(20); // the replaced graph's 10 ms crossfade
+    const double stopped_level = rms(400);
+    std::printf("sequencer: loaded stopped rms %.6f\n", stopped_level);
+    CHECK(stopped_level < 1e-4);
+
+    // setData changes the sound from the moment it is sent; applyGraph with changed data does too.
+    auto transposed = melody;
+    for (auto &step : transposed["t1_steps"])
+        if (step.contains("keys")) for (auto &k : step["keys"]) k = k.get<int>() + 7;
+    auto [plain, edited] = ab(melody_patch, 100, 300, [&] { CHECK(ok(set_data(1, "pattern", transposed), "t")); });
+    CHECK(plain != edited);
+    auto graph = melody_patch;
+    graph["modules"][0]["data"]["pattern"] = transposed;
+    auto [plain2, applied] = ab(melody_patch, 100, 300, [&] {
+        auto reply = command({{"type", "applyGraph"}, {"patch", graph}});
+        CHECK(ok(reply, "applyGraph data") && reply["result"]["path"] == "live");
+    });
+    CHECK(applied == edited); // the same edit by either route sounds the same
+
+    // Drum Machine: the demo beat is audible, setData {} silences it, and back.
+    const auto beat_patch = demo(modules, "drum_machine/demos/basic-beat.json");
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", beat_patch}}), "beat"));
+    const double beat = rms(800);
+    CHECK(ok(set_data(1, "pattern", Json::object()), "no beat"));
+    rms(200);
+    const double no_beat = rms(800);
+    std::printf("drum machine: beat rms %.4f, after setData {} %.6f\n", beat, no_beat);
+    CHECK(beat > 0.01 && no_beat < 1e-4);
+    CHECK(ok(set_data(1, "pattern", beat_patch["modules"][0]["data"]["pattern"]), "beat back"));
+    CHECK(rms(800) > 0.01);
+
+    // Groove: the legacy config becomes data on load; a live pattern edit changes the sound.
+    const auto groove_patch = demo(modules, "groove/demos/transport.json");
+    auto pattern = wirescape::document::groove_legacy_pattern_value(groove_patch["modules"][0]["config"], 1);
+    auto changed = pattern;
+    // The demo's Groove gates a VCA (its pitch is not cabled): move the note from step 1 to step 5.
+    const bool found = changed["steps_1"].size() > 4 && changed["steps_1"][0].value("kind", "") == "note";
+    if (found) {
+        changed["steps_1"][4] = changed["steps_1"][0];
+        changed["steps_1"][0] = Json::object();
+    }
+    CHECK(found);
+    const Json start = Json::array({{{"type", "setParam"}, {"moduleId", 1}, {"paramId", "run"}, {"value", 1}},
+                                     {{"type", "setParam"}, {"moduleId", 1}, {"paramId", "run"}, {"value", 0}}});
+    auto [groove_plain, groove_edited] = ab(groove_patch, 20, 400, [&] {
+        CHECK(ok(set_data(1, "pattern", changed), "groove"));
+    }, start);
+    double level = 0;
+    for (float v : groove_plain) level = std::max(level, double(std::fabs(v)));
+    std::printf("groove: peak %.4f, edited differs %d\n", level, int(groove_plain != groove_edited));
+    CHECK(level > 0.01);
+    CHECK(groove_plain != groove_edited);
+
+    // Output level: unity below -1 dBFS is bit-exact; -6 dB halves it; +12 dB is limited, never above 1.
+    auto [unity, quieter] = ab(melody_patch, 100, 200, [&] {
+        CHECK(ok(command({{"type", "setOutputGain"}, {"db", -6.0206}}), "gain"));
+    });
+    double ratio_num = 0, ratio_den = 0;
+    for (size_t i = 256; i < unity.size(); ++i) ratio_num += std::fabs(quieter[i]), ratio_den += std::fabs(unity[i]);
+    CHECK(std::fabs(ratio_num / ratio_den - 0.5) < 0.01);
+    CHECK(Json::parse(wsw_status())["outputGainDb"].get<double>() < -6);
+    CHECK(ok(command({{"type", "setOutputGain"}, {"db", 12}}), "loud"));
+    float loudest_sample = 0;
+    for (float v : capture(400)) loudest_sample = std::max(loudest_sample, std::fabs(v));
+    CHECK(loudest_sample <= 1.f && loudest_sample > 0.5f);
+    CHECK(command({{"type", "setOutputGain"}, {"db", 20}})["code"] == "refused");
+    CHECK(ok(command({{"type", "setOutputGain"}, {"db", 0}}), "unity"));
+    CHECK(!Json::parse(wsw_status()).contains("outputGainDb"));
+
+    // Pattern Generator -> Sequencer (afro house demo) still plays.
+    fresh_engine();
+    CHECK(ok(command({{"type", "loadGraph"}, {"patch", demo(modules, "pattern_generator/demos/afro-house-groove.json")}}),
+             "generator"));
+    CHECK(rms(800) > 0.01);
+    wsw_shutdown();
+    std::printf(failures ? "web data: %d failure(s)\n" : "web data: ok\n", failures);
+    return failures ? 1 : 0;
+}
+
+// ---- Commit cost (web_engine_tests --bench patch.json): where a structural edit spends its time ----------
+static int bench(const std::string &path) {
+    CHECK(wsw_init(48000) == 1);
+    auto doc = load(path);
+    Json patch = doc.contains("patch") ? doc["patch"] : doc;
+    patch.erase("ui");
+    using Clock = std::chrono::steady_clock;
+    auto timed = [](const char *what, const Json &c) {
+        const auto t = Clock::now();
+        const auto reply = command(c);
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+        const double *p = wsw_profile();
+        std::printf("%-28s %7.2f ms  (execution %.2f, plan %.2f, build %.2f, replan %.2f, reconcile %.2f) %s\n", what,
+                    ms, p[0], p[1], p[2], p[3], p[4], reply["ok"] == true ? "" : reply.dump().c_str());
+        loudest(8);
+        (void)wsw_telemetry();
+        return ms;
+    };
+    timed("loadGraph", {{"type", "loadGraph"}, {"patch", patch}});
+    loudest(400);
+    for (int i = 0; i < 3; ++i) timed("applyGraph (no change)", {{"type", "applyGraph"}, {"patch", patch}});
+    auto changed = patch;
+    for (auto &m : changed["modules"])
+        if (m["module"] == "essentials.lfo") {
+            m["parameters"]["rate"] = 0.37;
+            break;
+        }
+    timed("applyGraph (one parameter)", {{"type", "applyGraph"}, {"patch", changed}});
+    uint32_t id = 0;
+    for (const auto &m : patch["modules"]) id = std::max(id, m["id"].get<uint32_t>());
+    timed("addModule (LFO)", {{"type", "addModule"}, {"moduleId", id + 1}, {"moduleType", "essentials.lfo"}});
+    timed("removeModule (LFO)", {{"type", "removeModule"}, {"moduleId", id + 1}});
+    const auto cable = patch["connections"][0];
+    timed("disconnect", {{"type", "disconnect"}, {"connection", cable}});
+    timed("connect", {{"type", "connect"}, {"connection", cable}});
+    // Each module of the patch alone with an Output: its share of `build`.
+    std::vector<std::pair<double, std::string>> costs;
+    for (const auto &m : patch["modules"]) {
+        if (m["module"] == "essentials.output") continue;
+        Json one = {{"format", "wirescape.native.patch"}, {"version", 2}, {"settings", patch.value("settings", Json::object())},
+                    {"modules", Json::array({m, {{"id", 9999}, {"module", "essentials.output"}}})},
+                    {"connections", Json::array()}};
+        if (command({{"type", "loadGraph"}, {"patch", one}})["ok"] != true) continue;
+        costs.push_back({wsw_profile()[2], m["module"].get<std::string>() + " #" + m["id"].dump()});
+    }
+    std::sort(costs.rbegin(), costs.rend());
+    for (size_t i = 0; i < std::min<size_t>(costs.size(), 14); ++i)
+        std::printf("  build alone %6.2f ms  %s\n", costs[i].first, costs[i].second.c_str());
+    wsw_shutdown();
     return failures ? 1 : 0;
 }
 
@@ -608,6 +953,8 @@ int main(int argc, char **argv) {
     if (argc > 1 && std::string(argv[1]) == "--macro-48000") return macro_rate(48000);
     if (argc > 2 && std::string(argv[1]) == "--midi") return midi_ingress(argv[2]);
     if (argc > 1 && std::string(argv[1]) == "--live") return live_edits();
+    if (argc > 2 && std::string(argv[1]) == "--data") return data_edits(argv[2]);
+    if (argc > 2 && std::string(argv[1]) == "--bench") return bench(argv[2]);
     const std::string examples = argc > 1 ? argv[1] : "host/examples";
     CHECK(wsw_command("{}") != nullptr);
     CHECK(wsw_init(1) == 0);

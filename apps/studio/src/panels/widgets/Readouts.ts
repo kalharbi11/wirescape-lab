@@ -27,6 +27,12 @@ function syncWatch(): void {
   }
   readoutWatch.set(ids);
 }
+let watchQueued = false;
+function syncWatchSoon(): void {
+  if (watchQueued) return;
+  watchQueued = true;
+  queueMicrotask(() => { watchQueued = false; syncWatch(); });
+}
 
 /**
  * Readout rows for one module. A row exists only after a value for it has arrived:
@@ -45,7 +51,7 @@ export class ReadoutsPane {
     mounted.set(moduleId, this);
     this.offTicker = ticker.bind(moduleId, t => this.apply(t));
     // Runs every drawn frame, so a card scrolled off screen leaves the subscription.
-    this.offGlobal = ticker.bindGlobal(() => syncWatch());
+    this.offGlobal = ticker.bindGlobal(syncWatchSoon.bind(null));
     syncWatch();
   }
 

@@ -48,6 +48,16 @@ export function startWeb(): Promise<void> {
   document.body.append(splash);
   const bridge = new WebBridge();
   showPausedAudio(bridge);
+  bridge.onNotice(text => {
+    const note = document.createElement('button');
+    note.type = 'button';
+    note.className = 'web-audio-paused';
+    note.dataset.testid = 'web-notice';
+    note.textContent = text;
+    note.addEventListener('click', () => note.remove());
+    document.body.append(note);
+    setTimeout(() => note.remove(), 10_000);
+  });
   window.wirescape = bridge;
   window.__wirescapeWeb = bridge;
   const button = splash.querySelector('button')!;

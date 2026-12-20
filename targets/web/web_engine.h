@@ -9,6 +9,16 @@ const char *wsw_catalogue();
 // "result" is present only for commands whose reply carries data (applyGraph).
 const char *wsw_command(const char *json);
 const char *wsw_telemetry();
+// {"transport":{bpm,playing,beat}, "outputGainDb"?}: the engine half of a protocol status push.
+const char *wsw_status();
+// Frees finished edit tails (wsw_telemetry does this too); for a page that skips telemetry while hidden.
+void wsw_settle();
+// The current graph generation (the replies' "gen"), as a double so JS reads it without BigInt.
+double wsw_generation();
+// Sound Field's recordings buffer in a web build that fetches them (wirescape-recordings.bin, filled by the
+// page before a patch uses the module), and its size in bytes; null and 0 when they are compiled in.
+int16_t *wsw_recordings();
+uint32_t wsw_recordings_bytes();
 // Renders frames (<= 1024) and returns the left buffer; wsw_right() is the right buffer.
 float *wsw_render(uint32_t frames);
 float *wsw_right();
@@ -25,5 +35,9 @@ void wsw_free(char *);
 struct AppEngine;
 void wsw_shutdown();
 AppEngine *wsw_live_engine();
+// Milliseconds in the last commit: execution, telemetry plan, build, replan, reconcile (5 doubles).
+const double *wsw_profile();
+// Live edits skip module prepare for kept instances (default on); off builds every candidate in full.
+void wsw_reuse_prepared(bool on);
 #endif
 }

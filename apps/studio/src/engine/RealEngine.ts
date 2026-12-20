@@ -116,6 +116,7 @@ export class RealEngine implements EngineClient {
   private settledWaiters = new Set<() => void>();
   private incrementalWaiters = new Set<() => void>();
   private confirmed: PatchV2 | null = null;
+  private resubmitting = false;
   private usedIds = new Set<number>();
   private audioDevices: Device[] = [];
   private midiDevices: Device[] = [];
@@ -589,7 +590,11 @@ export class RealEngine implements EngineClient {
             this.finishGraph(this.load);
             return;
           }
-          this.ready = this.confirmed !== null; // the atomic refusal leaves the confirmed graph untouched
+          // The atomic refusal leaves the confirmed graph untouched. A refused patch with no Output (New,
+          // then building) is not that graph: its edits must not land on it, so the next one resubmits.
+          const unrouted = p.type === 'loadGraph' && !this.load.patch.outputs &&
+            !this.load.patch.modules.some(m => m.module === 'essentials.output');
+          this.ready = this.confirmed !== null && !unrouted;
           this.queue = []; this.active = undefined;
           this.load?.reject(err); this.load = undefined;
           for (const queued of this.graphQueue) queued.reject(err);
@@ -776,8 +781,15 @@ export class RealEngine implements EngineClient {
     if (!this.ready && !this.load && this.session) {
       // No queued entry carries this edit, so a rollback registered next must not land on an older one.
       this.lastEdit = undefined;
-      void this.loadGraph(this.currentDocument()).catch(e => {
-        for (const cb of this.graphErrorCbs) cb(e as EngineRefusal);
+      // The editor tells the engine before it changes its document: send the document once it has.
+      if (this.resubmitting) return;
+      this.resubmitting = true;
+      queueMicrotask(() => {
+        this.resubmitting = false;
+        if (this.ready || this.load || !this.session) return;
+        void this.loadGraph(this.currentDocument()).catch(e => {
+          for (const cb of this.graphErrorCbs) cb(e as EngineRefusal);
+        });
       });
       return;
     }
@@ -918,6 +930,11 @@ export class RealEngine implements EngineClient {
     return this.confirmedLiveEdit('setModAmount', { connection: copy(connection), amount });
   }
   setData(moduleId: number, slot: string, value: Wire, authored?: DataAuthoring): Promise<void> {
+    // As enqueue: with no runnable graph, the document (which already holds this edit) is resubmitted.
+    if (!this.ready && !this.load && this.session) {
+      this.enqueue('setData', {});
+      return Promise.resolve();
+    }
     if (!this.ready || !this.session || this.load || !this.confirmed)
       return Promise.reject(refusal('unavailable', 'Engine graph is not ready for a live data edit.'));
     const mutation: Mutation = { type: 'setData', payload: { moduleId, slot, value: copy(value) },

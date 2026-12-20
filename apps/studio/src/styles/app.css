@@ -19,7 +19,9 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 
-#root { height: 100dvh; overflow: hidden; }
+/* --app-h comes from app/viewportGuard.ts. clip, not hidden: focus() must not scroll the app's own
+   boxes and push the bars off screen. */
+#root { height: var(--app-h, 100dvh); overflow: hidden; overflow: clip; }
 
 /* Both grid children must be allowed to shrink, or a long module list
    stretches the row and the whole page starts to scroll. */
@@ -27,7 +29,7 @@ button { cursor: pointer; }
   display: grid;
   grid-template-columns: var(--rail-w) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  height: 100dvh; overflow: hidden;
+  height: var(--app-h, 100dvh); overflow: hidden; overflow: clip;
 }
 .app > * { min-height: 0; min-width: 0; }
 
@@ -350,6 +352,7 @@ body.hide-port-labels .port-label { display: none; }
 .ctx-menu {
   position: fixed; z-index: 200; min-width: 160px; padding: 4px 0; background: var(--card);
   border: .5px solid var(--graph); border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  max-width: calc(100vw - 8px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
 }
 .ctx-item {
   display: block; width: 100%; text-align: left; border: 0; background: none; padding: 6px 12px;
@@ -628,6 +631,8 @@ body.hide-port-labels .port-label { display: none; }
   font-size: var(--fs-body); color: var(--ink);
 }
 .quick-list { max-height: 260px; overflow-y: auto; }
+.quick-add.docked { left: 8px; right: 8px; width: auto; top: calc(8px + env(safe-area-inset-top, 0px)); }
+.quick-add.docked .quick-list { max-height: calc(var(--quick-room, 100vh) - 72px); overscroll-behavior: contain; }
 .quick-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   width: 100%; padding: 8px 12px; background: transparent; border: 0; text-align: left;
@@ -804,3 +809,67 @@ body.motion-off .tring { transition: none !important; }
   font: 500 7px var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--rust); background: var(--card); border: 0.5px solid var(--rust); border-radius: 2px;
 }
+
+/* ---- touch: what a finger needs that a mouse does not (app/touch.ts, app/SelectionBar.ts) -------- */
+.chd-fill7 { display: none; }
+html[data-hit='touch'] .chd-fill7:not([hidden]) { display: inline-block; }
+html[data-hit='touch'] .ctx-item { min-height: 40px; padding: 8px 16px; font-size: 12px; }
+html[data-hit='touch'] .cable-hit { stroke-width: 24; }
+html[data-hit='touch'] .cable-tools { transform-origin: 50% 0; gap: 10px; padding: 8px 12px; }
+html[data-hit='touch'] .cable-tools .swatch { width: 24px; height: 24px; }
+@media (pointer: coarse) {
+  /* A held finger opens our menu, not the system's text selection or callout. */
+  .viewport, .ctx-menu, .selection-bar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .viewport input, .viewport textarea { -webkit-user-select: text; user-select: text; }
+}
+
+/* The actions of a touch selection, along the bottom of the canvas, above the keyboard and status bar. */
+.selection-anchor { position: relative; flex: none; height: 0; z-index: 40; }
+.selection-bar {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px;
+  width: max-content; max-width: calc(100% - 12px); padding: 6px;
+  background: var(--card); border: .5px solid var(--graph); border-radius: 8px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, .12);
+}
+.selection-bar[hidden] { display: none; }
+.selection-count { font: 500 10px var(--mono); letter-spacing: .04em; color: var(--mute); padding: 0 4px; white-space: nowrap; }
+.selection-bar button {
+  min-height: 40px; min-width: 44px; padding: 0 10px; border: .5px solid var(--hair); border-radius: 4px;
+  background: var(--card); color: var(--ink); font: 500 11px var(--mono); letter-spacing: .04em; touch-action: manipulation;
+}
+.selection-bar button[hidden] { display: none; }
+.selection-bar button[aria-pressed='true'] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.selection-bar button:disabled { color: var(--mute); }
+
+/* PANIC, SETTINGS and the transport never leave the screen: the status text gives way first. */
+.status-left { flex: 1 1 0; overflow: hidden; white-space: nowrap; }
+.status-right { flex: 0 1 auto; }
+.status-right > * { flex: none; }
+.status-right > .status-midi { flex: 0 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; }
+/* A phone has no room for the MIDI chips; Settings lists and switches the same inputs. */
+@media (max-width: 760px) and (pointer: coarse) {
+  .status-right > .status-midi { display: none; }
+}
+/* Phones and tablets below the desktop width, either way up: the top bar scrolls sideways
+   instead of squeezing buttons to nothing, and Undo/Redo come first. */
+@media (max-width: 1060px) and (pointer: coarse) {
+  .topbar .topbar-left { flex: none; }
+  .topbar .patch-name {
+    display: block; min-width: 0; max-width: 150px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .topbar .topbar-right {
+    flex: 1 1 0; min-width: 0; overflow-x: auto; overflow-y: hidden;
+    overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    touch-action: pan-x; scrollbar-width: none;
+  }
+  .topbar .topbar-right::-webkit-scrollbar { display: none; }
+  .topbar .topbar-right > * { flex: none; }
+  .topbar .action { height: 34px; min-width: 34px; }
+  .topbar .zoom-group .action { height: 32px; }
+  .topbar .zoom-label { line-height: 32px; }
+  .topbar .history-group { order: -1; }
+}
+.shortcut-touch { display: none; }
+html[data-hit='touch'] .shortcut-touch { display: block; margin-bottom: 14px; }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { onDoubleActivate } from '../../app/touch';
 import type { ModuleParam } from '../../modules/types';
 import type { Ticker } from '../../runtime/Ticker';
 import type { Telemetry } from '../../engine/EngineClient';
@@ -65,8 +66,7 @@ export class Slider {
     this.root.append(el('div', 'control-label slider-label', p.name), this.track, this.valueEl);
 
     this.track.addEventListener('pointerdown', e => this.onDown(e));
-    this.track.addEventListener('dblclick', e => {
-      e.preventDefault();
+    onDoubleActivate(this.track, () => {
       o.setValue(p.default, true);
       this.refresh();
     });
@@ -143,7 +143,9 @@ export class Slider {
     const box = this.track.getBoundingClientRect();
     const onThumb = e.target === this.thumb;
     const startX = e.clientX;
-    const startNorm = this.norm(this.o.getValue());
+    const before = this.o.getValue();
+    const startNorm = this.norm(before);
+    let moved = false;
     // Pressing the thumb drags relative to it; pressing the track jumps there first.
     const at = (ev: PointerEvent) => onThumb
       ? startNorm + ((ev.clientX - startX) / box.width) * (ev.shiftKey ? 0.2 : 1)
@@ -152,10 +154,13 @@ export class Slider {
     if (!onThumb) { this.o.setValue(this.valueAt(at(e)), false); this.refresh(); }
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
+      moved ||= Math.abs(ev.clientX - startX) > 8;
       this.o.setValue(this.valueAt(at(ev)), false);
       this.refresh();
     };
-    const up = () => {
+    const up = (end: PointerEvent) => {
+      // A press taken over before it moved (long press, pinch, scroll) was not a jump to that point.
+      if (end.type === 'pointercancel' && !moved) { this.o.setValue(before, false); this.refresh(); }
       this.track.removeEventListener('pointermove', move);
       this.track.removeEventListener('pointerup', up);
       this.track.removeEventListener('pointercancel', up);

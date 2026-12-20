@@ -13,7 +13,9 @@
 const wallMs = typeof performance !== 'undefined' && performance && typeof performance.now === 'function'
   ? () => performance.now() : () => Date.now();
 
-// AudioWorkletGlobalScope has no TextEncoder/TextDecoder; a small UTF-8 codec.
+// AudioWorkletGlobalScope has no TextEncoder/TextDecoder; a small UTF-8 codec. Only the catalogue, old
+// pages (commands as objects) and an older wasm without wsw_generation use it: commands normally arrive
+// as bytes and replies and telemetry leave as bytes.
 function encode(text) {
   const out = [];
   for (const ch of text) {
@@ -82,6 +84,7 @@ class WirescapeProcessor extends AudioWorkletProcessor {
     this.loadWindow = Math.max(128, Math.round(sampleRate / 2));
     this.gen = '0';
     this.error = '';
+    this.telemetryOn = true;
     try {
       const module = options.processorOptions.module;
       const instance = new WebAssembly.Instance(module, imports(module, this.state));
@@ -89,7 +92,9 @@ class WirescapeProcessor extends AudioWorkletProcessor {
       const x = instance.exports;
       if (x._initialize) x._initialize();
       if (!x.wsw_init(sampleRate)) throw new Error('Engine refused sample rate ' + sampleRate);
-      this.port.postMessage({ kind: 'ready', catalogue: JSON.parse(this.text(x.wsw_catalogue())) });
+      // recordingsBytes > 0: Sound Field's recordings are a separate file the page sends before using them.
+      this.port.postMessage({ kind: 'ready', catalogue: JSON.parse(this.text(x.wsw_catalogue())),
+        recordingsBytes: x.wsw_recordings_bytes ? x.wsw_recordings_bytes() : 0 });
     } catch (e) {
       this.error = String(e && e.message ? e.message : e);
       this.port.postMessage({ kind: 'failed', message: this.error });
@@ -103,27 +108,60 @@ class WirescapeProcessor extends AudioWorkletProcessor {
     if (message.kind === 'midi') {
       if (x.wsw_midi) x.wsw_midi(message.source >>> 0, message.bytes >>> 0, message.size >>> 0);
     } else if (message.kind === 'midiSources') {
-      if (x.wsw_midi) this.call(x.wsw_command, JSON.stringify({ type: 'web.midiSources', sources: message.sources }));
+      if (x.wsw_midi) this.call(x.wsw_command, encode(JSON.stringify({ type: 'web.midiSources', sources: message.sources })));
+    } else if (message.kind === 'telemetryOn') {
+      // The page is hidden: nobody draws telemetry, so skip building it (wsw_settle still frees tails).
+      this.telemetryOn = message.on !== false;
+    } else if (message.kind === 'recordings') {
+      // Sound Field's recordings, fetched by the page: copied once into the engine's zeroed buffer.
+      const size = x.wsw_recordings_bytes ? x.wsw_recordings_bytes() : 0;
+      const ok = size > 0 && message.bytes instanceof ArrayBuffer && message.bytes.byteLength === size;
+      if (ok) new Uint8Array(x.memory.buffer, x.wsw_recordings(), size).set(new Uint8Array(message.bytes));
+      this.port.postMessage({ kind: 'recordings', ok });
+    } else if (message.kind === 'status') {
+      this.postStatus();
     } else this.command(message);
   }
   text(ptr) { return decode(new Uint8Array(this.state.exports.memory.buffer), ptr); }
-  call(fn, text) {
+  /** The NUL-terminated reply at ptr as its own bytes; the page decodes and parses it, not this thread. */
+  bytes(ptr) {
+    const heap = new Uint8Array(this.state.exports.memory.buffer);
+    const end = heap.indexOf(0, ptr);
+    return heap.slice(ptr, end < 0 ? ptr : end);
+  }
+  /** Calls fn with a NUL-terminated copy of the UTF-8 bytes; returns fn's reply pointer (0 when out of memory). */
+  call(fn, bytes) {
     const x = this.state.exports;
-    const bytes = encode(text);
     const ptr = x.wsw_alloc(bytes.length + 1);
-    if (!ptr) return '{"ok":false,"code":"limit","message":"Out of memory"}';
+    if (!ptr) return 0;
     const heap = new Uint8Array(x.memory.buffer, ptr, bytes.length + 1);
     heap.set(bytes);
     heap[bytes.length] = 0;
-    try { return this.text(fn(ptr)); } finally { x.wsw_free(ptr); }
+    try { return fn(ptr); } finally { x.wsw_free(ptr); }
+  }
+  postStatus() {
+    const x = this.state.exports;
+    if (!x || !x.wsw_status) return;
+    const bytes = this.bytes(x.wsw_status());
+    this.port.postMessage({ kind: 'status', gen: this.gen, bytes }, [bytes.buffer]);
   }
   command(message) {
-    if (!this.state.exports || !message || message.kind !== 'command') return;
-    let reply;
-    try { reply = JSON.parse(this.call(this.state.exports.wsw_command, JSON.stringify(message.command))); }
-    catch (e) { reply = { ok: false, code: 'unavailable', message: String(e && e.message ? e.message : e), gen: this.gen }; }
-    if (typeof reply.gen === 'string') this.gen = reply.gen;
-    this.port.postMessage({ kind: 'reply', id: message.id, reply });
+    const x = this.state.exports;
+    if (!x || !message || message.kind !== 'command') return;
+    // The page sends UTF-8 bytes (TextEncoder); an older page sends the command object.
+    const input = message.bytes instanceof Uint8Array ? message.bytes : encode(JSON.stringify(message.command));
+    let reply, bytes;
+    try {
+      const ptr = this.call(x.wsw_command, input);
+      if (!ptr) reply = { ok: false, code: 'limit', message: 'Out of memory', gen: this.gen };
+      else if (x.wsw_generation) {
+        bytes = this.bytes(ptr);
+        this.gen = String(x.wsw_generation());
+      } else reply = JSON.parse(this.text(ptr));
+    } catch (e) { reply = { ok: false, code: 'unavailable', message: String(e && e.message ? e.message : e), gen: this.gen }; }
+    if (reply && typeof reply.gen === 'string') this.gen = reply.gen;
+    if (bytes) this.port.postMessage({ kind: 'reply', id: message.id, bytes }, [bytes.buffer]);
+    else this.port.postMessage({ kind: 'reply', id: message.id, reply });
   }
   process(_inputs, outputs) {
     const x = this.state.exports;
@@ -148,8 +186,11 @@ class WirescapeProcessor extends AudioWorkletProcessor {
     this.telemetryFrames += frames;
     if (this.telemetryFrames >= sampleRate / 30) {
       this.telemetryFrames = 0;
-      const telemetry = JSON.parse(this.text(x.wsw_telemetry()));
-      this.port.postMessage({ kind: 'telemetry', gen: this.gen, telemetry, peak: x.wsw_peak() });
+      if (this.telemetryOn || !x.wsw_settle) {
+        // Raw bytes to the page, which decodes and parses them off the audio thread.
+        const bytes = this.bytes(x.wsw_telemetry());
+        this.port.postMessage({ kind: 'telemetry', gen: this.gen, bytes, peak: x.wsw_peak() }, [bytes.buffer]);
+      } else x.wsw_settle();
     }
     // Load = time in process() / the rendered frames' real-time budget, like the desktop
     // callback meter, averaged over the window. Numbers only per block; one message per window.
@@ -158,6 +199,7 @@ class WirescapeProcessor extends AudioWorkletProcessor {
     if (this.loadFrames >= this.loadWindow) {
       // busyMs / (loadFrames / sampleRate * 1000 ms) * 100 %
       this.port.postMessage({ kind: 'load', gen: this.gen, cpu: this.busyMs * sampleRate / (this.loadFrames * 10) });
+      this.postStatus();
       this.busyMs = 0;
       this.loadFrames = 0;
     }

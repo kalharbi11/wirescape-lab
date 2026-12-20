@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { onDoubleActivate } from '../../app/touch';
 import type { ModuleParam } from '../../modules/types';
 import type { Ticker } from '../../runtime/Ticker';
 import { formatValue, normToValue, quantize, valueToNorm, parseTyped, displayValue } from '../../modules/registry';
@@ -58,8 +59,7 @@ export class Fader {
     this.valueEl.addEventListener('click', () => this.promptValue());
 
     this.track.addEventListener('pointerdown', e => this.onDown(e));
-    this.track.addEventListener('dblclick', e => {
-      e.preventDefault();
+    onDoubleActivate(this.track, () => {
       o.setValue(p.default, true);
       this.refresh();
     });
@@ -129,20 +129,29 @@ export class Fader {
     const p = this.o.param;
     this.thumb.focus();
     this.track.setPointerCapture(e.pointerId);
-    const startY = e.clientY;
+    let startY = e.clientY;
     const startNorm = valueToNorm(p, this.o.getValue());
     this.root.classList.add('dragging');
+    let moved = false;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
+      // As Knob: a finger's first pixels write nothing.
+      if (!moved && Math.abs(ev.clientY - startY) > 8) {
+        moved = true;
+        if (ev.pointerType === 'touch') startY = ev.clientY;
+      }
+      if (!moved && ev.pointerType === 'touch') return;
       const scale = (ev.shiftKey ? 0.2 : 1) / TRAVEL;
       this.o.setValue(normToValue(p, clamp01(startNorm + (startY - ev.clientY) * scale)), false);
       this.refresh();
     };
-    const up = () => {
+    const up = (end: PointerEvent) => {
       this.track.removeEventListener('pointermove', move);
       this.track.removeEventListener('pointerup', up);
       this.track.removeEventListener('pointercancel', up);
       this.root.classList.remove('dragging');
+      // A press taken over before it moved anything (long press, pinch) writes nothing.
+      if (end.type === 'pointercancel' && !moved) return;
       this.o.setValue(this.o.getValue(), true);
     };
     this.track.addEventListener('pointermove', move);

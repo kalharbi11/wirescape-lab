@@ -53,6 +53,7 @@ export class ChordPane implements Pane {
   private readonly keySel = el('select', 'chd-select');
   private readonly scaleSel = el('select', 'chd-select chd-scale-select');
   private readonly fillBtn = el('button', 'chd-btn chd-fill', 'Fill');
+  private readonly fill7Btn = el('button', 'chd-btn chd-fill7', 'Fill 7ths');
   private readonly modeSeg: Seg;
   private readonly sizeSeg: Seg;
   private readonly invSeg: Seg;
@@ -156,7 +157,12 @@ export class ChordPane implements Pane {
     this.fillBtn.dataset.testid = `chord-fill-${id}`;
     this.fillBtn.title = 'Give every scale note its diatonic triad (Shift+click: sevenths)';
     this.fillBtn.addEventListener('click', e => this.fill(e.shiftKey));
-    this.scaleRow.append(this.keySel, this.scaleSel, this.sizeSeg.root, this.fillBtn);
+    // Fingers have no Shift: a second button, shown in the touch profile beside Fill.
+    this.fill7Btn.type = 'button';
+    this.fill7Btn.dataset.testid = `chord-fill7-${id}`;
+    this.fill7Btn.title = 'Give every scale note its diatonic seventh chord';
+    this.fill7Btn.addEventListener('click', () => this.fill(true));
+    this.scaleRow.append(this.keySel, this.scaleSel, this.sizeSeg.root, this.fillBtn, this.fill7Btn);
 
     // Inversion, voicing and octave on one row.
     this.invSeg = this.seg('inversion', [[0, 'R'], [1, '1'], [2, '2'], [3, '3']], 'chd-inv');
@@ -209,7 +215,7 @@ export class ChordPane implements Pane {
     this.voiceRow.hidden = p.mode === MODE_SHIFTS;
     this.shiftsEl.hidden = p.mode !== MODE_SHIFTS;
     this.sizeSeg.root.hidden = p.mode !== MODE_SCALE;
-    this.fillBtn.hidden = p.mode !== MODE_CHORDS;
+    this.fillBtn.hidden = this.fill7Btn.hidden = p.mode !== MODE_CHORDS;
     p.shifts.forEach((s, i) => {
       const row = this.shiftRows[i]!;
       row.dot.setAttribute('aria-pressed', String(s.on));

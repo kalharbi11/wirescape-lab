@@ -26,7 +26,12 @@ Actions. Internals: [DESIGN.md](DESIGN.md).
   (`wsw_midi`, see DESIGN.md). Browsers without Web MIDI (Safari) say so in Settings and keep
   working without it.
 - Starter and curated patches whose modules are all in that catalogue; others are hidden.
-- Computer and on-screen keyboard, live telemetry (cable values, scope), SAVE and SHARE links.
+- Computer and on-screen keyboard, live telemetry (cable values, scope, a meter per Output), SHARE links.
+- Save and Open: a patch library in the browser (IndexedDB, `src/web/library.ts`); Save asks for a
+  name and can still download the file. Autosave is unchanged.
+- Sequencer / Drum Machine / Groove data edits (`setData`), transport play/stop/BPM, output level
+  with the desktop limiter (Settings), Restart engine. Sound Field recordings download separately
+  (`wirescape-recordings.bin`, 4.5 MB) only when a patch uses Sound Field.
 - Live edits, as on desktop: add/remove module, connect/disconnect, `applyGraph` (undo, redo,
   preset loads) keep every other module's state (tails, LFO phase, sequencer position, held notes).
   A removed module's output fades over 5 ms. Only `loadGraph` (opening a patch) and an edit the
@@ -48,7 +53,7 @@ Actions. Internals: [DESIGN.md](DESIGN.md).
 cmake -S targets/web -B build/web-native -G Ninja && cmake --build build/web-native && ctest --test-dir build/web-native   # web_live_edits covers live edits
 # with Emscripten 3.1.74 active:
 emcmake cmake -S targets/web -B build/web-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/web-wasm
-cp build/web-wasm/wirescape.wasm apps/studio/public/web/
+cp build/web-wasm/wirescape.wasm build/web-wasm/wirescape-recordings.bin apps/studio/public/web/
 cd apps/studio && npm ci && npx playwright install firefox
 npx playwright test -c playwright.web.config.ts                      # both browsers
 npx playwright test -c playwright.web.config.ts --project=firefox    # or one

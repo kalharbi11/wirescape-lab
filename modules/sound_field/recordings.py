@@ -10,6 +10,7 @@ Run from anywhere (standard library only, Python 3.9+):
   python recordings.py check
   python recordings.py generate --out FILE.cpp          (one file with every recording)
   python recordings.py generate --out-dir DIR           (one .cpp per recording plus the table)
+  python recordings.py generate --out FILE.cpp --asset FILE.bin   (web: samples in a separate fetched file)
 
 THE ORDER OF THE LIST IS PERMANENT once a build has shipped: patches store a recording
 by its position (source 2 = first recording, 3 = second, ...). Only ever append.
@@ -472,6 +473,28 @@ def cmd_generate(args):
                  json.dumps(r["id"]), json.dumps(r["name"]),
                  "kData%d" % i, len(s), RATE) for i, (r, s) in enumerate(zip(recs, samples))) +
              "};\n}\n")
+    if args.out and args.asset:
+        # Web build: the samples are a separate file the page fetches only for a patch that uses Sound Field.
+        # The wasm holds a zeroed buffer (no bytes in the download) that the page fills (wsw_recordings).
+        total = sum(len(s) for s in samples)
+        blob = b"".join(struct.pack("<%dh" % len(s), *s) for s in samples)
+        offsets, at = [], 0
+        for s in samples:
+            offsets.append(at)
+            at += len(s)
+        table_asset = ("const Recording kRecordings[kRecordingCount] = {\n" +
+                       "".join('  {%s, %s, kAssetSamples + %d, %d, %d},\n' % (
+                           json.dumps(r["id"]), json.dumps(r["name"]), o, len(s), RATE)
+                           for r, s, o in zip(recs, samples, offsets)) + "};\n")
+        txt = (head + '#include "recordings.h"\nnamespace sound_field {\n' +
+               "// Filled at run time from %s (little-endian int16, recordings in order).\n" %
+               os.path.basename(args.asset) +
+               "alignas(4) int16_t kAssetSamples[%d];\nextern const uint32_t kAssetSampleCount = %d;\n" % (total, total) +
+               table_asset + "}\n")
+        a = write_if_changed(args.out, txt.encode())
+        b = write_if_changed(args.asset, blob)
+        print(("wrote " if a or b else "unchanged ") + args.out + " + " + args.asset)
+        return 0
     if args.out:
         txt = (head + '#include "recordings.h"\nnamespace {\n' +
                "".join(cpp_array("kData%d" % i, s) for i, s in enumerate(samples)) + "}\n" +
@@ -517,6 +540,7 @@ def main(argv=None):
     g = sp.add_parser("generate", help="write the C++ data file")
     g.add_argument("--out")
     g.add_argument("--out-dir")
+    g.add_argument("--asset", help="with --out: write the samples to this file and leave a zeroed buffer in the C++ (web)")
     args = ap.parse_args(argv)
     return {"add": cmd_add, "sync": cmd_sync, "check": cmd_check, "generate": cmd_generate}[args.cmd](args)
 

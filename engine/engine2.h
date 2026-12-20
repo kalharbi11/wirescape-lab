@@ -8,6 +8,7 @@
 #include <vector>
 namespace wirescape::engine2 {
 enum class Timing { Frames, Immediate, Timestamped };
+class Engine;
 struct Config {
     double sample_rate=48000;
     uint32_t max_block=256,max_channels=16,max_nodes=64;
@@ -20,6 +21,15 @@ struct Config {
     // take turns on one thread, so replan/settle adopt their layout inline, exactly
     // as render would at the start of its next block, instead of waiting for it.
     bool inline_adoption=false;
+    // Candidate for a replan of this live engine (the web host, off by default): prepare() skips module
+    // prepare for every node the replan will keep (same ID, descriptor and config bytes as in `prepare_like`).
+    // Such a "borrowed" instance only stands in for the live one, which replan keeps; replan refuses a candidate
+    // whose borrowed node it would not keep, and the candidate must never render. Not part of replan's limits.
+    const Engine*prepare_like=nullptr;
+    // add_node only creates the module and queries its ports; prepare() prepares each module once. Off: add_node
+    // prepares too and prepare() does it again (the desktop's behaviour, kept byte for byte). A module whose
+    // prepare fails is then refused by prepare() instead of add_node.
+    bool prepare_once=false;
 };
 // Output taps default to the maximum last-frame sample across active channels;
 // use First for a phase-like output whose channel 0 has semantic meaning.

@@ -73,11 +73,14 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S targets/web -B build/web-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/web-wasm
-          ls -l build/web-wasm/wirescape.wasm
+          ls -l build/web-wasm/wirescape.wasm build/web-wasm/wirescape-recordings.bin
       - uses: actions/upload-artifact@v4
         with:
           name: wirescape-wasm
-          path: build/web-wasm/wirescape.wasm
+          # Sound Field's recordings are fetched separately, only by patches that use the module.
+          path: |
+            build/web-wasm/wirescape.wasm
+            build/web-wasm/wirescape-recordings.bin
           if-no-files-found: error
 
   site:

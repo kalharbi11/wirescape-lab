@@ -46,6 +46,8 @@ struct Instance {
     std::atomic<uint32_t> latency{0};
     bool latency_dirty = false; // Render-owned; refresh once at end of the changed block.
     size_t requested_fast = 0, requested_large = 0;
+    // Config::prepare_like: created and port-queried but never prepared; stands in for a live instance.
+    bool borrowed = false;
     void *emit_context = nullptr;
     ~Instance() { clear_instance(); }
     void clear_instance() {

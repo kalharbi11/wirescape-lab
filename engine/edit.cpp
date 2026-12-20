@@ -206,6 +206,8 @@ std::vector<uint8_t> Engine::save_state(uint32_t node) {
 int Engine::load_state(uint32_t node, const std::vector<uint8_t> &bytes) {
     auto *n = p_->find(node);
     if (!n || bytes.size() > 1024 * 1024) return WS2_INVALID;
+    // A borrowed instance stands in for the live one a replan keeps with its own state: nothing to load.
+    if (n->instance.borrowed) return WS2_OK;
     struct Context {
         const std::vector<uint8_t> &bytes;
         size_t cursor = 0;
@@ -440,6 +442,8 @@ bool Engine::replan(Engine &candidate, uint64_t timeout_ns, BeforePublish before
                 return old.fail("Surviving node ports changed");
             instance = &prior->instance;
             retained.push_back(instance->id);
+        } else if (instance->borrowed) {
+            return old.fail("Candidate borrowed an instance the live graph does not keep");
         } else introduced.push_back(instance->id);
         target_instances.emplace(instance->id, instance);
         add_entry(next, transition_nodes, *instance, false);
