@@ -18,7 +18,8 @@ export interface SelectionActions {
 
 /**
  * What the keyboard does to a selection, for fingers: a small bar along the bottom of the canvas.
- * It appears only for a selection made by touch; a mouse user never sees it.
+ * It appears only on touch, and only when asked for: a finger held on a module. A plain tap that
+ * selects a module shows nothing; a mouse user never sees it.
  */
 export class SelectionBar {
   /** A zero-height slot in the main column; the bar floats above it. */
@@ -30,6 +31,8 @@ export class SelectionBar {
   private pasteBtn: HTMLButtonElement;
   private removeBtn: HTMLButtonElement;
   private selection: Selection = { kind: 'none' };
+  /** The bar stays out of the way until a finger is held on a module. */
+  private requested = false;
 
   constructor(private readonly actions: SelectionActions) {
     const button = (label: string, id: string, act: () => void) => {
@@ -65,15 +68,22 @@ export class SelectionBar {
     this.actions.setAdditive(on);
   }
 
+  /** A finger was held on a module. */
+  request(): void {
+    this.requested = true;
+    this.refresh();
+  }
+
   update(s: Selection): void {
     this.selection = s;
+    if (s.kind === 'none') this.requested = false;
     this.refresh();
   }
 
   private refresh(): void {
     const s = this.selection;
     if (s.kind !== 'modules') this.setMore(false);
-    this.bar.hidden = s.kind === 'none' || !usingTouch();
+    this.bar.hidden = s.kind === 'none' || !this.requested || !usingTouch();
     if (s.kind === 'none') return;
     const modules = s.kind === 'modules';
     this.count.textContent = modules ? `${s.ids.length} selected` : 'Cable';

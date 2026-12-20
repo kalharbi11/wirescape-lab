@@ -40,6 +40,8 @@ export interface CanvasServices extends PanelHost {
    * join the cable's own step, so one stereo connection stays one Undo. */
   stereoStep?(): () => void;
   onSelectionChange(s: Selection): void;
+  /** A finger held on a module: show the selection's action bar (touch has no keyboard shortcuts). */
+  moduleHold?(): void;
   /** What a finger held on blank canvas offers (touch has no keyboard shortcuts). */
   blankMenu?(world: Point): [string, () => void][];
   rename(moduleId: number): void;
@@ -83,6 +85,8 @@ type Pending = {
 
 /** Pointer travel (px) below which a press on a port counts as a click. */
 const CLICK_SLOP = 5;
+/** Parts of a card that own their touches: a finger held there is theirs, not a request for the action bar. */
+const HOLD_SKIP = '.port,.knob,.seg,.toggle,.control-readout,.readout-input,.step-gate,.step-pitch,.control-number,.control-fader,.input-select,.ib,.ibox,.filter-pane,.groove-pane,.drm-pane';
 
 export class PatchCanvas {
   readonly root: HTMLElement;
@@ -225,11 +229,17 @@ export class PatchCanvas {
     card.root.style.top = `${y}px`;
     card.root.style.zIndex = String(++this.zCounter);
     card.root.addEventListener('pointerdown', e => {
-      if ((e.target as HTMLElement).closest('.port,.knob,.seg,.toggle,.control-readout,.readout-input,.step-gate,.step-pitch,.module-header,.control-number,.control-fader,.input-select,.ib,.ibox,.filter-pane,.groove-pane,.drm-pane'))
+      if ((e.target as HTMLElement).closest(HOLD_SKIP + ',.module-header'))
         return;
       if (this.additive && e.pointerType !== 'mouse') this.toggleOnTap(e, id);
       else this.selectModule(id, e.shiftKey);
     });
+    // The action bar stays away on a plain tap; a finger held still on the module (not on a control)
+    // asks for it. A drag, a pinch or a second finger cancels the hold.
+    onMenu(card.root, () => {
+      if (!(this.selection.kind === 'modules' && this.selection.ids.includes(id))) this.selectModule(id, false);
+      this.s.moduleHold?.();
+    }, { touchOnly: true, when: t => !t.closest(HOLD_SKIP) });
     // Every control of a modulatable parameter is a cable target and a mapping target: knobs, sliders, fields, segments.
     for (const k of controlsOf(card.root)) {
       const ok = isMappable(d ?? undefined, k.dataset.param!);
@@ -528,18 +538,31 @@ export class PatchCanvas {
     const sx = e.clientX, sy = e.clientY;
     this.gesture = 'drag';
     this.cables.springy = true;
-    card.root.setPointerCapture(e.pointerId);
+    try { card.root.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
 
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId || this.gesture === 'pinch') return;
+    // A finger reports faster than the screen draws: place the cards once per frame, with the
+    // latest position, not on every report (two fingers on iOS meant hundreds of cable syncs a second).
+    let latest: PointerEvent | null = null;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const ev = latest;
+      latest = null;
+      if (!ev || this.gesture === 'pinch') return;
       const dx = (ev.clientX - sx) / this.viewport.view.s;
       const dy = (ev.clientY - sy) / this.viewport.view.s;
       for (const [i, [ox, oy]] of start) this.s.doc.setPosition(i, ox + dx, oy + dy);
+    };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId || this.gesture === 'pinch') return;
+      latest = ev;
+      if (!frame) frame = requestAnimationFrame(place);
     };
     const up = () => {
       card.root.removeEventListener('pointermove', move);
       card.root.removeEventListener('pointerup', up);
       card.root.removeEventListener('pointercancel', up);
+      if (frame) { cancelAnimationFrame(frame); place(); }
       if (this.gesture !== 'pinch') this.gesture = 'none';
       this.cables.springy = false;
       this.updateVisibility();
@@ -1349,6 +1372,9 @@ export class PatchCanvas {
       // can move; every other finger still belongs to the canvas.
       const surface = (e.target as HTMLElement).closest<TouchSurface>('[data-own-touch]');
       if (surface?.ownsTouch?.(e)) return;
+      // A first finger means no other is down. iOS can drop the lift of a finger (a system gesture,
+      // a menu) and a stale entry would leave the canvas in a pinch that never ends.
+      if (e.isPrimary) { touches.clear(); pinch = null; if (this.gesture === 'pinch') this.gesture = 'none'; }
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size < 2) return;
       if (touches.size === 2) {
@@ -1429,7 +1455,7 @@ export class PatchCanvas {
       const sx = e.clientX, sy = e.clientY;
       let moved = false;
       const start = { ...this.viewport.view };
-      this.root.setPointerCapture(e.pointerId);
+      try { this.root.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId || this.gesture === 'pinch') return;
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) moved = true;
@@ -1473,7 +1499,7 @@ export class PatchCanvas {
     const sx = e.clientX, sy = e.clientY;
     const additive = this.selection.kind === 'modules' ? this.selection.ids : [];
     this.marquee.style.display = '';
-    this.root.setPointerCapture(e.pointerId);
+    try { this.root.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
 
     const paint = (ev: PointerEvent) => {
       const x = Math.min(sx, ev.clientX) - r.left, y = Math.min(sy, ev.clientY) - r.top;

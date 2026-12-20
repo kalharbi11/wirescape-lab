@@ -121,7 +121,11 @@ test('a touch selection can be duplicated, deleted, copied, pasted and extended'
   const bar = page.getByTestId('selection-bar');
   await expect(bar).toBeHidden();
 
+  // A tap only selects: the action bar waits for a finger held on the module.
   await tap(page, await centre(page, 'module-header-1'));
+  await expect(page.getByTestId('module-1')).toHaveClass(/selected/);
+  await expect(bar).toBeHidden();
+  await hold(page, await centre(page, 'module-header-1'));
   await expect(bar).toBeVisible();
   await expect(bar).toContainText('1 selected');
   await inside(page, 'selection-bar');
@@ -135,7 +139,7 @@ test('a touch selection can be duplicated, deleted, copied, pasted and extended'
   await expect(page.locator('.module')).toHaveCount(2);
   await expect(bar).toBeHidden();
 
-  await tap(page, await centre(page, 'module-header-1'));
+  await hold(page, await centre(page, 'module-header-1'));
   await page.getByTestId('selection-more').tap();
   await tap(page, await centre(page, 'module-header-2'));
   await expect(bar).toContainText('2 selected');
@@ -159,11 +163,40 @@ test('a touch selection can be duplicated, deleted, copied, pasted and extended'
   await inside(page, 'context-menu');
   await page.getByTestId('context-paste').tap();
   await expect(page.locator('.module')).toHaveCount(4);
+  await expect(page.locator('.module.selected')).toHaveCount(2);
+  await hold(page, await centre(page, 'module-header-1'));
   await expect(bar).toContainText('2 selected');
 
   await page.setViewportSize({ width: 844, height: 390 });
   await settle(page, 10);
   await inside(page, 'selection-bar');
+});
+
+test('a second finger while a module is dragged pinches, and one finger drags again afterwards', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await boot(page);
+  await load(page, [[1, 'essentials.vco', 20, 40], [2, 'essentials.noise', 420, 40]]);
+  const head = await centre(page, 'module-header-1');
+  const before = (await state(page)).ui.positions;
+  await touch(page, async send => {
+    await send('touchStart', [head]);
+    await send('touchMove', [{ x: head.x, y: head.y + 10 }]);
+    // The second finger lands on the other module's header: the canvas pinches, no module moves.
+    const other = await centre(page, 'module-header-2');
+    await send('touchStart', [{ x: head.x, y: head.y + 10 }, other]);
+    for (let i = 1; i <= 6; i++) await send('touchMove', [{ x: head.x, y: head.y + 10 + i * 6 }, { x: other.x + i * 6, y: other.y }]);
+    await send('touchEnd', []);
+  });
+  await settle(page, 5);
+  expect((await state(page)).ui.positions['2']).toEqual(before['2']);
+  // A single finger works again once both are up (a stale second finger would keep the pinch alive).
+  const again = await centre(page, 'module-header-1');
+  await drag(page, again, { x: again.x, y: again.y + 40 });
+  await settle(page, 5);
+  const after = (await state(page)).ui.positions;
+  expect(after['1'][1]).toBeGreaterThan(before['1'][1] + 20);
+  expect(errors).toEqual([]);
 });
 
 test('a mouse selection shows no touch bar', async ({ page }) => {
@@ -214,9 +247,10 @@ test('long press opens the knob, port and cable menus without changing anything'
   const nearEnd = await nearCableEnd(page);
   await tap(page, nearEnd);
   expect((await state(page)).connections).toHaveLength(1);
-  await expect(page.getByTestId('selection-bar')).toContainText('Remove cable');
+  // A cable has its own tools: no action bar.
+  await expect(page.getByTestId('selection-bar')).toBeHidden();
   await expect(page.getByTestId('cable-tools')).toBeVisible();
-  await page.getByTestId('selection-done').tap();
+  await tap(page, await blank(page));
 
   const middle = await page.evaluate(() => {
     const path = document.querySelector<SVGPathElement>('.cable-hit')!;

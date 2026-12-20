@@ -66,8 +66,13 @@ export class CanvasPane {
     const w = this.root.offsetWidth, h = this.root.offsetHeight;
     if (!w || !h) return;
     // Phones run 3x screens with the least to draw with: 2x is as sharp as the eye needs there.
-    const cap = document.documentElement.dataset.profile === 'pi' || coarse.matches ? Math.min(2, this.maxDpr) : this.maxDpr;
-    const dpr = Math.min(cap, (window.devicePixelRatio || 1) * CanvasPane.zoom);
+    const lean = document.documentElement.dataset.profile === 'pi' || coarse.matches;
+    const cap = lean ? Math.min(2, this.maxDpr) : this.maxDpr;
+    // A phone keeps one density whatever the zoom: resizing every canvas after each pinch made iOS
+    // run out of canvas memory and reload the page. Elsewhere the density follows the zoom in
+    // half-steps, so a pinch does not reallocate every pane for each tiny change.
+    const want = lean ? (window.devicePixelRatio || 1) : (window.devicePixelRatio || 1) * CanvasPane.zoom;
+    const dpr = Math.min(cap, Math.max(1, Math.ceil(want * 2) / 2));
     if (w === this.w && h === this.h && dpr === this._dpr) return;
     this.w = w; this.h = h; this._dpr = dpr;
     this.canvas.width = Math.round(w * dpr);
@@ -85,7 +90,11 @@ export class CanvasPane {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.restore();
   }
-  destroy(): void { this.ro.disconnect(); CanvasPane.panes.delete(this); }
+  destroy(): void {
+    this.ro.disconnect(); CanvasPane.panes.delete(this);
+    // iOS keeps a canvas's pixels until it is collected: give them back now.
+    this.canvas.width = 0; this.canvas.height = 0;
+  }
 
   /** Token colours, read from CSS once the pane is attached, then cached. */
   palette(): Palette {
