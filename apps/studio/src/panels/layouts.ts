@@ -14,8 +14,9 @@ export type Role =
 export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'slider' | 'number'
   /** A knob with what moves it and what it moves written underneath (Macros). */
   | 'macro';
-export type KnobTier = 'L' | 'M' | 'S';
-export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo' | 'tape' | 'soundfield' | 'channelmixer' | 'limiter';
+/** XS (30 px) is for dense panes such as the Drum Machine; the auto layout never picks it. */
+export type KnobTier = 'L' | 'M' | 'S' | 'XS';
+export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo' | 'tape' | 'soundfield' | 'channelmixer' | 'limiter' | 'sequencer' | 'drums' | 'generator';
 /** Card proportion (DESIGN §7): `tall` stacks displays above controls, `wide` puts them side by side. */
 export type CardShape = 'tall' | 'wide';
 
@@ -122,8 +123,8 @@ const SLIDER_GAP = 18;
 const CELL_PAD = 11;
 const BAND_PAD = 12;
 /** Footprint of each control, in px. Heights are measured; widths decide the card width. */
-const W_TIER: Record<KnobTier, number> = { L: 150, M: 84, S: 58 };
-const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264, tape: 264, soundfield: 560, channelmixer: 268, limiter: 264 };
+const W_TIER: Record<KnobTier, number> = { L: 150, M: 84, S: 58, XS: 44 };
+const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264, tape: 264, soundfield: 560, channelmixer: 268, limiter: 264, sequencer: 730, drums: 880, generator: 560 };
 
 /** Vertical distance between side-rail ports. Touch needs more room. */
 export let portMinPitch = 30;

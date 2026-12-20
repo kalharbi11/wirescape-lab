@@ -76,10 +76,10 @@ test('a patched channel shows whatever the count says, and can not be removed', 
 test('a stereo source offers both cables of one channel, and both outputs', async ({ page }) => {
   await load(page);
   await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'in3_l' });
-  await page.getByTestId('stereo-yes').click();
+  await page.getByTestId('stereo-chip').click();
   await settle(page);
   await patch(page, { module: 2, port: 'left' }, { module: 3, port: 'left' });
-  await page.getByTestId('stereo-yes').click();
+  await page.getByTestId('stereo-chip').click();
   await settle(page);
   expect(await cables(page)).toEqual(['1:left>2:in3_l', '1:right>2:in3_r', '2:left>3:left', '2:right>3:right']);
 });

@@ -12,6 +12,7 @@ essentials.clock_divmult
 essentials.compare
 essentials.compressor
 essentials.cv_to_notes
+essentials.drum_machine
 essentials.ember
 essentials.ensemble
 essentials.envelope_follower
@@ -35,6 +36,7 @@ essentials.multi_output
 essentials.noise
 essentials.notes_to_cv
 essentials.output
+essentials.pattern_generator
 essentials.poly_merge
 essentials.poly_split
 essentials.quad_pan
@@ -45,6 +47,7 @@ essentials.resonator
 essentials.sample_hold
 essentials.saturator
 essentials.scale_offset
+essentials.sequencer
 essentials.shape_lfo
 essentials.slew
 essentials.sound_field
@@ -54,6 +57,7 @@ essentials.transient_shaper
 essentials.vca
 essentials.vcf
 essentials.vco
+essentials.wavefolder
 example.random_source
 example.step_sequencer
 fx.delay

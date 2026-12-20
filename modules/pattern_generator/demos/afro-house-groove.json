@@ -1,0 +1,394 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "Pattern Generator: Afro House into a Sequencer, drums and acid bass",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 6,
+ "seed": 7,
+ "peak_limit": 1.5,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7,
+   "feedback_block": 16,
+   "max_channels": 16
+  },
+  "name": "Pattern Generator: Afro House",
+  "modules": [
+   {
+    "id": 1,
+    "module": "essentials.pattern_generator",
+    "version": 1,
+    "parameters": {
+     "style": 13,
+     "density": 55,
+     "fills": 60,
+     "key": 9
+    }
+   },
+   {
+    "id": 2,
+    "module": "essentials.sequencer",
+    "version": 1,
+    "parameters": {},
+    "data": {
+     "pattern": {}
+    }
+   },
+   {
+    "id": 3,
+    "module": "essentials.vco",
+    "version": 1,
+    "parameters": {
+     "frequency": 52,
+     "wave": 0
+    }
+   },
+   {
+    "id": 4,
+    "module": "essentials.adsr",
+    "version": 1,
+    "parameters": {
+     "attack": 0.0005,
+     "decay": 0.22,
+     "sustain": 0,
+     "release": 0.05
+    }
+   },
+   {
+    "id": 5,
+    "module": "essentials.vca",
+    "version": 1,
+    "parameters": {
+     "gain": 0.9
+    }
+   },
+   {
+    "id": 6,
+    "module": "essentials.noise",
+    "version": 1,
+    "parameters": {
+     "level": 0.5
+    }
+   },
+   {
+    "id": 7,
+    "module": "essentials.adsr",
+    "version": 1,
+    "parameters": {
+     "attack": 0.0005,
+     "decay": 0.09,
+     "sustain": 0,
+     "release": 0.04
+    }
+   },
+   {
+    "id": 8,
+    "module": "essentials.vca",
+    "version": 1,
+    "parameters": {
+     "gain": 0.45
+    }
+   },
+   {
+    "id": 9,
+    "module": "essentials.adsr",
+    "version": 1,
+    "parameters": {
+     "attack": 0.0005,
+     "decay": 0.03,
+     "sustain": 0,
+     "release": 0.02
+    }
+   },
+   {
+    "id": 10,
+    "module": "essentials.vca",
+    "version": 1,
+    "parameters": {
+     "gain": 0.3
+    }
+   },
+   {
+    "id": 11,
+    "module": "essentials.acid_voice",
+    "version": 1,
+    "parameters": {
+     "cutoff": 700,
+     "resonance": 45,
+     "env_mod": 50,
+     "decay": 300,
+     "level": -12
+    }
+   },
+   {
+    "id": 12,
+    "module": "essentials.mixer",
+    "version": 1,
+    "parameters": {
+     "level_a": 0.8,
+     "level_b": 0.6
+    }
+   },
+   {
+    "id": 13,
+    "module": "essentials.mixer",
+    "version": 1,
+    "parameters": {
+     "level_a": 0.5,
+     "level_b": 0.8
+    }
+   },
+   {
+    "id": 14,
+    "module": "essentials.mixer",
+    "version": 1,
+    "parameters": {
+     "level_a": 0.8,
+     "level_b": 0.8
+    }
+   },
+   {
+    "id": 15,
+    "module": "essentials.output",
+    "version": 1,
+    "parameters": {}
+   }
+  ],
+  "connections": [
+   {
+    "kind": "event",
+    "from": {
+     "module": 1,
+     "port": "pattern"
+    },
+    "to": {
+     "module": 2,
+     "port": "pattern_in"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "t1_gate"
+    },
+    "to": {
+     "module": 4,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 3,
+     "port": "audio"
+    },
+    "to": {
+     "module": 5,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 4,
+     "port": "envelope"
+    },
+    "to": {
+     "module": 5,
+     "port": "gain_cv"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "t2_gate"
+    },
+    "to": {
+     "module": 7,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 6,
+     "port": "audio"
+    },
+    "to": {
+     "module": 8,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 7,
+     "port": "envelope"
+    },
+    "to": {
+     "module": 8,
+     "port": "gain_cv"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "t3_gate"
+    },
+    "to": {
+     "module": 9,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 6,
+     "port": "audio"
+    },
+    "to": {
+     "module": 10,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 9,
+     "port": "envelope"
+    },
+    "to": {
+     "module": 10,
+     "port": "gain_cv"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "t4_pitch"
+    },
+    "to": {
+     "module": 11,
+     "port": "pitch"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "t4_gate"
+    },
+    "to": {
+     "module": 11,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "t4_velocity"
+    },
+    "to": {
+     "module": 11,
+     "port": "velocity"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 5,
+     "port": "audio"
+    },
+    "to": {
+     "module": 12,
+     "port": "a"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 8,
+     "port": "audio"
+    },
+    "to": {
+     "module": 12,
+     "port": "b"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 10,
+     "port": "audio"
+    },
+    "to": {
+     "module": 13,
+     "port": "a"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 11,
+     "port": "out"
+    },
+    "to": {
+     "module": 13,
+     "port": "b"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 12,
+     "port": "audio"
+    },
+    "to": {
+     "module": 14,
+     "port": "a"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 13,
+     "port": "audio"
+    },
+    "to": {
+     "module": 14,
+     "port": "b"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 14,
+     "port": "audio"
+    },
+    "to": {
+     "module": 15,
+     "port": "audio"
+    }
+   }
+  ],
+  "outputs": [
+   {
+    "module": 15,
+    "port": "audio",
+    "bus_channel": 0
+   },
+   {
+    "module": 15,
+    "port": "audio",
+    "bus_channel": 1
+   }
+  ]
+ }
+}

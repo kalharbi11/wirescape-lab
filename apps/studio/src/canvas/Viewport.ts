@@ -26,6 +26,7 @@ export class Viewport {
   apply(): void {
     const { x, y, s } = this.view;
     this.worldEl.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+    this.worldEl.style.setProperty('--view-scale', String(s)); // lets small overlays keep their screen size
     this.emit();
   }
 

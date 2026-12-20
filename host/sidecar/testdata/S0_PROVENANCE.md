@@ -172,9 +172,43 @@ Signed: gpt-builder4, 2026-11-16
 - Workshop multi-filter (local only, not upstream): `s0_catalogue.ndjson` 157754 -> 159630 bytes, sha256
   `f8b6bee40373902cf31518759e5a66794ff7a32e107aea4db4fae41e8541d542`; exactly `essentials.multi_filter` added, every other module identical.
   Captured with `app/local/multi_filter_check.py <engine> --write-s0 <file>`.
+- Workshop lpg (local only, not upstream): `s0_catalogue.ndjson` 159630 -> 160034 bytes, sha256
+  `ab92d8ffe4b31a30bb7452e856808dc743038b1c11dad8fc4dd09b157651e49b`; only `essentials.vca` (version 3, `strike`, `mode`, `decay`) changed (Quad VCA's version is not in S0).
+  Captured with `app/local/lpg_check.py <engine> --write-s0 <file>`.
+- Workshop vco-upgrade (local only, lab upgrade candidate): `s0_catalogue.ndjson` 160046 -> 162394 bytes, sha256
+  `7fb9494dab451407d86520987220fd3c18c8f5190586b2f40ab4e7747ba0c3a5` (on top of lpg); `essentials.vco` version 2 -> 3 gains
+  3 appended inputs (`sync`, `lin_fm`, `exp_fm`), 6 appended outputs (`sine`, `triangle`, `saw`, `square`,
+  `even`, `sub`) and 9 appended parameters (`octave`, `fine`, `wave`, `pulse_width`, `sub`, `sub_octave`,
+  `lin_fm_depth`, `exp_fm_depth`, `drift`). The other modules are byte-identical. Captured from the Release
+  engine's `hello.catalogue` (`app/local/vco_check.py --write-s0`).
+- Workshop wavefolder (local only, not upstream): `s0_catalogue.ndjson` 162394 -> 163702 bytes, sha256
+  `df1a96c0f3cb34086a82a4f9b4d5f09fbc87f8aed28cf072ac3e743c27da577e` (on top of lpg and vco-upgrade); exactly `essentials.wavefolder` added, every other module identical.
+  Captured with `app/local/wavefolder_check.py <engine> --write-s0 <file>`.
+- Workshop wavefolder core2-ready (local only): 163702 -> 163703 bytes, sha256
+  `b0ee78bfa780f36f161b83574346b9055e2341ea6d2828c9ec98b8b33458e5ae`; only `essentials.wavefolder` `mode` changed
+  (`modulatable` true -> false: core2 makes stepped parameters non-modulatable). Same capture command.
 - Workshop fm-voice (local only, not upstream): `s0_catalogue.ndjson` 159630 -> 162153 bytes, sha256
   `2a6bbeb227e5597663728415d51eab68732a90577feff41463f3dd66814e6086`; exactly `essentials.fm_voice` added, every other module identical.
   Captured with `app/local/fm_voice_check.py <engine> --write-s0 <file>`.
 - Workshop acid-voice (local only, not upstream): `s0_catalogue.ndjson` 162165 -> 165506 bytes, sha256
   `29c750205179e26f02a762b631b7e71a8fd6846c7e81861d2cac3772dd87af87`; exactly `essentials.acid_voice` added, every other module identical.
   Captured with `app/local/fm_voice_check.py <engine> --write-s0 <file>` (any module check script with that flag works).
+- Workshop batch/modules-3 integration (local only): after merging main (fm-voice, acid-voice) into the batch with lpg, vco-upgrade and wavefolder, s0_catalogue.ndjson regenerated 165506 -> 169579 bytes, sha256 `1037e42e964242a6a48391f74aef97b8745db895932d5fe7f395f33b201229fa` (a different hash from the per-item lines above, which each applied to a different base); adds the lpg, vco-upgrade and wavefolder changes on top of main's. Captured with `app/local/wavefolder_check.py <engine> --write-s0 <file>`.
+- Workshop sequencer (local only, not upstream): `s0_catalogue.ndjson` 169579 -> 175086 bytes, sha256
+  `01df23f08db45a143adb010e8bb2b44d9b51fe6dc3051482588da5bf4e9fded8`; exactly `essentials.sequencer` added, every other module identical.
+  Captured with `app/local/sequencer_check.py <engine> --write-s0 <file>`.
+- Workshop drum-module (local only, not upstream): `s0_catalogue.ndjson` 165506 -> 187149 bytes, sha256
+  `b69e5b7f0b272f859c86b93507419b685aa74bdbcaa0388769f7b0d3877764f2`; exactly `essentials.drum_machine` added, every other module identical.
+  Captured with `app/local/drum_machine_check.py <engine> --write-s0 <file>`.
+- Workshop drum-module pane (local only, not upstream): `s0_catalogue.ndjson` 187149 -> 187933 bytes, sha256
+  `0ce3f9ef55d1026854728595173d3339a0ee565067ec67f029f3afa93df4fab2`; exactly `essentials.drum_machine` gains its eight `readouts` (kick..m2), every other module identical.
+  Captured with `app/local/drum_machine_check.py <engine> --write-s0 <file>`.
+- Workshop drum-module merged with main (local only): `s0_catalogue.ndjson` 169579 -> 192006 bytes, sha256
+  `130be09e2a10f6d1b519d7e2a10be33fe883c73a77e5a06bba8e3030f572f28c`; exactly `essentials.drum_machine` (with its readouts) added to main's catalogue, every other module identical.
+  Captured with `app/local/drum_machine_check.py <engine> --write-s0 <file>`.
+- Workshop drum-module merged with main after the sequencer (local only): `s0_catalogue.ndjson` 175086 -> 197513 bytes, sha256
+  `80a6931920ed7fb38f6c2b4eeb8f05d1b544850cb4d028cb2ef7f7ebdf01a49d`; exactly `essentials.drum_machine` (with its readouts) added, every other module identical.
+  Captured with `app/local/drum_machine_check.py <engine> --write-s0 <file>`.
+- Workshop pattern generator (local only, not upstream): `s0_catalogue.ndjson` 197513 -> 200901 bytes, sha256
+  `fd21fbbb06ccfa51cc6d4375f8c1d3c1f28a257c3e13129b46a04564e3311b74`; exactly `essentials.pattern_generator` added, every other module identical.
+  Captured with `app/local/pattern_generator_check.py <engine> --write-s0 <file>`.

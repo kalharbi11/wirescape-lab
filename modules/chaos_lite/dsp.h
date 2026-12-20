@@ -193,9 +193,19 @@ struct ChaosLite {
                     const uint32_t mode = static_cast<uint32_t>(std::clamp(std::lround(p(9)), 0l, 2l));
                     const float coupled = v.coupler[side].process(aa, bpan, mode, p(10), rate);
                     const float body = v.body[side].process(coupled, rate / tune, p(12), p(13));
+#ifdef __EMSCRIPTEN__
+                    // A floor at -360 dB for the output filter and the DC blocker, which would otherwise decay into
+                    // denormal numbers when the gate closes. WebAssembly can't flush to zero (the desktop engine does) and which are very slow.
+                    const float x = (coupled + p(14) * (body - coupled)) * rough_gain * gate * velocity + 1e-18f;
+#else
                     const float x = (coupled + p(14) * (body - coupled)) * rough_gain * gate * velocity;
+#endif
                     v.filter[side] += coefficient * (x - v.filter[side]);
+#ifdef __EMSCRIPTEN__
+                    const float dc = v.filter[side] - v.dc_input[side] + .995f * v.dc_output[side] + 1e-18f;
+#else
                     const float dc = v.filter[side] - v.dc_input[side] + .995f * v.dc_output[side];
+#endif
                     v.dc_input[side] = v.filter[side]; v.dc_output[side] = dc;
                     const float y = dc * p(25);
                     b.out(side).ch(c)[i] = bound(y / (1.f + std::abs(y)), -.8912509f, .8912509f);

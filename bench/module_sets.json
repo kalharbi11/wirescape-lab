@@ -78,7 +78,11 @@
   "essentials.lush_reverb",
   "essentials.sound_field",
   "fx.spectral_blur",
+  "essentials.wavefolder",
   "essentials.fm_voice",
-  "essentials.acid_voice"
+  "essentials.acid_voice",
+  "essentials.drum_machine",
+  "essentials.sequencer",
+  "essentials.pattern_generator"
  ]
 }

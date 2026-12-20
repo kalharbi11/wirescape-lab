@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Quad VCA / low-pass gate
 
-Module ID: `essentials.quad_vca` (ABI 2, version 1). Original four-channel, polyphonic processor. Each channel can be a linear VCA or a two-pole, vactrol-like low-pass gate (LPG).
+Module ID: `essentials.quad_vca` (ABI 2, version 2). Original four-channel, polyphonic processor. Each channel can be a linear VCA or a vactrol low-pass gate (LPG) modelled on the Buchla 292.
 
 | Port | Hint | Poly | Unpatched |
 |---|---|---|---|
@@ -15,9 +15,9 @@ Module ID: `essentials.quad_vca` (ABI 2, version 1). Original four-channel, poly
 |---|---|---|---|
 | `level1`…`level4` | 0–1 | 1 | per-voice, modulatable gain; multiplied by `cvN` |
 | `mode1`…`mode4` | 0 or 1 | 0 | 0 = VCA, 1 = LPG; stepped, modulatable |
-| `response` | 0–1 | 0.4 | LPG release, exponential from 60 ms to 1.5 s |
+| `response` | 0–1 | 0.4 | LPG release, exponential from about 60 ms to 1.5 s (time to fall about 40 dB; Combo runs about 1.5x that) |
 
-VCA output = input × clamp(level × CV, 0, 1). LPG: a 2 ms attack/60–1500 ms release follower controls amplitude and the cutoff of a two-pole low-pass filter, from about 40 Hz to min(18 kHz, 0.45 × sample rate), with Q about 0.6. A single source at `in1` fans out to all four channels; connect four distinct envelopes to `cv1`…`cv4` to animate them independently. The host sets the voice count from the widest patched input (maximum 16); mono signals broadcast. Reset clears all follower/filter state. No state is saved beyond the patch's parameters.
+VCA output = input × clamp(level × CV, 0, 1). LPG (since version 2): the shared vactrol gate of the VCA module (`../vca/dsp/lpg.h`) in its Combo shape: the control lights a modelled vactrol (about 12 ms rise, a fall set by Response), and the vactrol's resistance sets both the level and the brightness of the 292's filter. Credit: J. Parker and S. D'Angelo, "A digital model of the Buchla lowpass-gate", DAFx-13; details in `../vca/DESIGN.md`. A single source at `in1` fans out to all four channels; connect four distinct envelopes to `cv1`…`cv4` to animate them independently. The host sets the voice count from the widest patched input (maximum 16); mono signals broadcast. Reset clears all follower/filter state. No state is saved beyond the patch's parameters.
 
 ## Batch B mode modulation
 

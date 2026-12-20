@@ -576,6 +576,13 @@ struct Web {
             std::fill(left, left + frames, 0.f);
             std::fill(right, right + frames, 0.f);
         }
+        // Every event output is also copied to a queue for an outside dispatcher, which a web page
+        // doesn't have. Empty it, as the desktop app does: once its 256 places are taken the engine
+        // refuses new notes, and a Groove goes silent.
+        if (live) {
+            wirescape::engine2::Outgoing discarded;
+            while (app_engine_native(live.get()).pop_egress(discarded)) {}
+        }
         if (fade && old) {
             float *prior[] = {scratch_l, scratch_r};
             if (app_engine_render_channels(old.get(), prior, 2, frames) != WS2_OK) {

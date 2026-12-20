@@ -1,0 +1,2332 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.drum_machine",
+ "name": "Drum Machine",
+ "category": "Sequencer",
+ "keywords": [
+  "drum",
+  "drums",
+  "kick",
+  "snare",
+  "hihat",
+  "hat",
+  "clap",
+  "cymbal",
+  "808",
+  "909",
+  "beat",
+  "rhythm",
+  "percussion",
+  "step",
+  "sequencer",
+  "trigger",
+  "groove",
+  "tom",
+  "cowbell"
+ ],
+ "ports": [
+  {
+   "id": "clock",
+   "name": "Clock",
+   "direction": "input",
+   "hint": "gate",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "reset",
+   "name": "Reset",
+   "direction": "input",
+   "hint": "trigger",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "trigs",
+   "name": "Trigs",
+   "direction": "input",
+   "hint": "trigger",
+   "poly": "poly",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "kick",
+   "name": "Kick",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "snare",
+   "name": "Snare",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "clap",
+   "name": "Clap",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "ch",
+   "name": "Closed Hat",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "oh",
+   "name": "Open Hat",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "cym",
+   "name": "Cymbal",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "m1",
+   "name": "Model 1",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "m2",
+   "name": "Model 2",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "mix_l",
+   "name": "Mix L",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": "mix"
+  },
+  {
+   "id": "mix_r",
+   "name": "Mix R",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": "mix"
+  },
+  {
+   "id": "full_l",
+   "name": "Full Mix L",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": "full"
+  },
+  {
+   "id": "full_r",
+   "name": "Full Mix R",
+   "direction": "output",
+   "hint": "audio",
+   "poly": "first",
+   "kind": "signal",
+   "stereo_pair": "full"
+  },
+  {
+   "id": "trigs",
+   "name": "Trigs",
+   "direction": "output",
+   "hint": "trigger",
+   "poly": "poly",
+   "kind": "signal",
+   "stereo_pair": null
+  },
+  {
+   "id": "accents",
+   "name": "Accents",
+   "direction": "output",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "kind": "signal",
+   "stereo_pair": null
+  }
+ ],
+ "parameters": [
+  {
+   "id": "kick_level",
+   "name": "Kick Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_pan",
+   "name": "Kick Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_drive",
+   "name": "Kick Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_random",
+   "name": "Kick Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_swing",
+   "name": "Kick Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_mute",
+   "name": "Kick Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "kick_mix",
+   "name": "Kick Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "kick_lfo_rate",
+   "name": "Kick LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "kick_lfo_depth",
+   "name": "Kick LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_lfo_dest",
+   "name": "Kick LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "kick_tune",
+   "name": "Kick Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_decay",
+   "name": "Kick Decay",
+   "minimum": 0.05,
+   "maximum": 2,
+   "default": 0.5,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_attack",
+   "name": "Kick Attack",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.4,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_tone",
+   "name": "Kick Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "kick_sweep",
+   "name": "Kick Sweep",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_level",
+   "name": "Snare Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_pan",
+   "name": "Snare Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_drive",
+   "name": "Snare Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_random",
+   "name": "Snare Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_swing",
+   "name": "Snare Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_mute",
+   "name": "Snare Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "snare_mix",
+   "name": "Snare Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "snare_lfo_rate",
+   "name": "Snare LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "snare_lfo_depth",
+   "name": "Snare LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_lfo_dest",
+   "name": "Snare LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "snare_tune",
+   "name": "Snare Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_decay",
+   "name": "Snare Decay",
+   "minimum": 0.05,
+   "maximum": 1,
+   "default": 0.25,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_tone",
+   "name": "Snare Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "snare_snappy",
+   "name": "Snare Snappy",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.6,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_level",
+   "name": "Clap Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_pan",
+   "name": "Clap Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_drive",
+   "name": "Clap Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_random",
+   "name": "Clap Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_swing",
+   "name": "Clap Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_mute",
+   "name": "Clap Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "clap_mix",
+   "name": "Clap Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "clap_lfo_rate",
+   "name": "Clap LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "clap_lfo_depth",
+   "name": "Clap LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_lfo_dest",
+   "name": "Clap LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "clap_decay",
+   "name": "Clap Decay",
+   "minimum": 0.05,
+   "maximum": 2,
+   "default": 0.3,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clap_tone",
+   "name": "Clap Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_level",
+   "name": "Closed Hat Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_pan",
+   "name": "Closed Hat Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": -0.15,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_drive",
+   "name": "Closed Hat Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_random",
+   "name": "Closed Hat Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_swing",
+   "name": "Closed Hat Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_mute",
+   "name": "Closed Hat Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "ch_mix",
+   "name": "Closed Hat Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "ch_lfo_rate",
+   "name": "Closed Hat LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "ch_lfo_depth",
+   "name": "Closed Hat LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_lfo_dest",
+   "name": "Closed Hat LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "ch_tune",
+   "name": "Closed Hat Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_decay",
+   "name": "Closed Hat Decay",
+   "minimum": 0.005,
+   "maximum": 0.5,
+   "default": 0.05,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "ch_tone",
+   "name": "Closed Hat Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.6,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_level",
+   "name": "Open Hat Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_pan",
+   "name": "Open Hat Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0.15,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_drive",
+   "name": "Open Hat Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_random",
+   "name": "Open Hat Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_swing",
+   "name": "Open Hat Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_mute",
+   "name": "Open Hat Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "oh_mix",
+   "name": "Open Hat Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "oh_lfo_rate",
+   "name": "Open Hat LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "oh_lfo_depth",
+   "name": "Open Hat LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_lfo_dest",
+   "name": "Open Hat LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "oh_tune",
+   "name": "Open Hat Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_decay",
+   "name": "Open Hat Decay",
+   "minimum": 0.05,
+   "maximum": 2,
+   "default": 0.4,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "oh_tone",
+   "name": "Open Hat Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.6,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_level",
+   "name": "Cymbal Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_pan",
+   "name": "Cymbal Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_drive",
+   "name": "Cymbal Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_random",
+   "name": "Cymbal Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_swing",
+   "name": "Cymbal Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_mute",
+   "name": "Cymbal Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "cym_mix",
+   "name": "Cymbal Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "cym_lfo_rate",
+   "name": "Cymbal LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "cym_lfo_depth",
+   "name": "Cymbal LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_lfo_dest",
+   "name": "Cymbal LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "cym_tune",
+   "name": "Cymbal Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_decay",
+   "name": "Cymbal Decay",
+   "minimum": 0.2,
+   "maximum": 4,
+   "default": 1.5,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "cym_tone",
+   "name": "Cymbal Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_level",
+   "name": "Model 1 Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_pan",
+   "name": "Model 1 Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_drive",
+   "name": "Model 1 Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_random",
+   "name": "Model 1 Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_swing",
+   "name": "Model 1 Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_mute",
+   "name": "Model 1 Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "m1_mix",
+   "name": "Model 1 Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "m1_lfo_rate",
+   "name": "Model 1 LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "m1_lfo_depth",
+   "name": "Model 1 LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_lfo_dest",
+   "name": "Model 1 LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "m1_model",
+   "name": "Model 1 Model",
+   "minimum": 0,
+   "maximum": 6,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Tom"
+    },
+    {
+     "value": 1,
+     "label": "Conga"
+    },
+    {
+     "value": 2,
+     "label": "Rim"
+    },
+    {
+     "value": 3,
+     "label": "Cowbell"
+    },
+    {
+     "value": 4,
+     "label": "Clave"
+    },
+    {
+     "value": 5,
+     "label": "FM"
+    },
+    {
+     "value": 6,
+     "label": "Metal"
+    }
+   ]
+  },
+  {
+   "id": "m1_tune",
+   "name": "Model 1 Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_decay",
+   "name": "Model 1 Decay",
+   "minimum": 0.02,
+   "maximum": 2,
+   "default": 0.4,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_tone",
+   "name": "Model 1 Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m1_sweep",
+   "name": "Model 1 Sweep",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_level",
+   "name": "Model 2 Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.75,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_pan",
+   "name": "Model 2 Pan",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_drive",
+   "name": "Model 2 Drive",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_random",
+   "name": "Model 2 Random",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_swing",
+   "name": "Model 2 Swing",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_mute",
+   "name": "Model 2 Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "m2_mix",
+   "name": "Model 2 Mix",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Auto"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "id": "m2_lfo_rate",
+   "name": "Model 2 LFO Rate",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1/16"
+    },
+    {
+     "value": 1,
+     "label": "1/8"
+    },
+    {
+     "value": 2,
+     "label": "1/4"
+    },
+    {
+     "value": 3,
+     "label": "1/2"
+    },
+    {
+     "value": 4,
+     "label": "1 bar"
+    },
+    {
+     "value": 5,
+     "label": "2 bars"
+    },
+    {
+     "value": 6,
+     "label": "4 bars"
+    },
+    {
+     "value": 7,
+     "label": "8 bars"
+    },
+    {
+     "value": 8,
+     "label": "16 bars"
+    },
+    {
+     "value": 9,
+     "label": "1/8T"
+    },
+    {
+     "value": 10,
+     "label": "1/4T"
+    },
+    {
+     "value": 11,
+     "label": "1/2T"
+    }
+   ]
+  },
+  {
+   "id": "m2_lfo_depth",
+   "name": "Model 2 LFO Depth",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_lfo_dest",
+   "name": "Model 2 LFO Dest",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Level"
+    },
+    {
+     "value": 1,
+     "label": "Pan"
+    },
+    {
+     "value": 2,
+     "label": "Tune"
+    },
+    {
+     "value": 3,
+     "label": "Decay"
+    },
+    {
+     "value": 4,
+     "label": "Tone"
+    },
+    {
+     "value": 5,
+     "label": "Drive"
+    }
+   ]
+  },
+  {
+   "id": "m2_model",
+   "name": "Model 2 Model",
+   "minimum": 0,
+   "maximum": 6,
+   "default": 2,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Tom"
+    },
+    {
+     "value": 1,
+     "label": "Conga"
+    },
+    {
+     "value": 2,
+     "label": "Rim"
+    },
+    {
+     "value": 3,
+     "label": "Cowbell"
+    },
+    {
+     "value": 4,
+     "label": "Clave"
+    },
+    {
+     "value": 5,
+     "label": "FM"
+    },
+    {
+     "value": 6,
+     "label": "Metal"
+    }
+   ]
+  },
+  {
+   "id": "m2_tune",
+   "name": "Model 2 Tune",
+   "minimum": -24,
+   "maximum": 24,
+   "default": 0,
+   "unit": "st",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_decay",
+   "name": "Model 2 Decay",
+   "minimum": 0.02,
+   "maximum": 2,
+   "default": 0.08,
+   "unit": "s",
+   "taper": "log",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_tone",
+   "name": "Model 2 Tone",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "m2_sweep",
+   "name": "Model 2 Sweep",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level",
+   "name": "Level",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.8,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "accent",
+   "name": "Accent",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.5,
+   "unit": "",
+   "taper": "linear",
+   "step": 0.0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "clock_ppq",
+   "name": "Clock PPQ",
+   "minimum": 1,
+   "maximum": 24,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "seed",
+   "name": "Seed",
+   "minimum": 0,
+   "maximum": 65535,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1.0,
+   "decimals": 0,
+   "modulatable": true
+  }
+ ]
+}

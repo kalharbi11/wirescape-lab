@@ -1,0 +1,12 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "SEQ",
+  "layout": "tall",
+  "accent": "standard",
+  "width": 790,
+  "panes": ["sequencer"],
+  "readouts": "hidden",
+  "hidden": ["run", "reset", "swing", "use_input", "t1_on", "t1_mute", "t2_on", "t2_mute", "t3_on", "t3_mute", "t4_on", "t4_mute"],
+  "sections": [{ "params": ["clock_ppq"] }],
+  "modPorts": ["swing"]
+}

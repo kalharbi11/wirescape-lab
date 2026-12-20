@@ -93,7 +93,7 @@ export const CURATED_PATCHES: CuratedPatch[] = [
       modules: [
         {"id":1,"module":"host.keyboard","parameters":{"voices":4},"version":1},
         {"id":2,"module":"essentials.chaos_lite","parameters":{"shape_a":1.93,"shape_b":1.76,"octave_a":-1,"octave_b":0,"detune":7,"route":2,"depth":0.56,"level_a":0.42,"level_b":0.31,"pan_a":-0.4,"pan_b":0.4,"body_tune":0.14,"feedback":0.68,"damping":0.82,"body_mix":0.63,"roughness":0.07,"drift":0.46,"jitter":0.06,"lfo_target":1,"lfo_rate":0.08,"lfo_depth":0.45,"lfo_self":0.35,"cutoff":3400,"level":0.3},"version":1},
-        {"id":3,"module":"essentials.vca","parameters":{"gain":0.65},"version":2},
+        {"id":3,"module":"essentials.vca","parameters":{"gain":0.65},"version":3},
         {"id":4,"module":"essentials.output","parameters":{},"version":2},
         {"id":5,"module":"essentials.adsr","parameters":{"attack":2.2,"decay":2.8,"sustain":0.76,"release":7.2},"version":2},
         {"id":6,"module":"essentials.lfo","parameters":{"rate":0.043,"depth":0.9},"version":2},
@@ -127,7 +127,7 @@ export const CURATED_PATCHES: CuratedPatch[] = [
         {"id":1,"module":"host.keyboard","parameters":{"voices":4},"version":1},
         {"id":2,"module":"ports.macro_oscillator","parameters":{"model":7,"coarse":-12,"harmonics":0.44,"timbre":0.53,"morph":0.37,"timbre_amount":0.36,"morph_amount":0.27,"decay":0.72,"lpg_colour":0.47},"version":1},
         {"id":3,"module":"essentials.vcf","parameters":{"cutoff":2700,"resonance":0.33},"version":2},
-        {"id":4,"module":"essentials.vca","parameters":{"gain":0.68},"version":2},
+        {"id":4,"module":"essentials.vca","parameters":{"gain":0.68},"version":3},
         {"id":5,"module":"essentials.output","parameters":{},"version":2},
         {"id":6,"module":"essentials.adsr","parameters":{"attack":0.8,"decay":1.7,"sustain":0.64,"release":4.8},"version":2},
         {"id":7,"module":"essentials.lfo","parameters":{"rate":0.082,"depth":0.65},"version":2},
@@ -194,7 +194,7 @@ export const CURATED_PATCHES: CuratedPatch[] = [
       name: "06 · Dust Reactor", format: "wirescape.native.patch", version: 2,
       settings: {"sample_rate":48000,"max_block_frames":128,"max_channels":16,"feedback_block":32,"seed":1106,"timing_mode":"immediate"},
       modules: [
-        {"id":1,"module":"essentials.vco","parameters":{"frequency":55},"version":2},
+        {"id":1,"module":"essentials.vco","parameters":{"frequency":55},"version":3},
         {"id":2,"module":"essentials.noise","parameters":{"level":0.1},"version":2},
         {"id":3,"module":"essentials.mixer","parameters":{"level_a":0.32,"level_b":0.18},"version":2},
         {"id":4,"module":"essentials.vcf","parameters":{"cutoff":510,"resonance":0.53},"version":2},
@@ -232,9 +232,9 @@ export const CURATED_PATCHES: CuratedPatch[] = [
       modules: [
         {"id":1,"module":"essentials.clock","parameters":{"bpm":82,"ticks_per_beat":2,"duty":0.56,"run":1},"version":2},
         {"id":2,"module":"example.step_sequencer","parameters":{"run":1,"length":8,"pitch1":-0.8333333333333334,"gate1":1,"vel1":0.86,"pitch2":-0.5833333333333334,"gate2":1,"vel2":0.62,"pitch3":-0.25,"gate3":1,"vel3":0.76,"pitch4":0,"gate4":2,"vel4":0.76,"pitch5":-0.16666666666666666,"gate5":1,"vel5":0.88,"pitch6":-0.4166666666666667,"gate6":1,"vel6":0.65,"pitch7":-0.5833333333333334,"gate7":0,"vel7":0.55,"pitch8":-0.25,"gate8":1,"vel8":0.79},"version":2},
-        {"id":3,"module":"essentials.vco","parameters":{"frequency":110},"version":2},
+        {"id":3,"module":"essentials.vco","parameters":{"frequency":110},"version":3},
         {"id":4,"module":"essentials.vcf","parameters":{"cutoff":1150,"resonance":0.37},"version":2},
-        {"id":5,"module":"essentials.vca","parameters":{"gain":0.6},"version":2},
+        {"id":5,"module":"essentials.vca","parameters":{"gain":0.6},"version":3},
         {"id":6,"module":"essentials.output","parameters":{},"version":2},
         {"id":7,"module":"essentials.adsr","parameters":{"attack":0.006,"decay":0.16,"sustain":0.42,"release":0.23},"version":2},
         {"id":8,"module":"essentials.lfo","parameters":{"rate":0.17,"depth":0.66},"version":2}
@@ -251,7 +251,7 @@ export const CURATED_PATCHES: CuratedPatch[] = [
       ],
       outputs: [{"module":6,"port":"audio","bus_channel":0},{"module":6,"port":"audio","bus_channel":1}],
       ui: {
-        positions: {"1":[80,80],"2":[740,80],"3":[1640,80],"4":[2060,80],"5":[2720,80],"6":[3380,80],"7":[80,1180],"8":[740,1180]},
+        positions: {"1":[80,80],"2":[740,80],"3":[1640,80],"4":[2120,80],"5":[2780,80],"6":[3440,80],"7":[80,1180],"8":[740,1180]},
         labels: {"2":"D minor · eight steps","3":"Ostinato voice","7":"Note contour"}, view: {"x":0,"y":0,"zoom":1},
       },
     },

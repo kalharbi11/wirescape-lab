@@ -2,6 +2,7 @@
 #include "engine2.h"
 #include "../../tests/native/abi2/dsp_fixture.h"
 #include "../../tests/native/abi2/allocation_watch.h"
+#include <cmath>
 #include <memory>
 using namespace wirescape::engine2;
 static ws2_event note(uint32_t type,uint32_t source=1,int32_t id=7){ws2_event e{};e.struct_size=sizeof(e);e.type=type;e.key=69;e.note_id=id;e.source_id=source;e.channel=0;e.value=type==WS2_NOTE_ON?1.f:0.f;return e;}
@@ -70,13 +71,61 @@ static void vca_no_clicks(){
     for(int i=0;i<256;++i){const float v=f->output[0][1][i];VERIFY(std::abs(v-last)<.02f);last=v;}
     steady(2,0.f,false);settle(.8f);
 }
+// Low-pass gate modes (mode 1 Vactrol, 2 Combo, 3 Low-pass). Params: 0 gain, 1 cv2_amount, 2 combine, 3 mode, 4 decay.
+static std::unique_ptr<DspFixture> lpg_rig(float mode,float gain,bool cv1){
+    auto f=std::make_unique<DspFixture>(ws::Module<ws2ports::Vca>::descriptor(),48000,1);
+    f->ins[1].flags=cv1?WS2_CONNECTED:WS2_CONSTANT;f->ins[2].flags=WS2_CONSTANT;f->ins[3].flags=WS2_CONNECTED;
+    f->parameter[0][0][0]=gain;f->parameter[3][0][0]=mode;
+    for(int i=0;i<256;++i){f->input[1][0][i]=1.f;f->input[3][0][i]=0.f;}
+    return f;
+}
+static float lpg_block(DspFixture&f,uint32_t&clock,float hz,float*peak_out=nullptr){
+    double energy=0;float peak=0;
+    for(int i=0;i<256;++i)f.input[0][0][i]=std::sin(6.283185307f*hz*float(clock+i)/48000.f);
+    clock+=256;f.run();
+    for(int i=0;i<256;++i){const float v=f.output[0][0][i];VERIFY(std::isfinite(v));energy+=v*v;peak=std::max(peak,std::abs(v));}
+    if(peak_out)*peak_out=peak;
+    return float(std::sqrt(energy/256));
+}
+static void vca_lpg_modes(){
+    for(float mode:{1.f,2.f,3.f}){
+        // Open: control 1 passes a 100 Hz tone at about unity.
+        auto f=lpg_rig(mode,1,true);uint32_t clock=0;float rms=0;
+        for(int b=0;b<60;++b)rms=lpg_block(*f,clock,100);
+        VERIFY(rms>.6f&&rms<.75f);
+        // Closed: control 0 dies away within two seconds.
+        for(int i=0;i<256;++i)f->input[1][0][i]=0.f;
+        for(int b=0;b<400;++b)rms=lpg_block(*f,clock,100);
+        VERIFY(rms<1e-3f);
+        // Strike with the level at 0: a burst that then decays.
+        auto s=lpg_rig(mode,0,false);clock=0;
+        float before=lpg_block(*s,clock,220);VERIFY(before<1e-3f);
+        s->input[3][0][0]=1.f;float first=lpg_block(*s,clock,220);s->input[3][0][0]=0.f;
+        float later=0;for(int b=0;b<4;++b)later=std::max(later,lpg_block(*s,clock,220));
+        float tail=0;for(int b=0;b<300;++b)tail=lpg_block(*s,clock,220);
+        VERIFY(std::max(first,later)>.05f&&tail<std::max(first,later)*.05f);
+    }
+    // Combo closes darker than it opens: high tones fade sooner than low ones.
+    // Decay calibration and darkening are kernel checks: modules/vca/tests.cpp.
+    // Longer Decay holds the sound longer.
+    auto held=[](float decay){auto f=lpg_rig(2,1,true);f->parameter[4][0][0]=decay;uint32_t clock=0;for(int b=0;b<40;++b)lpg_block(*f,clock,200);
+        for(int i=0;i<256;++i)f->input[1][0][i]=0.f;float sum=0;for(int b=0;b<100;++b)sum+=lpg_block(*f,clock,200);return sum;};
+    VERIFY(held(1.5f)>held(.06f)*2.f);
+    // Switching VCA <-> Combo with steady audio does not jump, and VCA returns exactly.
+    auto f=lpg_rig(0,1,true);f->ins[0].flags=WS2_CONNECTED|WS2_CONSTANT;f->input[0][0][0]=.5f;f->input[1][0][0]=.6f;f->ins[1].flags=WS2_CONNECTED|WS2_CONSTANT;
+    f->run(64);float last=f->output[0][0][0];VERIFY(last==.5f*.6f);
+    for(float mode:{2.f,3.f,1.f,0.f}){f->parameter[3][0][0]=mode;for(int b=0;b<20;++b){f->run(64);const bool c=f->outs[0].flags&WS2_CONSTANT;for(int i=0;i<64;++i){const float v=f->output[0][0][c?0:i];VERIFY(std::abs(v-last)<.02f);last=v;}}}
+    VERIFY(last==.5f*.6f);
+    // No allocation while gating.
+    auto g=lpg_rig(2,1,true);{allocation_watch::Scope watch;uint32_t clock=0;for(int b=0;b<8;++b)lpg_block(*g,clock,300);VERIFY(watch.allocations()==0);}
+}
 static void vcf(){
  auto f=std::make_unique<DspFixture>(ws::Module<ws2ports::Vcf>::descriptor());f->input[0][0][0]=NAN;VERIFY(f->d->process(f->state,&f->process)==WS2_INVALID);for(int p=0;p<2;++p)VERIFY((f->outs[p].flags&WS2_CONSTANT)&&f->output[p][0][0]==0);
  auto g=std::make_unique<DspFixture>(ws::Module<ws2ports::Vcf>::descriptor());f->reset();g->reset();std::fill_n(f->input[0][0],256,0);std::fill_n(g->input[0][0],256,0);f->run(17);for(int p=0;p<2;++p)for(int i=0;i<17;++i)VERIFY(f->output[p][0][i]==0);f->reset();f->input[0][0][0]=INFINITY;g->input[0][0][0]=1.e6f;f->run(17);g->run(17);for(int p=0;p<2;++p)for(int i=0;i<17;++i)VERIFY(std::isfinite(f->output[p][0][i])&&f->output[p][0][i]==g->output[p][0][i]);
  ws2ports::Vcf dsp;dsp.reset();auto probe=std::make_unique<DspFixture>(ws::Module<ws2ports::Vcf>::descriptor(),48000,4);probe->process.frames=17;ws::Block block(probe->process);dsp.process(block);VERIFY(dsp.coefficient_recomputes==4);probe->parameter[0][0][0]=2000;dsp.process(block);VERIFY(dsp.coefficient_recomputes==8);dsp.process(block);VERIFY(dsp.coefficient_recomputes==8);probe->pars[0].flags=0;for(int i=0;i<17;++i)probe->parameter[0][0][i]=1000+100.f*i;dsp.process(block);VERIFY(dsp.coefficient_recomputes==76);
 }
 static void vco(){
- auto a=std::make_unique<DspFixture>(ws::Module<ws2ports::Vco>::descriptor()),b=std::make_unique<DspFixture>(ws::Module<ws2ports::Vco>::descriptor());for(auto*f:{a.get(),b.get()}){f->ins[0].flags=WS2_CONSTANT;std::fill_n(f->input[1][0],256,0);}auto e=note(WS2_NOTE_ON);a->process.events=b->process.events={sizeof(ws2_event_list),1,&e};a->run(17);b->run(17);b->process.events.count=0;e=note(WS2_NOTE_OFF);a->run(17);b->run(17);for(int i=0;i<17;++i)VERIFY(a->output[0][0][i]==b->output[0][0][i]);e=note(WS2_NOTE_CHOKE);a->run(17);b->run(17);
+ auto a=std::make_unique<DspFixture>(ws::Module<ws2ports::Vco>::descriptor()),b=std::make_unique<DspFixture>(ws::Module<ws2ports::Vco>::descriptor());for(auto*f:{a.get(),b.get()}){f->ins[0].flags=WS2_CONSTANT;std::fill_n(f->input[1][0],256,0);for(uint32_t p=3;p<6;++p)f->ins[p].flags=0; /* VCO v3 sync/FM unpatched */}auto e=note(WS2_NOTE_ON);a->process.events=b->process.events={sizeof(ws2_event_list),1,&e};a->run(17);b->run(17);b->process.events.count=0;e=note(WS2_NOTE_OFF);a->run(17);b->run(17);for(int i=0;i<17;++i)VERIFY(a->output[0][0][i]==b->output[0][0][i]);e=note(WS2_NOTE_CHOKE);a->run(17);b->run(17);
  // retired: intended sound change S7.9 (A63): CHOKE no longer resets phase.
  VERIFY(a->output[0][0][0]==b->output[0][0][0]);
  constexpr double tau=6.283185307179586476925286766559;
@@ -181,18 +230,19 @@ static void cv_new_ports(){
  VERIFY(expected>0);
 }
 
-// Test-only 64-param SDK module: distinct IDs, real SDK prepare/process and high-index views.
+// Test-only WS2_MAX_PARAMS (128) SDK module: distinct IDs, real SDK prepare/process and high-index views.
 struct Param64Probe {
     static constexpr ws::Info info{"test.param64", "Parameter cap probe", 1};
     static constexpr std::array<ws2_port, 0> inputs{};
     static constexpr std::array outputs{ws::port("out", "Out", WS2_CV_UNI)};
     static constexpr auto ids = [] {
-        std::array<std::array<char, 4>, WS2_MAX_PARAMS> names{};
+        std::array<std::array<char, 5>, WS2_MAX_PARAMS> names{};
         for (uint32_t i = 0; i < WS2_MAX_PARAMS; ++i) {
             names[i][0] = 'p';
-            names[i][1] = static_cast<char>('0' + i / 10);
-            names[i][2] = static_cast<char>('0' + i % 10);
-            names[i][3] = '\0';
+            names[i][1] = static_cast<char>('0' + i / 100);
+            names[i][2] = static_cast<char>('0' + i / 10 % 10);
+            names[i][3] = static_cast<char>('0' + i % 10);
+            names[i][4] = '\0';
         }
         return names;
     }();
@@ -209,7 +259,7 @@ struct Param64Probe {
         b.out(0).set_channels(1);
         b.out(0).mark_constant(false);
         const auto a = b.param(0).ch(0), z31 = b.param(31).ch(0);
-        const auto z32 = b.param(32).ch(0), z63 = b.param(63).ch(0);
+        const auto z32 = b.param(32).ch(0), z63 = b.param(WS2_MAX_PARAMS - 1).ch(0);
         auto *out = b.out(0).ch(0);
         for (uint32_t i = 0; i < b.frames(); ++i) out[i] = 0.125f * (a[i] + z31[i] + z32[i] + z63[i]);
     }
@@ -219,7 +269,7 @@ static void param64_sdk() {
     const auto *d = ws::Module<Param64Probe>::descriptor();
     VERIFY(d->param_count == WS2_MAX_PARAMS);
     for (uint32_t i = 0; i < d->param_count; ++i) {
-        VERIFY(std::strlen(d->params[i].id) == 3);
+        VERIFY(std::strlen(d->params[i].id) == 4);
         for (uint32_t j = 0; j < i; ++j) VERIFY(std::strcmp(d->params[i].id, d->params[j].id) != 0);
     }
     Engine e;
@@ -247,7 +297,7 @@ static void param64_sdk() {
         VERIFY(watch.allocations() == 0);
     }
     for (float sample : samples) VERIFY(sample == 0.375f);
-    push(63, 133); // sample-accurate high-index event at offset 5 of the next block
+    push(WS2_MAX_PARAMS - 1, 133); // sample-accurate high-index event at offset 5 of the next block
     {
         allocation_watch::Scope watch;
         VERIFY(e.render(rows, 1, 128) == WS2_OK);
@@ -258,12 +308,12 @@ static void param64_sdk() {
 }
 
 static void param_cap() {
-    // #402: the host accepts up to WS2_MAX_PARAMS (64) parameters and rejects one more.
-    static_assert(WS2_MAX_PARAMS == 64u, "parameter cap");
+    // #402, then workshop drum-module: the host accepts up to WS2_MAX_PARAMS (128) parameters and rejects one more.
+    static_assert(WS2_MAX_PARAMS == 128u, "parameter cap");
     const ws2_descriptor *base = ws::Module<ws2ports::Vca>::descriptor();
     static ws2_param many[WS2_MAX_PARAMS + 1];
     for (auto &p : many) p = base->params[0];
-    for (uint32_t count : {50u, WS2_MAX_PARAMS, WS2_MAX_PARAMS + 1}) {
+    for (uint32_t count : {50u, 64u, 65u, WS2_MAX_PARAMS, WS2_MAX_PARAMS + 1}) {
         ws2_descriptor d = *base;
         d.param_count = count;
         d.params = many;
@@ -271,17 +321,55 @@ static void param_cap() {
         VERIFY(e.add_node(1, &d) == (count <= WS2_MAX_PARAMS));
     }
 }
+// Workshop drum-module: a module sees WS2_CONNECTED on an output when a live cable leaves it.
+struct OutConnectedProbe {
+    static constexpr ws::Info info{"test.out_connected", "Output connected probe", 1};
+    static constexpr std::array<ws2_port, 0> inputs{};
+    static constexpr std::array outputs{ws::port("a", "A", WS2_CV_UNI), ws::port("report", "Report", WS2_CV_UNI)};
+    static constexpr std::array<ws2_param, 0> params{};
+    void prepare(const ws::Setup &) {}
+    void reset() {}
+    void process(ws::Block &b) {
+        const float report = (b.out(0).connected() ? 1.f : 0.f) + (b.out(1).connected() ? 2.f : 0.f);
+        for (uint32_t j = 0; j < 2; ++j) {
+            b.out(j).set_channels(1);
+            b.out(j).mark_constant(true);
+            b.out(j).ch(0)[0] = j == 0 ? 0.25f : report;
+        }
+        VERIFY(b.out(0).connected() == (report == 1.f || report == 3.f)); // mark_constant keeps the bit
+    }
+};
+static float out_connected_report(bool cable) {
+    Engine e;
+    VERIFY(e.add_node(1, ws::Module<OutConnectedProbe>::descriptor()));
+    VERIFY(e.add_node(2, ws::Module<ws2ports::Vca>::descriptor()));
+    if (cable) VERIFY(e.connect(1, 0, 2, 0));
+    VERIFY(e.output(1, 1, 0)); // a bus output is not a cable
+    VERIFY(e.prepare());
+    float samples[64]{};
+    float *rows[]{samples};
+    VERIFY(e.render(rows, 1, 64) == WS2_OK);
+    VERIFY(e.output_constant(1, 0)); // the host strips WS2_CONNECTED but keeps WS2_CONSTANT
+    return e.output_sample(1, 1, 0, 0);
+}
+static void output_connected() {
+    VERIFY(out_connected_report(false) == 0.f);
+    VERIFY(out_connected_report(true) == 1.f);
+}
+
 int main() {
     adsr();
     lfo();
     vca();
     vca_two_sources();
     vca_no_clicks();
+    vca_lpg_modes();
     vcf();
     vco();
     cv();
     cv_new_ports();
     param_cap();
     param64_sdk();
+    output_connected();
     std::puts("PASS existing-port behavior regressions and every continuous D7 parameter");
 }

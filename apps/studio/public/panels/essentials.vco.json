@@ -1,3 +1,59 @@
 {
-  "code": "VCO"
+  "code": "VCO",
+  "sections": [
+    {
+      "rows": [
+        [
+          "wave",
+          "octave"
+        ],
+        [
+          "frequency",
+          "fine",
+          "pulse_width"
+        ]
+      ]
+    },
+    {
+      "label": "SUB",
+      "rows": [
+        [
+          "sub",
+          "sub_octave"
+        ]
+      ]
+    },
+    {
+      "label": "MOD",
+      "rows": [
+        [
+          "lin_fm_depth",
+          "exp_fm_depth",
+          "drift"
+        ]
+      ]
+    }
+  ],
+  "roles": {
+    "wave": "select",
+    "octave": "number",
+    "sub_octave": "mode",
+    "frequency": "hero",
+    "fine": "trim",
+    "pulse_width": "trim",
+    "sub": "trim",
+    "lin_fm_depth": "trim",
+    "exp_fm_depth": "trim",
+    "drift": "trim"
+  },
+  "short": {
+    "pulse_width": "Width",
+    "lin_fm_depth": "Lin FM",
+    "exp_fm_depth": "Exp FM",
+    "sub_octave": "Sub Oct"
+  },
+  "modPorts": [
+    "frequency",
+    "pulse_width"
+  ]
 }

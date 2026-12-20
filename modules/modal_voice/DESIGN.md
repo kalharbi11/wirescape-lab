@@ -76,6 +76,12 @@ clamped to [0, 0.9995], `strike_timbre` to [0, 0.995]; `envelope`, `bow`, `blow`
   1.3 from four idle voices). Init now sets `phase_ = 0xffffffff`, past every sample (all are shorter than
   65536 frames): the player is silent until the first rising edge, which sets the phase to 0 exactly as
   before. The blow exciter's granular player wraps its phase freely, so only its start point moves.
+- `denormal-floor.patch`: web builds only (`__EMSCRIPTEN__`). Adds 1e-18 (-360 dB) to the blow signal before
+  the diffuser and to the resonator's input (again after the string models' DC blocker). WebAssembly can't
+  flush denormals to zero, and in silence the ringing filters made one voice up to 56 times slower (334% of
+  a core). It also floors the exciter's output before its low-pass and the level meter's square (1e-20), and
+  `core.cpp` starts the mix buses at 1e-18 and floors the panic meter's square: meters of the form `x*x - level`
+  and the soft limiters' squares made denormals even with the floors above. Desktop output stays bit-identical to upstream.
 
 ## Stage 2: vibrato and bow pressure
 Four parameters appended after `fine`; their defaults leave the output bit-identical (`test_oracle`

@@ -127,6 +127,20 @@ export class History {
     };
   }
 
+  /**
+   * For a follow-up that completes the gesture just made (the stereo chip): call now, while that
+   * gesture is still being committed; call the returned function when the follow-up starts. Its
+   * change then joins that step, as long as no other step came in between.
+   */
+  joinStep(): () => void {
+    const expected = this.past.length + (this.pending ? 1 : 0);
+    return () => {
+      this.flush();
+      this.joinAt = this.past.length === expected && expected > 0 ? expected : null;
+    };
+  }
+  private joinAt: number | null = null;
+
   /** Commit any pending change now (call before saving or undoing). */
   flush(): void {
     if (this.pendingHolds) return;
@@ -135,7 +149,10 @@ export class History {
     if (!this.pending) return;
     this.pending = false;
     const s = this.snap();
+    const join = this.joinAt !== null && this.past.length === this.joinAt;
+    this.joinAt = null;
     if (s === this.current) return;
+    if (join) { this.current = s; this.future = []; this.changed(); return; }
     this.past.push(this.current);
     if (this.past.length > this.limit) this.past.shift();
     this.current = s;

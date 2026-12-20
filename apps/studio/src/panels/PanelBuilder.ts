@@ -25,6 +25,7 @@ import { Slider } from './widgets/Slider';
 import { buildPane, type Pane } from './panes';
 import { ReadoutsPane, readoutsOf } from './widgets/Readouts';
 import type { GrooveHost } from './widgets/GroovePane';
+import type { DataSlotHost } from './dataSlot';
 
 export interface PanelHost {
   doc: PatchDoc;
@@ -53,6 +54,8 @@ export interface PanelHost {
   openOutputChannels?(): ((channels: number) => void) | undefined;
   /** Groove draft/Apply services (#498); absent hosts get no Groove editor. */
   groove?: GrooveHost;
+  /** Module data slots (read from the patch, write undoable + live); absent hosts get no data-slot panes. */
+  data?: DataSlotHost;
 }
 
 interface Widget { root: HTMLElement; refresh(): void; destroy(): void }
@@ -91,11 +94,12 @@ export class Panel {
         getValue: pid => this.value(pid),
         setValue: (pid, v, commit = true) => host.commitParam(moduleId, pid, v, commit),
         options: this.layout.paneOptions[kind] ?? {},
-        knob: (pid, tier, name) => {
+        knob: (pid, tier, name, look) => {
           const p = findParam(d, pid);
-          return p ? this.buildKnob(name ? { ...p, name } : p, tier) : null;
+          return p ? this.buildKnob(name ? { ...p, name } : p, tier, undefined, look) : null;
         },
         groove: host.groove,
+        data: host.data,
         layoutChanged: () => requestAnimationFrame(() => { if (this.root.isConnected) this.onLayoutChanged?.(); }),
       });
       if (!pane) continue;
@@ -480,10 +484,11 @@ export class Panel {
       }
     }
   }
-  private buildKnob(param: ModuleParam, tier: KnobTier, musical?: 'vco' | 'macro-coarse'): Knob {
+  private buildKnob(param: ModuleParam, tier: KnobTier, musical?: 'vco' | 'macro-coarse',
+    look?: { size?: number; bare?: boolean }): Knob {
     const moduleId = this.moduleId, t = this.host.ticker;
     return new Knob({
-      param, moduleId, tier, ticker: t, musical,
+      param, moduleId, tier, ticker: t, musical, size: look?.size, bare: look?.bare,
       pitchConnected: musical === 'vco' ? () => this.host.doc.connections.some(c =>
         c.to.module === moduleId && c.to.port === 'pitch') : undefined,
       getValue: () => this.value(param.id),

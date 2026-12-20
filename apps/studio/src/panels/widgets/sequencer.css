@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Sequencer pane: tight rows, grey mono display line, rust only for playhead, notes and selection. */
+.panel-core:has(.seq-pane) .readouts-pane { display: none; }
+.seq-pane { width: 100%; display: flex; flex-direction: column; gap: 6px; font: 10px var(--mono); color: var(--ink); }
+.seq-pane [hidden] { display: none !important; }
+.seq-lab { font: 500 8.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+.seq-fill { flex: 1; }
+.seq-top, .seq-tools, .seq-bar-row, .seq-bar-head { display: flex; align-items: center; gap: 6px; }
+.seq-labelled { display: inline-flex; align-items: center; gap: 4px; }
+.seq-clock { font: 500 8.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); border: .5px solid var(--hair); border-radius: 4px; padding: 3px 6px; }
+.seq-display { flex: 1; min-width: 0; font: 9.5px var(--mono); color: var(--mute); background: var(--card2); border-radius: 4px; padding: 4px 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 14px; }
+.seq-btn { font: 500 9px var(--mono); letter-spacing: .07em; text-transform: uppercase; background: none; border: 0; border-radius: 4px;
+  padding: 0 7px; min-height: 22px; color: var(--graph); cursor: pointer; white-space: nowrap; }
+.seq-btn.ln { border: .5px solid var(--hair); }
+.seq-btn:hover { background: var(--card2); }
+.seq-btn[aria-pressed="true"] { background: var(--soft); color: var(--ink); }
+.seq-run[aria-pressed="true"] { color: var(--rust); }
+.seq-sel, .seq-num { height: 20px; border: 0; border-bottom: 1px dotted var(--hair); background: var(--card); color: var(--ink); font: 10px var(--mono); padding: 0 2px; }
+.seq-num { width: 38px; }
+.seq-seg { display: inline-flex; border: .5px solid var(--hair); border-radius: 4px; overflow: hidden; }
+.seq-seg-b { font: 500 8.5px var(--mono); letter-spacing: .05em; border: 0; background: none; padding: 0 8px; height: 20px; color: var(--mute); cursor: pointer; }
+.seq-seg-b + .seq-seg-b { border-left: .5px solid var(--hair2); }
+.seq-seg-b[aria-pressed="true"] { background: var(--soft); color: var(--ink); }
+.seq-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 8px; background: var(--rust2); border-radius: 4px; color: var(--ink); }
+
+.seq-grid { display: flex; flex-direction: column; gap: 3px; }
+.seq-row { display: flex; align-items: center; gap: 5px; }
+.seq-tlabel { width: 18px; font: 600 9px var(--mono); color: var(--graph); }
+.seq-led { width: 9px; height: 9px; border-radius: 50%; border: .75px solid var(--mute); background: none; padding: 0; cursor: pointer; flex: none; }
+.seq-led[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
+.seq-m[aria-pressed="true"] { background: var(--soft); color: var(--rust); }
+.seq-cells { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; flex: 1; min-width: 0; }
+.seq-cell { position: relative; height: 34px; padding: 0; border: .5px solid var(--hair); border-radius: 3px; background: var(--card); color: var(--ink);
+  overflow: hidden; cursor: pointer; font: 8px var(--mono); }
+.seq-cell.beat { background: var(--card2); }
+.seq-cell:focus-visible { outline: none; }
+.seq-vel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--rust2); }
+.seq-gt { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--rust); }
+.seq-nm { position: absolute; inset: 0; display: grid; place-items: center; }
+.seq-mk { position: absolute; top: 1px; right: 2px; font-size: 6.5px; color: var(--mute); }
+.seq-cell[data-kind="note"] { border-color: var(--rust); }
+.seq-cell[data-kind="tie"] { border-color: var(--rust); border-left-color: transparent; background: var(--rust2); }
+.seq-cell[data-kind="tie"]::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--rust); }
+.seq-cell.play { box-shadow: inset 0 0 0 1.5px var(--rust); }
+.seq-cell.sel { border-color: var(--rust); border-width: 1.5px; }
+.seq-pane.dim .seq-cells { opacity: .45; }
+.seq-tabs { display: flex; gap: 1px; flex: none; }
+.seq-tab { font: 500 8.5px var(--mono); border: .5px solid var(--hair); background: none; color: var(--mute); width: 18px; height: 18px; padding: 0; cursor: pointer; border-radius: 3px; }
+.seq-tab[aria-pressed="true"] { background: var(--soft); color: var(--ink); }
+.seq-tab.play { color: var(--rust); }
+
+.seq-bar { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; border: .5px solid var(--hair); border-radius: 6px; background: var(--card2); }
+.seq-bar-title { font: 600 9px var(--mono); color: var(--graph); }
+.seq-bar-keys { display: flex; gap: 2px; }
+.seq-key { width: 50px; }
+.seq-bar-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px 10px; }
+.seq-field { display: flex; align-items: center; gap: 5px; }
+.seq-range { flex: 1; min-width: 0; accent-color: var(--rust); }
+.seq-val { width: 28px; text-align: right; font: 9.5px var(--mono); color: var(--ink); }

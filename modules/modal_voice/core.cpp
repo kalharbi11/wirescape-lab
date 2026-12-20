@@ -99,17 +99,26 @@ void Core::run(uint32_t &rng, const Controls &c, const float *blow, const float 
                   unit(c.strength), c.gate, blow, strike, raw, center, sides, kBlock);
     // Mixdown: main is the right jack, aux the left (elements/elements.cc:103-106).
     float level = resonator_level_;
+    // In silence the resonator's output falls to about 1e-25. The soft limiters square it, and the panic meter
+    // settles on main squared and then takes differences of such numbers: both give denormal numbers, which
+    // WebAssembly can't flush to zero and which are very slow. On the web the buses start at kFloor (-360 dB)
+    // instead of zero and the meter's square gets kSquareFloor (-200 dB), so everything stays normal.
+#ifdef __EMSCRIPTEN__
+    constexpr float kFloor = 1e-18f, kSquareFloor = 1e-20f;
+#else
+    constexpr float kFloor = 0.f, kSquareFloor = 0.f; // the engine flushes denormals to zero here
+#endif
     for (uint32_t j = 0; j < kBlock; ++j) {
         const float side = sides[j] * spread;
         const float r = center[j] - side;
         const float l = center[j] + side;
-        float main = 0.0f, aux = 0.0f; // the part's mix buses start at zero (part.cc:166-167)
+        float main = kFloor, aux = kFloor; // the part's mix buses start at zero (part.cc:166-167)
         main += r;
         aux += l + (raw[j] - l) * raw_gain;
         main = stmlib::SoftLimit(main);
         right[j] = codec(main);
         left[j] = codec(stmlib::SoftLimit(aux));
-        const float error = main * main - level;
+        const float error = main * main + kSquareFloor - level;
         level += error * (error > 0.0f ? 0.05f : 0.0005f);
     }
     resonator_level_ = level;

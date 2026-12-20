@@ -221,7 +221,10 @@ bool Engine::Impl::wire_edges() {
         n->slot.transition_inputs.clear();
         n->slot.modulation.assign(n->instance.parameters.size(), {});
         n->slot.outgoing.assign(n->instance.outputs.size(), {});
+        n->slot.output_connected.assign(n->instance.outputs.size(), 0);
     }
+    for (auto &e : layout->edges)
+        if (!e.removed) e.source->slot.output_connected[e.output] = 1;
     for (auto &e : layout->edges)
         if (!e.removed || e.ramped) {
             if (e.kind == 0) {

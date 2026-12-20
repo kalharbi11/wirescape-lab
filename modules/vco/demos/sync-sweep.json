@@ -1,0 +1,127 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "VCO hard sync sweep",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.5,
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 4800,
+      "end": 187200
+    }
+  ],
+  "frequencies": [],
+  "stereo": "independent",
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "VCO hard sync sweep",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.vco",
+        "version": 3,
+        "parameters": {
+          "frequency": 110,
+          "wave": 3
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.vco",
+        "version": 3,
+        "parameters": {
+          "frequency": 220,
+          "wave": 2,
+          "exp_fm_depth": 1.5
+        }
+      },
+      {
+        "id": 3,
+        "module": "essentials.lfo",
+        "version": 2,
+        "parameters": {
+          "rate": 0.3,
+          "depth": 1
+        }
+      },
+      {
+        "id": 90,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 91,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "square"
+        },
+        "to": {
+          "module": 2,
+          "port": "sync"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 3,
+          "port": "control"
+        },
+        "to": {
+          "module": 2,
+          "port": "exp_fm"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "saw"
+        },
+        "to": {
+          "module": 90,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "square"
+        },
+        "to": {
+          "module": 91,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 90,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 91,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  }
+}

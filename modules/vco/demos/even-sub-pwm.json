@@ -1,0 +1,100 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "name": "VCO Even wave, sub and PWM",
+  "rate": 48000,
+  "block": 128,
+  "seconds": 4,
+  "seed": 7,
+  "peak_limit": 1.5,
+  "events": [],
+  "windows": [
+    {
+      "kind": "active",
+      "start": 4800,
+      "end": 187200
+    }
+  ],
+  "frequencies": [],
+  "stereo": "independent",
+  "patch": {
+    "format": "wirescape.native.patch",
+    "version": 2,
+    "settings": {
+      "seed": 7
+    },
+    "name": "VCO Even wave, sub and PWM",
+    "modules": [
+      {
+        "id": 1,
+        "module": "essentials.vco",
+        "version": 3,
+        "parameters": {
+          "frequency": 110,
+          "wave": 4,
+          "sub": 0.5,
+          "sub_octave": 1
+        }
+      },
+      {
+        "id": 2,
+        "module": "essentials.vco",
+        "version": 3,
+        "parameters": {
+          "frequency": 110,
+          "wave": 3,
+          "pulse_width": 25,
+          "fine": 7,
+          "drift": 1
+        }
+      },
+      {
+        "id": 90,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      },
+      {
+        "id": 91,
+        "module": "essentials.output",
+        "version": 2,
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "kind": "signal",
+        "from": {
+          "module": 1,
+          "port": "audio"
+        },
+        "to": {
+          "module": 90,
+          "port": "audio"
+        }
+      },
+      {
+        "kind": "signal",
+        "from": {
+          "module": 2,
+          "port": "audio"
+        },
+        "to": {
+          "module": 91,
+          "port": "audio"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "module": 90,
+        "port": "audio",
+        "bus_channel": 0
+      },
+      {
+        "module": 91,
+        "port": "audio",
+        "bus_channel": 1
+      }
+    ]
+  }
+}

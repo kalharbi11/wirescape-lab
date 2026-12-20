@@ -17,3 +17,17 @@ With CV 2 patched and CV 1 free, CV 2 alone sets the level. With CV 2 free, the 
 Audio * gain_cv * Gain, without clipping. Unpatched gain_cv=1. Mono values broadcast to voices; output CONSTANT only when all factors are constant. f4 processes four voice lanes with scalar fallback/tails. The host smooths normalized base Gain over5ms; multiplication uses float values, so automated transitions may round differently from ABI1 double ramp multiplication.
 
 See [spec](../../../docs/specs/ABI2_SPEC.md) and [review](../../../docs/reviews/M1_FOUNDATION_SLICE_REVIEW.md) for evidence and limitations. No hardware/plugin adapter claim.
+
+## Low-pass gate modes
+`mode` turns the VCA into a vactrol low-pass gate, modelled on the Buchla 292 (concept: the Make Noise LxD). The level that CV 1, CV 2, Combine and Gain make (as in the table above) lights the vactrol instead of setting the gain directly.
+
+| `mode` | What it does |
+|---|---|
+| 0 VCA (default) | the plain VCA above, unchanged |
+| 1 Vactrol | amplitude only, with the vactrol's slow, uneven response |
+| 2 Combo | amplitude and brightness together: the classic plucky gate |
+| 3 Low-pass | mostly brightness: a vactrol filter that only goes quiet when nearly closed |
+
+`decay` (0.06 to 1.5 s) sets how slowly the vactrol lets go: roughly the time the sound takes to fall 40 dB after the level drops (a little longer in Combo). `strike` takes a trigger or gate: each rising edge lights the vactrol for 5 ms, so with Gain at 0 every trigger is a pluck. Strike does nothing in VCA mode. Switching to or from VCA fades over 10 ms.
+
+Credits: the gate is our own code from J. Parker and S. D'Angelo, "A digital model of the Buchla lowpass-gate", DAFx-13 (2013): the circuit's transfer function, component values and vactrol resistance curve. The core is `dsp/lpg.h`, also used by Quad VCA. Details in DESIGN.md.

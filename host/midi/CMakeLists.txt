@@ -73,7 +73,7 @@ set_tests_properties(abi2_midi_scripted_sidecar_tests PROPERTIES TIMEOUT 40)
 add_test(NAME abi2_midi_egress_gate_tests
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/egress_gate_tests.py
           $<TARGET_FILE:wirescape_engine_sidecar>)
-set_tests_properties(abi2_midi_egress_gate_tests PROPERTIES TIMEOUT 60)
+set_tests_properties(abi2_midi_egress_gate_tests PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
 
 # OB-g2 exercises merged B5 OB-g1 harness profiles without opening devices.
 add_test(NAME abi2_midi_io_soak_harness_tests

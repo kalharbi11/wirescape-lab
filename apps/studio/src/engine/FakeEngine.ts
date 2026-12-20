@@ -404,7 +404,7 @@ export class FakeEngine implements EngineClient {
     if (!m || !node) throw new EngineRefusal({ code: 'not-found', message: 'Module not found' });
     const declared = m.module === 'midi.cc_to_cv' ? 'mapping' :
       ['osc.in', 'osc.out'].includes(m.module) ? 'routes' :
-      m.module === 'sequencing.groove' ? 'pattern' :
+      m.module === 'sequencing.groove' || m.module === 'essentials.sequencer' || m.module === 'essentials.drum_machine' ? 'pattern' :
       m.module === 'essentials.macro' ? 'labels' : undefined;
     if (slot !== declared || value === null || typeof value !== 'object' || Array.isArray(value))
       throw new EngineRefusal({ code: 'invalid', message: 'Unknown or invalid data slot' });

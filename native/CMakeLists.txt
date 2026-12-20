@@ -157,7 +157,7 @@ target_link_libraries(wirescape_engine_sidecar PRIVATE wirescape_runtime_documen
   wirescape_midi_host wirescape_osc_host nlohmann_json::nlohmann_json Threads::Threads)
 add_test(NAME abi2_sidecar_protocol_tests COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../host/sidecar/protocol_tests.py
   $<TARGET_FILE:wirescape_engine_sidecar> ${PROJECT_SOURCE_DIR}/../host/examples)
-set_tests_properties(abi2_sidecar_protocol_tests PROPERTIES TIMEOUT 90)
+set_tests_properties(abi2_sidecar_protocol_tests PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
 add_test(NAME abi2_sidecar_apply_graph_tests COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../host/sidecar/apply_graph_tests.py
   $<TARGET_FILE:wirescape_engine_sidecar>)
 set_tests_properties(abi2_sidecar_apply_graph_tests PROPERTIES TIMEOUT 120)

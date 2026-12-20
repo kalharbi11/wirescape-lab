@@ -51,28 +51,41 @@ test.describe('stereo pair patching', () => {
     await expect(page.getByTestId('port-2-input-right')).toHaveAttribute('data-stereo', 'stereo');
   });
 
-  test('CONNECT BOTH makes two ordinary cables that survive save/reload', async ({ page }) => {
+  test('the stereo chip makes two ordinary cables that survive save/reload', async ({ page }) => {
     await loadPair(page);
     await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' });
-    await page.getByTestId('stereo-yes').click();
+    // The first cable is made at once; the chip only offers the other side.
+    expect(await signalCables(page)).toEqual(['1:left>2:left']);
+    await page.getByTestId('stereo-chip').click();
     await settle(page);
     const want = ['1:left>2:left', '1:right>2:right'];
     expect(await signalCables(page)).toEqual(want);
+    await expect(page.getByTestId('stereo-chip')).toHaveCount(0);
 
     await page.evaluate(() => window.__wirescapeTest.load(window.__wirescapeTest.state()));
     await settle(page);
     expect(await signalCables(page)).toEqual(want);
   });
 
-  test('JUST THIS ONE keeps the single-cable behaviour', async ({ page }) => {
+  test('ignoring the chip keeps one cable, and patching goes on while it shows', async ({ page }) => {
     await loadPair(page);
     await patch(page, { module: 1, port: 'right' }, { module: 2, port: 'right' });
-    await page.getByTestId('stereo-no').click();
-    await settle(page);
+    await expect(page.getByTestId('stereo-chip')).toBeVisible();
+    // The next gesture is not blocked: it starts at once and closes the chip.
+    await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' }, { shift: true });
+    await expect(page.getByTestId('stereo-chip')).toHaveCount(0);
+    expect(await signalCables(page)).toEqual(['1:left>2:left', '1:right>2:right']);
+  });
+
+  test('a click on empty canvas dismisses the chip and changes nothing', async ({ page }) => {
+    await loadPair(page);
+    await patch(page, { module: 1, port: 'right' }, { module: 2, port: 'right' });
+    await page.mouse.click(700, 900);
+    await expect(page.getByTestId('stereo-chip')).toHaveCount(0);
     expect(await signalCables(page)).toEqual(['1:right>2:right']);
   });
 
-  test('replacing both occupied inputs is one Undo/Redo gesture', async ({ page }) => {
+  test('replacing both occupied inputs through the chip is one Undo/Redo gesture', async ({ page }) => {
     await loadOccupied(page);
     const before = cableNames(occupied);
     expect(await signalCables(page)).toEqual(before);
@@ -81,7 +94,7 @@ test.describe('stereo pair patching', () => {
     const depth = await page.evaluate(() => window.__wirescapeTest.historyDepth().past);
 
     await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' });
-    await page.getByTestId('stereo-yes').click();
+    await page.getByTestId('stereo-chip').click();
     await settle(page);
     await page.evaluate(() => window.__wirescapeTest.flushHistory());
     const paired = ['1:left>2:left', '1:right>2:right'];
@@ -99,12 +112,8 @@ test.describe('stereo pair patching', () => {
     expect(await engineCables(page)).toEqual(paired);
   });
 
-  test('partner refusal restores both occupied inputs in document and engine, with no history edit', async ({ page }) => {
+  test('a refused partner keeps the first cable and restores the partner input', async ({ page }) => {
     await loadOccupied(page);
-    const before = await state(page);
-    const engineBefore = await engineCables(page);
-    await page.evaluate(() => window.__wirescapeTest.flushHistory());
-    const depth = await page.evaluate(() => window.__wirescapeTest.historyDepth().past);
     await page.evaluate(() => {
       const eng = window.__wirescapeTest.engine;
       const connect = eng.connect.bind(eng);
@@ -114,16 +123,16 @@ test.describe('stereo pair patching', () => {
       };
     });
     await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' });
-    await page.getByTestId('stereo-yes').click();
+    await page.getByTestId('stereo-chip').click();
     await settle(page);
-    await page.evaluate(() => window.__wirescapeTest.flushHistory());
-    expect(await state(page)).toEqual(before);
-    expect(await engineCables(page)).toEqual(engineBefore);
-    expect(await page.evaluate(() => window.__wirescapeTest.historyDepth().past)).toBe(depth);
+    // The first cable was its own gesture and stays; the partner input keeps what it had.
+    const want = ['1:left>2:left', '1:left>2:right'];
+    expect(await signalCables(page)).toEqual(want);
+    expect(await engineCables(page)).toEqual(want);
     await expect(page.getByTestId('toast')).toContainText('partner refused for test');
   });
 
-  test('existing stereo partner refuses CONNECT BOTH without adding a half-pair', async ({ page }) => {
+  test('no chip when the partner cable already exists', async ({ page }) => {
     await loadPair(page);
     await page.evaluate(() => {
       const p = window.__wirescapeTest.state();
@@ -134,34 +143,14 @@ test.describe('stereo pair patching', () => {
       }, 'Partly wired stereo');
     });
     await settle(page);
-    const before = await state(page);
-    const running = await engineCables(page);
-    await page.evaluate(() => window.__wirescapeTest.flushHistory());
-    const depth = await page.evaluate(() => window.__wirescapeTest.historyDepth().past);
     await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' });
-    await page.getByTestId('stereo-yes').click();
-    await settle(page);
-    await page.evaluate(() => window.__wirescapeTest.flushHistory());
-    expect(await state(page)).toEqual(before);
-    expect(await engineCables(page)).toEqual(running);
-    expect(await page.evaluate(() => window.__wirescapeTest.historyDepth().past)).toBe(depth);
+    await expect(page.getByTestId('stereo-chip')).toHaveCount(0);
+    expect(await signalCables(page)).toEqual(['1:left>2:left', '1:right>2:right']);
   });
 
-  test('a refused partner cable leaves no half pair', async ({ page }) => {
+  test('shift-drop adds a cable without offering the pair', async ({ page }) => {
     await loadPair(page);
-    await page.evaluate(() => {
-      const eng = window.__wirescapeTest.engine;
-      const real = eng.connect.bind(eng);
-      eng.connect = (c: any) => {
-        if (c.to.port === 'right') throw new Error('refused for test');
-        return real(c);
-      };
-    });
-    await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' });
-    await page.getByTestId('stereo-yes').click();
-    await settle(page);
-    expect(await signalCables(page)).toEqual([]);
-    const engineConns = await page.evaluate(() => (window.__wirescapeTest.engine as any).conns.length);
-    expect(engineConns).toBe(0);
+    await patch(page, { module: 1, port: 'left' }, { module: 2, port: 'left' }, { shift: true });
+    await expect(page.getByTestId('stereo-chip')).toHaveCount(0);
   });
 });

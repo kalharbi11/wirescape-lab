@@ -337,6 +337,149 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.drum_machine",
+   "inputs": {
+    "clock": "signal",
+    "reset": "signal",
+    "trigs": "signal"
+   },
+   "name": "Drum Machine",
+   "outputs": {
+    "accents": "signal",
+    "ch": "signal",
+    "clap": "signal",
+    "cym": "signal",
+    "full_l": "signal",
+    "full_r": "signal",
+    "kick": "signal",
+    "m1": "signal",
+    "m2": "signal",
+    "mix_l": "signal",
+    "mix_r": "signal",
+    "oh": "signal",
+    "snare": "signal",
+    "trigs": "signal"
+   },
+   "parameters": {
+    "accent": 111,
+    "ch_decay": 52,
+    "ch_drive": 43,
+    "ch_level": 41,
+    "ch_lfo_depth": 49,
+    "ch_lfo_dest": 50,
+    "ch_lfo_rate": 48,
+    "ch_mix": 47,
+    "ch_mute": 46,
+    "ch_pan": 42,
+    "ch_random": 44,
+    "ch_swing": 45,
+    "ch_tone": 53,
+    "ch_tune": 51,
+    "clap_decay": 39,
+    "clap_drive": 31,
+    "clap_level": 29,
+    "clap_lfo_depth": 37,
+    "clap_lfo_dest": 38,
+    "clap_lfo_rate": 36,
+    "clap_mix": 35,
+    "clap_mute": 34,
+    "clap_pan": 30,
+    "clap_random": 32,
+    "clap_swing": 33,
+    "clap_tone": 40,
+    "clock_ppq": 112,
+    "cym_decay": 78,
+    "cym_drive": 69,
+    "cym_level": 67,
+    "cym_lfo_depth": 75,
+    "cym_lfo_dest": 76,
+    "cym_lfo_rate": 74,
+    "cym_mix": 73,
+    "cym_mute": 72,
+    "cym_pan": 68,
+    "cym_random": 70,
+    "cym_swing": 71,
+    "cym_tone": 79,
+    "cym_tune": 77,
+    "kick_attack": 12,
+    "kick_decay": 11,
+    "kick_drive": 2,
+    "kick_level": 0,
+    "kick_lfo_depth": 8,
+    "kick_lfo_dest": 9,
+    "kick_lfo_rate": 7,
+    "kick_mix": 6,
+    "kick_mute": 5,
+    "kick_pan": 1,
+    "kick_random": 3,
+    "kick_sweep": 14,
+    "kick_swing": 4,
+    "kick_tone": 13,
+    "kick_tune": 10,
+    "level": 110,
+    "m1_decay": 92,
+    "m1_drive": 82,
+    "m1_level": 80,
+    "m1_lfo_depth": 88,
+    "m1_lfo_dest": 89,
+    "m1_lfo_rate": 87,
+    "m1_mix": 86,
+    "m1_model": 90,
+    "m1_mute": 85,
+    "m1_pan": 81,
+    "m1_random": 83,
+    "m1_sweep": 94,
+    "m1_swing": 84,
+    "m1_tone": 93,
+    "m1_tune": 91,
+    "m2_decay": 107,
+    "m2_drive": 97,
+    "m2_level": 95,
+    "m2_lfo_depth": 103,
+    "m2_lfo_dest": 104,
+    "m2_lfo_rate": 102,
+    "m2_mix": 101,
+    "m2_model": 105,
+    "m2_mute": 100,
+    "m2_pan": 96,
+    "m2_random": 98,
+    "m2_sweep": 109,
+    "m2_swing": 99,
+    "m2_tone": 108,
+    "m2_tune": 106,
+    "oh_decay": 65,
+    "oh_drive": 56,
+    "oh_level": 54,
+    "oh_lfo_depth": 62,
+    "oh_lfo_dest": 63,
+    "oh_lfo_rate": 61,
+    "oh_mix": 60,
+    "oh_mute": 59,
+    "oh_pan": 55,
+    "oh_random": 57,
+    "oh_swing": 58,
+    "oh_tone": 66,
+    "oh_tune": 64,
+    "seed": 113,
+    "snare_decay": 26,
+    "snare_drive": 17,
+    "snare_level": 15,
+    "snare_lfo_depth": 23,
+    "snare_lfo_dest": 24,
+    "snare_lfo_rate": 22,
+    "snare_mix": 21,
+    "snare_mute": 20,
+    "snare_pan": 16,
+    "snare_random": 18,
+    "snare_snappy": 28,
+    "snare_swing": 19,
+    "snare_tone": 27,
+    "snare_tune": 25
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.ember",
    "inputs": {
     "left": "signal",
@@ -863,6 +1006,36 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.pattern_generator",
+   "inputs": {
+    "evolve": "signal",
+    "reset": "signal"
+   },
+   "name": "Pattern Generator",
+   "outputs": {
+    "pattern": "event"
+   },
+   "parameters": {
+    "density": 2,
+    "every": 6,
+    "evolve": 5,
+    "fills": 7,
+    "key": 9,
+    "lane4": 12,
+    "length": 13,
+    "mutate": 3,
+    "octave": 11,
+    "scale": 10,
+    "seed": 4,
+    "send": 14,
+    "shuffle": 8,
+    "style": 0,
+    "variant": 1
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.poly_merge",
    "inputs": {
     "in1": "signal",
@@ -952,7 +1125,7 @@
     "mode4": 7,
     "response": 8
    },
-   "version": 1
+   "version": 2
   },
   {
    "abi_version": 2,
@@ -1084,6 +1257,55 @@
     "scale": 0
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.sequencer",
+   "inputs": {
+    "clock": "signal",
+    "pattern_in": "event",
+    "reset": "signal",
+    "run": "signal"
+   },
+   "name": "Sequencer",
+   "outputs": {
+    "t1_gate": "signal",
+    "t1_mod1": "signal",
+    "t1_mod2": "signal",
+    "t1_pitch": "signal",
+    "t1_velocity": "signal",
+    "t2_gate": "signal",
+    "t2_mod1": "signal",
+    "t2_mod2": "signal",
+    "t2_pitch": "signal",
+    "t2_velocity": "signal",
+    "t3_gate": "signal",
+    "t3_mod1": "signal",
+    "t3_mod2": "signal",
+    "t3_pitch": "signal",
+    "t3_velocity": "signal",
+    "t4_gate": "signal",
+    "t4_mod1": "signal",
+    "t4_mod2": "signal",
+    "t4_pitch": "signal",
+    "t4_velocity": "signal"
+   },
+   "parameters": {
+    "clock_ppq": 3,
+    "reset": 1,
+    "run": 0,
+    "swing": 2,
+    "t1_mute": 5,
+    "t1_on": 4,
+    "t2_mute": 7,
+    "t2_on": 6,
+    "t3_mute": 9,
+    "t3_on": 8,
+    "t4_mute": 11,
+    "t4_on": 10,
+    "use_input": 12
+   },
+   "version": 1
   },
   {
    "abi_version": 2,
@@ -1300,7 +1522,8 @@
    "inputs": {
     "audio": "signal",
     "cv2": "signal",
-    "gain_cv": "signal"
+    "gain_cv": "signal",
+    "strike": "signal"
    },
    "name": "VCA",
    "outputs": {
@@ -1309,9 +1532,11 @@
    "parameters": {
     "combine": 2,
     "cv2_amount": 1,
-    "gain": 0
+    "decay": 4,
+    "gain": 0,
+    "mode": 3
    },
-   "version": 2
+   "version": 3
   },
   {
    "abi_version": 2,
@@ -1334,18 +1559,57 @@
    "abi_version": 2,
    "id": "essentials.vco",
    "inputs": {
+    "exp_fm": "signal",
     "fm": "signal",
+    "lin_fm": "signal",
     "notes": "event",
-    "pitch": "signal"
+    "pitch": "signal",
+    "sync": "signal"
    },
    "name": "VCO",
    "outputs": {
-    "audio": "signal"
+    "audio": "signal",
+    "even": "signal",
+    "saw": "signal",
+    "sine": "signal",
+    "square": "signal",
+    "sub": "signal",
+    "triangle": "signal"
    },
    "parameters": {
-    "frequency": 0
+    "drift": 9,
+    "exp_fm_depth": 8,
+    "fine": 2,
+    "frequency": 0,
+    "lin_fm_depth": 7,
+    "octave": 1,
+    "pulse_width": 4,
+    "sub": 5,
+    "sub_octave": 6,
+    "wave": 3
    },
-   "version": 2
+   "version": 3
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.wavefolder",
+   "inputs": {
+    "in": "signal",
+    "in_b": "signal"
+   },
+   "name": "Wavefolder",
+   "outputs": {
+    "out": "signal"
+   },
+   "parameters": {
+    "b_level": 4,
+    "blend": 3,
+    "fold": 1,
+    "mode": 0,
+    "output": 5,
+    "symmetry": 2
+   },
+   "version": 1
   },
   {
    "abi_version": 2,

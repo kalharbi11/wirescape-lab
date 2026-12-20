@@ -1,0 +1,40 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "code": "FOLD",
+  "layout": "tall",
+  "accent": "standard",
+  "sections": [
+    {
+      "rows": [
+        [
+          "mode"
+        ],
+        [
+          "fold",
+          "symmetry",
+          "blend"
+        ],
+        [
+          "b_level",
+          "output"
+        ]
+      ]
+    }
+  ],
+  "roles": {
+    "mode": "mode",
+    "fold": "primary",
+    "symmetry": "primary",
+    "blend": "primary",
+    "b_level": "trim",
+    "output": "trim"
+  },
+  "short": {
+    "symmetry": "Sym",
+    "b_level": "B Lvl"
+  },
+  "modPorts": [
+    "fold",
+    "symmetry"
+  ]
+}

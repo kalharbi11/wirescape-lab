@@ -1,0 +1,80 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "code": "GEN",
+ "layout": "tall",
+ "accent": "standard",
+ "readouts": "hidden",
+ "sections": [
+  {
+   "label": "GROOVE",
+   "cells": [
+    {
+     "label": "01 / VARIANT",
+     "rows": [
+      [
+       "variant",
+       "length"
+      ]
+     ]
+    },
+    {
+     "label": "02 / EVOLVE",
+     "rows": [
+      [
+       "every",
+       "send"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "label": "PITCH",
+   "cells": [
+    {
+     "label": "03 / KEY",
+     "rows": [
+      [
+       "key",
+       "scale"
+      ],
+      [
+       "octave",
+       "lane4"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "roles": {
+  "variant": "secondary",
+  "length": "select",
+  "every": "select",
+  "send": "trim",
+  "key": "select",
+  "scale": "select",
+  "octave": "trim",
+  "lane4": "select"
+ },
+ "modPorts": [
+  "density",
+  "mutate",
+  "evolve",
+  "fills",
+  "shuffle"
+ ],
+ "width": 640,
+ "panes": [
+  "generator"
+ ],
+ "hidden": [
+  "style",
+  "density",
+  "mutate",
+  "seed",
+  "evolve",
+  "fills",
+  "shuffle"
+ ]
+}

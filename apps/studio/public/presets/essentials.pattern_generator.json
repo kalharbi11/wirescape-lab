@@ -1,0 +1,158 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {
+   "name": "Chicago Jack",
+   "params": {
+    "style": 0,
+    "variant": 2,
+    "density": 55,
+    "fills": 60,
+    "key": 5,
+    "scale": 0
+   }
+  },
+  {
+   "name": "Deep Night Drift",
+   "params": {
+    "style": 1,
+    "variant": 2,
+    "evolve": 30,
+    "every": 2,
+    "shuffle": 110,
+    "key": 2
+   }
+  },
+  {
+   "name": "Rolling Techno",
+   "params": {
+    "style": 4,
+    "density": 60,
+    "mutate": 15,
+    "evolve": 20,
+    "every": 3,
+    "key": 9
+   }
+  },
+  {
+   "name": "Minimal Phasing",
+   "params": {
+    "style": 5,
+    "density": 45,
+    "evolve": 25,
+    "every": 2,
+    "key": 7
+   }
+  },
+  {
+   "name": "2-Step Garage",
+   "params": {
+    "style": 8,
+    "shuffle": 110,
+    "fills": 40,
+    "key": 0
+   }
+  },
+  {
+   "name": "Amen Roller",
+   "params": {
+    "style": 10,
+    "variant": 2,
+    "density": 65,
+    "mutate": 20,
+    "key": 5
+   }
+  },
+  {
+   "name": "Afro House Congas",
+   "params": {
+    "style": 13,
+    "density": 60,
+    "evolve": 20,
+    "every": 2,
+    "key": 9
+   }
+  },
+  {
+   "name": "Amapiano Log Drum",
+   "params": {
+    "style": 14,
+    "shuffle": 100,
+    "fills": 50,
+    "key": 5,
+    "length": 2
+   }
+  },
+  {
+   "name": "Gqom Pressure",
+   "params": {
+    "style": 15,
+    "density": 55,
+    "mutate": 25,
+    "key": 2
+   }
+  },
+  {
+   "name": "Baile Tamborzão",
+   "params": {
+    "style": 17,
+    "fills": 70,
+    "key": 4
+   }
+  },
+  {
+   "name": "Dembow Riddim",
+   "params": {
+    "style": 18,
+    "lane4": 0,
+    "key": 7
+   }
+  },
+  {
+   "name": "Salsa Son 2-3",
+   "params": {
+    "style": 22,
+    "variant": 2,
+    "key": 0
+   }
+  },
+  {
+   "name": "Bossa Chords",
+   "params": {
+    "style": 23,
+    "lane4": 1,
+    "key": 2
+   }
+  },
+  {
+   "name": "Maqsum Hijaz",
+   "params": {
+    "style": 24,
+    "key": 2,
+    "scale": 9
+   }
+  },
+  {
+   "name": "6/8 Bell Circle",
+   "params": {
+    "style": 27,
+    "variant": 1,
+    "evolve": 20,
+    "every": 3,
+    "key": 9
+   }
+  },
+  {
+   "name": "Euclid Wander",
+   "params": {
+    "style": 29,
+    "density": 50,
+    "mutate": 40,
+    "evolve": 50,
+    "every": 2,
+    "key": 9
+   }
+  }
+ ]
+}

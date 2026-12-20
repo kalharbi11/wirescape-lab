@@ -868,7 +868,9 @@ bool Session::refresh_devices(bool audio, bool probe_rates, const std::string &t
                 if (entry.value("hostApi", std::string{}) == "ASIO")
                     visible.push_back({entry.at("name").get<std::string>(), "ASIO"});
             Json unavailable = Json::array();
-            for (const auto &name : audio::unavailable_asio_drivers(audio::installed_asio_drivers(), visible))
+            // --null-audio never uses real drivers, so the host's installed drivers are not reported.
+            const auto installed = options_.null_audio ? std::vector<std::string>{} : audio::installed_asio_drivers();
+            for (const auto &name : audio::unavailable_asio_drivers(installed, visible))
                 unavailable.push_back({{"hostApi", "ASIO"}, {"name", name}, {"reason", "driver-init-failed"}});
             audio_devices_ = std::move(next);
             unavailable_audio_drivers_ = std::move(unavailable);

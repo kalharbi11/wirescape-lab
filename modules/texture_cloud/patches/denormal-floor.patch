@@ -1,0 +1,63 @@
+--- a/clouds/dsp/granular_processor.cc
++++ b/clouds/dsp/granular_processor.cc
+@@ -210,6 +210,17 @@
+   } else {
+     ProcessGranular(in_, out_, size);
+   }
++#ifdef __EMSCRIPTEN__
++  // Wirescape: a floor at -360 dB, alternating in sign so that the high-pass
++  // filters keep it. In silence the diffuser, filters, reverb and feedback
++  // path would otherwise ring down into denormal numbers, which WebAssembly
++  // can't flush to zero and which are very slow.
++  for (size_t i = 0; i < size; ++i) {
++    const float floor = (i & 1) ? -1e-18f : 1e-18f;
++    out_[i].l += floor;
++    out_[i].r += floor;
++  }
++#endif
+   
+   // Diffusion and pitch-shifting post-processings.
+   if (playback_mode_ != PLAYBACK_MODE_SPECTRAL) {
+@@ -238,6 +249,14 @@
+         (cutoff < 0.5f ? -0.5f : cutoff - 1.0f) * 216.0f);
+     CONSTRAIN(lp_cutoff, 0.0f, 0.499f);
+     CONSTRAIN(hp_cutoff, 0.0f, 0.499f);
++#ifdef __EMSCRIPTEN__
++    // Wirescape: the low-pass filters would ring down into denormals in
++    // silence (WebAssembly can't flush them); feed them a -360 dB floor.
++    for (size_t i = 0; i < size; ++i) {
++      out_[i].l += 1e-18f;
++      out_[i].r += 1e-18f;
++    }
++#endif
+     float lpq = 1.0f + 3.0f * (1.0f - feedback) * (0.5f - lp_cutoff);
+     lp_filter_[0].set_f_q<FREQUENCY_FAST>(lp_cutoff, lpq);
+     lp_filter_[0].Process<FILTER_MODE_LOW_PASS>(
+@@ -254,6 +273,15 @@
+     hp_filter_[1].set(hp_filter_[0]);
+     hp_filter_[1].Process<FILTER_MODE_HIGH_PASS>(
+         &out_[0].r, &out_[0].r, size, 2);
++#ifdef __EMSCRIPTEN__
++    // Wirescape: the high-pass removed the floor above; restore one that
++    // alternates in sign so the feedback path and reverb stay normal.
++    for (size_t i = 0; i < size; ++i) {
++      const float floor = (i & 1) ? -1e-18f : 1e-18f;
++      out_[i].l += floor;
++      out_[i].r += floor;
++    }
++#endif
+   }
+   
+   // This is what is fed back. Reverb is not fed back.
+@@ -281,6 +309,11 @@
+     float r = static_cast<float>(input[i].r) / 32768.0f * fade_out;
+     l += out_[i].l * post_gain * fade_in;
+     r += out_[i].r * post_gain * fade_in;
++#ifdef __EMSCRIPTEN__
++    // Wirescape: keeps SoftConvert's square out of the denormal range.
++    l += 1e-15f;
++    r += 1e-15f;
++#endif
+     output[i].l = SoftConvert(l);
+     output[i].r = SoftConvert(r);
+   }
