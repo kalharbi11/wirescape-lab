@@ -53,6 +53,40 @@ This code lives outside `host/sidecar`, and the sidecar stays the reference.
 `Session::reconcile_graph`. Keep them in step when the protocol changes; the shared
 Studio conformance work (#250) is the long-term fix for drift.
 
+**Data, transport, output level.** Mirrors `Session`: `execution()` runs `migrate_io_module` and
+`materialize_groove_legacy_data`; `setData` packs with `ws::data_layout::pack_data_slot` and validates
+with `app_engine_data_validator`; the catalogue lists each module's `data_slots`. `setTransport`
+keeps the transport across edits (`carry_transport`); only `loadGraph` takes it from the document.
+`setOutputGain` ramps a gain after the meters and runs the desktop soft limiter (`ws_output_sample`,
+`host/include/wirescape/output_policy.h`). Meters are per `essentials.output` (Session's
+`app_engine_channel_peak`); the scope stays the first output. Capabilities: `transport`,
+`outputGain`. `wsw_status()` gives the `status` push body (transport, `outputGainDb`).
+
+**Commit cost.** `applyGraph` whose candidate differs from the live patch only in `ui`, module
+`parameters` and modulation `amount` skips the build: `retune()` sends the parameter events and
+`set_mod_amount`. Otherwise the candidate is built with `Config::prepare_like` = the live engine, so
+instances the replan will keep are borrowed without running module `prepare()`, and
+`Config::prepare_once` stops `add_node` from preparing a module that `prepare()` then prepares
+again (both default off: desktop unchanged; replan refuses a borrowed instance it would not keep).
+Proven bit-identical in `web_live_edits` (`live_reuse`, `live_retune`). Measured on a 40-module
+patch (Node, wasm): one parameter 25 → 2.5 ms, add/remove/connect 24-29 → 7-10 ms, `loadGraph`
+~17 ms after the first. What remains in a structural edit is engine per-node buffer setup (event
+budgets, channel buffers, ~0.15 ms a node), the JSON dump and reparse inside `load_runtime_patch`
+and candidate copies. Memory: wasm memory never shrinks, but retired engines are freed and reused:
+163 MB after the first load, 176 MB after the second, still 176 MB after 13. `-flto`
+(`-DWS_WEB_LTO=ON`): 4 % smaller, no measurable speed change, so off. Timing script:
+`local/web-cpu/commit-cost.mjs`; native: `web_engine_tests --bench <patch>`.
+
+**Sound Field recordings** are not in `wirescape.wasm`: the Emscripten build generates them as
+`wirescape-recordings.bin` (`recordings.py --asset`; the desktop `recordings_data.cpp` is
+byte-identical), the wasm has a zeroed buffer (`wsw_recordings`), and `WebBridge.ts` fetches the
+file once per engine before the first command that names `essentials.sound_field`.
+
+**Telemetry off the audio thread.** Replies, telemetry and status leave the worklet as transferred
+`Uint8Array` bytes and are decoded on the main thread; commands arrive as bytes. While the page is
+hidden the worklet calls `wsw_settle()` (frees retired layouts) instead of building telemetry.
+`app.restartEngine` makes a new worklet node from the compiled module (new session and `hello`).
+
 **Load meter.** `ws-processor.js` times each `process()` call (render, copy to the output, the
 30 Hz telemetry) and sums it with the frames rendered; every ~0.5 s it posts
 `{kind:'load', cpu}` = busy ms / (frames / rate × 1000) × 100, and `WebBridge.ts` turns that

@@ -133,3 +133,62 @@ test('phone UI keeps patch context, touch defaults and an easily dismissed libra
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
 });
+
+async function tap(page: Page, at: Finger): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...at, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+/** A point of the canvas with no card or other control under it. */
+const blankPoint = (page: Page) => page.evaluate(() => {
+  const r = document.querySelector('.viewport')!.getBoundingClientRect();
+  for (let y = r.top + 40; y < r.bottom - 40; y += 20) {
+    for (let x = r.left + 40; x < r.right - 40; x += 20) {
+      const free = [[0, 0], [-30, 0], [30, 0], [0, -30], [0, 30]].every(([dx, dy]) => {
+        const hit = document.elementFromPoint(x + dx!, y + dy!);
+        return !!hit?.closest('.viewport') && !hit.closest('.module,.cable-hit,.navigator,.empty-state');
+      });
+      if (free) return { x, y };
+    }
+  }
+  throw new Error('no blank canvas');
+});
+
+test('double tap on blank canvas opens the module search, and one tap does not', async ({ page }) => {
+  await boot(page);
+  const popup = page.getByTestId('quick-add');
+  const at = await blankPoint(page);
+  await tap(page, at);
+  await page.waitForTimeout(600);
+  await expect(popup).toBeHidden();
+  await tap(page, at);
+  await page.waitForTimeout(80);
+  await tap(page, at);
+  await expect(popup).toBeVisible();
+  // Docked on a phone, inside the screen, and no stray click has picked a module.
+  const box = (await popup.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y).toBeLessThan(40);
+  await page.waitForTimeout(300);
+  await expect(popup).toBeVisible();
+  await page.getByTestId('quick-add-input').fill('limiter');
+  const count = await page.locator('.module').count();
+  await page.locator('.quick-row').first().tap();
+  await expect(popup).toBeHidden();
+  await expect(page.locator('.module')).toHaveCount(count + 1);
+});
+
+test('a shifted or wrongly sized page is put right when the app comes back', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    // What iOS leaves behind: a stale height and a scrolled box.
+    document.documentElement.style.setProperty('--app-h', '1400px');
+    document.querySelector<HTMLElement>('.app')!.scrollTop = 300;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(1200);
+  await visibleChrome(page);
+});

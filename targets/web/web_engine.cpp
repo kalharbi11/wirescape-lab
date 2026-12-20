@@ -9,20 +9,36 @@
 // exist here.
 #include "web_engine.h"
 #include "../../host/document/telemetry_taps.h"
+#include "../../host/document/groove_data_migration.h"
+#include "../../host/document/io_data_migration.h"
+#include "../../engine/data_pack.h"
 #include "app_engine.h"
 #include "midi_release.h"
+#include "wirescape/output_policy.h"
 #include "runtime_module_config.h"
 #include "runtime_patch.h"
 #include "wirescape_sidecar_categories.h"
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
+
+#ifdef WIRESCAPE_SOUND_FIELD_ASSET
+// modules/sound_field/recordings.cmake with SOUND_FIELD_RECORDINGS_ASSET: the zeroed buffer the page fills.
+namespace sound_field {
+extern int16_t kAssetSamples[];
+extern const uint32_t kAssetSampleCount;
+} // namespace sound_field
+#endif
 
 namespace {
 using Json = nlohmann::json;
@@ -101,6 +117,76 @@ struct Web {
     std::string reply;
     wirescape::document::telemetry::Sampler telemetry;
     std::set<uint32_t> readouts; // subscribeReadouts: the instances whose readouts telemetry carries
+    // Host transport (Session::TransportAnchor, TR1h): the beat at `frame` of the live engine's clock.
+    struct Transport {
+        double bpm = 120, beat = 0;
+        bool playing = true;
+        uint64_t frame = 0;
+    } transport;
+    // Output level (capability outputGain): the render ramps from `gain` to `gain_target` over one block,
+    // then the desktop's soft limiter (wirescape/output_policy.h). Meters and wsw_peak stay pre-gain.
+    double gain_db = 0;
+    bool reuse_prepared = true; // Config::prepare_like on live edits (tests compare with it off)
+    // Native profiling (web_engine_tests --bench): milliseconds in each stage of the last commit.
+    struct Profile {
+        double execution = 0, plan = 0, build = 0, replan = 0, reconcile = 0;
+    } profile;
+    using Clock = std::chrono::steady_clock;
+    static double ms_since(Clock::time_point t) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+    }
+    float gain = 1, gain_target = 1;
+
+    uint64_t live_frame() const { return live ? app_engine_native(live.get()).meter().frame : 0; }
+    double transport_beat() const {
+        const auto frame = live_frame();
+        if (!transport.playing || frame <= transport.frame) return transport.beat;
+        return transport.beat + double(frame - transport.frame) * transport.bpm / (60. * rate);
+    }
+    // Session::carry_transport: a replacement engine starts at the current beat.
+    Transport carry_transport(AppEngine *next) const {
+        Transport anchor = transport;
+        anchor.beat = transport_beat();
+        anchor.frame = 0;
+        if (app_engine_native(next).transport(anchor.bpm, anchor.playing, anchor.beat) != WS2_OK) anchor.beat = 0;
+        return anchor;
+    }
+    const ws2_data_slot *data_slot(const ws2_descriptor *d, const std::string &id, uint32_t &index) {
+        const auto count =
+            d->struct_size >= offsetof(ws2_descriptor, data_slots) + sizeof(d->data_slots) ? d->data_slot_count : 0;
+        for (index = 0; index < count; ++index)
+            if (id == d->data_slots[index].id) return &d->data_slots[index];
+        throw Refusal{"invalid", "data." + id + ": unknown slot"};
+    }
+    // Session::commit: an edit (not loadGraph) validates every changed or removed data slot as a live edit.
+    void validate_data_edits(const Json &candidate) {
+        for (const auto &m : candidate["modules"]) {
+            const auto data = m.value("data", Json::object());
+            need(data.is_object(), "invalid", "data: expected object");
+            auto old = std::find_if(patch["modules"].begin(), patch["modules"].end(), [&](const Json &n) {
+                return n.at("id") == m.at("id") && n.at("module") == m.at("module");
+            });
+            const auto prior = old == patch["modules"].end() ? Json::object() : old->value("data", Json::object());
+            const auto *d = descriptor(m);
+            auto pack = [&](const ws2_data_slot &slot, const Json &value) {
+                std::vector<uint8_t> packed;
+                std::string diagnostic;
+                if (!ws::data_layout::pack_data_slot(slot, value, ws::data_layout::DataLoad::Edit, packed, diagnostic,
+                                                     nullptr, app_engine_data_validator(catalogue.get(), d)))
+                    throw Refusal{"invalid", diagnostic};
+            };
+            for (auto it = data.begin(); it != data.end(); ++it) {
+                if (prior.contains(it.key()) && prior.at(it.key()) == it.value()) continue;
+                uint32_t index = 0;
+                pack(*data_slot(d, it.key(), index), it.value());
+            }
+            const auto count =
+                d->struct_size >= offsetof(ws2_descriptor, data_slots) + sizeof(d->data_slots) ? d->data_slot_count : 0;
+            for (uint32_t slot = 0; slot < count; ++slot)
+                if (prior.contains(d->data_slots[slot].id) && !data.contains(d->data_slots[slot].id))
+                    pack(d->data_slots[slot], Json::object()); // removal resets the slot to its defaults
+        }
+    }
 
     const ws2_descriptor *descriptor(const Json &m) {
         auto type = m.at("module").get<std::string>();
@@ -122,6 +208,20 @@ struct Web {
             auto *d = descriptor(m);
             need(!m.value("inactive", false), "unavailable", "Module is inactive");
             if (!m.contains("version")) m["version"] = d->version;
+            // Session::execution: stored I/O rows and legacy Groove patterns become data slots.
+            try {
+                wirescape::document::migrate_io_module(m);
+            } catch (const std::exception &e) {
+                const std::string diagnostic = e.what();
+                if (diagnostic.rfind("data.", 0) == 0 || diagnostic.rfind("data:", 0) == 0)
+                    throw Refusal{"invalid", diagnostic};
+                throw Refusal{"refused", "Graph configuration or state refused"};
+            }
+            try {
+                wirescape::document::materialize_groove_legacy_data(m, id);
+            } catch (const std::exception &e) {
+                throw Refusal{"invalid", e.what()};
+            }
             if (std::string(d->id) == "essentials.output") output = std::min(output, id);
             auto values = m.value("parameters", Json::object());
             need(values.is_object());
@@ -205,14 +305,42 @@ struct Web {
     // false when a whole new engine replaced it (crossfade). `edit` is false for
     // loadGraph, which always restarts, as the sidecar's D5 path does.
     bool commit(Json candidate, bool edit) {
+        auto t = Clock::now();
+        profile = {};
         candidate = execution(std::move(candidate));
+        // 0008 decision 5: only loadGraph takes the transport from the document; every other
+        // commit keeps the live transport (Session::commit).
+        if (edit && live) {
+            const auto settings = patch.find("settings");
+            if (settings != patch.end() && settings->contains("transport"))
+                candidate["settings"]["transport"] = settings->at("transport");
+            else
+                candidate["settings"].erase("transport");
+            validate_data_edits(candidate);
+        }
         using wirescape::document::telemetry::Sampler;
         auto planned = [&] {
             return Sampler(wirescape::document::telemetry::plan(candidate, catalogue.get(), /*phase_enabled=*/true,
                                                                 /*groove_enabled=*/true));
         };
+        profile.execution = ms_since(t);
+        t = Clock::now();
         Sampler next_telemetry = planned();
-        Owner next = build(candidate, next_telemetry);
+        profile.plan = ms_since(t);
+        t = Clock::now();
+        // On the live path the candidate skips module prepare for every instance the replan keeps
+        // (Config::prepare_like): a structural edit no longer re-prepares Tape's, Spectral Blur's or
+        // Sound Field's buffers only to throw them away. The fallback below builds in full.
+        if (edit && live && reuse_prepared) config.prepare_like = &app_engine_native(live.get());
+        Owner next = [&] {
+            struct Clear {
+                wirescape::engine2::Config &c;
+                ~Clear() { c.prepare_like = nullptr; }
+            } clear{config};
+            return build(candidate, next_telemetry);
+        }();
+        profile.build = ms_since(t);
+        t = Clock::now();
         if (edit && live) {
             // Live path (Session::commit): the running engine keeps every instance whose ID,
             // descriptor and config bytes are unchanged, with its DSP state, held notes and
@@ -221,6 +349,7 @@ struct Web {
             // and within replan's three-block bound; it is never waited on here.
             const auto timeout = uint64_t(3.e9 * config.max_block / config.sample_rate);
             const int result = app_engine_replan(live.get(), next.get(), timeout);
+            profile.replan = ms_since(t);
             if (result == WS2_OK) {
                 next.reset(); // the candidate's duplicates of retained instances
                 telemetry.swap(next_telemetry); // Engine2 counts restart at every replan.
@@ -243,18 +372,71 @@ struct Web {
             next_telemetry = planned();
             next = build(candidate, next_telemetry);
         }
+        // loadGraph starts at beat 0 from its document; any other replacement keeps the current beat.
+        Transport next_transport;
+        if (edit && live) {
+            next_transport = carry_transport(next.get());
+        } else {
+            const auto &t = candidate["settings"].value("transport", Json::object());
+            next_transport.bpm = t.value("bpm", 120.);
+            next_transport.playing = t.value("playing", true);
+        }
         if (live) {
             app_engine_panic(live.get());
             old = std::move(live);
             fade = kFadeFrames;
         }
         live = std::move(next);
+        transport = next_transport;
         telemetry.swap(next_telemetry); // Reset cumulative event cursors on every commit.
         patch = std::move(candidate);
         held.clear();
         rebuild_routes();
         ++generation;
         return false;
+    }
+    // applyGraph fast path (web only): a document that differs from the running one only in parameter values,
+    // modulation amounts or `ui` needs no new graph. Amounts go to the live edges here and parameters as events
+    // in reconcile, exactly as a replan that kept every instance would deliver them, without building a
+    // candidate (a 40-module graph's build costs the audio thread several milliseconds). False: commit instead.
+    bool retune(Json candidate) {
+        if (!live) return false;
+        candidate = execution(std::move(candidate));
+        const auto settings = patch.find("settings");
+        if (settings != patch.end() && settings->contains("transport"))
+            candidate["settings"]["transport"] = settings->at("transport");
+        else
+            candidate["settings"].erase("transport");
+        auto shape = [](Json p) {
+            p.erase("ui");
+            for (auto &m : p["modules"]) m.erase("parameters");
+            for (auto &c : p["connections"])
+                if (c.value("kind", "") == "modulation") c.erase("amount");
+            return p;
+        };
+        if (shape(candidate) != shape(patch)) return false;
+        auto &engine = app_engine_native(live.get());
+        const auto &cables = patch.at("connections");
+        for (const auto &c : candidate["connections"]) {
+            if (c.value("kind", "") != "modulation") continue;
+            const auto key = identity(c);
+            const auto found = std::find_if(cables.begin(), cables.end(), [&](const Json &o) { return identity(o) == key; });
+            if (found == cables.end()) return false;
+            if (found->at("amount") == c.at("amount")) continue;
+            const auto from = integer(c.at("from").at("module")), to = integer(c.at("to").at("module"));
+            auto *source = engine.descriptor(from);
+            auto *destination = engine.descriptor(to);
+            if (!source || !destination) return false;
+            auto *out = port(source, c.at("from").at("port").get<std::string>(), true);
+            auto *param = parameter(destination, c.at("to").at("port").get<std::string>());
+            // A refusal part way leaves earlier amounts applied; the full commit then sets every amount.
+            if (engine.set_mod_amount(from, uint32_t(out - source->outputs), to, uint32_t(param - destination->params),
+                                      c.at("amount").get<float>()) != WS2_OK)
+                return false;
+        }
+        patch = std::move(candidate);
+        ++generation;
+        return true;
     }
     // applyGraph after a successful commit (Session::reconcile_graph, ENGINE_PROTOCOL applyGraph).
     // Never throws: the graph and generation have already advanced, so the reply is ok.
@@ -460,7 +642,86 @@ struct Web {
             keyboard(type == "noteOn", key, velocity);
             return nullptr;
         }
+        // Capability outputGain: the live output level in dB, -40..+12, 0 = unity. No graph change,
+        // gen unchanged; the render ramps to it over one block. The page keeps the setting.
+        if (type == "setOutputGain") {
+            gain_db = number(command.at("db"), WS_OUTPUT_GAIN_DB_MIN, WS_OUTPUT_GAIN_DB_MAX);
+            gain_target = ws_output_gain_from_db(gain_db);
+            return nullptr;
+        }
         need(bool(live), "unavailable", "No graph loaded");
+        // TR1h (0008 decisions 2-5), Session setTransport: omitted fields keep their value; beat locates.
+        if (type == "setTransport") {
+            const double bpm = command.contains("bpm") ? number(command.at("bpm"), 20., 300.) : transport.bpm;
+            bool playing = transport.playing;
+            if (command.contains("playing")) {
+                need(command.at("playing").is_boolean());
+                playing = command.at("playing").get<bool>();
+            }
+            std::optional<double> beat;
+            if (command.contains("beat")) beat = number(command.at("beat"), 0., std::numeric_limits<double>::max());
+            auto &engine = app_engine_native(live.get());
+            const auto frame = live_frame();
+            const auto current = transport_beat();
+            const int result = engine.transport(bpm, playing, beat);
+            need(result != WS2_CAPACITY, "busy", "Event queue full");
+            need(result == WS2_OK, "unavailable", "Transport unavailable");
+            transport.bpm = bpm;
+            transport.playing = playing;
+            transport.beat = beat.value_or(current);
+            transport.frame = frame;
+            patch["settings"]["transport"] = {{"bpm", bpm}, {"playing", playing}};
+            return nullptr;
+        }
+        // Session ccMap.set: one CC row through the legacy parser, then a setData of the whole slot.
+        if (type == "ccMap.set") {
+            const auto id = integer(command.at("moduleId"));
+            const auto &m = node(patch, id);
+            need(m.at("module") == "midi.cc_to_cv", "not-found", "No such CC mapping module");
+            const auto row = integer(command.at("row"), 0, UINT32_MAX);
+            need(row < 8, "limit", "CC row capacity exceeded");
+            const auto &mapping = command.at("mapping");
+            need(mapping.is_object());
+            integer(mapping.at("channel"), 0, 16);
+            integer(mapping.at("controller"), 0, 127);
+            Json rows = Json::array();
+            for (uint32_t i = 0; i < row; ++i) rows.push_back(Json::object());
+            rows.push_back(mapping);
+            Json converted;
+            try {
+                converted = wirescape::document::legacy_io_data("midi.cc_to_cv", {{"rows", rows}}, id);
+            } catch (const std::exception &e) {
+                throw Refusal{"invalid", e.what()};
+            }
+            auto value = m.at("data").at("mapping");
+            value["rows"][row] = converted.at("rows").at(row);
+            return apply({{"type", "setData"}, {"moduleId", id}, {"slot", "mapping"}, {"value", value}});
+        }
+        // Session setData: validate and pack on this thread, then one data packet to the running
+        // instance; the document changes only when the engine took it.
+        if (type == "setData") {
+            const auto id = integer(command.at("moduleId"));
+            auto &m = node(patch, id);
+            const auto *d = descriptor(m);
+            need(command.at("slot").is_string(), "invalid", "data.slot: expected string");
+            const auto slot_id = command.at("slot").get<std::string>();
+            uint32_t index = 0;
+            const auto &slot = *data_slot(d, slot_id, index);
+            const auto value =
+                wirescape::document::complete_io_slot(m.at("module").get<std::string>(), slot_id, command.at("value"));
+            std::vector<uint8_t> packed;
+            std::string error;
+            if (!ws::data_layout::pack_data_slot(slot, value, ws::data_layout::DataLoad::Edit, packed, error, nullptr,
+                                                 app_engine_data_validator(catalogue.get(), d)))
+                throw Refusal{"invalid", error};
+            const auto result = app_engine_native(live.get()).set_data_packed(id, index, packed);
+            need(result != WS2_CAPACITY, "busy", "Data queue full");
+            need(result != WS2_INVALID, "invalid", "Invalid data slot");
+            need(result == WS2_OK, "unavailable", "Data slot unavailable");
+            if (!m.contains("data") || !m["data"].is_object()) m["data"] = Json::object();
+            m["data"][slot_id] = value;
+            return nullptr;
+        }
         // Replace semantics, at most 8 instances (Session, ENGINE_PROTOCOL subscribeReadouts).
         if (type == "subscribeReadouts") {
             const auto &ids = command.at("moduleIds");
@@ -522,8 +783,11 @@ struct Web {
             // A whole document, validated like loadGraph, in the same module-ID namespace and
             // through the live replan: unchanged modules keep their instances (ENGINE_PROTOCOL).
             const Json before = patch;
-            const bool live_path = commit(command.at("patch"), true);
-            return reconcile(before, live_path);
+            const bool live_path = retune(command.at("patch")) || commit(command.at("patch"), true);
+            const auto t = Clock::now();
+            auto result = reconcile(before, live_path);
+            profile.reconcile = ms_since(t);
+            return result;
         }
         // Edits keep the committed output routes, as the sidecar does; only removeModule
         // drops the removed module's routes (and re-derives them when none are left).
@@ -605,6 +869,16 @@ struct Web {
         }
         peak = p;
         this->frames = frames;
+        // Output level and the desktop's soft safety limiter (host/audio/callback_render.h): a linear
+        // ramp from the last block's gain to the target, bit-exact below -1 dBFS at unity.
+        const float from = gain, to = gain_target;
+        const float step = (to - from) / float(std::max<uint32_t>(frames, 1));
+        for (uint32_t i = 0; i < frames; ++i) {
+            const float g = step != 0.f ? from + step * float(i + 1) : to;
+            left[i] = ws_output_sample(left[i] * g);
+            right[i] = ws_output_sample(right[i] * g);
+        }
+        gain = to;
     }
 };
 Web *web = nullptr;
@@ -652,13 +926,20 @@ Json catalogue_json(AppEngine *engine) {
             params.push_back(value);
         }
         Json entry = {{"id", d->id}, {"name", d->name}, {"category", wirescape_sidecar_category(d->id)}, {"ports", ports}, {"parameters", params}};
+        // A100 (Session catalogue): declared data slots, so Studio sends setData.
+        if (d->struct_size >= offsetof(ws2_descriptor, data_slots) + sizeof(d->data_slots) && d->data_slots &&
+            d->data_slot_count) {
+            Json slots = Json::array();
+            for (uint32_t slot = 0; slot < d->data_slot_count; ++slot) slots.push_back(d->data_slots[slot].id);
+            entry["data_slots"] = std::move(slots);
+        }
         if (auto table = wirescape::document::telemetry::readout_catalogue(d); !table.empty())
             entry["readouts"] = std::move(table);
         result.push_back(std::move(entry));
     }
     // What this engine implements beyond the bridge's own list; WebBridge advertises it in
     // hello.capabilities, so an older wasm never claims applyGraph or telemetry.readouts.
-    return {{"modules", result}, {"capabilities", Json::array({"applyGraph", "telemetry.readouts"})}};
+    return {{"modules", result}, {"capabilities", Json::array({"applyGraph", "telemetry.readouts", "transport", "outputGain"})}};
 }
 } // namespace
 
@@ -674,6 +955,7 @@ int wsw_init(double sample_rate) {
     w->config.max_nodes = 64;
     w->config.event_budget = 2048;
     w->config.inline_adoption = true; // commands run between renders on the worklet thread
+    w->config.prepare_once = true;    // each module is prepared once per build, not twice
     w->catalogue.reset(app_engine_create(&w->config));
     if (!w->catalogue) {
         delete w;
@@ -709,9 +991,31 @@ const char *wsw_telemetry() {
     web->settle();
     Json meters = Json::object(), scope = Json::object(), outputs = Json::object();
     if (web->live && web->patch.contains("outputs") && !web->patch["outputs"].empty()) {
+        // Every essentials.output reports its own bus channel(s), as Session::telemetry: one Output
+        // feeding both sides gives [L,R]; a per-side Output gives [peak,peak] of its channel.
+        std::map<uint32_t, std::array<float, 2>> levels;
+        std::map<uint32_t, std::array<bool, 2>> seen;
+        for (const auto &route : web->patch["outputs"]) {
+            if (route.value("port", "") != "audio" || !route.contains("module") || !route.contains("bus_channel"))
+                continue;
+            const auto id = integer(route["module"]);
+            const auto found = std::find_if(web->patch["modules"].begin(), web->patch["modules"].end(),
+                                            [&](const Json &m) { return m.at("id") == id; });
+            if (found == web->patch["modules"].end() || found->value("module", "") != "essentials.output") continue;
+            const auto channel = integer(route["bus_channel"], 0, 15);
+            const float level = app_engine_channel_peak(web->live.get(), channel);
+            auto &l = levels[id];
+            auto &s = seen[id];
+            if (channel == 1) l[1] = level, s[1] = true;
+            else if (channel == 0) l[0] = level, s[0] = true;
+            else l[0] = std::max(l[0], level), s[0] = true;
+        }
+        for (const auto &[id, l] : levels) {
+            const auto &s = seen[id];
+            meters[std::to_string(id)] = Json::array({s[0] ? l[0] : l[1], s[1] ? l[1] : l[0]});
+        }
+        // A 64-point view of the last block for the first Output module's scope.
         auto id = std::to_string(integer(web->patch["outputs"][0]["module"]));
-        meters[id] = Json::array({web->peak, web->peak});
-        // A 64-point view of the last block for the Output module's scope.
         Json points = Json::array();
         uint32_t n = std::max<uint32_t>(web->frames, 1);
         for (uint32_t i = 0; i < 64; ++i) points.push_back(web->left[std::min(n - 1, i * n / 64)]);
@@ -741,6 +1045,30 @@ const char *wsw_telemetry() {
     web->reply = result.dump();
     return web->reply.c_str();
 }
+#ifdef WIRESCAPE_SOUND_FIELD_ASSET
+int16_t *wsw_recordings() { return sound_field::kAssetSamples; }
+uint32_t wsw_recordings_bytes() { return sound_field::kAssetSampleCount * 2; }
+#else
+int16_t *wsw_recordings() { return nullptr; }
+uint32_t wsw_recordings_bytes() { return 0; }
+#endif
+// Retired-tail cleanup without building telemetry (the page is hidden and draws none).
+void wsw_settle() {
+    if (web) web->settle();
+}
+// The graph generation of the last reply, so the worklet labels telemetry without parsing replies.
+double wsw_generation() { return web ? double(web->generation) : 0; }
+// The status fields only the engine knows (Session::status): transport and output level.
+const char *wsw_status() {
+    if (!web) return "{}";
+    Json status = Json::object();
+    if (web->live)
+        status["transport"] = {
+            {"bpm", web->transport.bpm}, {"playing", web->transport.playing}, {"beat", web->transport_beat()}};
+    if (web->gain_db != 0) status["outputGainDb"] = web->gain_db; // absent = 0 dB, as on desktop
+    web->reply = status.dump();
+    return web->reply.c_str();
+}
 float *wsw_render(uint32_t frames) {
     if (!web || frames > kMaxFrames) return nullptr;
     web->render(frames);
@@ -757,5 +1085,9 @@ void wsw_shutdown() {
     web = nullptr;
 }
 AppEngine *wsw_live_engine() { return web ? web->live.get() : nullptr; }
+const double *wsw_profile() { return web ? &web->profile.execution : nullptr; }
+void wsw_reuse_prepared(bool on) {
+    if (web) web->reuse_prepared = on;
+}
 #endif
 }

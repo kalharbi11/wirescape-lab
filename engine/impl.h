@@ -129,7 +129,11 @@ struct Engine::Impl {
     void settle_layout() noexcept;
     bool finish_prepare();
     bool resolve_taps();
-    bool setup(Node &);
+    // live: the matching instance of Config::prepare_like (module prepare skipped; see Instance::borrowed).
+    // ports_only: create and query ports only (add_node of a prepare_like candidate; prepare() runs setup again).
+    bool setup(Node &, const Instance *live = nullptr, bool ports_only = false);
+    // Config::prepare_like's instance that a replan of it would keep in place of `instance`, or null.
+    const Instance *kept_by_replan(const Instance &instance) const;
     bool valid_target(const Node &, uint32_t, const ws2_event &) const;
     bool admit(Node &, uint32_t, const ws2_event &, uint64_t, uint64_t, bool cleanup = false);
     Edge *find_mod_edge(uint32_t from, uint32_t output, uint32_t to, uint32_t input) noexcept;

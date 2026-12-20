@@ -183,7 +183,7 @@ export class SoundFieldPane implements Pane {
     for (const type of ['keydown', 'focusout'])
       this.root.addEventListener(type, () => this.root.classList.remove('by-pointer'), true);
 
-    this.offTicker = c.ticker.bind(id, t => this.tick(t));
+    this.offTicker = c.ticker.bind(id, t => this.tick(t), true); // grains fade between telemetry frames
     this.refresh();
   }
 

@@ -62,3 +62,4 @@ apps/desktop/playwright-report/
 
 # Web demo engine (built by .github/workflows/web-demo.yml)
 apps/studio/public/web/wirescape.wasm
+apps/studio/public/web/wirescape-recordings.bin

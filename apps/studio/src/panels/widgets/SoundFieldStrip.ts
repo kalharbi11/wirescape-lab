@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { onDoubleActivate } from '../../app/touch';
 import type { ModuleParam } from '../../modules/types';
 import { normToValue, valueToNorm } from '../../modules/registry';
 import { el } from '../../app/dom';
@@ -50,10 +51,13 @@ export class StripSlider {
         const v = normToValue(p, clamp((ev.clientX - b.left) / b.width, 0, 1));
         return o.snap && !ev.shiftKey ? clamp(Math.round(v / o.snap) * o.snap, p.minimum, p.maximum) : v;
       };
+      const before = o.get(p.id);
+      let moved = false;
       let last = at(e);
       o.set(p.id, last, false);
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
+        moved ||= Math.abs(ev.clientX - e.clientX) > 8;
         last = at(ev);
         o.set(p.id, last, false);
       };
@@ -62,14 +66,13 @@ export class StripSlider {
         r.removeEventListener('pointermove', move);
         r.removeEventListener('pointerup', up);
         r.removeEventListener('pointercancel', up);
-        o.set(p.id, last, true);
+        o.set(p.id, ev.type === 'pointercancel' && !moved ? before : last, true);
       };
       r.addEventListener('pointermove', move);
       r.addEventListener('pointerup', up);
       r.addEventListener('pointercancel', up);
     });
-    r.addEventListener('dblclick', e => {
-      e.preventDefault(); e.stopPropagation();
+    onDoubleActivate(r, () => {
       const p = o.param();
       if (p) o.set(p.id, p.default, true);
     });

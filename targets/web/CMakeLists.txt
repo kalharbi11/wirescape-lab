@@ -7,6 +7,11 @@ project(WirescapeWeb LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+option(WS_WEB_LTO "Link-time optimisation for wirescape.wasm (measured: see DESIGN.md)" OFF)
+if(EMSCRIPTEN AND WS_WEB_LTO)
+  add_compile_options(-flto)
+  add_link_options(-flto)
+endif()
 if(EMSCRIPTEN)
   # 128-bit SIMD for every target, upstream module code included: about one point less CPU on a busy
   # patch with bit-identical output. Needs Chrome 91+, Firefox 89+, Safari 16.4+ (iOS 16.4).
@@ -68,6 +73,11 @@ target_include_directories(web_module_dependencies INTERFACE ${native}/sdk/inclu
   ${native}/host/include ${native}/sdk ${native}/engine ${native}/engine/voice)
 target_compile_definitions(web_module_dependencies INTERFACE WS_ENGINE_BUILD)
 target_link_libraries(web_module_dependencies INTERFACE web_macro web_voice)
+if(EMSCRIPTEN)
+  # Sound Field's recordings (4.5 MB) become a separate file the page fetches only for a patch that uses
+  # the module (modules/sound_field/recordings.cmake); the wasm keeps a zeroed buffer. Native builds embed them.
+  set(SOUND_FIELD_RECORDINGS_ASSET ${CMAKE_CURRENT_BINARY_DIR}/wirescape-recordings.bin)
+endif()
 include(${native}/engine/control/module_registry.cmake)
 ws_builtin_registry(web_core "${native}" web_module_dependencies)
 
@@ -100,8 +110,9 @@ if(EMSCRIPTEN)
   # Standalone module (no JS glue): the worklet instantiates it with a few WASI stubs.
   add_executable(wirescape_web web_engine.cpp)
   target_link_libraries(wirescape_web PRIVATE web_core)
+  target_compile_definitions(wirescape_web PRIVATE WIRESCAPE_SOUND_FIELD_ASSET)
   set_target_properties(wirescape_web PROPERTIES OUTPUT_NAME wirescape SUFFIX .wasm)
-  set(ws_exports _wsw_init,_wsw_catalogue,_wsw_command,_wsw_telemetry,_wsw_render,_wsw_right,_wsw_peak,_wsw_midi,_wsw_alloc,_wsw_free)
+  set(ws_exports _wsw_init,_wsw_catalogue,_wsw_command,_wsw_telemetry,_wsw_status,_wsw_settle,_wsw_generation,_wsw_recordings,_wsw_recordings_bytes,_wsw_render,_wsw_right,_wsw_peak,_wsw_midi,_wsw_alloc,_wsw_free)
   target_link_options(wirescape_web PRIVATE -sSTANDALONE_WASM=1 --no-entry -sALLOW_MEMORY_GROWTH=1
     -sINITIAL_MEMORY=33554432 -sSTACK_SIZE=1048576 -sEXPORTED_FUNCTIONS=${ws_exports} -sERROR_ON_UNDEFINED_SYMBOLS=0)
   # Native wasm exceptions: no JS glue needed (Chrome 95+, Firefox 100+, Safari 15.2+). SIMD (top of file) raises Safari to 16.4+.
@@ -119,4 +130,5 @@ else()
   add_test(NAME web_macro_48000 COMMAND web_engine_tests --macro-48000)
   add_test(NAME web_midi COMMAND web_engine_tests --midi ${native}/host/examples)
   add_test(NAME web_live_edits COMMAND web_engine_tests --live)
+  add_test(NAME web_data COMMAND web_engine_tests --data ${native}/modules)
 endif()

@@ -55,7 +55,7 @@ function wire(
     btn.classList.add('on');
     frame = 0;
     const p = panel;
-    unbind = ticker.bindGlobal(() => p.tick(frame++, performance.now()));
+    unbind = ticker.bindGlobal(() => p.tick(frame++, performance.now()), true);
   };
   const hide = () => {
     if (!open || pinned) return;

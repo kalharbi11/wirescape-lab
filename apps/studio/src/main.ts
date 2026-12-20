@@ -12,9 +12,11 @@ import './styles/displays.css';
 import './styles/info.css';
 import './styles/chrome.css';
 import { App } from './app/App';
+import { guardViewport } from './app/viewportGuard';
 
 const mount = document.getElementById('root');
 if (!mount) throw new Error('No #root element');
+guardViewport(mount);
 
 // Web demo build (VITE_WIRESCAPE_WEB=1): the WebAssembly engine stands in for Electron.
 if (import.meta.env.VITE_WIRESCAPE_WEB === '1') await (await import('./web/start')).startWeb();

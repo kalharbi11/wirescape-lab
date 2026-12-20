@@ -7,6 +7,8 @@
  * The worklet measures its render load; it reaches Studio as `status` pushes.
  */
 import type { WebMidiControl, WirescapeBridge } from '../engine/RealEngine';
+import { listPatches, readPatch, validName, writePatch } from './library';
+import { askSave } from './saveDialog';
 
 type Message = Record<string, unknown>;
 type Reply = { ok: boolean; gen: string; code?: string; message?: string; result?: unknown };
@@ -18,9 +20,16 @@ type MidiAccess = { inputs: Map<string, MidiInput>; onstatechange: (() => void) 
 type Input = { input: MidiInput; source: number; enabled: boolean; handler: (e: { data: Uint8Array | null }) => void };
 
 const NO_DEVICES = new Set(['listAudioDevices']);
-const IGNORED = new Set(['selectAudioDevice', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOutputGain', 'setOsc']);
+const IGNORED = new Set(['selectAudioDevice', 'setSampleRate', 'setBufferFrames', 'setOutputChannels', 'setOsc']);
 /** Capabilities the engine itself may declare (wsw_catalogue's `capabilities`); an older wasm declares none. */
-const ENGINE_CAPABILITIES = new Set(['applyGraph', 'telemetry.readouts']);
+const ENGINE_CAPABILITIES = new Set(['applyGraph', 'telemetry.readouts', 'transport', 'outputGain']);
+/** Commands after which the engine's status (transport, output level) is asked for at once. */
+const STATUS_AFTER = new Set(['setTransport', 'setOutputGain', 'loadGraph', 'applyGraph']);
+/** The page's own requests to the worklet (restoring the saved output level); their replies stay here. */
+const INTERNAL = 'web-internal-';
+/** Where the output level is kept between visits (the desktop keeps audio.outputGainDb in its settings). */
+const GAIN_KEY = 'wirescape.web.outputGainDb';
+type EngineStatus = { transport?: Message; outputGainDb?: number };
 /** The engine routes at most 16 inputs, like the desktop MIDI service. */
 const MAX_INPUTS = 16;
 
@@ -33,6 +42,19 @@ export class WebBridge implements WirescapeBridge {
   private session = 'web-' + Math.random().toString(36).slice(2, 10);
   private gen = '0';
   private hello?: Message;
+  private module?: WebAssembly.Module;
+  /** What this engine implements beyond the bridge's base list. */
+  private engineCapabilities: string[] = [];
+  /** The engine's half of status pushes (wsw_status): transport and output level. */
+  private engineStatus: EngineStatus = {};
+  private encoder = new TextEncoder();
+  private base = '';
+  /** Size of Sound Field's recordings file this engine needs (0: compiled in, nothing to fetch). */
+  private recordingsBytes = 0;
+  private recordingsSent = false;
+  private fetchingRecordings = false;
+  private noticeCbs = new Set<(text: string) => void>();
+  private decoder = new TextDecoder();
   /** The hello's audio block; `status` pushes repeat it with the latest measured load. */
   private audio?: Message & { cpuPercent: number; dropouts: number };
   private started = Date.now();
@@ -42,6 +64,8 @@ export class WebBridge implements WirescapeBridge {
   /** True only after suspend(): the page asked for silence, so taps must not resume it. */
   private held = false;
   private audioStateCbs = new Set<(running: boolean) => void>();
+  /** True once the engine sends `status` messages (wsw_status); `load` alone then pushes nothing. */
+  private statusFollows = false;
   private midiState: WebMidiControl['state'] =
     typeof navigator !== 'undefined' && typeof (navigator as { requestMIDIAccess?: unknown }).requestMIDIAccess === 'function'
       ? 'idle' : 'unsupported';
@@ -85,26 +109,18 @@ export class WebBridge implements WirescapeBridge {
     });
     const within = <T>(p: Promise<T>): Promise<T> => Promise.race([p, deadline]);
     try {
+      const processorUrl = options.processorUrl ?? base + 'web/ws-processor.js';
       const [module] = await within(Promise.all([
         WebAssembly.compileStreaming(fetch(base + 'web/wirescape.wasm')),
-        context.audioWorklet.addModule(options.processorUrl ?? base + 'web/ws-processor.js'),
+        context.audioWorklet.addModule(processorUrl),
       ]));
-      const created = new AudioWorkletNode(context, 'wirescape-engine', {
-        numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { module },
-      });
-      node = created;
-      const ready = new Promise<Message>((resolve, reject) => {
-        created.onprocessorerror = () => reject(new Error('the audio engine stopped while starting'));
-        created.port.onmessage = e => {
-          const m = e.data as Message;
-          if (m.kind === 'ready') resolve(m);
-          else if (m.kind === 'failed') reject(new Error(String(m.message)));
-        };
-      });
-      created.connect(context.destination);
+      this.module = module;
+      this.base = base;
+      const created = this.createNode(context, module);
+      node = created.node;
+      created.node.connect(context.destination);
       await within(resumed);
-      const served = (await within(ready)).catalogue;
-      if (served && typeof served === 'object') catalogue = served as Message;
+      catalogue = await within(created.ready);
     } catch (error) {
       // A failed attempt leaves nothing running, so "Try again" starts clean.
       if (node) { node.port.onmessage = null; node.onprocessorerror = null; node.disconnect(); }
@@ -114,36 +130,131 @@ export class WebBridge implements WirescapeBridge {
       clearTimeout(timer);
     }
     this.context = context;
-    this.node = node;
     this.keepRunning(context);
-    node.onprocessorerror = () =>
-      this.emit({ v: 0, type: 'app.engineExited', session: this.session, message: 'Audio engine stopped.' });
-    node.port.onmessage = e => this.receive(e.data as Message);
+    this.adopt(node);
     const latencyMs = Math.round(((context.baseLatency || 0) + (context.outputLatency || 0)) * 10000) / 10;
     // CPU 0 until the worklet's first load window (~0.5 s) arrives as a status push.
     this.audio = {
       state: 'running', deviceId: 'browser', deviceName: 'Browser audio', sampleRate: context.sampleRate,
       bufferFrames: 128, latencyMs, cpuPercent: 0, dropouts: this.underruns(),
     };
-    // The engine lists what it implements next to its modules; hello carries the modules alone.
-    const { capabilities: declared, ...modules } = catalogue;
-    const engineCapabilities = Array.isArray(declared)
-      ? declared.filter((c): c is string => typeof c === 'string' && ENGINE_CAPABILITIES.has(c)) : [];
-    this.hello = {
-      v: 0, type: 'hello', session: this.session, protocol: 0,
-      engine: { version: 'web', sha: 'wasm' }, capabilities: ['telemetry.playhead', ...engineCapabilities],
-      catalogue: modules,
-      audio: { ...this.audio },
-      midi: { devices: this.midiDevices(), activity: {} },
-    };
-    this.emit(this.hello);
-    this.postMidiSources();
+    this.announce(catalogue);
     // A returning visitor who already allowed MIDI gets it back without a click. Automated
     // browsers never auto-connect, so tests cannot open a real device.
     const permissions = (navigator as { permissions?: { query(d: { name: string }): Promise<{ state: string }> } }).permissions;
     if (this.midiState === 'idle' && !navigator.webdriver && permissions) {
       void permissions.query({ name: 'midi' }).then(p => { if (p.state === 'granted') void this.connectMidi(); }, () => undefined);
     }
+    // Hidden pages draw nothing: the worklet stops building telemetry until the page is visible again.
+    document.addEventListener('visibilitychange', () =>
+      this.node?.port.postMessage({ kind: 'telemetryOn', on: document.visibilityState !== 'hidden' }));
+  }
+
+  /** A worklet node running a fresh engine instance of the compiled module; `ready` is its catalogue. */
+  private createNode(context: AudioContext, module: WebAssembly.Module): { node: AudioWorkletNode; ready: Promise<Message> } {
+    const node = new AudioWorkletNode(context, 'wirescape-engine', {
+      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { module },
+    });
+    const ready = new Promise<Message>((resolve, reject) => {
+      node.onprocessorerror = () => reject(new Error('the audio engine stopped while starting'));
+      node.port.onmessage = e => {
+        const m = e.data as Message;
+        if (m.kind === 'ready') {
+          this.recordingsBytes = Number(m.recordingsBytes) || 0;
+          resolve(m.catalogue && typeof m.catalogue === 'object' ? m.catalogue as Message : {});
+        }
+        else if (m.kind === 'failed') reject(new Error(String(m.message)));
+      };
+    });
+    return { node, ready };
+  }
+  private adopt(node: AudioWorkletNode): void {
+    this.node = node;
+    node.onprocessorerror = () =>
+      this.emit({ v: 0, type: 'app.engineExited', session: this.session, message: 'Audio engine stopped.' });
+    node.port.onmessage = e => this.receive(e.data as Message);
+    if (document.visibilityState === 'hidden') node.port.postMessage({ kind: 'telemetryOn', on: false });
+  }
+  /** hello for a (re)started engine, then the page state the engine needs: MIDI inputs and output level. */
+  private announce(catalogue: Message): void {
+    // The engine lists what it implements next to its modules; hello carries the modules alone.
+    const { capabilities: declared, ...modules } = catalogue;
+    this.engineCapabilities = Array.isArray(declared)
+      ? declared.filter((c): c is string => typeof c === 'string' && ENGINE_CAPABILITIES.has(c)) : [];
+    this.engineStatus = {};
+    const db = this.savedGain();
+    if (db !== 0 && this.engineCapabilities.includes('outputGain')) {
+      this.engineStatus.outputGainDb = db;
+      this.post({ type: 'setOutputGain', db }, INTERNAL + 'gain');
+    }
+    this.hello = {
+      v: 0, type: 'hello', session: this.session, protocol: 0,
+      engine: { version: 'web', sha: 'wasm' },
+      capabilities: ['telemetry.playhead', ...this.engineCapabilities],
+      catalogue: modules,
+      audio: this.audioStatus(),
+      midi: { devices: this.midiDevices(), activity: {} },
+    };
+    this.emit(this.hello);
+    this.postMidiSources();
+  }
+  private savedGain(): number {
+    try {
+      const db = Number(localStorage.getItem(GAIN_KEY) ?? 0);
+      return Number.isFinite(db) && db >= -40 && db <= 12 ? db : 0;
+    } catch { return 0; }
+  }
+  private audioStatus(): Message {
+    const audio: Message = { ...this.audio };
+    const db = this.engineStatus.outputGainDb;
+    if (typeof db === 'number' && db !== 0) audio.outputGainDb = db;
+    return audio;
+  }
+  private emitStatus(gen: string): void {
+    if (!this.audio) return;
+    const status: Message = { audio: this.audioStatus(), midi: { devices: this.midiDevices(), activity: {} } };
+    if (this.engineStatus.transport && this.engineCapabilities.includes('transport')) status.transport = this.engineStatus.transport;
+    this.emit({ v: 0, type: 'status', session: this.session, gen, status });
+  }
+  /** One protocol command to the worklet as UTF-8 bytes: the audio thread never encodes JSON text. */
+  private post(command: Message, id: string): void {
+    const bytes = this.encoder.encode(JSON.stringify(command));
+    this.node?.port.postMessage({ kind: 'command', id, bytes }, [bytes.buffer]);
+  }
+  private parse(bytes: unknown): Message | undefined {
+    if (!(bytes instanceof Uint8Array)) return undefined;
+    try { return JSON.parse(this.decoder.decode(bytes)) as Message; } catch { return undefined; }
+  }
+
+  /**
+   * app.restartEngine: a new worklet node with a fresh instance of the compiled engine, in the same
+   * AudioContext. The old node is dropped (its wasm memory with it), and a new hello starts a new
+   * session, as the desktop's restarted sidecar does; Studio then loads the patch again.
+   */
+  private async restart(): Promise<void> {
+    const context = this.context, module = this.module;
+    if (!context || !module) throw new Error('Audio has not started.');
+    const old = this.node;
+    this.node = undefined;
+    if (old) { old.port.onmessage = null; old.onprocessorerror = null; old.disconnect(); }
+    const created = this.createNode(context, module);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const catalogue = await Promise.race([created.ready, new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('the engine did not answer in time')), 10_000);
+      })]);
+      created.node.connect(context.destination);
+      this.adopt(created.node);
+      this.session = 'web-' + Math.random().toString(36).slice(2, 10);
+      this.gen = '0';
+      this.recordingsSent = false; // a fresh instance has an empty buffer
+      this.announce(catalogue);
+    } catch (error) {
+      created.node.port.onmessage = null;
+      created.node.disconnect();
+      this.emit({ v: 0, type: 'app.engineExited', session: this.session, message: 'Audio engine did not restart.' });
+      throw error;
+    } finally { clearTimeout(timer); }
   }
 
   /** Asks the browser for MIDI input access. Call from a user gesture; resolves when answered. */
@@ -230,11 +341,61 @@ export class WebBridge implements WirescapeBridge {
     if (type === 'listMidiDevices') return this.reply(id, { ok: true, gen: this.gen }, { result: { devices: this.midiDevices() } });
     if (type === 'setMidiEnabled') return this.setMidiEnabled(id, obj.deviceId, obj.on);
     if (IGNORED.has(type)) return this.reply(id, { ok: true, gen: this.gen });
+    if (type === 'setOutputGain') {
+      if (!this.engineCapabilities.includes('outputGain')) return this.reply(id, { ok: true, gen: this.gen });
+      if (typeof obj.db === 'number' && obj.db >= -40 && obj.db <= 12) {
+        try { localStorage.setItem(GAIN_KEY, String(obj.db)); } catch { /* private mode: this visit only */ }
+      }
+    }
+    if (type === 'app.restartEngine') {
+      if (!this.module) return this.reply(id, { ok: false, gen: this.gen, code: 'unavailable', message: 'Audio has not started.' });
+      this.reply(id, { ok: true, gen: this.gen });
+      void this.restart().catch(() => undefined);
+      return;
+    }
     if (!this.node) {
       return this.reply(id, { ok: false, gen: this.gen, code: 'unavailable', message: 'Audio has not started.' });
     }
     const { v: _v, id: _id, ...command } = obj;
-    this.node.port.postMessage({ kind: 'command', id, command });
+    const text = JSON.stringify(command);
+    if (this.recordingsBytes && !this.recordingsSent && text.includes('"essentials.sound_field"')) void this.fetchRecordings();
+    const bytes = this.encoder.encode(text);
+    this.node.port.postMessage({ kind: 'command', id, bytes }, [bytes.buffer]);
+    if (STATUS_AFTER.has(type)) this.node.port.postMessage({ kind: 'status' });
+  }
+  /**
+   * Sound Field's recordings (wirescape-recordings.bin, 4.5 MB) are fetched the first time a command
+   * names the module. Commands do not wait: the engine reads a silent buffer until the samples are
+   * copied into it. A failed or stalled download says so, and the next such command tries again.
+   */
+  private async fetchRecordings(): Promise<void> {
+    if (this.fetchingRecordings) return;
+    this.fetchingRecordings = true;
+    const size = this.recordingsBytes;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 120_000);
+    try {
+      const r = await fetch(this.base + 'web/wirescape-recordings.bin', { signal: abort.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const buffer = await r.arrayBuffer();
+      if (buffer.byteLength !== size) throw new Error('recordings do not match the engine');
+      // During a restart there is no node: the next command fetches again (from the HTTP cache).
+      if (this.node) {
+        this.node.port.postMessage({ kind: 'recordings', bytes: buffer }, [buffer]);
+        this.recordingsSent = true;
+      }
+    } catch {
+      for (const cb of [...this.noticeCbs]) cb('Sound Field recordings did not download. Reload the patch to try again.');
+    } finally {
+      clearTimeout(timer);
+      this.fetchingRecordings = false;
+    }
+  }
+
+  /** Short messages for the person using the page. */
+  onNotice(cb: (text: string) => void): () => void {
+    this.noticeCbs.add(cb);
+    return () => this.noticeCbs.delete(cb);
   }
 
   onMessage(cb: (m: Message) => void): () => void {
@@ -244,10 +405,31 @@ export class WebBridge implements WirescapeBridge {
     return () => this.listeners.delete(cb);
   }
 
-  /** Browser file picker; nothing leaves the machine. Resolves null when cancelled. */
-  openPatch(request?: { library: 'list' | 'read' | 'reset'; name?: string }): Promise<{ text: string; name: string } | null> {
-    if (request) return Promise.resolve(request.library === 'list' ? { name: 'User patches', text: '[]' } : null);
-    return new Promise(resolve => {
+  /** The library patch Save writes to (the desktop's opened file); null asks for a name. */
+  private target: string | null = null;
+  /** The name the Save dialog suggests: the last opened or saved patch. */
+  private suggestion = 'Untitled.json';
+  private known: string[] = [];
+
+  /**
+   * No request: the browser's file picker (nothing leaves the machine; resolves null when cancelled).
+   * A library request reads the browser's patch library (library.ts), as the desktop's patches folder.
+   */
+  async openPatch(request?: { library: 'list' | 'read' | 'reset'; name?: string }): Promise<{ text: string; name: string } | null> {
+    if (request) {
+      if (request.library === 'reset') { this.target = null; return null; }
+      if (request.library === 'list') {
+        this.known = await listPatches();
+        return { name: 'User patches', text: JSON.stringify(this.known) };
+      }
+      const name = request.name ?? '';
+      if (request.library !== 'read' || !validName(name)) throw new Error('Could not access user patch.');
+      const text = await readPatch(name);
+      if (text === null) throw new Error('Could not access user patch.');
+      this.target = this.suggestion = name;
+      return { name, text };
+    }
+    const picked = await new Promise<{ text: string; name: string } | null>(resolve => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = '.json,application/json';
@@ -260,16 +442,38 @@ export class WebBridge implements WirescapeBridge {
       input.addEventListener('cancel', () => resolve(null));
       input.click();
     });
+    if (picked) { this.target = null; this.suggestion = picked.name + '.json'; }
+    return picked;
   }
-  /** Downloads the patch as a file. Returns null so the app keeps its name and dirty state. */
-  async savePatch(text: string): Promise<null> {
+  /**
+   * Save: to the opened library patch, else (and for Save As) the Save dialog asks for a name, or
+   * downloads a .json file instead. Returns the saved name, which marks the document clean.
+   */
+  async savePatch(text: string, options?: { saveAs?: boolean }): Promise<{ name: string } | null> {
+    if (!options?.saveAs && this.target) {
+      await writePatch(this.target, text);
+      return { name: this.target };
+    }
+    this.known = await listPatches().catch(() => this.known);
+    const choice = await askSave(this.target ?? this.suggestion, name => this.known.includes(name));
+    if (!choice) return null;
+    if (choice.kind === 'download') {
+      // A download can still be cancelled (the iOS share sheet): the patch stays marked unsaved.
+      this.downloadPatch(text, choice.name);
+      return null;
+    }
+    await writePatch(choice.name, text);
+    this.target = this.suggestion = choice.name;
+    return { name: choice.name };
+  }
+  /** Downloads the patch as a .json file. */
+  downloadPatch(text: string, name = 'wirescape-patch.json'): void {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'wirescape-patch.json';
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return null;
   }
 
   private emit(m: Message): void { for (const cb of [...this.listeners]) cb(m); }
@@ -291,21 +495,31 @@ export class WebBridge implements WirescapeBridge {
   private receive(m: Message): void {
     if (m.kind === 'reply') {
       // applyGraph's {path, replaced, unapplied} travels in `result`, as from the sidecar.
-      const r = m.reply as Reply;
+      const r = (this.parse(m.bytes) ?? m.reply) as Reply | undefined;
+      if (!r || String(m.id).startsWith(INTERNAL)) { if (r && /^\d+$/.test(String(r.gen))) this.gen = String(r.gen); return; }
       this.reply(String(m.id), r, r.ok && r.result !== undefined ? { result: r.result } : {});
     } else if (m.kind === 'load') {
       // The worklet's measured render load over its last ~0.5 s window (ws-processor.js): one
-      // protocol status push per window, the way the sidecar reports callback load.
+      // protocol status push per window, the way the sidecar reports callback load. An engine with
+      // wsw_status follows each load with a `status` message, which sends the push instead.
       const cpu = Number(m.cpu);
       if (!this.audio || !this.current(m.gen) || !Number.isFinite(cpu) || cpu < 0) return;
       this.audio.cpuPercent = Math.round(cpu * 10) / 10;
       this.audio.dropouts = this.underruns();
-      this.emit({ v: 0, type: 'status', session: this.session, gen: m.gen,
-        status: { audio: { ...this.audio }, midi: { devices: this.midiDevices(), activity: {} } } });
+      if (!this.statusFollows) this.emitStatus(String(m.gen));
+    } else if (m.kind === 'status') {
+      const status = this.parse(m.bytes);
+      if (!status) return;
+      this.statusFollows = true;
+      this.engineStatus = {
+        ...(status.transport && typeof status.transport === 'object' ? { transport: status.transport as Message } : {}),
+        ...(typeof status.outputGainDb === 'number' ? { outputGainDb: status.outputGainDb } : {}),
+      };
+      if (this.current(m.gen)) this.emitStatus(String(m.gen));
     } else if (m.kind === 'telemetry') {
       if (!this.current(m.gen)) return;
       this.peak = Number(m.peak) || 0;
-      const t = (m.telemetry ?? {}) as Message;
+      const t = (this.parse(m.bytes) ?? m.telemetry ?? {}) as Message;
       this.emit({
         v: 0, type: 'telemetry', session: this.session, gen: m.gen,
         telemetry: {

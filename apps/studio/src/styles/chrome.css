@@ -186,6 +186,8 @@ body { font: 13px/1.45 var(--sans); }
 .quick-row.active .quick-name { color: var(--card); }
 .quick-row.active .quick-cat { color: var(--hair); }
 .quick-empty { font: 400 10.5px var(--mono); color: var(--mute); }
+.quick-add.docked .quick-input { height: 44px; font-size: 16px; }
+.quick-add.docked .quick-row { min-height: 44px; }
 
 /* ---- dev panel ---------------------------------------------------------- */
 .dev-panel {

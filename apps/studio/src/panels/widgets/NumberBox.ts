@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { onDoubleActivate } from '../../app/touch';
 import type { ModuleParam } from '../../modules/types';
 import { formatValue, normToValue, quantize, valueToNorm , parseTyped, displayValue } from '../../modules/registry';
 import { el } from '../../app/dom';
@@ -33,12 +34,12 @@ export class NumberBox {
     this.value = this.makeValue();
     this.root.append(el('span', 'control-label nb-label', p.name), this.value);
 
-    this.root.addEventListener('pointerdown', e => this.onDown(e));
-    this.root.addEventListener('dblclick', e => {
-      e.preventDefault();
+    this.doubleTapped = onDoubleActivate(this.root, () => {
+      this.cancelPrompt?.(); // the first tap or click opened it; blur would write the old value back
       o.setValue(p.default, true);
       this.refresh();
     });
+    this.root.addEventListener('pointerdown', e => this.onDown(e));
     this.root.addEventListener('wheel', e => {
       e.preventDefault(); e.stopPropagation();
       this.step(e.deltaY > 0 ? -1 : 1, e.shiftKey);
@@ -81,6 +82,9 @@ export class NumberBox {
     this.refresh();
   }
 
+  private doubleTapped: (e: Event) => boolean;
+  private cancelPrompt: (() => void) | null = null;
+
   private onDown(e: PointerEvent): void {
     if (e.button !== 0 || e.target instanceof HTMLInputElement) return;
     e.stopPropagation();
@@ -100,13 +104,13 @@ export class NumberBox {
       this.o.setValue(normToValue(p, n), false);
       this.refresh();
     };
-    const up = () => {
+    const up = (end: PointerEvent) => {
       this.root.removeEventListener('pointermove', move);
       this.root.removeEventListener('pointerup', up);
       this.root.removeEventListener('pointercancel', up);
       this.root.classList.remove('dragging');
       if (dragged) { this.o.setValue(this.o.getValue(), true); this.refresh(); }
-      else this.promptValue();
+      else if (end.type !== 'pointercancel' && !this.doubleTapped(end)) this.promptValue();
     };
     this.root.addEventListener('pointermove', move);
     this.root.addEventListener('pointerup', up);
@@ -126,6 +130,7 @@ export class NumberBox {
     const finish = (apply: boolean) => {
       if (done) return;
       done = true;
+      this.cancelPrompt = null;
       if (apply) {
         const v = parseTyped(p, input.value, this.o.getValue());
         if (v !== null) this.o.setValue(v, true);
@@ -139,5 +144,6 @@ export class NumberBox {
       if (e.key === 'Escape') { e.preventDefault(); finish(false); }
     });
     input.addEventListener('blur', () => finish(true));
+    this.cancelPrompt = () => finish(false);
   }
 }

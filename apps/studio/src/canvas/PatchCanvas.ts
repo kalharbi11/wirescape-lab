@@ -15,6 +15,7 @@ import { CanvasPane } from '../panels/widgets/canvasBase';
 import { CableLayer, type Point, type Resolved } from './CableLayer';
 import { ModuleCard } from './ModuleCard';
 import { el, motionOff, type TouchSurface } from '../app/dom';
+import { onMenu, usingTouch, type MenuAt } from '../app/touch';
 import type { OscStatus } from '../engine/EngineClient';
 
 export type Selection =
@@ -39,6 +40,8 @@ export interface CanvasServices extends PanelHost {
    * join the cable's own step, so one stereo connection stays one Undo. */
   stereoStep?(): () => void;
   onSelectionChange(s: Selection): void;
+  /** What a finger held on blank canvas offers (touch has no keyboard shortcuts). */
+  blankMenu?(world: Point): [string, () => void][];
   rename(moduleId: number): void;
   onEditOsc(moduleId: number): void;
   onOscKind(moduleId: number, row: number, kind: 'cv' | 'gate' | 'trigger'): Promise<boolean>;
@@ -95,8 +98,18 @@ export class PatchCanvas {
   private marquee: HTMLElement;
   private emptyState: HTMLElement;
   private zCounter = 10;
+  /** Touch double tap on blank paper (iOS sends no dblclick where touch-action is off). */
+  private lastTap: { at: number; x: number; y: number } | null = null;
+  /** Set by the second tap, used by the click that follows it. */
+  private tapSearch: Point | null = null;
+  private tapSearchAt = -1e9;
   private cableTools!: HTMLElement;
   private cableAmount!: HTMLElement;
+  /** Touch "select more": a tap on a card adds it to the selection or takes it out. */
+  additive = false;
+  private visibleCards: number[] = [];
+  /** The cable now being dropped was carried by a finger. */
+  private touchDrop = false;
 
   constructor(private readonly s: CanvasServices) {
     this.root = el('div', 'viewport');
@@ -108,13 +121,13 @@ export class PatchCanvas {
     this.cables = new CableLayer(
       c => this.resolveCable(c),
       c => this.select(c ? { kind: 'cable', c } : { kind: 'none' }),
-      (c, e) => this.beginGrabEnd(c, e),
+      (c, e) => (e.pointerType === 'mouse' ? this.beginGrabEnd(c, e) : this.deferGrab(c, e)),
       c => this.describeConnection(c),
     );
     this.cableTools = this.buildCableTools();
     // The same selected-cable deletion works from a context menu as from Delete.
-    this.cables.root.addEventListener('contextmenu', e => {
-      const hit = (e.target as Element).closest('.cable-hit');
+    onMenu(this.cables.root, e => {
+      const hit = e.target.closest('.cable-hit');
       const key = hit?.parentElement?.getAttribute('data-key');
       const cable = this.s.doc.connections.find(c => connKey(c) === key);
       if (!cable) return;
@@ -130,7 +143,12 @@ export class PatchCanvas {
         this.select({ kind: 'none' });
         this.s.toast('Cable removed.');
       }]]);
-    });
+    }, { when: t => !!t.closest('.cable-hit') });
+    onMenu(this.root, e => {
+      const items = this.s.blankMenu?.(this.viewport.toWorld(e.clientX, e.clientY)) ?? [];
+      if (items.length) this.showMenu(e, items);
+    }, { touchOnly: true,
+      when: t => !t.closest('.module,.cable-hit,.navigator,.cable-tools,.stereo-chip,button,.ctx-menu') });
     this.world.append(this.cables.root, this.cardLayer, this.cableTools);
 
     this.marquee = el('div', 'marquee');
@@ -142,7 +160,10 @@ export class PatchCanvas {
 
     this.attachViewportGestures();
     this.s.doc.on(e => this.onDocEvent(e));
-    this.viewport.on(v => { CanvasPane.setZoom(v.s); this.updateVisibility(); this.syncZoomLabel(); });
+    this.viewport.on(v => {
+      CanvasPane.setZoom(v.s); this.updateVisibility(); this.syncZoomLabel();
+      if (this.selection.kind === 'cable') this.placeCableTools();
+    });
     this.rebuild();
   }
 
@@ -192,7 +213,9 @@ export class PatchCanvas {
       oscStatus: () => this.s.oscStatus(),
       wirePort: p => {
         p.addEventListener('pointerdown', e => this.beginPatch(e as PointerEvent, p));
-        p.addEventListener('contextmenu', e => this.portMenu(e as MouseEvent, p));
+        p.addEventListener('contextmenu', e => e.preventDefault());
+        onMenu(p, at => this.portMenu(at, p),
+          { when: () => p.dataset.direction === 'output' && p.dataset.kind === 'signal' });
       },
       onPortsChanged: () => { this.clearModAnchors(id); this.syncCables(); },
       cablesDrawn: () => this.showMappings,
@@ -204,7 +227,8 @@ export class PatchCanvas {
     card.root.addEventListener('pointerdown', e => {
       if ((e.target as HTMLElement).closest('.port,.knob,.seg,.toggle,.control-readout,.readout-input,.step-gate,.step-pitch,.module-header,.control-number,.control-fader,.input-select,.ib,.ibox,.filter-pane,.groove-pane,.drm-pane'))
         return;
-      this.selectModule(id, e.shiftKey);
+      if (this.additive && e.pointerType !== 'mouse') this.toggleOnTap(e, id);
+      else this.selectModule(id, e.shiftKey);
     });
     // Every control of a modulatable parameter is a cable target and a mapping target: knobs, sliders, fields, segments.
     for (const k of controlsOf(card.root)) {
@@ -212,7 +236,7 @@ export class PatchCanvas {
       k.dataset.modulatable = String(ok);
       if (!ok) continue;
       if (k.classList.contains('knob-unit')) k.addEventListener('pointerup', () => { if (this.pending) this.dropOnKnob(id, k.dataset.param!); });
-      k.addEventListener('contextmenu', e => this.knobMenu(e, id, k.dataset.param!));
+      onMenu(k, at => this.knobMenu(at, id, k.dataset.param!));
     }
     this.cardLayer.append(card.root);
     this.cards.set(id, card);
@@ -475,6 +499,19 @@ export class PatchCanvas {
 
   get currentSelection(): Selection { return this.selection }
 
+  /** Toggle on a clean tap only: a drag moves the group, and two fingers are a pinch. */
+  private toggleOnTap(e: PointerEvent, id: number): void {
+    const done = (u: PointerEvent) => {
+      if (u.pointerId !== e.pointerId) return;
+      window.removeEventListener('pointerup', done, true);
+      window.removeEventListener('pointercancel', done, true);
+      if (u.type === 'pointerup' && this.gesture !== 'pinch' &&
+          Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < 8) this.selectModule(id, true);
+    };
+    window.addEventListener('pointerup', done, true);
+    window.addEventListener('pointercancel', done, true);
+  }
+
   // ---- module dragging --------------------------------------------------
 
   private beginDrag(e: PointerEvent, id: number): void {
@@ -483,8 +520,8 @@ export class PatchCanvas {
     const card = this.cards.get(id);
     if (!card) return;
     if (!(this.selection.kind === 'modules' && this.selection.ids.includes(id))) {
-      this.selectModule(id, e.shiftKey);
-    }
+      this.selectModule(id, e.shiftKey || this.additive);
+    } else if (this.additive && e.pointerType !== 'mouse') this.toggleOnTap(e, id);
     card.root.style.zIndex = String(++this.zCounter);
     const ids = this.selection.kind === 'modules' ? this.selection.ids : [id];
     const start = new Map(ids.map(i => [i, this.s.doc.position(i)] as const));
@@ -576,6 +613,36 @@ export class PatchCanvas {
     p.detached = c;
   }
 
+  /** A finger near a cable's end: a tap selects the cable and a hold opens its menu; only a drag
+   * takes the end off, so a stray tap cannot unplug it. */
+  private deferGrab(c: Connection, e: PointerEvent): void {
+    const x = e.clientX, y = e.clientY, id = e.pointerId, button = e.button;
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('pointerdown', second, true);
+    };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id || Math.hypot(ev.clientX - x, ev.clientY - y) <= 8) return;
+      stop();
+      if (!this.s.doc.has(c)) return;
+      this.root.setPointerCapture?.(id); // the pressed path goes away with the cable
+      this.beginGrabEnd(c, { button, pointerId: id, clientX: x, clientY: y, currentTarget: null } as unknown as PointerEvent);
+      if (!this.pending) return;
+      this.pending.moved = true;
+      this.pending.cursor = this.viewport.toWorld(ev.clientX, ev.clientY);
+      this.updateGhost(ev);
+    };
+    const up = (ev: PointerEvent) => { if (ev.pointerId === id) { stop(); this.select({ kind: 'cable', c }); } };
+    const cancel = (ev: PointerEvent) => { if (ev.pointerId === id) stop(); };
+    const second = (ev: PointerEvent) => { if (ev.pointerId !== id) stop(); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('pointerdown', second, true);
+  }
+
   /** Grab a cable's destination end to move it or pull it off. */
   private beginGrabEnd(c: Connection, e: PointerEvent): void {
     const srcMod = this.s.doc.modules.get(c.from.module);
@@ -614,8 +681,8 @@ export class PatchCanvas {
     this.highlightTargets(origin);
     this.updateGhost();
 
-    const target = e.currentTarget as HTMLElement;
-    target.setPointerCapture?.(e.pointerId);
+    const target = e.currentTarget as HTMLElement | null;
+    target?.setPointerCapture?.(e.pointerId);
 
     const move = (ev: PointerEvent) => {
       const p = this.pending;
@@ -705,9 +772,11 @@ export class PatchCanvas {
     }
   }
 
-  private finishDrag(ev: { clientX: number; clientY: number; shiftKey: boolean }, under?: Element | null): void {
+  private finishDrag(ev: { clientX: number; clientY: number; shiftKey: boolean; pointerType?: string },
+    under?: Element | null): void {
     const pending = this.pending;
     if (!pending) return;
+    this.touchDrop = ev.pointerType === 'touch' || ev.pointerType === 'pen';
     under ??= document.elementFromPoint(ev.clientX, ev.clientY);
     let portEl = under?.closest<HTMLElement>('.port');
     const knobEl = under?.closest<HTMLElement>('[data-param]:not(.port)');
@@ -737,7 +806,7 @@ export class PatchCanvas {
           return;
         }
       }
-    } finally { release?.(); }
+    } finally { release?.(); this.touchDrop = false; }
     if (portEl || knobEl) {
       // handled above, or a knob outside any card: nothing to do
     } else if (!under?.closest('.module')) {
@@ -823,32 +892,13 @@ export class PatchCanvas {
   // input. Clicking it connects the other side; anything else (patching on, clicking
   // elsewhere, Esc, 8 s) just removes it. Nothing waits on it.
 
-  private chip: { el: HTMLElement; close: () => void } | null = null;
+  private chips = new Map<string, () => void>();
 
   private showStereoChip(base: Connection, second: Connection): void {
-    this.closeStereoChip();
     const at = this.endpointPoint(second.to, 'input', second.kind) ?? this.endpointPoint(base.to, 'input', base.kind);
     if (!at) return;
     const join = this.s.stereoStep?.();
-    const chip = el('button', 'stereo-chip', 'stereo') as HTMLButtonElement;
-    chip.dataset.testid = 'stereo-chip';
-    chip.title = `Also connect ${second.from.port} → ${second.to.port}`;
-    chip.style.left = `${at.x}px`;
-    chip.style.top = `${at.y}px`;
-    this.world.append(chip);
-    const outside = (e: Event) => { if (!chip.contains(e.target as Node)) close(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    const timer = window.setTimeout(() => close(), 8000);
-    const close = () => {
-      chip.remove();
-      window.clearTimeout(timer);
-      window.removeEventListener('pointerdown', outside, true);
-      window.removeEventListener('keydown', key, true);
-      if (this.chip?.el === chip) this.chip = null;
-    };
-    chip.addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
-      close();
+    this.showChip('stereo-chip', 'stereo', `Also connect ${second.from.port} → ${second.to.port}`, at, () => {
       if (!this.s.canEdit()) return;
       if (!this.s.doc.has(base)) { this.s.toast('The first cable is no longer there.', 'error'); return; }
       if (this.s.doc.has(second)) { this.s.toast('Already connected.'); return; }
@@ -856,12 +906,53 @@ export class PatchCanvas {
       const release = this.s.holdEdits?.();
       try { this.commitConnection(second, false); } finally { release?.(); }
     });
-    window.addEventListener('pointerdown', outside, true);
-    window.addEventListener('keydown', key, true);
-    this.chip = { el: chip, close };
   }
 
-  private closeStereoChip(): void { this.chip?.close(); }
+  /** Touch has no Shift-drop: after a drop replaces a cable, a chip offers to keep the old one too. */
+  private showKeepBothChip(added: Connection, replaced: Connection[]): void {
+    const at = this.endpointPoint(added.to, 'input', added.kind);
+    if (!at) return;
+    const join = this.s.stereoStep?.();
+    this.showChip('keep-both-chip', 'keep both', 'Add the new cable alongside the old one instead of replacing it',
+      { x: at.x, y: at.y + 30 / this.viewport.view.s }, () => {
+        if (!this.s.canEdit() || !this.s.doc.has(added)) return;
+        const back = replaced.filter(c => !this.s.doc.has(c) &&
+          this.s.doc.modules.has(c.from.module) && this.s.doc.modules.has(c.to.module));
+        if (!back.length) return;
+        join?.();
+        const release = this.s.holdEdits?.();
+        try { for (const c of back) this.commitConnection(c, true); } finally { release?.(); }
+      });
+  }
+
+  private showChip(id: string, label: string, title: string, at: Point, act: () => void): void {
+    this.chips.get(id)?.();
+    const chip = el('button', 'stereo-chip', label) as HTMLButtonElement;
+    chip.dataset.testid = id;
+    chip.title = title;
+    chip.style.left = `${at.x}px`;
+    chip.style.top = `${at.y}px`;
+    this.world.append(chip);
+    // A press on the other chip leaves this one: a stereo cable can offer both.
+    const outside = (e: Event) => { if (!(e.target as Element).closest?.('.stereo-chip')) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const timer = window.setTimeout(() => close(), 8000);
+    const close = () => {
+      chip.remove();
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', key, true);
+      if (this.chips.get(id) === close) this.chips.delete(id);
+    };
+    chip.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      close();
+      act();
+    });
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', key, true);
+    this.chips.set(id, close);
+  }
 
   // ---- click-click patching ------------------------------------------------
   //
@@ -921,7 +1012,7 @@ export class PatchCanvas {
         return;
       }
     }
-    this.finishDrag({ clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey }, target);
+    this.finishDrag({ clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, pointerType: e.pointerType }, target);
   };
 
   /** The port a click on a whole module connects to: the stereo partner position first,
@@ -1019,14 +1110,14 @@ export class PatchCanvas {
   private mapping: { from?: { module: number; port: string }; to?: { module: number; param: string } } | null = null;
   private menuEl: HTMLElement | null = null;
 
-  private portMenu(e: MouseEvent, portEl: HTMLElement): void {
+  private portMenu(e: MenuAt, portEl: HTMLElement): void {
     e.preventDefault(); e.stopPropagation();
     if (portEl.dataset.direction !== 'output' || portEl.dataset.kind !== 'signal') return;
     const from = { module: Number(portEl.dataset.module), port: portEl.dataset.port! };
     this.showMenu(e, [['Map to a parameter…', () => this.beginMapping({ from })]]);
   }
 
-  private knobMenu(e: MouseEvent, moduleId: number, param: string): void {
+  private knobMenu(e: MenuAt, moduleId: number, param: string): void {
     e.preventDefault(); e.stopPropagation();
     const items: [string, () => void][] = [['Map from a source…', () => this.beginMapping({ to: { module: moduleId, param } })]];
     const control = e.currentTarget as HTMLElement;
@@ -1040,26 +1131,49 @@ export class PatchCanvas {
     this.showMenu(e, items);
   }
 
-  private showMenu(e: MouseEvent, items: [string, () => void][], cls = ''): void {
+  private showMenu(e: { clientX: number; clientY: number; touch?: boolean; pointerType?: string },
+    items: [string, () => void][], cls = ''): void {
     this.closeMenu();
+    const touch = e.touch ?? (e.pointerType === 'touch' || e.pointerType === 'pen');
     const m = el('div', `ctx-menu ${cls}`);
     m.dataset.testid = 'context-menu';
     for (const [label, act] of items) {
       const b = el('button', 'ctx-item', label);
       b.dataset.testid = `context-${label.split(' ')[0]!.toLowerCase()}`;
-      b.addEventListener('pointerdown', ev => { ev.stopPropagation(); this.closeMenu(); act(); });
+      let pressed = false;
+      const run = () => { this.closeMenu(); act(); };
+      // A mouse acts on the press. A finger acts on the click, so the list can be scrolled, and only
+      // after a press on this item, so the lift that opened the menu cannot pick from it.
+      b.addEventListener('pointerdown', ev => {
+        ev.stopPropagation();
+        if (ev.pointerType === 'mouse') run(); else pressed = true;
+      });
+      b.addEventListener('click', ev => { if (pressed || ev.detail === 0) run(); });
       m.append(b);
     }
     document.body.append(m);
-    m.style.left = `${Math.max(4, Math.min(e.clientX, window.innerWidth - m.offsetWidth - 4))}px`;
-    m.style.top = `${Math.max(4, Math.min(e.clientY, window.innerHeight - m.offsetHeight - 4))}px`;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    m.style.maxHeight = `${vh - 8}px`;
+    const w = m.offsetWidth, h = m.offsetHeight;
+    // A finger covers what is under it: centre the menu below it, or above when there is no room.
+    const x = touch ? e.clientX - w / 2 : e.clientX;
+    const y = !touch ? e.clientY : e.clientY + 16 + h <= vh - 4 ? e.clientY + 16 : e.clientY - 16 - h;
+    m.style.left = `${Math.max(4, Math.min(x, vw - w - 4))}px`;
+    m.style.top = `${Math.max(4, Math.min(y, vh - h - 4))}px`;
     this.menuEl = m;
-    setTimeout(() => window.addEventListener('pointerdown', this.closeMenuBound), 0);
+    setTimeout(() => {
+      if (this.menuEl !== m) return;
+      window.addEventListener('pointerdown', this.closeMenuBound);
+      window.addEventListener('pointerdown', this.closeMenuTouch, true);
+    }, 0);
   }
   private closeMenuBound = (e: Event) => { if (!this.menuEl?.contains(e.target as Node)) this.closeMenu(); };
+  /** Ports and knobs stop the event from bubbling; a finger outside still closes the menu. */
+  private closeMenuTouch = (e: PointerEvent) => { if (e.pointerType !== 'mouse') this.closeMenuBound(e); };
   private closeMenu(): void {
     this.menuEl?.remove(); this.menuEl = null;
     window.removeEventListener('pointerdown', this.closeMenuBound);
+    window.removeEventListener('pointerdown', this.closeMenuTouch, true);
   }
 
   beginMapping(m: NonNullable<PatchCanvas['mapping']>): void {
@@ -1151,6 +1265,7 @@ export class PatchCanvas {
     this.s.doc.connect(c);
     try {
       this.s.engineConnect(c);
+      if (this.touchDrop && replaced.length) this.showKeepBothChip(c, replaced);
       this.s.toast(c.kind !== 'modulation' ? 'Connected.' : this.s.doc.mappingView(c) === 'label' ? 'Mapped.' : 'Modulation connected.');
       const from = this.cards.get(c.from.module), to = this.cards.get(c.to.module);
       from?.pulsePort('output', c.from.port);
@@ -1205,8 +1320,20 @@ export class PatchCanvas {
       this.viewport.zoomAt(this.viewport.view.s * factor, e.clientX, e.clientY);
     }, { passive: false });
 
+    // Opened on the click, not on pointerup: a touch browser sends the click afterwards to whatever
+    // is under the finger by then, and it would pick a module from the list that had just opened.
+    this.root.addEventListener('click', e => {
+      const at = this.tapSearch;
+      if (!at) return;
+      this.tapSearch = null;
+      this.tapSearchAt = e.timeStamp;
+      this.s.quickAdd(at, null);
+    });
+
     this.root.addEventListener('dblclick', e => {
       if ((e.target as HTMLElement).closest('.module')) return;
+      // Some touch browsers do send dblclick: the double tap has already opened the search.
+      if (e.timeStamp - this.tapSearchAt < 700) return;
       const world = this.viewport.toWorld(e.clientX, e.clientY);
       this.s.quickAdd(world, null);
     });
@@ -1314,7 +1441,10 @@ export class PatchCanvas {
         this.root.removeEventListener('pointerup', up);
         this.root.removeEventListener('pointercancel', up);
         if (this.gesture !== 'pinch') {
-          if (e.pointerType === 'touch' && !moved && ev.type === 'pointerup') this.select({ kind: 'none' });
+          if (e.pointerType === 'touch' && !moved && ev.type === 'pointerup') {
+            this.select({ kind: 'none' });
+            this.paperTap(ev);
+          } else if (moved) this.lastTap = null;
           this.gesture = 'none';
         }
         this.root.classList.remove('panning');
@@ -1323,6 +1453,18 @@ export class PatchCanvas {
       this.root.addEventListener('pointerup', up);
       this.root.addEventListener('pointercancel', up);
     });
+  }
+
+  /** Two quick taps on blank paper open the module search, as a double-click does. */
+  private paperTap(e: PointerEvent): void {
+    this.tapSearch = null;
+    const last = this.lastTap;
+    if (!last || e.timeStamp - last.at > 400 || Math.hypot(e.clientX - last.x, e.clientY - last.y) > 32) {
+      this.lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+      return;
+    }
+    this.lastTap = null;
+    this.tapSearch = this.viewport.toWorld(e.clientX, e.clientY);
   }
 
   private beginBoxSelect(e: PointerEvent): void {
@@ -1372,6 +1514,7 @@ export class PatchCanvas {
       visible.push(...(on ? [id] : []));
       this.cards.get(id)!.root.classList.toggle('offscreen', !on);
     }
+    this.visibleCards = visible;
     this.s.ticker.setVisible(visible);
   }
 
@@ -1402,17 +1545,17 @@ export class PatchCanvas {
     const activeUntil = new Map<string, number>();
     const liveCables = new Set<string>();
     let lastCheck = 0;
+    // The sag springs are motion of their own: they step every frame, telemetry or not.
+    this.s.ticker.bindGlobal(() => { if (this.cables.settling) this.cables.step(performance.now()); }, true);
     this.s.ticker.bindGlobal(t => {
       const now = performance.now();
-      for (const [id, card] of this.cards) {
-        for (const p of card.allPorts()) {
-          if (p.dataset.kind !== 'event') continue;
-          const k = `${id}:${p.dataset.port}`;
-          const v = t.eventActivity[k] ?? 0;
-          if (v > 0.9 && (prevEvent.get(k) ?? 0) < 0.5 && p.dataset.direction === 'output') {
-            card.pulsePort('output', p.dataset.port!);
-          }
-          prevEvent.set(k, v);
+      for (const id of this.visibleCards) {
+        const card = this.cards.get(id);
+        if (!card) continue;
+        for (const { port, key } of card.eventOutputs()) {
+          const v = t.eventActivity[key] ?? 0;
+          if (v > 0.9 && (prevEvent.get(key) ?? 0) < 0.5) card.pulsePort('output', port);
+          prevEvent.set(key, v);
         }
       }
       if (now - lastCheck > 100) {
@@ -1437,7 +1580,6 @@ export class PatchCanvas {
           if (!liveCables.has(key)) activeUntil.delete(key);
         }
       }
-      if (this.cables.settling) this.cables.step(now);
     });
   }
 
@@ -1504,7 +1646,8 @@ export class PatchCanvas {
     if (!c || !mid) { t.style.display = 'none'; return; }
     this.selection = { kind: 'cable', c };
     t.style.display = '';
-    t.style.transform = `translate(${mid.x.toFixed(1)}px, ${(mid.y + 12).toFixed(1)}px) translateX(-50%)`;
+    const scale = usingTouch() ? ` scale(${(1 / (this.viewport.view.s || 1)).toFixed(3)})` : '';
+    t.style.transform = `translate(${mid.x.toFixed(1)}px, ${(mid.y + 12).toFixed(1)}px) translateX(-50%)${scale}`;
     const chosen = this.s.doc.cableColor(connKey(c)) ?? 'ink';
     for (const b of t.querySelectorAll<HTMLElement>('.swatch')) b.classList.toggle('on', b.title === chosen);
     const isMod = c.kind === 'modulation';

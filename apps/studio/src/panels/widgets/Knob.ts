@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { onDoubleActivate } from '../../app/touch';
 import type { ModuleParam } from '../../modules/types';
 import type { Connection } from '../../patch/types';
 import type { Ticker } from '../../runtime/Ticker';
@@ -208,8 +209,7 @@ export class Knob {
     this.attachDrag();
     this.attachKeys();
     this.attachWheel();
-    this.dial.addEventListener('dblclick', e => {
-      e.preventDefault();
+    onDoubleActivate(this.dial, () => {
       if (this.redirectTo?.reset) this.redirectTo.reset();
       else this.set(p.default, true);
       this.refresh();
@@ -362,12 +362,20 @@ export class Knob {
       e.preventDefault(); e.stopPropagation();
       this.dial.setPointerCapture(e.pointerId);
       this.dial.focus({ preventScroll: true });
-      const startY = e.clientY;
+      let startY = e.clientY;
       const startNorm = valueToNorm(p, this.get());
       this.root.classList.add('dragging');
+      let turned = false;
 
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
+        // A finger's first pixels are jitter or a long press: they write nothing, and the turn starts
+        // from where it passed them.
+        if (!turned && Math.abs(ev.clientY - startY) > 8) {
+          turned = true;
+          if (ev.pointerType === 'touch') startY = ev.clientY;
+        }
+        if (!turned && ev.pointerType === 'touch') return;
         // 180 px of travel covers the full range; shift is ~4.6x finer (≈830 px).
         const scale = (ev.shiftKey ? 0.217 : 1) / 180;
         const n = clamp01(startNorm + (startY - ev.clientY) * scale);
@@ -375,11 +383,13 @@ export class Knob {
         this.refresh();
         this.onTouch?.(this.get());
       };
-      const up = () => {
+      const up = (end: PointerEvent) => {
         this.dial.removeEventListener('pointermove', move);
         this.dial.removeEventListener('pointerup', up);
         this.dial.removeEventListener('pointercancel', up);
         this.root.classList.remove('dragging');
+        // A press taken over before it turned anything (long press, pinch) writes nothing.
+        if (end.type === 'pointercancel' && !turned) return;
         this.set(this.get(), true);
       };
       this.dial.addEventListener('pointermove', move);

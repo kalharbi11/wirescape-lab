@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { onDoubleActivate } from '../app/touch';
 import type { ModuleDescriptor, ModuleParam, ModulePort, PortDirection } from '../modules/types';
 import { inputs, outputs, hintColor, findPort, findParam, formatValue } from '../modules/registry';
 import { HEADER_H, portMinPitch } from '../panels/layouts';
@@ -140,7 +141,7 @@ export class ModuleCard {
       if ((e.target as HTMLElement).closest('.ib,.seg,.view-switch,button,select,.module-presets')) return;
       o.onHeaderPointerDown(e);
     });
-    this.titleEl.addEventListener('dblclick', e => { e.stopPropagation(); o.onRenameRequest(); });
+    onDoubleActivate(this.titleEl, () => o.onRenameRequest());
     this.root.append(header);
 
     // ---- body ----------------------------------------------------------
@@ -546,6 +547,7 @@ export class ModuleCard {
     }
     for (const dir of ['input', 'output'] as const) for (const it of this.rail[dir]) it.node.remove();
     this.portEls.clear();
+    this.eventPortList = null;
     for (const dir of ['input', 'output'] as const) {
       for (const it of next[dir]) {
         this.body.append(it.node);
@@ -888,6 +890,13 @@ export class ModuleCard {
     return this.portEls.get(key(dir, port));
   }
   allPorts(): HTMLElement[] { return [...this.portEls.values()] }
+  private eventPortList: { port: string; key: string }[] | null = null;
+  /** Event outputs with their telemetry keys, kept until the rails change: the activity pass reads them per frame. */
+  eventOutputs(): { port: string; key: string }[] {
+    return this.eventPortList ??= [...this.portEls.values()]
+      .filter(p => p.dataset.kind === 'event' && p.dataset.direction === 'output')
+      .map(p => ({ port: p.dataset.port!, key: `${this.o.moduleId}:${p.dataset.port}` }));
+  }
 
   /** One-shot port pulse (event, DESIGN §8: 380 ms, scale 1→2.4, opacity .9→0). */
   pulsePort(dir: PortDirection, port: string): void {

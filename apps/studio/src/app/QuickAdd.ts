@@ -51,13 +51,24 @@ export class QuickAdd {
     document.addEventListener('pointerdown', e => {
       if (this.req && !this.root.contains(e.target as Node)) this.close(true);
     });
+    window.visualViewport?.addEventListener('resize', () => { if (this.req) this.fitList(); });
+  }
+
+  /** Docked, the list takes what the keyboard leaves. */
+  private fitList(): void {
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    this.root.style.setProperty('--quick-room', `${Math.round(height)}px`);
   }
 
   open(req: QuickAddRequest): void {
     this.req = req;
     this.root.style.display = '';
-    this.root.style.left = `${Math.max(12, Math.min(window.innerWidth - 332, req.at.x))}px`;
-    this.root.style.top = `${Math.max(12, Math.min(window.innerHeight - 330, req.at.y))}px`;
+    // Phones: docked at the top, so the on-screen keyboard does not cover the list.
+    const docked = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)').matches;
+    this.root.classList.toggle('docked', docked);
+    this.root.style.left = docked ? '' : `${Math.max(12, Math.min(window.innerWidth - 332, req.at.x))}px`;
+    this.root.style.top = docked ? '' : `${Math.max(12, Math.min(window.innerHeight - 330, req.at.y))}px`;
+    this.fitList();
     this.input.value = '';
     this.active = 0;
     this.render();

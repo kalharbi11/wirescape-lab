@@ -214,7 +214,7 @@ test('a malformed shared link falls back to the normal start', async ({ page }) 
   await expect.poll(() => modules(page)).toContain('1:host.keyboard');
 });
 
-test('SAVE downloads the patch as JSON', async ({ page }) => {
+test('SAVE offers a download: the patch as JSON under the typed name', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('web-start').click();
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
@@ -223,8 +223,10 @@ test('SAVE downloads the patch as JSON', async ({ page }) => {
     const original = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (o: Blob | MediaSource) => { if (o instanceof Blob) w.__saved = o.text(); return original(o); };
   });
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-patch').click()]);
-  expect(download.suggestedFilename()).toBe('wirescape-patch.json');
+  await page.getByTestId('save-patch').click();
+  await page.getByTestId('web-save-name').fill('My download');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('web-save-download').click()]);
+  expect(download.suggestedFilename()).toBe('My download.json');
   const patch = JSON.parse(await page.evaluate(() => (window as unknown as { __saved: Promise<string> }).__saved));
   expect(patch.format).toBe('wirescape.native.patch');
   expect(patch.modules.length).toBeGreaterThan(0);

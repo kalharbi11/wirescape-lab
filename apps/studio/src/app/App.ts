@@ -19,6 +19,7 @@ import { findFreeSpot, type Rect } from '../canvas/freeSpot';
 import { CanvasPane } from '../panels/widgets/canvasBase';
 import type { PortDirection } from '../modules/types';
 import { Library } from './Library';
+import { SelectionBar } from './SelectionBar';
 import { QuickAdd } from './QuickAdd';
 import { Toasts } from '../system/Toasts';
 import { StatusBar } from '../system/StatusBar';
@@ -88,6 +89,7 @@ export class App {
   private toasts = new Toasts();
   private statusBar!: StatusBar;
   private keyboard!: ComputerKeyboard;
+  private selectionBar!: SelectionBar;
   private piano!: OnScreenKeyboard;
   private devPanel!: DevPanel;
   private settings = new Modal('settings-modal');
@@ -193,6 +195,18 @@ export class App {
   // ---- construction -----------------------------------------------------
 
   private build(): void {
+    this.selectionBar = new SelectionBar({
+      duplicate: () => this.duplicate(),
+      copy: () => this.copy(),
+      cut: () => this.cut(),
+      paste: () => this.paste(),
+      remove: () => this.deleteSelection(),
+      selectAll: () => this.canvas.selectAll(),
+      deselect: () => this.canvas.select({ kind: 'none' }),
+      setAdditive: on => { this.canvas.additive = on; },
+      canPaste: () => this.hasClipboard(),
+    });
+
     this.library = new Library(this.registry, {
       add: async type => { this.setLibraryOpen(false); await this.addModuleCentred(type); },
       addAt: async (type, x, y) => { this.setLibraryOpen(false); await this.addModuleAt(type, x, y); },
@@ -238,6 +252,7 @@ export class App {
       holdEdits: () => (!this.draftVisible && this.engine instanceof RealEngine) ? this.engine.holdEdits() : () => {},
       stereoStep: () => this.history.joinStep(),
       onSelectionChange: s => this.onSelectionChange(s),
+      blankMenu: world => this.blankMenu(world),
       rename: id => this.renameModule(id),
       onEditOsc: id => this.openOscEditor(id),
       onOscKind: (id, row, kind) => this.quickOscKind(id, row, kind),
@@ -367,7 +382,7 @@ export class App {
     this.doc.on(() => queueMicrotask(() => this.markMappedTargets()));
 
     const main = el('div', 'main');
-    main.append(this.buildTopBar(), this.canvas.root, this.piano.root, this.statusBar.root);
+    main.append(this.buildTopBar(), this.canvas.root, this.selectionBar.root, this.piano.root, this.statusBar.root);
 
     this.fileInput = el('input') as HTMLInputElement;
     this.fileInput.type = 'file';
@@ -1225,9 +1240,9 @@ export class App {
    * Paste the clipboard: new instance ids, cables between pasted modules
    * kept (with their colours), and a cascade offset so repeated pastes don't
    * stack. If the originals are off screen, the group lands in the middle
-   * of the view.
+   * of the view. `at` (a held finger) puts the group's corner there instead.
    */
-  paste(): void {
+  paste(at?: { x: number; y: number }): void {
     if (this.documentBusy) return;
     let clip = this.clip;
     if (!clip) {
@@ -1241,7 +1256,8 @@ export class App {
     const tl = this.canvas.viewport.toWorld(r.left, r.top), br = this.canvas.viewport.toWorld(r.right, r.bottom);
     const visible = minX < br.x && maxX > tl.x && minY < br.y && maxY > tl.y;
     let dx = 40 * this.pasteCount, dy = 40 * this.pasteCount;
-    if (!visible) {
+    if (at) { dx = at.x - minX; dy = at.y - minY; }
+    else if (!visible) {
       const cx = (tl.x + br.x) / 2, cy = (tl.y + br.y) / 2;
       dx = cx - (minX + maxX) / 2 - 150 + 24 * (this.pasteCount - 1);
       dy = cy - (minY + maxY) / 2 - 100 + 24 * (this.pasteCount - 1);
@@ -2339,6 +2355,20 @@ export class App {
 
   private onSelectionChange(s: Selection): void {
     this.root.dataset.selection = s.kind;
+    this.selectionBar.update(s);
+  }
+
+  private hasClipboard(): boolean {
+    if (this.clip) return true;
+    try { return !!localStorage.getItem(CLIPBOARD_KEY); } catch { return false; }
+  }
+
+  /** A finger held on blank canvas: what has no selection to hang a button on. */
+  private blankMenu(world: { x: number; y: number }): [string, () => void][] {
+    const items: [string, () => void][] = [['Add module…', () => this.openQuickAdd(world, null)]];
+    if (this.hasClipboard()) items.push(['Paste', () => this.paste(world)]);
+    if (this.doc.modules.size) items.push(['Select all', () => this.canvas.selectAll()]);
+    return items;
   }
 
   private removeMappingFromCanvas(c: Connection): boolean {
@@ -2510,7 +2540,24 @@ export class App {
       row.append(el('kbd', '', k), el('span', '', v));
       list.append(row);
     }
-    this.shortcuts.body.append(list);
+    // Shown only in the touch profile (app.css): the same jobs, done with a finger.
+    const touch = el('div', 'shortcut-list shortcut-touch');
+    touch.dataset.testid = 'shortcut-touch';
+    for (const [k, v] of [
+      ['Double-tap empty canvas', 'Quick-add search'],
+      ['Tap a module', 'Selection bar: duplicate, copy, paste, delete, select more'],
+      ['Hold a port, knob or cable', 'Its menu: map, MIDI Learn, label, remove'],
+      ['Hold empty canvas', 'Add module, paste, select all'],
+      ['Double-tap a knob, fader or number', 'Reset to default'],
+      ['Double-tap a module title', 'Rename'],
+      ['Drop on a used input', 'Replaces the cable; “keep both” puts the old one back'],
+      ['Two fingers', 'Pan and zoom'],
+    ] as [string, string][]) {
+      const row = el('div', 'shortcut-row');
+      row.append(el('kbd', '', k), el('span', '', v));
+      touch.append(row);
+    }
+    this.shortcuts.body.append(touch, list);
   }
 
   // ---- settings ---------------------------------------------------------

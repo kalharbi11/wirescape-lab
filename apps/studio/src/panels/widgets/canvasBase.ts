@@ -7,6 +7,8 @@ export interface Palette {
   rust: string; rust2: string; card: string; graph: string; mono: string;
 }
 
+const coarse = matchMedia('(pointer: coarse)');
+
 const FALLBACK: Palette = {
   ink: '#161616', mute: '#8a8a86', hair: '#e4e4e0', hair2: '#efefec',
   rust: '#c2501f', rust2: 'rgba(194,80,31,.14)', card: '#ffffff', graph: '#6b6b68',
@@ -63,7 +65,8 @@ export class CanvasPane {
   resize(): void {
     const w = this.root.offsetWidth, h = this.root.offsetHeight;
     if (!w || !h) return;
-    const cap = document.documentElement.dataset.profile === 'pi' ? 2 : this.maxDpr;
+    // Phones run 3x screens with the least to draw with: 2x is as sharp as the eye needs there.
+    const cap = document.documentElement.dataset.profile === 'pi' || coarse.matches ? Math.min(2, this.maxDpr) : this.maxDpr;
     const dpr = Math.min(cap, (window.devicePixelRatio || 1) * CanvasPane.zoom);
     if (w === this.w && h === this.h && dpr === this._dpr) return;
     this.w = w; this.h = h; this._dpr = dpr;
