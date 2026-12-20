@@ -2,6 +2,7 @@
 import { connKey } from './../patch/types';
 import { ModuleRegistry, findParam, findPort } from '../modules/registry';
 import { PanelOverrides } from '../panels/layouts';
+import { ioObject } from '../patch/ioProjection';
 import { PatchDoc, type RouteEdit } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
 import type { Connection, Endpoint, PatchUi, PatchV2 } from '../patch/types';
@@ -234,7 +235,8 @@ export class App {
       cableColor: c => `var(--cable-${this.doc.cableColor(connKey(c)) ?? 'ink'})`,
       toast: (m, tone) => this.toasts.show(m, tone),
       quickAdd: (world, need, then) => this.openQuickAdd(world, need, then),
-      confirmStereo: msg => this.confirmStereo(msg),
+      holdEdits: () => (!this.draftVisible && this.engine instanceof RealEngine) ? this.engine.holdEdits() : () => {},
+      stereoStep: () => this.history.joinStep(),
       onSelectionChange: s => this.onSelectionChange(s),
       rename: id => this.renameModule(id),
       onEditOsc: id => this.openOscEditor(id),
@@ -288,6 +290,19 @@ export class App {
         onChange: cb => this.grooves.onChange(cb),
         scale: id => this.doc.grooveScale(id),
         setScale: (id, root, scale) => this.doc.setGrooveScale(id, root, scale), // UI-only: no engine load
+      },
+      data: {
+        get: (id, slot) => ioObject(this.doc.modules.get(id)?.data)[slot],
+        set: (id, slot, value) => {
+          if (this.documentBusy) return;
+          const m = this.doc.modules.get(id);
+          if (!m) return;
+          this.doc.setModuleData(id, { ...ioObject(m.data), [slot]: structuredClone(value) });
+          const send = this.editEngine().setData?.bind(this.editEngine());
+          // The document edit stands; a refused live write is repaired by the next graph apply.
+          void send?.(id, slot, value, { value: structuredClone(value) }).catch(e =>
+            this.toasts.show(e instanceof Error ? e.message : 'The engine refused that edit.', 'error'));
+        },
       },
       engineDisconnect: c => {
         this.editEngine().disconnect(c);
@@ -2320,24 +2335,6 @@ export class App {
     });
   }
 
-  private async confirmStereo(message: string): Promise<boolean> {
-    return new Promise(resolve => {
-      const bar = el('div', 'confirm-bar');
-      bar.dataset.testid = 'stereo-confirm';
-      bar.append(el('span', '', message));
-      const yes = el('button', 'action strong', 'CONNECT BOTH') as HTMLButtonElement;
-      yes.dataset.testid = 'stereo-yes';
-      const no = el('button', 'action', 'JUST THIS ONE') as HTMLButtonElement;
-      no.dataset.testid = 'stereo-no';
-      const done = (v: boolean) => { bar.remove(); clearTimeout(timer); resolve(v); };
-      yes.addEventListener('click', () => done(true));
-      no.addEventListener('click', () => done(false));
-      bar.append(no, yes);
-      this.root.append(bar);
-      const timer = window.setTimeout(() => done(false), 6000);
-    });
-  }
-
   // ---- selection & editing ----------------------------------------------
 
   private onSelectionChange(s: Selection): void {
@@ -2456,7 +2453,7 @@ export class App {
       // A global delete would otherwise remove the selected module before it can
       // clear a step. Let other global shortcuts (Save, Open, etc.) work normally.
       const mod = e.ctrlKey || e.metaKey;
-      if ((e.target as HTMLElement).closest('.groove-pane') &&
+      if ((e.target as HTMLElement).closest('.groove-pane, [data-owns-keys]') &&
           (e.key === 'Delete' || e.key === 'Backspace' || (mod && e.key.toLowerCase() === 'z'))) return;
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void this.savePatchFile(); return; }
       if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); void this.openPatchFile(); return; }

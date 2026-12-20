@@ -1,0 +1,83 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "format": 1,
+  "presets": [
+    {
+      "name": "West coast",
+      "params": {
+        "mode": 0,
+        "fold": 0.45,
+        "symmetry": 0.1,
+        "blend": 1,
+        "b_level": 1,
+        "output": 0
+      }
+    },
+    {
+      "name": "Serge bite",
+      "params": {
+        "mode": 1,
+        "fold": 0.6,
+        "symmetry": 0.0,
+        "blend": 1,
+        "b_level": 1,
+        "output": 0
+      }
+    },
+    {
+      "name": "Lockhart soft",
+      "params": {
+        "mode": 2,
+        "fold": 0.5,
+        "symmetry": 0.0,
+        "blend": 1,
+        "b_level": 1,
+        "output": 0
+      }
+    },
+    {
+      "name": "Triangle folds",
+      "params": {
+        "mode": 3,
+        "fold": 0.55,
+        "symmetry": 0.0,
+        "blend": 1,
+        "b_level": 1,
+        "output": 0
+      }
+    },
+    {
+      "name": "Sine glass",
+      "params": {
+        "mode": 4,
+        "fold": 0.4,
+        "symmetry": 0.0,
+        "blend": 1,
+        "b_level": 1,
+        "output": 0
+      }
+    },
+    {
+      "name": "Octave lean",
+      "params": {
+        "mode": 0,
+        "fold": 0.5,
+        "symmetry": 0.6,
+        "blend": 1,
+        "b_level": 1,
+        "output": 0
+      }
+    },
+    {
+      "name": "Parallel warmth",
+      "params": {
+        "mode": 2,
+        "fold": 0.7,
+        "symmetry": 0.0,
+        "blend": 0.4,
+        "b_level": 1,
+        "output": 0
+      }
+    }
+  ]
+}

@@ -218,13 +218,18 @@ or parameter IDs.
   the knob near its minimum (0..1 CC onto its range). The `CC n` label on the
   module follows the learned controller (`ui.ccMap`, display only). Hand-edit
   JSON is still fine; unavailable in the browser demo (no MIDI).
-- `essentials.vco` is a pure sine. Keep `frequency` 220 for concert tuning when pitch
-  is connected (it is a ratio to 220; 261.63 plays three semitones sharp). Its `fm` input is additive Hz from a ±1 signal,
-  so it only gives a few Hz of deviation. For audible FM, connect a modulator
-  VCO's `audio` with a **modulation** cable to the carrier's `frequency`
-  parameter (amount ≈0.05–0.2). With pitch connected, `frequency` is a tuning
-  ratio, so the FM index tracks the keyboard. Put a VCA on the modulator audio
-  (before the cable) to envelope the depth. Basics 2 shows this wiring.
+- `essentials.vco` (version 3) is an analog-style oscillator. `audio` carries the wave
+  `wave` picks (0 Sine, the default, 1 Triangle, 2 Saw, 3 Square, 4 Even) plus `sub` x the
+  sub wave; each wave also has its own output (`sine`, `triangle`, `saw`, `square`, `even`,
+  `sub`). `octave` (-4..4) and `fine` (cents) tune it; `pulse_width` (5..95 %) shapes the
+  square; `sub_octave` 0/1 = one/two octaves down; `drift` adds a slow wander (up to 15 cents).
+  Keep `frequency` 220 for concert tuning when pitch is connected (it is a ratio to 220;
+  261.63 plays three semitones sharp). FM: `lin_fm` is through-zero linear FM relative to the
+  carrier (index `lin_fm_depth`, 0.5 default; 1-2 for bright, clangorous tones), `exp_fm` adds
+  `exp_fm_depth` octaves per unit. Patch a second VCO's `sine` into `lin_fm` for classic FM;
+  the index tracks the keyboard. `sync` hard-syncs on a rising zero crossing (patch the master's
+  `square`, sweep the slave's `octave`/`frequency`). The old `fm` input is additive Hz (a few Hz
+  from a ±1 signal); a modulation cable on `frequency` still works as in Basics 2.
 - Modulation amounts span the target's whole range: 0.02–0.05 on a 20–20000 Hz
   cutoff is already a large sweep.
 - Pitch CV0=C4, +1=one octave; VCO base frequency matters. Signals and events
@@ -325,6 +330,14 @@ The native module and IDs shipped with Q1 #601. Q2 #602 adds a four-column Studi
 - **`quad-vca-02-four-gate-mix.json` — Four-Gate Mix:** one free-running VCO `audio → in1`; leave `in2`…`in4` **unpatched**, so all four channels use that same source *before* gating. Four independent slow, positively offset LFO signals feed `cv1`…`cv4`; all `modeN=0`. Listen to `mix → essentials.output.audio`, then vary each Level and LFO rate. Levels are intentionally below 1 to manage the unnormalised sum.
 
 Both patches use native v2 module/port IDs, 48 kHz, and no hardware devices. These are design/routing examples, **not evidence of an owner audition or verified sound quality**. Older deployed builds without Q1/Q2 cannot load them.
+
+## Quad Pan (workshop, essentials.quad_pan)
+
+Workshop module, not in the upstream lab yet. `essentials.quad_pan` (category Utility) is a constant-power 2-D panner: one polyphonic `audio` input (unpatched reads 0) to four polyphonic outputs `fl`, `fr`, `rl`, `rr` (Front L/R, Rear L/R), with the same voice count as the input. Params `x` "Left/Right" (-1 left, +1 right) and `y` "Front/Back" (-1 front, +1 back) both run -1..1, default 0; they are modulatable per voice, audio rate included.
+
+The law is FL=cos(tx)cos(ty), FR=sin(tx)cos(ty), RL=cos(tx)sin(ty), RR=sin(tx)sin(ty), with tx=(x+1)pi/4 and ty=(y+1)pi/4. The centre puts 0.5 (-6.02 dB) on every corner; a corner gives 1 on its own output and 0 on the others.
+
+**Wiring:** source to Quad Pan `audio`; `fl`, `fr`, `rl`, `rr` to four Output modules, routed to buses 0, 1, 2, 3 (device outputs 1..4; in patch JSON each is an `outputs` entry `{"module": id, "port": "audio", "bus_channel": n}`). Start the app with `WIRESCAPE_OUTPUT_CHANNELS=4` . Drive `x`/`y` from an LFO, Macro or OSC In row.
 
 ## Designer procedure
 
@@ -899,6 +912,8 @@ Limiter (Dynamics) is a look-ahead peak limiter that guarantees no output sample
 
 VCA (`essentials.vca`) takes two modulators: `gain_cv` (CV 1) and `cv2`, scaled by `cv2_amount` (0 to 1). `combine` 0 adds them, 1 multiplies them; the result is never below 0 and Gain multiplies it. An envelope with a tremolo wants Multiply; two slow LFOs want Add with depths that stay within 0 to 1. With `cv2` unpatched the VCA is `audio * gain_cv * gain` as before.
 
+The VCA's `mode` makes it a vactrol low-pass gate (Buchla 292 model): 0 VCA (default), 1 Vactrol (level only, with the vactrol's lag), 2 Combo (level and brightness), 3 Low-pass (brightness). The level from the CVs and Gain lights the vactrol; `decay` (0.06 to 1.5 s) sets how slowly it lets go. Each rising edge at `strike` lights it for 5 ms, so Gain 0 plus a trigger into `strike` gives plucks. Quad VCA's LPG mode uses the same gate in Combo.
+
 Gate (Dynamics) is a noise gate and downward expander. It opens at `threshold` and closes 6 dB lower, with attack, hold and release; `range` sets how far it turns the signal down when closed (80 dB is a full gate, small values give an expander). Patch `sidechain` to key it from another source. The `gate` output is 1 while it is open and can trigger other modules.
 
 Saturator (Effects) adds harmonics with a 2x oversampled waveshaper. `shape` picks Soft (tanh), Hard (clip) or Warm (asymmetric, with a DC blocker); `drive` sets how hard it is pushed, `tone` tilts the brightness around 1 kHz after the shaper, and `mix` blends in the dry signal.
@@ -992,6 +1007,9 @@ Tape (`essentials.tape`, category Effect) records what comes in, plays it straig
 
 Multi Filter (`essentials.multi_filter`, category Filter) is a low-pass, band-pass or high-pass filter that works per voice. Patch audio into `left`; an unpatched `right` reads `left`, and a mono voice can take `left` out alone. With both sides patched it is a stereo filter under one set of controls. `mode` is 0 Low, 1 Band, 2 High and `slope` 0 for 12 dB or 1 for 24 dB per octave. `cutoff` (20 to 20000 Hz, log, about 10 octaves, so a modulation amount of 0.1 is one octave) takes envelopes, LFOs and audio-rate modulation; `resonance` 0 is flat and 1 rings at Q 25 without self-oscillating. `drive` saturates before the filter and is exactly off at 0. `pitch` (1 per octave, 0 = C4) moves the cutoff by `track`. `spread` (octaves between left and right) and `drift` (slow random wander per voice and side) turn a mono input into stereo, so take both outputs then. Usable wiring: `essentials.vco` `audio` -> `left`, the same pitch cable -> `pitch`, `essentials.adsr` `envelope` -> `cutoff` (amount 0.3), `left` -> `essentials.vca`. As a low cut after effects: `mode` 2, `cutoff` 150, `slope` 0, `resonance` 0, `drive` 0.
 
+## Wavefolder (workshop, local only)
+
+Wavefolder (`essentials.wavefolder`, category Effect) folds a voice back on itself for bright, moving west-coast timbres; it works per voice. Patch a sine or triangle voice into `in` (`essentials.vco` `audio` is a sine) and optionally a second source into `in_b`, summed at `b_level`. `mode` is 0 West (five folding cells after the classic timbre circuit, bright), 1 Serge (diode stages, round), 2 Lockhart (transistor stages, soft and warm), 3 Triangle (plain straight folds) or 4 Sine (smoothest). `fold` (0 to 1) is input gain 1x to 12x: at 0 a full-scale input just reaches the first fold, at 1 it folds four to six times a side. `symmetry` (-1 to 1) shifts the folds so one side folds first (even harmonics; near the ends an octave-up, rectified sound). `blend` mixes in the clean input in phase; `output` is -24 to +12 dB and the level stays about the same at any `fold`. Modulate `fold` with an envelope (amount 0.3 to 0.5) for a plucked brightness, or with an audio-rate oscillator for a complex-oscillator timbre; `fold` and `symmetry` follow cables sample by sample. Latency is 37 frames. Usable wiring: `essentials.vco` `audio` -> `essentials.vca` `audio` (with `essentials.adsr` `envelope` -> `gain_cv`) -> `in`, the same `envelope` -> `fold` (amount 0.4), `out` -> output. Presets: West coast, Serge bite, Lockhart soft, Triangle folds, Sine glass, Octave lean, Parallel warmth.
 ## FM Voice (workshop, local only)
 
 FM Voice (`essentials.fm_voice`, category Synth Voice) is a polyphonic six-operator FM voice with 32 original DX7-style patches (Keys, Bells, Pads, Strings, Brass, Organ, Bass, Plucked, Lead, Texture) and its own envelopes, so it needs no ADSR or VCA. Patch `pitch`, `gate` and `velocity` from Notes to CV or MIDI to CV (one voice per channel) and take `out`. `patch` picks the voice from a named menu (stepped, not modulatable; takes effect at the next note). Every other control is an offset that leaves the patch as written at its default: `brightness` (-1 to 1, modulator levels, about ±18 dB; the `brightness_cv` input adds to it), `attack`, `decay`, `release` (-1 to 1, up to 8 times faster or slower; above 0 attack and release also get a minimum time of up to 3 s and 6 s), `detune` (0 to 1, operator spread up to about 14 cents), `feedback` (-1 to 1, ±4 steps), `velocity` (0 to 2x sensitivity; an unpatched `velocity` plays at 0.8), `vibrato` (0 to 1; the `mod` input adds to it), `transpose` (±24 st, stepped) and `level` (-24 to +12 dB). `trigger` restarts a held note, or plays a 0.2 s note when no gate is held. A usable wiring: MIDI to CV pitch/gate/velocity → FM Voice (Glass Pad, Release 0.4, Detune 0.4) → Ensemble → Lush Reverb → Output.
@@ -999,3 +1017,23 @@ FM Voice (`essentials.fm_voice`, category Synth Voice) is a polyphonic six-opera
 ## Acid Voice (workshop, local only)
 
 Acid Voice (`essentials.acid_voice`, category Synth Voice) is a monophonic acid bassline voice (per channel, up to 16) built on Open303's DSP core (Robin Schmidt, MIT): a saw/square oscillator into a resonant four-pole filter that a decay envelope sweeps, with its own amplitude envelope, so it needs no ADSR or VCA. It has no sequencer: `pitch` (1 per octave, 0 = C4) and `gate` play it, and the notes' accent and slide arrive as CV. A note is accented when `accent` is above 0.5 or `velocity` is at least about 0.79 (100/127), which makes it louder, wetter and shorter in the filter; accent is read once, at the note's start. `slide` is a flag. Slide Mode `Auto` (0) reads it the way the original sequencer did: if `slide` is patched, the flag on one note makes the next note glide in from it (the gate may drop for up to 30 ms between them); if `slide` is not patched, a note that starts while the gate is held (an overlapping key) glides. `Legato` (1) ignores `slide` and only glides overlapping notes. `Marks this note` (2) glides into the note that carries the flag. Without a glide, a new pitch under a held gate restarts the note. `trigger` starts a note again, or plays a 0.2 s note when no gate is held. Controls: `waveform` (0 saw to 1 square), `cutoff` (200 to 12000 Hz, log), `resonance`, `env_mod`, `accent` (0 to 100 %), `decay` and `accent_decay` (30 to 3000 ms, log), `slide_time` (5 to 500 ms), `level` (-24 to +12 dB, default -6 because Open303 peaks at 1.1 plain and 2.6 accented at 0 dB), `tune` (+-100 ct), `transpose` (+-24 st, stepped), `attack`, `accent_attack`, `amp_decay`, `fb_highpass` (the high-pass in the filter's feedback, lower is more bass under the resonance). Usable wiring: Groove `t1_pitch` -> `pitch`, `t1_gate` -> `gate` (gate length shorter than a full step), Mod 1 (sample and hold, 0..1) -> `accent`, Mod 2 -> `slide`; or MIDI to CV pitch/gate/velocity -> Acid Voice -> Output (hit a key hard for accent, overlap two keys to slide). Not listened to by a person yet.
+
+## Drum Machine (workshop, local only)
+
+Drum Machine (`essentials.drum_machine`, category Sequencer) is eight synthesized drum tracks (Kick, Snare, Clap, Closed Hat, Open Hat, Cymbal, and two Model tracks that pick Tom, Conga, Rim, Cowbell, Clave, FM or Metal) with a built-in step sequencer, so the common case needs no cables: take `mix_l`/`mix_r` to the output. The pattern lives in the `pattern` data slot (per track `length_<t>` 1..64, `speed_<t>` 1/8, 1/16, 1/32 or 1/16T, and `steps_<t>` rows with `on`, `accent`, `probability`, `ratchet`, `condition`, `nudge` and up to eight per-step parameter locks); an empty pattern is silent. Unpatched `clock` follows the transport (else 120 BPM); a patched `clock` counts `clock_ppq` edges per beat and `reset` restarts at step 0. Each track has its own mono output (after Level and Drive, before Pan); `mix_l`/`mix_r` carry every track whose own output has no cable (per-track `mix`: Auto, On, Off), `full_l`/`full_r` every unmuted track. `trigs` out (poly 8, channel n = track n, 1 ms pulses) and `accents` out (poly 8, 1 after an accented hit) can play other modules; a patched `trigs` in channel replaces that track's sequencer. Per track: `level`, `pan`, `drive`, `random` (per-hit level variation), `swing` (50-75 % on odd steps), `mute`, `mix`, and a beat-locked triangle LFO (`lfo_rate` 1/16 to 16 bars, `lfo_depth` -1..1, `lfo_dest` Level, Pan, Tune, Decay, Tone or Drive). Sound controls: `tune` (semitones), `decay` (seconds), `tone`, plus `attack`/`sweep` (Kick), `snappy` (Snare), `model`/`sweep` (Model tracks). Usable wiring: Drum Machine `mix_l`/`mix_r` → Output; `kick` → Saturator → Output (the kick then leaves Mix by itself); `trigs` → Poly Split channel 7 → Acid Voice `trigger` to play a bass from the Model 2 row.
+
+## Sequencer (`essentials.sequencer`, workshop)
+Four tracks of 1-64 steps, each with its own speed (`1/32`..`1/2`, `1/16T`, `1/8T`). Full reference:
+`modules/sequencer/README.md`.
+- **Ports.** In: `clock` (gate; patched = drives the steps at `clock_ppq` pulses per beat, default 4), `reset`
+  (trigger: step 1 now), `run` (gate; patched = runs only while high), `pattern_in` (message events from a
+  pattern generator). Out per track N: `tN_pitch` (V/oct, C4 = 0 V), `tN_gate`, `tN_velocity` (0-1), all poly
+  with one channel per chord voice, and `tN_mod1`, `tN_mod2` (0-1, one channel).
+- **Unpatched clock** follows the host transport: Stop in Studio stops the sequencer; all tracks stay in
+  phase with the host bars.
+- **Parameters.** `run` (immediate), `reset` (button), `swing` 50-75 %, `clock_ppq` 1-24, `tN_on` (starts or
+  stops at the next bar line), `tN_mute` (immediate), `use_input` (play the Pattern In pattern when one arrived).
+- **Pattern.** Data slot `pattern`, edited live in the Sequencer pane; every edit plays on the next step.
+- **Wiring.** `t1_pitch` → VCO `pitch`; `t1_gate` → ADSR `gate`; ADSR `envelope` → VCA `gain_cv`; VCO `saw` →
+  VCA `audio` → Output. For chords, patch the poly outputs into a poly voice (FM Voice `pitch`/`gate`/`velocity`).
+  Demo: `modules/sequencer/demos/first-melody.json`.

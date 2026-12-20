@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <condition_variable>
+#include <cstddef>
 #include <deque>
 #include <functional>
 #include <istream>
@@ -24,7 +25,13 @@ void install_shutdown_signals();
 #endif
 // Reader never owns engine state. Writer alone serializes stdout.
 // Production uses platform-native pipe handles; tests use stream-backed pipes.
-class Pipe;
+// Other hosts (an app that runs the engine on one of its threads) supply their own Pipe.
+class Pipe {
+  public:
+    virtual ~Pipe() = default;
+    virtual std::ptrdiff_t read(char *, size_t) = 0; // blocks for at least one byte; 0 = closed, < 0 = failed
+    virtual bool write_all(const char *, size_t) = 0;
+};
 class Transport {
     std::unique_ptr<Pipe> pipe_;
     std::mutex mutex_;
@@ -44,6 +51,7 @@ class Transport {
   public:
     Transport();
     Transport(std::istream &, std::ostream &);
+    explicit Transport(std::unique_ptr<Pipe>);
     ~Transport();
     void start();
     void wait_hello();

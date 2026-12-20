@@ -34,12 +34,23 @@ type Edit = {
   rollback?: () => void;
   resolve?: () => void;
   reject?: (reason: EngineRefusal) => void;
+  /** Sent on its own after a batch it was part of was refused, so only the bad edit rolls back. */
+  solo?: boolean;
+  /** "busy" refusals retried so far (a replaced module still fading, e.g. OSC Out). */
+  retries?: number;
 };
 type Pending = {
-  session: string; type: string; kind: 'load' | 'edit' | 'query' | 'control' | 'restart';
+  session: string; type: string; kind: 'load' | 'edit' | 'query' | 'control' | 'restart' | 'batch';
   resolve?: (value: Wire) => void; reject?: (reason: EngineRefusal) => void;
   revision?: number; edit?: Edit; timeout?: number;
+  /** kind 'batch': the queued cable edits sent as one live applyGraph, and the graph sent. */
+  batch?: Edit[]; patch?: PatchV2;
 };
+/** Cable edits that can share one live replan. */
+const BATCHABLE = new Set(['connect', 'disconnect']);
+/** A refused "busy" edit is retried this many times, BUSY_RETRY_MS apart, before it rolls back. */
+const BUSY_RETRIES = 8;
+const BUSY_RETRY_MS = 60;
 type Load = {
   id: string; patch: PatchV2; revision: number; type: 'loadGraph' | 'applyGraph';
   resolve: () => void; reject: (reason: EngineRefusal) => void; sent: boolean;
@@ -99,6 +110,9 @@ export class RealEngine implements EngineClient {
   private queue: Edit[] = [];
   private active?: Edit;
   private lastEdit?: Edit;
+  /** >0 while a caller groups several edits (holdEdits); the pump waits so they can share one replan. */
+  private editHolds = 0;
+  private retryTimer?: number;
   private settledWaiters = new Set<() => void>();
   private incrementalWaiters = new Set<() => void>();
   private confirmed: PatchV2 | null = null;
@@ -386,6 +400,18 @@ export class RealEngine implements EngineClient {
   /** Attach an App-owned inverse to the most recently queued optimistic edit. */
   registerRollback(fn: () => void): void { if (this.lastEdit) this.lastEdit.rollback = fn; }
 
+  /** Group the edits queued until the returned release runs (a stereo pair, a replaced cable),
+   * so they leave together and can share one engine rebuild. */
+  holdEdits(): () => void {
+    ++this.editHolds;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--this.editHolds === 0) this.pumpEdits();
+    };
+  }
+
   private setState(next: 'real' | 'restarting'): void {
     this.state = next;
     for (const cb of this.stateCbs) cb(next);
@@ -570,8 +596,16 @@ export class RealEngine implements EngineClient {
           this.graphQueue = [];
           this.notifySettled();
         }
-      } else if (p.kind === 'edit' && p.edit) this.failEdit(p.edit, err);
-      else p.reject?.(err);
+      } else if (p.kind === 'edit' && p.edit) {
+        // Only a cable edit's "busy" is a fading replacement worth waiting out; a full
+        // parameter queue stays a refusal the caller sees (protocol: busy is not success).
+        if (err.detail.code === 'busy' && BATCHABLE.has(p.edit.mutation.type) && this.retryBusy(p.edit)) return;
+        this.failEdit(p.edit, err);
+      } else if (p.kind === 'batch' && p.batch) {
+        if (this.active !== p.batch[0]) return; // superseded by a graph load
+        if (err.detail.code === 'busy' && this.retryBusy(p.batch[0]!)) return;
+        this.splitBatch(p.batch);
+      } else p.reject?.(err);
       return;
     }
     if (p.kind === 'load') {
@@ -638,6 +672,8 @@ export class RealEngine implements EngineClient {
           for (const cb of this.unappliedCbs) cb(unapplied);
         this.finishGraph(load);
       }
+    } else if (p.kind === 'batch' && p.batch && p.patch) {
+      if (this.active === p.batch[0]) this.finishBatch(p.batch, p.patch);
     } else if (p.kind === 'edit' && p.edit) {
       if (this.confirmed) applyMutation(this.confirmed, p.edit.mutation, this.usedIds);
       p.edit.resolve?.();
@@ -698,6 +734,7 @@ export class RealEngine implements EngineClient {
       this.pending.delete(edit.id);
       edit.reject(refusal('unavailable', 'Patch load superseded data edit.'));
     }
+    for (const [id, p] of this.pending) if (p.kind === 'batch') this.pending.delete(id);
     this.active = undefined;
     this.queue = [];
     this.lastEdit = undefined;
@@ -737,6 +774,8 @@ export class RealEngine implements EngineClient {
     // editable change makes it runnable, resubmit the full document instead
     // of sending an edit against an unknown native generation.
     if (!this.ready && !this.load && this.session) {
+      // No queued entry carries this edit, so a rollback registered next must not land on an older one.
+      this.lastEdit = undefined;
       void this.loadGraph(this.currentDocument()).catch(e => {
         for (const cb of this.graphErrorCbs) cb(e as EngineRefusal);
       });
@@ -758,7 +797,8 @@ export class RealEngine implements EngineClient {
     return patch;
   }
   private pumpEdits(): void {
-    if (!this.ready || !this.session || this.active || !this.confirmed) return;
+    if (!this.ready || !this.session || this.active || !this.confirmed || this.editHolds ||
+        this.retryTimer !== undefined) return;
     while (this.queue.length) {
       const entry = this.queue[0]!;
       const projection = copy(this.confirmed);
@@ -766,6 +806,7 @@ export class RealEngine implements EngineClient {
         this.failEdit(entry, refusal('not-found', 'Edit no longer applies to the running graph.'));
         continue;
       }
+      if (this.sendBatch(projection)) return;
       entry.session = this.session;
       this.active = entry;
       this.playhead = {};
@@ -774,6 +815,53 @@ export class RealEngine implements EngineClient {
       catch { this.pending.delete(entry.id); this.failEdit(entry, refusal('unavailable', 'Bridge unavailable.')); }
       return;
     }
+  }
+  /**
+   * Several cable edits waiting in a row leave as one live applyGraph: one engine rebuild
+   * instead of one per cable (the engine takes the same live replan path for both, keeping
+   * every unchanged module). `projection` is the confirmed graph with queue[0] applied.
+   */
+  private sendBatch(projection: PatchV2): boolean {
+    if (!this.applyGraphEnabled || this.deferredConfigs.size || this.negotiatingConfig ||
+        this.configNegotiationFailed) return false;
+    const batch: Edit[] = [];
+    const ids = new Set(this.usedIds);
+    for (const entry of this.queue) {
+      if (!BATCHABLE.has(entry.mutation.type) || entry.solo) break;
+      if (batch.length && !applyMutation(projection, entry.mutation, ids)) break;
+      batch.push(entry);
+    }
+    if (batch.length < 2) return false;
+    const id = this.id();
+    this.active = batch[0];
+    this.playhead = {};
+    for (const entry of batch) entry.session = this.session;
+    this.pending.set(id, { session: this.session, type: 'applyGraph', kind: 'batch', batch, patch: projection });
+    try { this.send(id, 'applyGraph', { patch: projection }); }
+    catch { this.pending.delete(id); this.splitBatch(batch); }
+    return true;
+  }
+  /** A refused batch is retried one edit at a time, so a single bad edit loses only itself. */
+  private splitBatch(batch: Edit[]): void {
+    for (const entry of batch) entry.solo = true;
+    this.active = undefined;
+    this.pumpEdits();
+  }
+  private finishBatch(batch: Edit[], patch: PatchV2): void {
+    this.confirmed = patch;
+    this.queue = this.queue.filter(x => !batch.includes(x));
+    this.active = undefined;
+    for (const entry of batch) entry.resolve?.();
+    this.pumpEdits();
+    this.notifySettled();
+  }
+  /** "busy" means a replaced module is still fading out (tens of ms): wait and send the same edit again. */
+  private retryBusy(entry: Edit): boolean {
+    if ((entry.retries ?? 0) >= BUSY_RETRIES) return false;
+    entry.retries = (entry.retries ?? 0) + 1;
+    this.active = undefined;
+    this.retryTimer = window.setTimeout(() => { this.retryTimer = undefined; this.pumpEdits(); }, BUSY_RETRY_MS);
+    return true;
   }
   private failEdit(entry: Edit, err: EngineRefusal): void {
     this.active = undefined;

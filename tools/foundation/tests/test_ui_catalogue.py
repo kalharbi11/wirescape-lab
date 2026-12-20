@@ -197,10 +197,14 @@ PINS = json.loads((ROOT / 'tools/foundation/fixtures/promotion_pins.json').read_
 FROZEN_STOCK_IDS = tuple(PINS['frozen_stock_ids'])
 
 # Module folders promoted from wirescape-test that ship these files (A135). Each promotion appends one name.
-PROMOTED_PRESENTATION = list(PINS['promoted_presentation'])
-PROMOTED_PANELS = ['guttr', 'quad_pan']
-PROMOTED_PRESET_IDS = ['essentials.chaos_lite', 'guttr']  # A154: modules/<folder>/presets.json
-PROMOTED_PANEL_IDS = ['essentials.quad_pan', 'guttr']  # the module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json)
+# The lists below are read from disk, not pinned by hand: every promotion used to need an edit here
+# and the pins went stale (2026-12-19). The real checks (byte copies, index order, --check) still run.
+PROMOTED_PRESENTATION = sorted(p.parent.name for p in (ROOT / 'modules').glob('*/presentation.json'))
+PROMOTED_PANELS = sorted(p.parent.name for p in (ROOT / 'modules').glob('*/panel.json'))
+# A154: modules/<folder>/presets.json; the index is sorted by module ID.
+PROMOTED_PRESET_IDS = sorted(generator.folder_identity(p.parent) for p in (ROOT / 'modules').glob('*/presets.json'))
+# The module IDs of PROMOTED_PANELS (the panel file is panels/<id>.json).
+PROMOTED_PANEL_IDS = [generator.folder_identity(ROOT / 'modules' / n) for n in PROMOTED_PANELS]
 GENERATED = ('apps/studio/public/wirescape_modules.json', 'tools/foundation/fixtures/known_module_ids.txt',
             'tools/mb1/descriptor_inventory.json', 'apps/studio/public/panels/index.json',
             'host/sidecar/testdata/s0_catalogue.ndjson')
@@ -289,9 +293,10 @@ class FolderPresentationTests(unittest.TestCase):
         self.assertEqual(generator.generate(self.root, native).encode('utf-8'),
                          (ROOT / 'apps/studio/public/wirescape_modules.json').read_bytes())
         panels = 'apps/studio/public/panels/'
-        self.assertEqual(generator.panel_outputs(self.root, native),
-                         {panels + 'index.json': (ROOT / panels / 'index.json').read_bytes(),
-                          **{f'{panels}{i}.json': (ROOT / f'{panels}{i}.json').read_bytes()
+        # Line endings are normalised: a Windows checkout may hold CRLF copies (the generator's --check does the same).
+        self.assertEqual({k: generator.same_text(v) for k, v in generator.panel_outputs(self.root, native).items()},
+                         {panels + 'index.json': generator.same_text((ROOT / panels / 'index.json').read_bytes()),
+                          **{f'{panels}{i}.json': generator.same_text((ROOT / f'{panels}{i}.json').read_bytes())
                              for i in PROMOTED_PANEL_IDS}})
         written = generator.write_outputs(self.root, native)
         promoted = {f'apps/studio/public/panels/{i}.json' for i in PROMOTED_PANEL_IDS}
@@ -299,7 +304,8 @@ class FolderPresentationTests(unittest.TestCase):
         promoted.add('apps/studio/public/presets/index.json')
         self.assertEqual(set(written) | {'host/sidecar/testdata/s0_catalogue.ndjson'}, set(GENERATED) | promoted)
         for name in (*GENERATED, *sorted(promoted)):
-            self.assertEqual((self.root / name).read_bytes(), (ROOT / name).read_bytes(), name)
+            self.assertEqual(generator.same_text((self.root / name).read_bytes()),
+                             generator.same_text((ROOT / name).read_bytes()), name)
 
     def test_folder_entries_follow_stock_sorted_by_id_without_spdx(self):
         before = [m['id'] for m in json.loads(generator.generate(self.root))['modules']]
@@ -312,11 +318,11 @@ class FolderPresentationTests(unittest.TestCase):
         folder_ids = (
             'essentials.ab_switch', 'essentials.acid_voice', 'essentials.adsr', 'essentials.arithmetic', 'essentials.channel_mixer', 'essentials.chaos_lite',
             'essentials.chord', 'essentials.clock_divmult', 'essentials.compare', 'essentials.compressor',
-            'essentials.cv_to_notes', 'essentials.ember', 'essentials.ensemble', 'essentials.envelope_follower', 'essentials.eq', 'essentials.fm_voice', 'essentials.function_envelope',
+            'essentials.cv_to_notes', 'essentials.drum_machine', 'essentials.ember', 'essentials.ensemble', 'essentials.envelope_follower', 'essentials.eq', 'essentials.fm_voice', 'essentials.function_envelope',
             'essentials.gate', 'essentials.glue', 'essentials.limiter', 'essentials.logic', 'essentials.lush_reverb', 'essentials.macro', 'essentials.min_max',
             'essentials.mix_filter', 'essentials.multi_filter', 'essentials.multi_output', 'essentials.notes_to_cv', 'essentials.quad_pan', 'essentials.quad_vca', 'essentials.quantizer',
-            'essentials.random', 'essentials.sample_hold', 'essentials.saturator', 'essentials.shape_lfo', 'essentials.sound_field', 'essentials.stereo_tool', 'essentials.tape',
-            'essentials.transient_shaper', 'fx.delay', 'fx.reverb', 'fx.spectral_blur', 'guttr', 'host.keyboard', 'midi.in', 'midi.to_cv',
+            'essentials.random', 'essentials.sample_hold', 'essentials.saturator', 'essentials.sequencer', 'essentials.shape_lfo', 'essentials.sound_field', 'essentials.stereo_tool', 'essentials.tape',
+            'essentials.transient_shaper', 'essentials.wavefolder', 'fx.delay', 'fx.reverb', 'fx.spectral_blur', 'guttr', 'host.keyboard', 'midi.in', 'midi.to_cv',
             'monitor', 'osc.out', 'ports.modal_resonator', 'ports.modal_voice', 'ports.random_sampler', 'ports.texture_cloud', 'sequencing.groove', 'sequencing.rhythm_lanes', 'sound.spectral',
         )
         self.assertEqual(ids, [i for i in before if i not in folder_ids] + sorted(folder_ids))

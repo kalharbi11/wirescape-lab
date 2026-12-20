@@ -175,6 +175,16 @@ void Core::run_shimmer(uint32_t &rng, const Controls &k, Frame16 *in, Frame16 *o
         predelay_[write_] = x;
         write_ = (write_ + 1) % kPreDelayFrames;
     }
+#ifdef __EMSCRIPTEN__
+    // In silence the shimmer's reverb and pitch shifters ring down into denormal numbers, which
+    // WebAssembly can't flush to zero and which are very slow. A -294 dB floor on every other sample
+    // (DC plus Nyquist, so its filters keep part of it) keeps them normal. Desktop flushes instead.
+    for (uint32_t i = 0; i < kBlock; ++i) {
+        const float floor = (i & 1) ? 2e-15f : 0.f;
+        wet[i].l += floor;
+        wet[i].r += floor;
+    }
+#endif
     shimmer_.process(rng, k, wet, kBlock);
     // No feedback, diffuser, pitch shifter, filters or Clouds reverb in this mode (Parasites lines
     // 319, 347, 421). The dry/wet crossfade and SoftConvert, lines 404-436.

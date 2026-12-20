@@ -406,6 +406,13 @@ body.hide-port-labels .port-label { display: none; }
 .tier-S .knob-labels .control-readout { font-size: 9.5px; }
 .knob-live { font: 9px var(--mono); color: var(--rust); height: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tier-S .knob-live { display: none; }
+/* XS (30 px) for dense panes (Drum Machine); `bare` has no label or readout (a column header names it). */
+:root[data-hit='touch'] .tier-XS .knob { inset: -7px; }
+.tier-XS.dragging .val, .tier-XS:has(.knob:focus-visible) .val { stroke-width: 2.6px; }
+.tier-XS .knob-labels .control-label { font-size: 7.5px; letter-spacing: .07em; }
+.tier-XS .knob-labels .control-readout { font-size: 8.5px; }
+.tier-XS .knob-live { display: none; }
+.knob-unit.bare .knob-labels { display: none; }
 /* Measured nominal oscillator pitch is separate from rust modulation markers. */
 .knob-pitch-caption { margin-top: 3px; font: 7px var(--mono); letter-spacing: .045em; color: var(--mute); }
 .knob-pitch-value { font: 9px var(--mono); min-height: 12px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -501,12 +508,16 @@ body.hide-port-labels .port-label { display: none; }
 .toast.show { opacity: 1; }
 .toast.error { background: var(--danger); }
 
-.confirm-bar {
-  position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 12px; z-index: 410;
-  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--module-shadow);
-  padding: 10px 12px 10px 16px; border-radius: var(--radius-sm); font-size: var(--fs-body);
+.stereo-chip {
+  /* Sits just right of the partner input, a fixed screen size at any zoom. Ignoring it costs nothing. */
+  position: absolute; z-index: 30; transform-origin: 0 50%;
+  transform: translate(10px, -50%) scale(calc(1 / var(--view-scale, 1)));
+  padding: 2px 7px; border: 1px solid var(--ink); border-radius: 9px;
+  background: var(--surface); color: var(--ink); box-shadow: var(--module-shadow);
+  font: 600 10px var(--mono); letter-spacing: 0.04em; cursor: pointer; white-space: nowrap;
 }
+.stereo-chip:hover { background: var(--ink); color: var(--surface); }
+.viewport.click-patching { cursor: crosshair; }
 
 
 /* OSC In uses measured host route state, never a locally simulated activity light. */

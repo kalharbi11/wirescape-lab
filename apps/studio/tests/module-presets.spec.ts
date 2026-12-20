@@ -52,7 +52,7 @@ test.describe('module preset data validation (#539)', () => {
 test.describe('presets.json data (A154)', () => {
   test('every loaded presets file names known parameters with in-range values', () => {
     const ids = Object.keys(MODULE_PRESETS);
-    expect(ids.sort()).toEqual(['essentials.acid_voice', 'essentials.chaos_lite', 'essentials.ember', 'essentials.ensemble', 'essentials.fm_voice', 'essentials.glue', 'essentials.lush_reverb', 'essentials.mix_filter', 'essentials.multi_filter', 'essentials.sound_field', 'essentials.tape', 'fx.spectral_blur', 'guttr']);
+    expect(ids.sort()).toEqual(['essentials.acid_voice', 'essentials.chaos_lite', 'essentials.drum_machine', 'essentials.ember', 'essentials.ensemble', 'essentials.fm_voice', 'essentials.glue', 'essentials.lush_reverb', 'essentials.mix_filter', 'essentials.multi_filter', 'essentials.pattern_generator', 'essentials.sound_field', 'essentials.tape', 'essentials.wavefolder', 'fx.spectral_blur', 'guttr']);
     for (const id of ids) {
       const d = catalogue.modules.find(m => m.id === id) as ModuleDescriptor | undefined;
       expect(d, id).toBeTruthy();

@@ -126,6 +126,7 @@ static double measured_vco_hz(VcoTrackingInput input) {
     auto f = std::make_unique<DspFixture>(descriptors[0]);
     f->ins[0].flags = input.cable ? WS2_CONNECTED : 0;
     f->ins[1].flags = 0; // No FM; frequency remains the unchanged 220 Hz default.
+    for (uint32_t p = 3; p < 6; ++p) f->ins[p].flags = 0; // VCO version 3's sync and FM inputs unpatched
     std::fill_n(f->input[0][0], 256, input.pitch);
     ws2_event on{};
     if (input.midi >= 0) {
@@ -294,7 +295,7 @@ static void equivalence(const char*report){
           frozen_output_count<=descriptors[m]->output_count);
    size_t reference_pos=0;
    // ABI1 VCO had no pitch/FM inputs: preserve the original input conditions.
-   if(m==0){f->ins[0].flags=WS2_CONSTANT;f->ins[1].flags=WS2_CONSTANT;f->input[0][0][0]=f->input[1][0][0]=0;}
+   if(m==0){f->ins[0].flags=WS2_CONSTANT;f->ins[1].flags=WS2_CONSTANT;f->input[0][0][0]=f->input[1][0][0]=0;for(uint32_t p=3;p<6;++p)f->ins[p].flags=0;} // + VCO v3 sync/FM unpatched
    // ABI1 VCA had no CV 2.
    if(m==4)f->ins[2].flags=WS2_CONSTANT;
    ws2_event on{};on.struct_size=sizeof(on);on.type=WS2_NOTE_ON;on.key=60;on.note_id=1;on.source_id=1;on.channel=0;on.value=1;

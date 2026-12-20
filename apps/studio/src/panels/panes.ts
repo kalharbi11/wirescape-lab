@@ -20,6 +20,10 @@ import { TapePane } from './widgets/TapePane';
 import { SoundFieldPane } from './widgets/SoundFieldPane';
 import { LimiterPane } from './widgets/LimiterPane';
 import { ChannelMixerPane } from './widgets/ChannelMixerPane';
+import { DrumPane } from './widgets/DrumPane';
+import { SequencerPane } from './widgets/SequencerPane';
+import { GeneratorPane } from './widgets/GeneratorPane';
+import type { DataSlotHost } from './dataSlot';
 import type { Knob } from './widgets/Knob';
 
 /** Everything a display pane may read or write. Values go through the engine via `setValue`. */
@@ -33,10 +37,13 @@ export interface PaneContext {
   setValue(id: string, v: number, commit?: boolean): void;
   /** Free-form options from `panels/<id>.json` → `paneOptions[kind]`. */
   options: Record<string, unknown>;
-  /** A standard knob for one parameter (drop target, modulation arc, MIDI Learn), for a pane to place and own. */
-  knob(id: string, tier: KnobTier, name?: string): Knob | null;
+  /** A standard knob for one parameter (drop target, modulation arc, MIDI Learn), for a pane to place and own.
+   * `size` draws the tier at a pane-local size; `bare` drops the label and readout. */
+  knob(id: string, tier: KnobTier, name?: string, look?: { size?: number; bare?: boolean }): Knob | null;
   /** Present when the app can apply Groove drafts (the `groove` pane needs it). */
   groove?: GrooveHost;
+  /** Present when the app can read and write module data slots (the `sequencer` and `drums` panes need it). */
+  data?: DataSlotHost;
   /** The pane changed its own height (e.g. a longer Groove track). */
   layoutChanged?(): void;
 }
@@ -125,8 +132,14 @@ export function buildPane(kind: PaneKind, c: PaneContext): Pane | null {
       return c.param('c1_x') && c.param('t1_source') ? new SoundFieldPane(c) : null;
     case 'limiter':
       return c.param('ceiling') ? new LimiterPane(c) : null;
+    case 'drums':
+      return c.param('kick_level') && c.param('m2_sweep') ? new DrumPane(c) : null;
     case 'channelmixer':
       return c.param('level1') && c.param('channels') ? new ChannelMixerPane(c) : null;
+    case 'sequencer':
+      return c.data && c.param('t1_on') ? new SequencerPane(c) : null;
+    case 'generator':
+      return c.param('style') && c.param('density') ? new GeneratorPane(c) : null;
     default: return null;
   }
 }

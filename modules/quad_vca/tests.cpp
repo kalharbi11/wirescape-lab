@@ -263,32 +263,20 @@ void test_mode_switch_crossfade() {
             REQUIRE(std::abs(r.sample(k) - vca) < 1e-6f);
         }
 }
-// H1 oracle: the pre-S7.5 LPG equations at base 24c41de, with independent
-// follower/filter state and coefficient tables. No switch occurs in this test.
+// LPG at load and reset: since version 2 the LPG is the shared vactrol kernel (../vca/dsp/lpg.h).
+// An independent core instance with its own voice states is the oracle. No switch occurs here.
 void test_lpg_at_load_and_reset() {
     for (double rate : {44100., 48000., 96000.}) {
         Rig r({rate, 2});
-        std::array<float, 257> g{}, decay{};
-        const double ratio = std::min(18000.0, .45 * rate) / 40.0;
-        const float attack = float(std::exp(-1.0 / (.002 * rate)));
-        for (uint32_t i = 0; i <= 256; ++i) {
-            const double pos = double(i) / 256.0;
-            const double cutoff = 40.0 * std::pow(ratio, pos);
-            g[i] = float(std::tan(3.14159265358979323846 * cutoff / rate));
-            const double release = .060 * std::pow(25.0, pos);
-            decay[i] = float(std::exp(-1.0 / (release * rate)));
-        }
-        auto lookup = [](const auto &table, float x) {
-            const float scaled = std::clamp(x, 0.f, 1.f) * 256.f;
-            const uint32_t index = std::min<uint32_t>(uint32_t(scaled), uint32_t(255));
-            return table[index] + (table[index + 1] - table[index]) * (scaled - float(index));
-        };
+        namespace lpg = wirescape::dsp::lpg;
+        auto tables = std::make_unique<lpg::Tables>();
+        tables->prepare(rate);
         r.connect(0, false);
         r.connect(4, false);
         for (uint32_t k = 0; k < 4; ++k) r.values[4 + k] = 1.f;
         for (uint32_t pass = 0; pass < 2; ++pass) {
             if (pass) r.descriptor->reset(r.state);
-            float follower[4][2]{}, ic1[4][2]{}, ic2[4][2]{};
+            lpg::Gate gate[4][2]{};
             for (uint32_t block = 0; block < 5; ++block) {
                 for (uint32_t c = 0; c < 2; ++c)
                     for (uint32_t i = 0; i < kFrames; ++i) {
@@ -301,24 +289,11 @@ void test_lpg_at_load_and_reset() {
                         float sum = 0.f;
                         for (uint32_t k = 0; k < 4; ++k) {
                             const float control = k == 0 ? r.data->input[4][c][i] : 1.f;
-                            const float x = r.data->input[0][c][i];
-                            auto &f = follower[k][c];
-                            auto &a = ic1[k][c];
-                            auto &b = ic2[k][c];
-                            const float alpha = control > f ? attack : lookup(decay, r.values[8]);
-                            f = alpha * f + (1.f - alpha) * control;
-                            const float coeff = lookup(g, f);
-                            constexpr float q = 1.f / .6f;
-                            const float a1 = 1.f / (1.f + coeff * (coeff + q));
-                            const float v1 = (a + coeff * (x - b)) * a1;
-                            const float v2 = b + coeff * v1;
-                            a = 2.f * v1 - a;
-                            b = 2.f * v2 - b;
-                            const float expected = v2 * f;
+                            const float expected = gate[k][c].step(*tables, r.data->input[0][c][i], control, 0.f,
+                                                                   tables->response_seconds(r.values[8]), lpg::Shape::Combo);
                             if (r.sample(k, c, i) != expected) {
                                 std::printf("LPG startup rate=%.0f pass=%u frame=%u channel=%u voice=%u got=%.9g expected=%.9g\n",
-                                    rate, pass, block * kFrames + i, k, c,
-                                    double(r.sample(k,c,i)), double(expected));
+                                    rate, pass, block * kFrames + i, k, c, double(r.sample(k, c, i)), double(expected));
                                 std::fflush(stdout);
                             }
                             REQUIRE(r.sample(k, c, i) == expected);

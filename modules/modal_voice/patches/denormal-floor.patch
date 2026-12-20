@@ -1,0 +1,63 @@
+--- a/elements/dsp/voice.cc
++++ b/elements/dsp/voice.cc
+@@ -152,6 +152,12 @@
+   
+   for (size_t i = 0; i < size; ++i) {
+     blow_buffer_[i] = blow_buffer_[i] * blow_level + blow_in[i];
++#ifdef __EMSCRIPTEN__
++    // Wirescape: a floor at -360 dB. In silence the diffuser and the
++    // resonator would otherwise ring down into denormal numbers, which
++    // WebAssembly can't flush to zero and which are very slow.
++    blow_buffer_[i] += 1e-18f;
++#endif
+   }
+   diffuser_.Process(blow_buffer_, size);
+   strike_.Process(flags, strike_buffer_, size);
+@@ -190,11 +196,21 @@
+     input_sample += strike_buffer_[i] * strike_level;
+     input_sample += strike_in[i];
+     raw[i] = input_sample * 0.5f;
++#ifdef __EMSCRIPTEN__
++    raw[i] += 1e-18f;  // Wirescape: the same floor, for the resonator.
++#endif
+   }
+   
+   // Update meter for exciter.
+   for (size_t i = 0; i < size; ++i) {
++#ifdef __EMSCRIPTEN__
++    // Wirescape: the meter settles on raw squared, about 1e-36 in silence,
++    // and the difference of two such numbers is denormal. A -200 dB floor
++    // on the square keeps it normal.
++    float error = raw[i] * raw[i] + 1e-20f - exciter_level_;
++#else
+     float error = raw[i] * raw[i] - exciter_level_;
++#endif
+     exciter_level_ += error * (error > 0.0f ? 0.5f : 0.001f);
+   }
+   
+@@ -229,6 +245,9 @@
+     dc_blocker_.Process(raw, size);
+     for (size_t i = 0; i < size; ++i) {
+       raw[i] *= normalization;
++#ifdef __EMSCRIPTEN__
++      raw[i] += 1e-18f;  // Wirescape: again after the DC blocker.
++#endif
+     }
+     
+     float chord = patch.resonator_geometry * 10.0f;
+--- a/elements/dsp/exciter.cc
++++ b/elements/dsp/exciter.cc
+@@ -78,6 +78,13 @@
+           2.0f,
+           lut_approx_svf_h[cutoff_index]);
+     }
++#ifdef __EMSCRIPTEN__
++    // Wirescape: a floor at -360 dB, so that the filter doesn't ring down
++    // into denormal numbers in silence (WebAssembly can't flush them).
++    for (size_t i = 0; i < size; ++i) {
++      out[i] += 1e-18f;
++    }
++#endif
+     lp_.Process<FILTER_MODE_LOW_PASS>(out, out, size);
+   }
+ }

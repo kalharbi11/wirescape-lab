@@ -1,9 +1,9 @@
 {
   "code": "VCA",
   "sections": [
-    { "rows": [["gain", "cv2_amount"], ["combine"]] }
+    { "rows": [["gain", "cv2_amount", "decay"], ["mode", "combine"]] }
   ],
-  "roles": { "gain": "primary", "cv2_amount": "trim", "combine": "mode" },
+  "roles": { "gain": "primary", "cv2_amount": "trim", "decay": "trim", "combine": "mode", "mode": "mode" },
   "short": { "cv2_amount": "CV 2" },
   "modPorts": []
 }

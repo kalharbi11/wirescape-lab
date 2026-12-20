@@ -1,0 +1,395 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.sequencer",
+ "name": "Sequencer",
+ "category": "Sequencer",
+ "keywords": [
+  "sequencer",
+  "seq",
+  "step",
+  "pattern",
+  "melody",
+  "notes",
+  "chords",
+  "tracks",
+  "ties",
+  "swing",
+  "conditions",
+  "groove"
+ ],
+ "ports": [
+  {
+   "id": "clock",
+   "name": "Clock",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "reset",
+   "name": "Reset",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "trigger",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "run",
+   "name": "Run",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "pattern_in",
+   "name": "Pattern In",
+   "direction": "input",
+   "kind": "event",
+   "hint": "ev_message",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t1_pitch",
+   "name": "T1 Pitch",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "pitch",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t1_gate",
+   "name": "T1 Gate",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t1_velocity",
+   "name": "T1 Velocity",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t1_mod1",
+   "name": "T1 Mod 1",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t1_mod2",
+   "name": "T1 Mod 2",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t2_pitch",
+   "name": "T2 Pitch",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "pitch",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t2_gate",
+   "name": "T2 Gate",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t2_velocity",
+   "name": "T2 Velocity",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t2_mod1",
+   "name": "T2 Mod 1",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t2_mod2",
+   "name": "T2 Mod 2",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t3_pitch",
+   "name": "T3 Pitch",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "pitch",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t3_gate",
+   "name": "T3 Gate",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t3_velocity",
+   "name": "T3 Velocity",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t3_mod1",
+   "name": "T3 Mod 1",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t3_mod2",
+   "name": "T3 Mod 2",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t4_pitch",
+   "name": "T4 Pitch",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "pitch",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t4_gate",
+   "name": "T4 Gate",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "gate",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t4_velocity",
+   "name": "T4 Velocity",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t4_mod1",
+   "name": "T4 Mod 1",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "t4_mod2",
+   "name": "T4 Mod 2",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  }
+ ],
+ "parameters": [
+  {
+   "id": "run",
+   "name": "Run",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "reset",
+   "name": "Reset",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "swing",
+   "name": "Swing",
+   "minimum": 50,
+   "maximum": 75,
+   "default": 50,
+   "unit": "%",
+   "taper": "linear",
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "clock_ppq",
+   "name": "Clock PPQ",
+   "minimum": 1,
+   "maximum": 24,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false
+  },
+  {
+   "id": "t1_on",
+   "name": "T1 On",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t1_mute",
+   "name": "T1 Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t2_on",
+   "name": "T2 On",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t2_mute",
+   "name": "T2 Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t3_on",
+   "name": "T3 On",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t3_mute",
+   "name": "T3 Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t4_on",
+   "name": "T4 On",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "t4_mute",
+   "name": "T4 Mute",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "use_input",
+   "name": "Play Input",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  }
+ ]
+}

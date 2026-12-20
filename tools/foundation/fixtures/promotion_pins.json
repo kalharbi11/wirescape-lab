@@ -38,6 +38,7 @@
     "compressor",
     "cv_to_notes",
     "delay",
+    "drum_machine",
     "ember",
     "ensemble",
     "envelope_follower",
@@ -62,6 +63,7 @@
     "multi_filter",
     "multi_output",
     "notes_to_cv",
+    "pattern_generator",
     "quad_pan",
     "quad_vca",
     "quantizer",
@@ -71,6 +73,7 @@
     "rhythm_lanes",
     "sample_hold",
     "saturator",
+    "sequencer",
     "shape_lfo",
     "sound_field",
     "spectral",
@@ -78,6 +81,7 @@
     "stereo_tool",
     "tape",
     "texture_cloud",
-    "transient_shaper"
+    "transient_shaper",
+    "wavefolder"
   ]
 }

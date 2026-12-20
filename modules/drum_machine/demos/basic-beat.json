@@ -1,0 +1,409 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "Drum Machine: a two-bar beat from the pattern data slot, Mix out",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 4,
+ "seed": 7,
+ "peak_limit": 2.0,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7,
+   "max_channels": 16
+  },
+  "name": "Drum Machine basic beat",
+  "modules": [
+   {
+    "id": 1,
+    "module": "essentials.drum_machine",
+    "version": 1,
+    "parameters": {
+     "ch_random": 0.6,
+     "ch_lfo_depth": 0.8,
+     "kick_swing": 0.15,
+     "snare_swing": 0.15,
+     "clap_swing": 0.15,
+     "ch_swing": 0.15,
+     "oh_swing": 0.15,
+     "cym_swing": 0.15,
+     "m1_swing": 0.15,
+     "m2_swing": 0.15
+    },
+    "data": {
+     "pattern": {
+      "steps_kick": [
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true,
+        "probability": 60
+       }
+      ],
+      "steps_snare": [
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true,
+        "accent": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true,
+        "accent": true
+       }
+      ],
+      "steps_clap": [
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       }
+      ],
+      "steps_ch": [
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true,
+        "ratchet": 2
+       }
+      ],
+      "steps_oh": [
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       }
+      ],
+      "steps_cym": [
+       {
+        "on": true,
+        "condition": "first"
+       }
+      ],
+      "steps_m1": [
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true,
+        "lock_mask": 16,
+        "locks": [
+         0,
+         0,
+         0,
+         0,
+         5,
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       }
+      ],
+      "steps_m2": [
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": false
+       },
+       {
+        "on": true,
+        "condition": "2:2"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "connections": [],
+  "outputs": [
+   {
+    "module": 1,
+    "port": "mix_l",
+    "bus_channel": 0
+   },
+   {
+    "module": 1,
+    "port": "mix_r",
+    "bus_channel": 1
+   }
+  ]
+ },
+ "events": [],
+ "windows": [
+  {
+   "kind": "active",
+   "start": 0,
+   "end": 4000
+  },
+  {
+   "kind": "active",
+   "start": 48000,
+   "end": 52000
+  },
+  {
+   "kind": "active",
+   "start": 96000,
+   "end": 100000
+  }
+ ],
+ "frequencies": []
+}

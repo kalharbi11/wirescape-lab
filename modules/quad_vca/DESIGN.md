@@ -48,3 +48,6 @@ Tests assert all nine flag masks, compare a mid-block effective mode stream to o
 ## Limitations
 
 No new lab-facing gap identified. Demo uses offline Notes events, no audio or MIDI devices. No custom state payload; no new state serialization. Owner-requested T2 only.
+
+## Version 2: shared vactrol gate (2026-12-17, workshop item `lpg`)
+The LPG step is now `wirescape::dsp::lpg::Gate::step` from `../vca/dsp/lpg.h` in Combo shape (see `../vca/DESIGN.md` for the model and its source, Parker and D'Angelo, DAFx-13). `response` maps to the vactrol's fall time with the same curve as before (60 ms to 1.5 s). The VCA path, normalling, mix clamp, crossfade and priming are unchanged. The H1 oracle test of the old equations was replaced by one against an independent instance of the core. No port or parameter changes.

@@ -75,7 +75,13 @@ export class CanvasPane {
     this.onResize?.();
   }
 
-  clear(): void { this.ctx.clearRect(0, 0, this.w, this.h); }
+  /** Clears the whole backing store: with a fractional dpr it is a little larger than w*dpr x h*dpr. */
+  clear(): void {
+    const ctx = this.ctx;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.restore();
+  }
   destroy(): void { this.ro.disconnect(); CanvasPane.panes.delete(this); }
 
   /** Token colours, read from CSS once the pane is attached, then cached. */

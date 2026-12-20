@@ -116,6 +116,11 @@ measures 1.9–2.3% of one core.
 - `resources-msvc-empty-tables.patch`: `rings/resources.cc` declares two empty pointer tables
   (`lookup_table_int16_table`, `lookup_table_uint32_table`); MSVC rejects zero-size arrays (C2466). The
   patch adds one unused null entry to each. Nothing reads them, so the DSP is unchanged.
+- `denormal-floor.patch`: web builds only. Adds 1e-18 (-360 dB) to every voice's input, and `core.cpp` does the same for the
+  noise gate and onset detector. WebAssembly can't flush denormals to zero, and in silence the ringing filters made the module
+  up to 170 times slower. It also floors the limiter's input, the FM voice's follower input (alternating sign), its brightness
+  envelope and gain, and zeroes the chord synth's oscillator gains below 1e-20; FM (model 3) and chord (model 6) were still up to
+  40% and 28% of a core in silence. Desktop output stays bit-identical to upstream.
 
 ## Limitations
 - One instance is one Rings: polyphonic inputs are summed or take the first voice; outputs have one channel.

@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Drum Machine pane (option C, notes/items/drum-module-ui.md; mockup visual-modules/drum-machine/option-c.html).
+   Rust only for locks, live values, playheads and hits. */
+.drm-pane { --drm-ax: var(--ink); width: 880px; display: flex; flex-direction: column; user-select: none; color: var(--ink); }
+.drm-lbl { font: 500 8.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+.drm-fill { flex: 1; }
+.drm-btn {
+  font: 500 9px var(--mono); letter-spacing: .07em; text-transform: uppercase; background: none; border: 0; border-radius: 4px;
+  padding: 0 7px; min-height: 22px; color: var(--graph); cursor: pointer; white-space: nowrap;
+}
+.drm-btn:hover:not(:disabled) { background: var(--card2); }
+.drm-btn.on { background: var(--hair2); color: var(--ink); }
+.drm-btn.ln { border: .5px solid var(--hair); }
+.drm-btn:disabled { opacity: .3; cursor: default; }
+.drm-seg { display: inline-flex; border: .5px solid var(--hair); border-radius: 4px; overflow: hidden; }
+.drm-seg button { font: 500 8.5px var(--mono); letter-spacing: .05em; border: 0; background: none; padding: 0 6px; height: 19px; color: var(--mute); cursor: pointer; }
+.drm-seg button + button { border-left: .5px solid var(--hair2); }
+.drm-seg button.on { background: var(--hair2); color: var(--ink); }
+.drm-dsel { height: 20px; border: 0; border-bottom: 1px dotted var(--hair); background: var(--card); color: var(--ink); font: 10px var(--mono); padding: 0 2px; cursor: pointer; max-width: 96px; }
+
+/* top bar: position, display line, globals */
+.drm-top { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; height: 50px; }
+.drm-pos { font: 10px var(--mono); color: var(--mute); min-width: 40px; font-variant-numeric: tabular-nums; }
+.drm-screen {
+  flex: 1; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 9px; margin: 0 6px; border-radius: 5px; background: var(--card2);
+  font: 10px var(--mono); color: var(--graph); white-space: nowrap; overflow: hidden; min-width: 200px;
+}
+.drm-screen b { font-weight: 600; letter-spacing: .1em; color: var(--ink); }
+.drm-screen .v { color: var(--ink); font-variant-numeric: tabular-nums; }
+.drm-screen.lk .v, .drm-screen .rust { color: var(--rust); }
+.drm-globals { display: flex; align-items: flex-end; gap: 4px; }
+.drm-globals > .knob-unit { width: 38px; }
+
+/* knobs: XS (Studio tier) and the pane's M size */
+.drm-pane .knob-unit.tier-M .knob-labels .control-readout { font-size: 11px; }
+.drm-pane .knob-unit .knob-live { display: none; }
+
+/* sound strip: the selected track, every parameter at once */
+.drm-strip { display: flex; align-items: stretch; border-top: .5px solid var(--hair2); border-bottom: .5px solid var(--hair2); padding: 7px 0 5px; height: 112px; box-sizing: border-box; }
+.drm-strip[hidden] { display: none; }
+.drm-ident { width: 70px; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-right: 6px; }
+.drm-code { font: 600 20px var(--mono); letter-spacing: .08em; line-height: 1; color: var(--drm-ax); }
+.drm-name { font: 400 11px var(--sans); color: var(--graph); }
+.drm-grp { display: flex; flex-direction: column; padding: 0 9px; border-left: .5px solid var(--hair2); transition: background .6s; }
+.drm-grp > .drm-lbl { margin-bottom: 2px; }
+.drm-grp-row { display: flex; align-items: flex-end; gap: 4px; flex: 1; }
+.drm-grp-row > .knob-unit.tier-S { width: 46px; }
+.drm-grp-row > .knob-unit.tier-M { width: 66px; }
+.drm-grp.flash { background: var(--rust2); transition: none; }
+.drm-mini { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-bottom: 4px; }
+.drm-lfow { width: 64px; height: 30px; margin-bottom: 12px; overflow: visible; }
+.drm-lfow .base { stroke: var(--hair2); stroke-width: 1; }
+.drm-lfow .tri { fill: none; stroke: var(--graph); stroke-width: 1.1; }
+.drm-lfow .ph { fill: var(--rust); }
+
+/* column header */
+.drm-colhead { display: flex; align-items: flex-end; gap: 6px; height: 22px; padding-top: 6px; margin-bottom: 2px; box-sizing: content-box; }
+.drm-colhead > * { flex: none; }
+.drm-colhead > .drm-fill { flex: 1; }
+.drm-col { font-size: 7.5px; text-align: center; }
+.drm-pages { display: flex; gap: 2px; }
+.drm-pages .drm-btn { min-height: 16px; font-size: 8px; padding: 0 5px; position: relative; border: .5px solid var(--hair); }
+.drm-pages .drm-btn.ph::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--rust); }
+
+/* rows: mixer cells, then steps */
+.drm-grid { display: flex; flex-direction: column; gap: 2px; }
+.drm-row { display: flex; align-items: center; gap: 6px; height: 28px; border-radius: 5px; padding-right: 4px; }
+.drm-row > * { flex: none; }
+.drm-row.sel { background: var(--card2); }
+.drm-tb { display: flex; align-items: center; gap: 5px; width: 44px; height: 100%; cursor: pointer; padding: 0 0 0 5px; border-radius: 5px; border: 0; background: none; color: var(--ink); }
+.drm-tc { font: 600 9.5px var(--mono); letter-spacing: .1em; }
+.drm-row.sel .drm-tc { color: var(--drm-ax); }
+.drm-led { width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; border: .75px solid var(--mute); flex: none; transition: background .05s; }
+.drm-led.hit { background: var(--rust); border-color: var(--rust); }
+.drm-mix { display: flex; align-items: center; gap: 2px; }
+.drm-mix > .knob-unit { width: 30px; }
+.drm-mute { font: 600 8px var(--mono); width: 17px; height: 17px; border-radius: 3px; border: .5px solid var(--hair); background: var(--card); color: var(--mute); cursor: pointer; padding: 0; line-height: 1; }
+.drm-mute.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.drm-lfo { width: 40px; height: 17px; border-radius: 3px; border: .5px solid var(--hair2); position: relative; cursor: pointer; overflow: hidden; background: none; padding: 0; }
+.drm-lfo span { position: absolute; left: 3px; top: 2px; font: 500 7px var(--mono); letter-spacing: .04em; color: var(--mute); z-index: 1; }
+.drm-lfo i { position: absolute; bottom: 2px; height: 2px; border-radius: 1px; background: var(--rust); left: 50%; width: 0; }
+.drm-lfo.act { border-color: var(--hair); }
+.drm-lfo.act span { color: var(--graph); }
+.drm-sep { width: .5px; align-self: stretch; background: var(--hair2); margin: 0 2px; }
+.drm-cells { display: flex; gap: 9px; }
+.drm-cg { display: flex; gap: 3px; }
+.drm-cell { position: relative; width: 22px; height: 20px; box-sizing: border-box; border-radius: 3px; background: var(--card2); border: .75px solid transparent; cursor: pointer; overflow: hidden; }
+.drm-row.sel .drm-cell { background: var(--card); }
+.drm-cell:hover { border-color: var(--hair); }
+.drm-cell .pf { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #3a3a38; }
+:root[data-theme='dark'] .drm-cell .pf { background: #bdbcb6; }
+.drm-cell.on .pf { height: calc(var(--p, 100) * 1%); }
+.drm-cell.on.part { background: color-mix(in srgb, #3a3a38 22%, var(--card2)); }
+.drm-cell.acc::before { content: ''; position: absolute; left: 3px; right: 3px; top: 2px; height: 2px; border-radius: 1px; background: var(--card); z-index: 2; }
+.drm-cell .rt { position: absolute; left: 3px; bottom: 2px; display: flex; gap: 2px; z-index: 2; }
+.drm-cell .rt i { width: 2px; height: 2px; border-radius: 1px; background: var(--card); }
+.drm-cell.cond { border-style: dashed; border-color: var(--graph); }
+.drm-cell .ck { position: absolute; right: 2px; top: 1px; font: 500 6.5px var(--mono); color: var(--card); z-index: 2; }
+.drm-cell:not(.on) .ck { color: var(--graph); }
+.drm-cell.lk::after { content: ''; position: absolute; right: 2px; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--rust); box-shadow: 0 0 0 1px var(--card); z-index: 3; }
+.drm-cell .nd { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--accent-ochre); z-index: 2; }
+.drm-cell.out { opacity: .22; cursor: default; background: repeating-linear-gradient(135deg, var(--card2) 0 3px, transparent 3px 6px); }
+.drm-cell.play { border-color: var(--rust); }
+.drm-cell.fire .pf { background: var(--rust); }
+.drm-cell.sel { outline: 1.5px solid var(--rust); outline-offset: 1.5px; overflow: visible; z-index: 4; }
+.drm-cell.hold { animation: drm-hold .28s linear; }
+@keyframes drm-hold { from { box-shadow: inset 0 0 0 0 var(--rust2); } to { box-shadow: inset 0 0 0 10px var(--rust2); } }
+.drm-ls { display: flex; flex-direction: column; align-items: flex-end; margin-left: 2px; line-height: 1.15; width: 28px; }
+.drm-num { font: 9px var(--mono); color: var(--graph); cursor: ns-resize; user-select: none; touch-action: none; }
+.drm-num.s { color: var(--mute); font-size: 8px; }
+
+/* step bar */
+.drm-stepbar { margin-top: 8px; border-top: .5px solid var(--hair2); padding-top: 6px; display: flex; align-items: flex-end; gap: 12px; height: 62px; box-sizing: border-box; overflow: hidden; }
+.drm-sid { font: 600 10px var(--mono); letter-spacing: .12em; min-width: 60px; padding-bottom: 6px; color: var(--rust); }
+.drm-sid small { display: block; font: 400 8.5px var(--mono); letter-spacing: .04em; color: var(--mute); }
+.drm-f { display: flex; flex-direction: column; gap: 3px; padding-bottom: 5px; }
+.drm-hint { color: var(--mute); font: 11px var(--sans); padding-bottom: 10px; white-space: normal; }
+.drm-chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 240px; max-height: 38px; overflow: hidden; }
+.drm-chip { font: 9px var(--mono); color: var(--rust); border: .5px solid var(--rust); border-radius: 10px; padding: 1px 4px 1px 7px; display: inline-flex; gap: 4px; align-items: center; background: var(--rust2); }
+.drm-chip button { border: 0; background: none; color: var(--rust); cursor: pointer; padding: 0 2px; font: 10px var(--mono); }
+.drm-stepknob { width: 38px; }
+
+/* step edit: lockable knobs show a faint dashed rust ring; every other knob dims (the step bar's stay full) */
+.drm-pane .knob-svg .ghost { stroke: var(--mute); stroke-width: .9; stroke-dasharray: 1.5 1.5; opacity: .9; }
+.drm-pane.lockmode .knob-unit.drm-lockable .tring { opacity: .55; }
+.drm-pane.lockmode .knob-unit:not(.drm-lockable):not(.drm-stepknob) { opacity: .38; }
+.drm-pane .knob-unit.drm-locked .val { stroke: var(--rust); }
+.drm-pane .knob-unit.drm-locked .tring { opacity: 1; stroke-dasharray: none; }
+.drm-pane .knob-unit.drm-locked .control-readout { color: var(--rust); }
+.drm-pane .knob-unit.drm-locked .control-label::after { content: ' \25CF'; color: var(--rust); }
+.drm-pane .knob-unit.drm-has-locks .control-label::after { content: ' \00B7'; color: var(--rust); font-weight: 700; }
+.drm-pane.readonly .drm-cell, .drm-pane.readonly .drm-num { cursor: default; }

@@ -156,26 +156,35 @@ void downstream_vco_poly() {
     REQUIRE(instance && vco->prepare(instance, &cfg, &host) == WS2_OK);
     const float *pitch[16]{};
     for (uint32_t c = 0; c < 16; ++c) pitch[c] = poly.storage->output[c];
-    ws2_signal inputs[3]{{sizeof(ws2_signal), pitch, 4, WS2_CONNECTED},
-                         {sizeof(ws2_signal), nullptr, 0, 0},
-                         {sizeof(ws2_signal), nullptr, 0, 0}};
-    float frequency = 220.f;
-    const float *frequency_row[]{&frequency};
-    ws2_signal params[1]{{sizeof(ws2_signal), frequency_row, 1, WS2_CONSTANT}};
+    // The VCO's own shape (version 3: 6 inputs, 7 outputs, 10 parameters); only pitch is patched.
+    ws2_signal inputs[ws2ports::Vco::inputs.size()]{{sizeof(ws2_signal), pitch, 4, WS2_CONNECTED}};
+    for (uint32_t i = 1; i < ws2ports::Vco::inputs.size(); ++i) inputs[i] = {sizeof(ws2_signal), nullptr, 0, 0};
+    float initial[ws2ports::Vco::params.size()];
+    const float *initial_row[ws2ports::Vco::params.size()];
+    ws2_signal params[ws2ports::Vco::params.size()];
+    for (uint32_t i = 0; i < ws2ports::Vco::params.size(); ++i) {
+        initial[i] = ws2ports::Vco::params[i].initial;  // frequency 220
+        initial_row[i] = &initial[i];
+        params[i] = {sizeof(ws2_signal), &initial_row[i], 1, WS2_CONSTANT};
+    }
     std::array<std::array<float, 128>, 16> storage{};
-    float *voice[16]{};
-    for (uint32_t c = 0; c < 16; ++c) voice[c] = storage[c].data();
-    ws2_signal_out output{sizeof(output), voice, 0, 0, 16};
+    std::array<std::array<float, 128>, 16> spare{};
+    float *voice[16]{}, *unused[16]{};
+    for (uint32_t c = 0; c < 16; ++c) { voice[c] = storage[c].data(); unused[c] = spare[c].data(); }
+    ws2_signal_out outputs[ws2ports::Vco::outputs.size()];
+    outputs[0] = {sizeof(ws2_signal_out), voice, 0, 0, 16};
+    for (uint32_t i = 1; i < ws2ports::Vco::outputs.size(); ++i) outputs[i] = {sizeof(ws2_signal_out), unused, 0, 0, 16};
+    ws2_signal_out &output = outputs[0];
     ws2_process ctx{};
     ctx.struct_size = sizeof(ctx);
     ctx.sample_rate = 48000.;
     ctx.frames = 128;
     ctx.channels = 4;
-    ctx.input_count = 3;
-    ctx.output_count = 1;
-    ctx.param_count = 1;
+    ctx.input_count = ws2ports::Vco::inputs.size();
+    ctx.output_count = ws2ports::Vco::outputs.size();
+    ctx.param_count = ws2ports::Vco::params.size();
     ctx.inputs = inputs;
-    ctx.outputs = &output;
+    ctx.outputs = outputs;
     ctx.params = params;
     REQUIRE(vco->process(instance, &ctx) == WS2_OK);
     REQUIRE(output.channels == 4);

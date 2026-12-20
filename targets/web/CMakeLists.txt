@@ -7,6 +7,11 @@ project(WirescapeWeb LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+if(EMSCRIPTEN)
+  # 128-bit SIMD for every target, upstream module code included: about one point less CPU on a busy
+  # patch with bit-identical output. Needs Chrome 91+, Firefox 89+, Safari 16.4+ (iOS 16.4).
+  add_compile_options(-msimd128)
+endif()
 include(FetchContent)
 find_package(Git REQUIRED)
 set(native ${CMAKE_CURRENT_SOURCE_DIR}/../..)
@@ -99,7 +104,7 @@ if(EMSCRIPTEN)
   set(ws_exports _wsw_init,_wsw_catalogue,_wsw_command,_wsw_telemetry,_wsw_render,_wsw_right,_wsw_peak,_wsw_midi,_wsw_alloc,_wsw_free)
   target_link_options(wirescape_web PRIVATE -sSTANDALONE_WASM=1 --no-entry -sALLOW_MEMORY_GROWTH=1
     -sINITIAL_MEMORY=33554432 -sSTACK_SIZE=1048576 -sEXPORTED_FUNCTIONS=${ws_exports} -sERROR_ON_UNDEFINED_SYMBOLS=0)
-  # Native wasm exceptions: no JS glue needed (Chrome 95+, Firefox 100+, Safari 15.2+).
+  # Native wasm exceptions: no JS glue needed (Chrome 95+, Firefox 100+, Safari 15.2+). SIMD (top of file) raises Safari to 16.4+.
   target_compile_options(web_core PUBLIC -fwasm-exceptions -O3)
   target_compile_options(web_macro PUBLIC -fwasm-exceptions -O3)
   target_compile_options(web_module_dependencies INTERFACE -fwasm-exceptions -O3)

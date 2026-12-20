@@ -213,6 +213,7 @@ static std::vector<float> choke_capture(bool oscillator, bool trigger, bool chok
     f->ins[0].flags = 0;
     if (oscillator) {
         f->ins[1].flags = 0;
+        for (uint32_t p = 3; p < 6; ++p) f->ins[p].flags = 0;  // VCO version 3's sync and FM inputs unpatched
         std::fill_n(f->input[1][0], DspFixture::frames, 0.f);
         std::fill_n(f->parameter[0][0], DspFixture::frames, 220.f);
     } else {

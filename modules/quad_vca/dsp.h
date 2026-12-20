@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "wirescape_sdk.h"
+#include "../vca/dsp/lpg.h" // the shared LPG kernel; in core2: wirescape/dsp/lpg.h
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,7 +9,7 @@
 
 namespace quad_vca {
 struct QuadVca {
-    static constexpr ws::Info info{"essentials.quad_vca", "Quad VCA", 1};
+    static constexpr ws::Info info{"essentials.quad_vca", "Quad VCA", 2};
     static constexpr std::array inputs{ws::port("in1", "Input 1", WS2_AUDIO),
                                        ws::port("in2", "Input 2", WS2_AUDIO),
                                        ws::port("in3", "Input 3", WS2_AUDIO),
@@ -35,17 +36,8 @@ struct QuadVca {
 
     void prepare(const ws::Setup &s) {
         const double rate = s.sample_rate();
-        const double top = std::min(18000.0, .45 * rate);
-        const double ratio = top / 40.0;
-        attack_alpha_ = float(std::exp(-1.0 / (.002 * rate)));
         mode_fade_step_ = float(1.0 / (.010 * rate)); // 10 ms, rate independent.
-        for (uint32_t i = 0; i <= 256; ++i) {
-            const double position = double(i) / 256.0;
-            const double cutoff = 40.0 * std::pow(ratio, position);
-            cutoff_g_[i] = float(std::tan(3.14159265358979323846 * cutoff / rate));
-            const double release = .060 * std::pow(25.0, position);
-            release_alpha_[i] = float(std::exp(-1.0 / (release * rate)));
-        }
+        tables_.prepare(rate);
         reset();
     }
     void reset() {
@@ -142,31 +134,18 @@ struct QuadVca {
   private:
     static constexpr uint8_t kDynamic = 0, kVca = 1, kLpg = 2;
     struct VoiceState {
-        float follower = 0, ic1 = 0, ic2 = 0, mode_blend = 0;
+        wirescape::dsp::lpg::Gate gate{};
+        float mode_blend = 0;
     };
-    // The original LPG step, shared by the settled and crossfade paths.
+    // The LPG step (since version 2): the shared vactrol low-pass gate core in Combo shape.
+    // Response keeps its meaning, the release time from 60 ms to 1.5 s.
     float lpg(VoiceState &s, float x, float control, float response_param) const {
-        const float response = std::clamp(response_param, 0.f, 1.f);
-        const float decay = lookup(release_alpha_, response);
-        const float alpha = control > s.follower ? attack_alpha_ : decay;
-        s.follower = alpha * s.follower + (1.f - alpha) * control;
-        const float g = lookup(cutoff_g_, s.follower);
-        constexpr float k = 1.f / .6f;
-        const float a1 = 1.f / (1.f + g * (g + k));
-        const float v1 = (s.ic1 + g * (x - s.ic2)) * a1;
-        const float v2 = s.ic2 + g * v1;
-        s.ic1 = 2.f * v1 - s.ic1;
-        s.ic2 = 2.f * v2 - s.ic2;
-        return v2 * s.follower;
-    }
-    static float lookup(const std::array<float, 257> &table, float x) {
-        const float scaled = std::clamp(x, 0.f, 1.f) * 256.f;
-        const uint32_t index = std::min<uint32_t>(uint32_t(scaled), uint32_t(255));
-        return table[index] + (table[index + 1] - table[index]) * (scaled - float(index));
+        return s.gate.step(tables_, x, control, 0.f, tables_.response_seconds(response_param),
+                           wirescape::dsp::lpg::Shape::Combo);
     }
     std::array<std::array<VoiceState, 16>, 4> state_{};
     uint32_t primed_ = 0; // One bit per voice; all four channels start together.
-    std::array<float, 257> cutoff_g_{}, release_alpha_{};
-    float attack_alpha_ = 0, mode_fade_step_ = 0;
+    wirescape::dsp::lpg::Tables tables_{};
+    float mode_fade_step_ = 0;
 };
 } // namespace quad_vca

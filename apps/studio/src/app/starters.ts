@@ -54,7 +54,7 @@ export const STARTERS: Starter[] = [
         { kind: 'signal', from: { module: 4, port: 'audio' }, to: { module: 5, port: 'audio' } },
         { kind: 'modulation', from: { module: 7, port: 'control' }, to: { module: 3, port: 'cutoff' }, amount: 0.35 },
       ],
-      { 1: [40, 120], 2: [558, 120], 3: [1118, 120], 4: [1678, 120], 5: [2238, 110], 6: [558, 580], 7: [1334, 580] },
+      { 1: [40, 120], 2: [558, 120], 3: [1118, 120], 4: [1678, 120], 5: [2238, 110], 6: [558, 700], 7: [1334, 700] },
       { 2: 'Bass VCO' },
     ),
   },

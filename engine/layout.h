@@ -36,6 +36,7 @@ struct Slot {
     Instance::Pitch pitch; // Layout-owned observation mapping; live pitch history stays in Instance.
     std::vector<Edge *> incoming, signal_edges;
     std::vector<std::vector<Edge *>> modulation, outgoing, transition_inputs;
+    std::vector<uint8_t> output_connected; // 1 when a live (not removed) cable leaves the output port
     std::vector<Buffer> in;
     std::vector<ws2_signal> in_view, param_view;
     std::vector<uint32_t> event_tap_slots; // Precomputed event-output -> telemetry slot; empty when untapped.

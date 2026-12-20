@@ -32,8 +32,12 @@ export interface CanvasServices extends PanelHost {
   /** Offer a filtered quick-add when a cable is dropped on empty canvas. */
   quickAdd(world: Point, need: { direction: PortDirection; kind: string } | null,
            then?: (moduleId: number) => void): void;
-  /** Ask the user about connecting a stereo pair. Resolves to the decision. */
-  confirmStereo(message: string): Promise<boolean>;
+  /** Hold engine edits until the returned release runs, so the edits made in between leave
+   * together and share one engine rebuild (a stereo pair, a replaced or moved cable). */
+  holdEdits?(): () => void;
+  /** Called when a stereo chip is shown; the function it returns makes the next history step
+   * join the cable's own step, so one stereo connection stays one Undo. */
+  stereoStep?(): () => void;
   onSelectionChange(s: Selection): void;
   rename(moduleId: number): void;
   onEditOsc(moduleId: number): void;
@@ -63,7 +67,19 @@ type Pending = {
   /** Set when the drag started by pulling an existing cable off an input. */
   detached?: Connection;
   detachedMapping?: boolean;
+  /** The pressed input already has this cable. Nothing is detached until the drop says what the
+   * gesture was: onto an output = a new cable into this input (replacing it), onto another input or
+   * a knob = move this cable's end, onto empty canvas = pull it off, released in place = a click. */
+  grabbable?: Connection;
+  /** Where the pointer went down, to tell a click from a drag. */
+  down?: { x: number; y: number };
+  moved?: boolean;
+  /** Click-click patching: the first click armed this port; the next click on a port or module completes it. */
+  armed?: boolean;
 };
+
+/** Pointer travel (px) below which a press on a port counts as a click. */
+const CLICK_SLOP = 5;
 
 export class PatchCanvas {
   readonly root: HTMLElement;
@@ -186,7 +202,7 @@ export class PatchCanvas {
     card.root.style.top = `${y}px`;
     card.root.style.zIndex = String(++this.zCounter);
     card.root.addEventListener('pointerdown', e => {
-      if ((e.target as HTMLElement).closest('.port,.knob,.seg,.toggle,.control-readout,.readout-input,.step-gate,.step-pitch,.module-header,.control-number,.control-fader,.input-select,.ib,.ibox,.filter-pane,.groove-pane'))
+      if ((e.target as HTMLElement).closest('.port,.knob,.seg,.toggle,.control-readout,.readout-input,.step-gate,.step-pitch,.module-header,.control-number,.control-fader,.input-select,.ib,.ibox,.filter-pane,.groove-pane,.drm-pane'))
         return;
       this.selectModule(id, e.shiftKey);
     });
@@ -515,12 +531,14 @@ export class PatchCanvas {
       return;
     }
 
-    // Pulling on an input grabs its destination end. Alt starts a new cable.
+    // Pressing an input that has a cable keeps both meanings open until the drop (see Pending.grabbable).
+    // A mapping cable is still grabbed at once. Alt always starts a new cable.
+    let grabbable: Connection | undefined;
     if (direction === 'input') {
       const existing = this.s.doc.cablesInto(module, port);
       if (existing.length && !e.altKey) {
-        this.beginGrabEnd(existing.at(-1)!, e);
-        return;
+        if (this.s.isMapping?.(existing.at(-1)!) === true) { this.beginGrabEnd(existing.at(-1)!, e); return; }
+        grabbable = existing.at(-1)!;
       }
     } else if (direction === 'output' && e.altKey) {
       // Outputs fan out: Alt explicitly selects the newest outgoing cable,
@@ -534,6 +552,28 @@ export class PatchCanvas {
     }
 
     this.startDrag(e, { module, port, direction, kind, hint });
+    if (grabbable && this.pending) {
+      this.pending.grabbable = grabbable;
+      this.highlightTargets(this.pending.origin);
+    }
+  }
+
+  /** A grabbable press turns into the old pull-the-cable-end gesture: detach it now. */
+  private takeGrab(): void {
+    const p = this.pending;
+    const c = p?.grabbable;
+    if (!p || !c) return;
+    p.grabbable = undefined;
+    const srcMod = this.s.doc.modules.get(c.from.module);
+    const d = srcMod && this.s.registry.get(srcMod.module);
+    const port = d && findPort(d, 'output', c.from.port);
+    if (this.s.doc.has(c)) {
+      this.s.doc.disconnect(c);
+      try { this.s.engineDisconnect(c); } catch { /* best effort */ }
+    }
+    p.origin = { module: c.from.module, port: c.from.port, direction: 'output',
+      kind: port?.kind ?? 'signal', hint: String(port?.hint ?? 'audio') };
+    p.detached = c;
   }
 
   /** Grab a cable's destination end to move it or pull it off. */
@@ -566,7 +606,9 @@ export class PatchCanvas {
   }
 
   private startDrag(e: PointerEvent, origin: Pending['origin'], detached?: Connection, detachedMapping = false): void {
-    this.pending = { origin, cursor: this.viewport.toWorld(e.clientX, e.clientY), detached, detachedMapping };
+    this.disarm();
+    this.pending = { origin, cursor: this.viewport.toWorld(e.clientX, e.clientY), detached, detachedMapping,
+      down: { x: e.clientX, y: e.clientY } };
     this.gesture = 'patch';
     this.root.classList.add('patching');
     this.highlightTargets(origin);
@@ -576,15 +618,20 @@ export class PatchCanvas {
     target.setPointerCapture?.(e.pointerId);
 
     const move = (ev: PointerEvent) => {
-      if (!this.pending) return;
-      this.pending.cursor = this.viewport.toWorld(ev.clientX, ev.clientY);
+      const p = this.pending;
+      if (!p) return;
+      if (p.down && Math.hypot(ev.clientX - p.down.x, ev.clientY - p.down.y) > CLICK_SLOP) p.moved = true;
+      p.cursor = this.viewport.toWorld(ev.clientX, ev.clientY);
       this.updateGhost(ev);
     };
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
-      void this.finishDrag(ev);
+      const p = this.pending;
+      // A press and release on the same port, without travel, arms click-click patching.
+      if (p && !p.moved && !p.detached && this.pending === p) { this.arm(); return; }
+      this.finishDrag(ev);
     };
     const cancel = () => {
       window.removeEventListener('pointermove', move);
@@ -641,6 +688,12 @@ export class PatchCanvas {
         k.classList.toggle('candidate', ok);
       }
     }
+    const g = this.pending?.grabbable;
+    if (g && this.pending?.origin === o) {
+      const src = { module: g.from.module, port: g.from.port, direction: 'output' as PortDirection, kind: o.kind, hint: o.hint };
+      for (const card of this.cards.values())
+        for (const p of card.allPorts()) if (p.dataset.direction === 'input' && this.portCompatible(src, p)) p.classList.add('candidate');
+    }
     const originEl = this.cards.get(o.module)?.portEl(o.direction, o.port);
     originEl?.classList.add('armed');
   }
@@ -652,29 +705,46 @@ export class PatchCanvas {
     }
   }
 
-  private async finishDrag(ev: PointerEvent): Promise<void> {
+  private finishDrag(ev: { clientX: number; clientY: number; shiftKey: boolean }, under?: Element | null): void {
     const pending = this.pending;
     if (!pending) return;
-    const under = document.elementFromPoint(ev.clientX, ev.clientY);
-    const portEl = under?.closest<HTMLElement>('.port');
+    under ??= document.elementFromPoint(ev.clientX, ev.clientY);
+    let portEl = under?.closest<HTMLElement>('.port');
     const knobEl = under?.closest<HTMLElement>('[data-param]:not(.port)');
-
-    if (portEl) {
-      const handled = await this.dropOnPort(portEl, ev.shiftKey);
-      if (handled) { this.cancelPatch(); return; }
-    } else if (knobEl) {
-      const card = knobEl.closest<HTMLElement>('.module');
-      if (card) {
-        this.dropOnKnob(Number(card.dataset.id), knobEl.dataset.param!);
-        this.cancelPatch();
-        return;
+    const o = pending.origin;
+    // Dropped on a module's body (not a control): it picks the port, as a click-click to a module does.
+    const body = !portEl && !knobEl ? under?.closest<HTMLElement>('.module') : null;
+    if (body && !pending.detached) portEl = this.pickPort(Number(body.dataset.id), pending) ?? null;
+    // Released back on the port it started from: nothing to do.
+    if (portEl && Number(portEl.dataset.module) === o.module && portEl.dataset.port === o.port
+        && portEl.dataset.direction === o.direction && !pending.detached) { this.cancelPatch(); return; }
+    if (pending.grabbable) {
+      // Dropped on a module with no fitting port: nothing changes.
+      if (!portEl && !knobEl && body) { this.cancelPatch(); return; }
+    }
+    // A moved cable end (disconnect + connect) leaves as one engine edit group.
+    const release = this.s.holdEdits?.();
+    try {
+      // Onto an output it is a new cable into this input (handled below); anything else moves or removes the old one.
+      if (pending.grabbable && !(portEl && portEl.dataset.direction === 'output' && portEl.dataset.kind !== 'param')) this.takeGrab();
+      if (portEl) {
+        if (this.dropOnPort(portEl, ev.shiftKey)) { this.cancelPatch(); return; }
+      } else if (knobEl) {
+        const card = knobEl.closest<HTMLElement>('.module');
+        if (card) {
+          this.dropOnKnob(Number(card.dataset.id), knobEl.dataset.param!);
+          this.cancelPatch();
+          return;
+        }
       }
-    } else {
+    } finally { release?.(); }
+    if (portEl || knobEl) {
+      // handled above, or a knob outside any card: nothing to do
+    } else if (!under?.closest('.module')) {
       // A detached cable dropped on empty canvas is deliberately unplugged.
       // Only a genuinely new cable opens the quick-add menu.
       if (pending.detached) { this.cancelPatch(true); return; }
       const world = this.viewport.toWorld(ev.clientX, ev.clientY);
-      const o = pending.origin;
       const need = { direction: (o.direction === 'output' ? 'input' : 'output') as PortDirection, kind: o.kind };
       this.cancelPatch();
       this.s.quickAdd(world, need, newId => {
@@ -695,7 +765,7 @@ export class PatchCanvas {
     this.cancelPatch();
   }
 
-  private async dropOnPort(portEl: HTMLElement, additive: boolean): Promise<boolean> {
+  private dropOnPort(portEl: HTMLElement, additive: boolean): boolean {
     const pending = this.pending;
     if (!pending) return false;
     const o = pending.origin;
@@ -737,26 +807,148 @@ export class PatchCanvas {
     const kind: Connection['kind'] = o.kind === 'event' ? 'event' : 'signal';
     const base: Connection = { kind, from: { module: out.module, port: out.port }, to: { module: inp.module, port: inp.port } };
 
-    // Stereo pairs: offer to connect L and R together as one step.
+    this.commitConnection(base, additive);
+    // Stereo pairs: a small chip offers the other side. Ignoring it costs nothing.
     const pair = this.stereoCounterpart(out.module, out.port, inp.module, inp.port);
-    if (pair && !additive) {
-      const view = this.s.doc.ui;
-      const ok = await this.s.confirmStereo(
-        `Connect the stereo pair? ${pair.outA}/${pair.outB} → ${pair.inA}/${pair.inB}.`);
-      if (this.s.doc.ui !== view || !this.s.canEdit()) return true;
-      if (ok) {
-        const second: Connection = { kind, from: { module: out.module, port: pair.outB }, to: { module: inp.module, port: pair.inB } };
-        // Do not create half a pair if either edge already exists.
-        if (this.s.doc.has(base) || this.s.doc.has(second)) {
-          this.s.toast('A pair cable already exists. Choose JUST THIS ONE to change a single side.', 'error');
-          return true;
-        }
-        this.commitStereoPair(base, second);
-        return true;
+    if (pair && !additive && this.s.doc.has(base)) {
+      const second: Connection = { kind, from: { module: out.module, port: pair.outB }, to: { module: inp.module, port: pair.inB } };
+      if (!this.s.doc.has(second)) this.showStereoChip(base, second);
+    }
+    return true;
+  }
+
+  // ---- stereo chip --------------------------------------------------------
+  //
+  // After a cable between two stereo pairs, a tiny "stereo" chip sits by the partner
+  // input. Clicking it connects the other side; anything else (patching on, clicking
+  // elsewhere, Esc, 8 s) just removes it. Nothing waits on it.
+
+  private chip: { el: HTMLElement; close: () => void } | null = null;
+
+  private showStereoChip(base: Connection, second: Connection): void {
+    this.closeStereoChip();
+    const at = this.endpointPoint(second.to, 'input', second.kind) ?? this.endpointPoint(base.to, 'input', base.kind);
+    if (!at) return;
+    const join = this.s.stereoStep?.();
+    const chip = el('button', 'stereo-chip', 'stereo') as HTMLButtonElement;
+    chip.dataset.testid = 'stereo-chip';
+    chip.title = `Also connect ${second.from.port} → ${second.to.port}`;
+    chip.style.left = `${at.x}px`;
+    chip.style.top = `${at.y}px`;
+    this.world.append(chip);
+    const outside = (e: Event) => { if (!chip.contains(e.target as Node)) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const timer = window.setTimeout(() => close(), 8000);
+    const close = () => {
+      chip.remove();
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', key, true);
+      if (this.chip?.el === chip) this.chip = null;
+    };
+    chip.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      close();
+      if (!this.s.canEdit()) return;
+      if (!this.s.doc.has(base)) { this.s.toast('The first cable is no longer there.', 'error'); return; }
+      if (this.s.doc.has(second)) { this.s.toast('Already connected.'); return; }
+      join?.();
+      const release = this.s.holdEdits?.();
+      try { this.commitConnection(second, false); } finally { release?.(); }
+    });
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', key, true);
+    this.chip = { el: chip, close };
+  }
+
+  private closeStereoChip(): void { this.chip?.close(); }
+
+  // ---- click-click patching ------------------------------------------------
+  //
+  // Press and release a port without moving: it stays armed, the cable follows the
+  // pointer, and the next click on a compatible port (or on a module, which picks
+  // the first fitting port) makes the cable. Any other click, or Esc, cancels.
+
+  private arm(): void {
+    const p = this.pending;
+    if (!p) return;
+    p.armed = true;
+    this.root.classList.add('click-patching');
+    window.addEventListener('pointermove', this.armedMove);
+    window.addEventListener('pointerdown', this.armedDown, true);
+    window.addEventListener('keydown', this.armedKey, true);
+  }
+
+  private disarm(): void {
+    if (!this.pending?.armed) return;
+    this.pending.armed = false;
+    this.root.classList.remove('click-patching');
+    window.removeEventListener('pointermove', this.armedMove);
+    window.removeEventListener('pointerdown', this.armedDown, true);
+    window.removeEventListener('keydown', this.armedKey, true);
+  }
+
+  private armedMove = (ev: PointerEvent) => {
+    if (!this.pending?.armed) return;
+    this.pending.cursor = this.viewport.toWorld(ev.clientX, ev.clientY);
+    this.updateGhost(ev);
+  };
+
+  private armedKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && this.pending?.armed) { e.stopPropagation(); this.disarm(); this.cancelPatch(); }
+  };
+
+  private armedDown = (e: PointerEvent) => {
+    const p = this.pending;
+    if (!p?.armed) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.stereo-chip')) return; // the chip of the previous cable still works
+    if (e.button !== 0) { this.disarm(); this.cancelPatch(); return; }
+    e.preventDefault(); e.stopPropagation();
+    this.disarm();
+    // The armed end may have gone meanwhile (deleted, undone, another patch loaded).
+    const o = p.origin;
+    if (!this.s.doc.modules.has(o.module)) { this.cancelPatch(); return; }
+    let target: Element | null = t.closest('.port') ?? t.closest('[data-param]:not(.port)');
+    if (!target) {
+      const card = t.closest<HTMLElement>('.module');
+      // Click-click to a module: it picks the port. A click elsewhere cancels.
+      if (card) target = this.pickPort(Number(card.dataset.id), p) ?? null;
+      if (!target) {
+        if (card && Number(card.dataset.id) !== p.origin.module)
+          this.s.toast('That module has no free port for this cable.', 'error');
+        this.cancelPatch();
+        return;
       }
     }
-    this.commitConnection(base, additive);
-    return true;
+    this.finishDrag({ clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey }, target);
+  };
+
+  /** The port a click on a whole module connects to: the stereo partner position first,
+   * then the first compatible port without a cable, then the first compatible port. */
+  private pickPort(moduleId: number, p: Pending): HTMLElement | undefined {
+    const card = this.cards.get(moduleId);
+    if (!card || moduleId === p.origin.module) return undefined;
+    const o = p.origin;
+    const fits = card.allPorts().filter(el => el.dataset.kind !== 'param' && this.portCompatible(o, el));
+    if (!fits.length) return undefined;
+    const want = o.direction === 'output' ? 'input' : 'output';
+    const used = (el: HTMLElement) => want === 'input'
+      ? this.s.doc.cablesInto(moduleId, el.dataset.port!).length > 0
+      : this.s.doc.connections.some(c => c.from.module === moduleId && c.from.port === el.dataset.port);
+    const od = this.descriptorOf(o.module), td = this.descriptorOf(moduleId);
+    const pairName = od?.ports.find(q => q.direction === o.direction && q.id === o.port)?.stereo_pair;
+    if (pairName && od && td) {
+      const idx = od.ports.filter(q => q.direction === o.direction && q.stereo_pair === pairName).findIndex(q => q.id === o.port);
+      const groups = new Map<string, string[]>();
+      for (const q of td.ports) if (q.direction === want && q.stereo_pair) groups.set(q.stereo_pair, [...(groups.get(q.stereo_pair) ?? []), q.id]);
+      for (const ids of groups.values()) {
+        if (ids.length !== 2) continue;
+        const el = fits.find(f => f.dataset.port === ids[idx]);
+        if (el && !used(el)) return el;
+      }
+    }
+    return fits.find(el => !used(el)) ?? fits[0];
   }
 
   /**
@@ -931,49 +1123,6 @@ export class PatchCanvas {
   }
 
   /**
-   * Replace both stereo inputs as one engine transaction. Only publish document
-   * edits after both engine connects succeed: a refused second edge cannot add
-   * a history entry, dirty the patch, or leave the first edge in the document.
-   */
-  private commitStereoPair(first: Connection, second: Connection): void {
-    if (!this.s.canEdit()) return;
-    const replaced = [
-      ...this.s.doc.cablesInto(first.to.module, first.to.port),
-      ...this.s.doc.cablesInto(second.to.module, second.to.port),
-    ].filter((c, i, all) => all.findIndex(other => connKey(other) === connKey(c)) === i);
-    const removed: Connection[] = [], added: Connection[] = [];
-    try {
-      for (const old of replaced) { this.s.engineDisconnect(old); removed.push(old); }
-      for (const cable of [first, second]) { this.s.engineConnect(cable); added.push(cable); }
-    } catch (err) {
-      let restored = true;
-      // Reverse successful engine operations. Only mirror exceptional rollback
-      // failures into the document, so it never advertises a missing engine edge.
-      for (const cable of added.reverse()) {
-        try { this.s.engineDisconnect(cable); }
-        catch { restored = false; this.s.doc.connect(cable); }
-      }
-      for (const old of removed) {
-        try { this.s.engineConnect(old); }
-        catch { restored = false; this.s.doc.disconnect(old); }
-      }
-      this.s.toast(restored
-        ? (err instanceof Error ? err.message : 'The engine refused the stereo pair.')
-        : 'The engine could not restore every previous cable; the patch reflects the remaining connections.', 'error');
-      this.shake(second.to.module);
-      return;
-    }
-    for (const old of replaced) this.s.doc.disconnect(old);
-    this.s.doc.connect(first);
-    this.s.doc.connect(second);
-    this.s.toast('Stereo pair connected.');
-    for (const c of [first, second]) {
-      this.cards.get(c.from.module)?.pulsePort('output', c.from.port);
-      this.cards.get(c.to.module)?.pulsePort('input', c.to.port);
-    }
-  }
-
-  /**
    * Add one cable, honouring the replace-or-add rule: a signal input
    * takes one cable by default, and shift-drop adds alongside.
    */
@@ -1030,6 +1179,7 @@ export class PatchCanvas {
   }
 
   private cancelPatch(removeDetachedMapping = false): void {
+    this.disarm();
     const detached = this.pending?.detached;
     const mapping = this.pending?.detachedMapping;
     this.pending = null;

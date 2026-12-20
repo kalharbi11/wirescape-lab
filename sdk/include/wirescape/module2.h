@@ -16,13 +16,15 @@ extern "C" {
 #define WS_ABI2_VERSION 2u
 #define WS2_MAX_CHANNELS 16u
 #define WS2_MAX_PORTS 32u
-#define WS2_MAX_PARAMS 64u /* raised from 32 (additive, #402); hosts reject descriptors above it */
+#define WS2_MAX_PARAMS 128u /* raised from 32 (additive, #402), then 64 -> 128 (workshop drum-module); hosts reject descriptors above it */
 #define WS2_MAX_PAYLOAD 1472u
 #define WS2_DIRECT_PORT UINT32_MAX
 enum ws2_result { WS2_OK=0, WS2_INVALID=1, WS2_CAPACITY=2, WS2_UNSUPPORTED=3, WS2_EXCEPTION=4, WS2_STATE=5 };
 enum ws2_port_kind { WS2_SIGNAL=1, WS2_EVENT=2 };
 enum ws2_hint { WS2_ANY, WS2_AUDIO, WS2_PITCH, WS2_CV_BI, WS2_CV_UNI, WS2_GATE, WS2_TRIGGER, WS2_EV_NOTES, WS2_EV_MIDI, WS2_EV_MESSAGE };
 enum ws2_poly { WS2_POLY, WS2_SUM, WS2_FIRST };
+/* WS2_CONNECTED on an input: a cable feeds it. On an output (workshop drum-module, additive): at process
+   entry the host sets it when at least one live cable leaves the port; the module may overwrite flags. */
 enum ws2_signal_flags { WS2_CONSTANT=1u, WS2_CONNECTED=2u };
 enum ws2_param_flags { WS2_MODULATABLE=1u, WS2_PER_VOICE=2u, WS2_AUDIO_RATE_OK=4u, WS2_STEPPED=8u, WS2_AUTOMATABLE=16u, WS2_HIDDEN=32u };
 enum ws2_taper { WS2_LINEAR, WS2_LOG, WS2_EXP };

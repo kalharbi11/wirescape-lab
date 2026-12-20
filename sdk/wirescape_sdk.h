@@ -165,7 +165,9 @@ class Output {
 public:
     explicit Output(ws2_signal_out*s):s_(s){}
     bool set_channels(uint32_t n)noexcept{if(!s_||n>s_->max_channels)return false;s_->channels=n;return true;}
-    void mark_constant(bool value=true)noexcept{if(s_)s_->flags=value?WS2_CONSTANT:0;}
+    void mark_constant(bool value=true)noexcept{if(s_)s_->flags=(s_->flags&WS2_CONNECTED)|(value?WS2_CONSTANT:0u);}
+    // True when a live cable leaves this output (host sets it at process entry; older hosts never do).
+    bool connected()const noexcept{return s_&&(s_->flags&WS2_CONNECTED);}
     float*ch(uint32_t c=0)const noexcept{return s_&&c<s_->max_channels&&s_->data?s_->data[c]:nullptr;}
     uint32_t channels()const noexcept{return s_?s_->channels:0;}
 };

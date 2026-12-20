@@ -31,7 +31,7 @@ void request_shutdown(int) noexcept {
 void install_shutdown_signals() {
     struct sigaction action {};
     action.sa_handler = request_shutdown;
-    if (::sigemptyset(&action.sa_mask) != 0 ||
+    if (sigemptyset(&action.sa_mask) != 0 ||
         ::sigaction(SIGTERM, &action, nullptr) != 0 ||
         ::sigaction(SIGINT, &action, nullptr) != 0)
         throw std::runtime_error("Cannot install shutdown signal handlers");
@@ -56,12 +56,6 @@ Json strict_json(const std::string &bytes) {
 }
 // Only the unit-test adapter uses iostreams. Production never shares the
 // MSVC/UCRT stdio stream locks between reader and writer threads.
-class Pipe {
-  public:
-    virtual ~Pipe() = default;
-    virtual std::ptrdiff_t read(char *, size_t) = 0;
-    virtual bool write_all(const char *, size_t) = 0;
-};
 class StreamPipe final : public Pipe {
     std::istream &input_;
     std::ostream &output_;
@@ -134,6 +128,7 @@ class RawPipe final : public Pipe {
 };
 Transport::Transport() : pipe_(std::make_unique<RawPipe>()) {}
 Transport::Transport(std::istream &in, std::ostream &out) : pipe_(std::make_unique<StreamPipe>(in, out)) {}
+Transport::Transport(std::unique_ptr<Pipe> pipe) : pipe_(std::move(pipe)) {}
 Transport::~Transport() { finish(); }
 void Transport::start() {
     watchdog_ = std::thread([this] { monitor(); });

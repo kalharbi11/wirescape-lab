@@ -21,7 +21,26 @@ const TIERS: Record<KnobTier, TierGeom> = {
   L: { sz: 144, r: 46, cap: 30, mod: 41.5, tk0: 49.5, mn: 3, mj: 6.5, lab: 62, live: 2.8, w: 2.4 },
   M: { sz: 76, r: 26, cap: 17, mod: 22.6, tk0: 28.8, mn: 0, mj: 3.4, lab: 0, live: 2.3, w: 2 },
   S: { sz: 38, r: 14, cap: 9, mod: 11.6, tk0: 0, mn: 0, mj: 0, lab: 0, live: 1.9, w: 2.4 },
+  /** Dense strips (Drum Machine globals and mixer rows): wire cap like S. */
+  XS: { sz: 30, r: 11, cap: 7, mod: 9, tk0: 0, mn: 0, mj: 0, lab: 0, live: 1.6, w: 2 },
 };
+
+/** A tier drawn at another size (a pane's own M), every length scaled from the tier's. */
+function geometry(tier: KnobTier, size?: number): TierGeom {
+  const g = TIERS[tier];
+  if (!size || size === g.sz) return g;
+  const k = size / g.sz;
+  return { sz: size, r: g.r * k, cap: g.cap * k, mod: g.mod * k, tk0: g.tk0 * k, mn: g.mn * k, mj: g.mj * k,
+    lab: g.lab * k, live: g.live, w: g.w };
+}
+
+/** Where a knob reads and writes instead of its parameter (a pane's step lock). */
+export interface KnobRedirect {
+  get(): number;
+  set(v: number, commit: boolean): void;
+  /** Double-click: clear instead of resetting to the default. */
+  reset?(): void;
+}
 
 export interface KnobOptions {
   param: ModuleParam;
@@ -42,6 +61,10 @@ export interface KnobOptions {
   /** Visual-only: never changes the native descriptor or the saved parameter. */
   musical?: 'vco' | 'macro-coarse';
   pitchConnected?(): boolean;
+  /** Draw at this size instead of the tier's (a pane-local tier size); geometry scales with it. */
+  size?: number;
+  /** No label or readout under the dial (a column header names it). */
+  bare?: boolean;
 }
 
 /**
@@ -68,6 +91,11 @@ export class Knob {
   private live: number;
   private mods: Connection[] = [];
   private lastText = 0;
+  private readonly ghost: SVGLineElement;
+  /** While set, the dial shows and edits this instead of the parameter (e.g. a step lock). */
+  private redirectTo: KnobRedirect | null = null;
+  /** Called after every user change (drag, wheel, keys, typed, reset), with the value written. */
+  onTouch?: (value: number) => void;
 
   constructor(private readonly o: KnobOptions) {
     const p = o.param;
@@ -75,10 +103,10 @@ export class Knob {
       ? { ...p, taper: 'log', minimum: C0_HZ, maximum: G9_HZ } : p;
     this.pitchWasConnected = !!o.pitchConnected?.();
     const travel = this.travel;
-    const g = TIERS[o.tier];
+    const g = geometry(o.tier, o.size);
     this.live = o.getValue();
 
-    this.root = el('div', `knob-unit tier-${o.tier}`);
+    this.root = el('div', `knob-unit tier-${o.tier}${o.bare ? ' bare' : ''}`);
     this.root.dataset.param = p.id;
     this.root.dataset.modulatable = String(p.modulatable);
     this.root.dataset.testid = `knob-${o.moduleId}-${p.id}`;
@@ -119,10 +147,14 @@ export class Knob {
     });
     this.modArc = svgEl('path', { d: arcPath(c, g.mod, START, START + SWEEP), class: 'mod', pathLength: '100' });
     svg.append(this.valArc, this.modArc, svgEl('circle', { cx: String(c), cy: String(c), r: String(g.r + 6), class: 'tring' }));
+    // Ghost pointer: where the parameter sits while the dial shows something else (a lock). Hidden by CSS otherwise.
+    this.ghost = svgEl('line', { x1: String(c), y1: String(c), x2: String(c), y2: String(c - g.r), class: 'ghost', style: og });
+    this.ghost.style.display = 'none';
+    svg.append(this.ghost);
 
-    // Cap + pointer: graphite for L/M, wire for S.
+    // Cap + pointer: graphite for L/M, wire for S and XS.
     this.rotor = svgEl('g', { class: 'rotor', style: og });
-    if (o.tier === 'S') {
+    if (o.tier === 'S' || o.tier === 'XS') {
       this.rotor.append(
         svgEl('circle', { cx: String(c), cy: String(c), r: String(g.cap), class: 'cap-wire' }),
         svgEl('circle', { cx: String(c), cy: String(c), r: '1.1', class: 'cap-hub' }),
@@ -178,8 +210,10 @@ export class Knob {
     this.attachWheel();
     this.dial.addEventListener('dblclick', e => {
       e.preventDefault();
-      this.o.setValue(p.default, true);
+      if (this.redirectTo?.reset) this.redirectTo.reset();
+      else this.set(p.default, true);
       this.refresh();
+      this.onTouch?.(this.get());
     });
     this.readout.addEventListener('click', () => this.promptValue());
 
@@ -190,7 +224,7 @@ export class Knob {
         sample: () => this.o.sourceValue(m),
         contribution: () => pct((m.amount ?? 0) * this.o.sourceValue(m)),
       })),
-      sum: () => pct(valueToNorm(this.travel, this.live) - valueToNorm(this.travel, this.o.getValue())),
+      sum: () => pct(valueToNorm(this.travel, this.live) - valueToNorm(this.travel, this.get())),
       result: () => this.shown(this.live),
     }, o.ticker, `info-${o.moduleId}-${p.id}`);
 
@@ -206,7 +240,7 @@ export class Knob {
       // Connections can change without a parameter write; refresh the Tune label.
       if (o.pitchConnected && o.pitchConnected() !== this.pitchWasConnected) this.refresh();
       const effective = t.effective[o.moduleId]?.[p.id];
-      const v = effective ?? this.o.getValue();
+      const v = effective ?? this.get();
       if (v === this.live) return;
       this.live = v;
       if (effective === undefined) this.lastText = 0; // clear stale live text in this tick
@@ -216,6 +250,27 @@ export class Knob {
 
   destroy(): void { this.unbind(); this.info.destroy(); }
 
+  /** Show and edit `r` instead of the parameter (null: back to the parameter). Repaints. */
+  redirect(r: KnobRedirect | null): void {
+    this.redirectTo = r;
+    this.refresh();
+  }
+
+  /** Draw the dashed ghost pointer at a parameter value, or hide it (null). */
+  setGhost(value: number | null): void {
+    if (value === null) { this.ghost.style.display = 'none'; return; }
+    this.ghost.style.display = '';
+    this.ghost.style.transform = `rotate(${ang(valueToNorm(this.travel, value))}deg)`;
+  }
+
+  /** The value the dial shows: the redirect's while one is set, else the parameter's. */
+  value(): number { return this.get(); }
+
+  private get(): number { return this.redirectTo ? this.redirectTo.get() : this.o.getValue(); }
+  private set(v: number, commit: boolean): void {
+    if (this.redirectTo) this.redirectTo.set(v, commit); else this.o.setValue(v, commit);
+  }
+
   /** Re-read base value and modulation and repaint everything. */
   refresh(): void {
     const p = this.travel;
@@ -223,7 +278,7 @@ export class Knob {
     const name = this.o.musical === 'vco' && this.pitchWasConnected ? 'Tune' : this.o.param.name;
     this.labelEl.textContent = name;
     this.dial.setAttribute('aria-label', name);
-    const base = this.o.getValue();
+    const base = this.get();
     const n = valueToNorm(p, base);
 
     // Value arc from the natural origin (12 o'clock for bipolar) to the set value.
@@ -308,7 +363,7 @@ export class Knob {
       this.dial.setPointerCapture(e.pointerId);
       this.dial.focus({ preventScroll: true });
       const startY = e.clientY;
-      const startNorm = valueToNorm(p, this.o.getValue());
+      const startNorm = valueToNorm(p, this.get());
       this.root.classList.add('dragging');
 
       const move = (ev: PointerEvent) => {
@@ -316,15 +371,16 @@ export class Knob {
         // 180 px of travel covers the full range; shift is ~4.6x finer (≈830 px).
         const scale = (ev.shiftKey ? 0.217 : 1) / 180;
         const n = clamp01(startNorm + (startY - ev.clientY) * scale);
-        this.o.setValue(normToValue(p, n), false);
+        this.set(normToValue(p, n), false);
         this.refresh();
+        this.onTouch?.(this.get());
       };
       const up = () => {
         this.dial.removeEventListener('pointermove', move);
         this.dial.removeEventListener('pointerup', up);
         this.dial.removeEventListener('pointercancel', up);
         this.root.classList.remove('dragging');
-        this.o.setValue(this.o.getValue(), true);
+        this.set(this.get(), true);
       };
       this.dial.addEventListener('pointermove', move);
       this.dial.addEventListener('pointerup', up);
@@ -338,7 +394,7 @@ export class Knob {
       const keys = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Home', 'End', 'PageUp', 'PageDown'];
       if (!keys.includes(e.key)) return;
       e.preventDefault();
-      const n = valueToNorm(p, this.o.getValue());
+      const n = valueToNorm(p, this.get());
       const fine = e.shiftKey ? 0.002 : 0.01;
       let next = n;
       switch (e.key) {
@@ -349,8 +405,9 @@ export class Knob {
         case 'Home': next = 0; break;
         case 'End': next = 1; break;
       }
-      this.o.setValue(normToValue(p, clamp01(next)), true);
+      this.set(normToValue(p, clamp01(next)), true);
       this.refresh();
+      this.onTouch?.(this.get());
     });
   }
 
@@ -358,10 +415,11 @@ export class Knob {
     const p = this.travel;
     this.dial.addEventListener('wheel', e => {
       e.preventDefault(); e.stopPropagation();
-      const n = valueToNorm(p, this.o.getValue());
+      const n = valueToNorm(p, this.get());
       const delta = (e.deltaY > 0 ? -1 : 1) * (e.shiftKey ? 0.004 : 0.02);
-      this.o.setValue(normToValue(p, clamp01(n + delta)), true);
+      this.set(normToValue(p, clamp01(n + delta)), true);
       this.refresh();
+      this.onTouch?.(this.get());
     }, { passive: false });
   }
 
@@ -369,7 +427,7 @@ export class Knob {
     const p = this.o.param;
     const input = el('input', 'readout-input') as HTMLInputElement;
     input.value = this.o.musical === 'vco' && this.pitchWasConnected
-      ? formatVcoTune(this.o.getValue()) : displayValue(p, this.o.getValue());
+      ? formatVcoTune(this.get()) : displayValue(p, this.get());
     input.dataset.testid = `readout-input-${this.o.moduleId}-${p.id}`;
     input.setAttribute('aria-label', `${p.name} value`);
     this.readout.replaceWith(input);
@@ -380,8 +438,8 @@ export class Knob {
       done = true;
       if (apply) {
         const tuned = this.o.musical === 'vco' && this.pitchWasConnected ? parseVcoTune(input.value) : null;
-        const v = tuned === null ? parseTyped(p, input.value, this.o.getValue()) : quantize(p, tuned);
-        if (v !== null) this.o.setValue(v, true);
+        const v = tuned === null ? parseTyped(p, input.value, this.get()) : quantize(p, tuned);
+        if (v !== null) { this.set(v, true); this.onTouch?.(v); }
       }
       input.replaceWith(this.readout);
       this.refresh();
@@ -427,6 +485,9 @@ function scaleMarks(p: ModuleParam, tier: KnobTier): number[] {
   if (tier === 'L') return [0, 0.25, 0.5, 0.75, 1];
   return [0, 0.5, 1];
 }
+
+/** Value text as a knob shows it (for a pane's display line). */
+export function knobText(p: ModuleParam, v: number): string { return text(p, v); }
 
 /** Tidy scale label: 20, 100, 1k, 20k. */
 function shortLabel(p: ModuleParam, raw: number): string {

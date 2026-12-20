@@ -6,6 +6,8 @@ namespace wirescape::midi {
 namespace {
 #ifdef _WIN32
 constexpr auto platform = libremidi::API::WINDOWS_MM;
+#elif defined(__APPLE__)
+constexpr auto platform = libremidi::API::COREMIDI;
 #else
 constexpr auto platform = libremidi::API::ALSA_SEQ;
 #endif

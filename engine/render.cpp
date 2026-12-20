@@ -555,7 +555,8 @@ WS_RENDER_INLINE void Engine::Impl::call_module(Node &node, uint32_t start, uint
     for (uint32_t j = 0; j < instance.outputs.size(); ++j)
         instance.out_view[j] = {sizeof(ws2_signal_out),
                                   (direct ? instance.global_out[j] : instance.local_out[j]).data.data(), channels,
-                                  0, cfg.max_channels};
+                                  j < slot.output_connected.size() && slot.output_connected[j] ? WS2_CONNECTED : 0u,
+                                  cfg.max_channels};
     processing = &node;
     processing_start = start;
     processing_frames = frames;
@@ -614,12 +615,12 @@ WS_RENDER_INLINE void Engine::Impl::publish_outputs(Instance &instance, Slot &sl
         auto &global = instance.global_out[j];
         if (direct) {
             global.channels = o.channels;
-            global.flags = o.flags;
+            global.flags = o.flags & WS2_CONSTANT;
             continue;
         }
         if (!slot.touched) {
             global.channels = o.channels;
-            global.flags = o.flags;
+            global.flags = o.flags & WS2_CONSTANT;
         } else {
             if (global.channels != o.channels) global.flags = 0;
             if (!(o.flags & WS2_CONSTANT)) global.flags = 0;

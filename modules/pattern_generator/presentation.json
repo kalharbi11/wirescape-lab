@@ -1,0 +1,494 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.pattern_generator",
+ "name": "Pattern Generator",
+ "category": "Sequencer",
+ "keywords": [
+  "generator",
+  "pattern",
+  "groove",
+  "rhythm",
+  "drums",
+  "house",
+  "techno",
+  "afro",
+  "amapiano",
+  "clave",
+  "dembow",
+  "euclid",
+  "random",
+  "evolve",
+  "generative",
+  "sequencer"
+ ],
+ "ports": [
+  {
+   "id": "evolve",
+   "name": "Evolve",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "trigger",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "reset",
+   "name": "Reset",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "trigger",
+   "poly": "first",
+   "stereo_pair": null
+  },
+  {
+   "id": "pattern",
+   "name": "Pattern",
+   "direction": "output",
+   "kind": "event",
+   "hint": "ev_message",
+   "poly": "poly",
+   "stereo_pair": null
+  }
+ ],
+ "parameters": [
+  {
+   "id": "style",
+   "name": "Style",
+   "minimum": 0,
+   "maximum": 29,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "House"
+    },
+    {
+     "value": 1,
+     "label": "Deep House"
+    },
+    {
+     "value": 2,
+     "label": "Tech House"
+    },
+    {
+     "value": 3,
+     "label": "Disco"
+    },
+    {
+     "value": 4,
+     "label": "Techno"
+    },
+    {
+     "value": 5,
+     "label": "Minimal"
+    },
+    {
+     "value": 6,
+     "label": "Hard Techno"
+    },
+    {
+     "value": 7,
+     "label": "Electro"
+    },
+    {
+     "value": 8,
+     "label": "UK Garage"
+    },
+    {
+     "value": 9,
+     "label": "Breaks"
+    },
+    {
+     "value": 10,
+     "label": "Jungle / DnB"
+    },
+    {
+     "value": 11,
+     "label": "Half-time"
+    },
+    {
+     "value": 12,
+     "label": "Footwork"
+    },
+    {
+     "value": 13,
+     "label": "Afro House"
+    },
+    {
+     "value": 14,
+     "label": "Amapiano"
+    },
+    {
+     "value": 15,
+     "label": "Gqom"
+    },
+    {
+     "value": 16,
+     "label": "Afrobeats"
+    },
+    {
+     "value": 17,
+     "label": "Baile Funk"
+    },
+    {
+     "value": 18,
+     "label": "Dembow"
+    },
+    {
+     "value": 19,
+     "label": "Dancehall"
+    },
+    {
+     "value": 20,
+     "label": "Soca"
+    },
+    {
+     "value": 21,
+     "label": "Cumbia"
+    },
+    {
+     "value": 22,
+     "label": "Salsa (clave)"
+    },
+    {
+     "value": 23,
+     "label": "Bossa Nova"
+    },
+    {
+     "value": 24,
+     "label": "Maqsum"
+    },
+    {
+     "value": 25,
+     "label": "Baladi"
+    },
+    {
+     "value": 26,
+     "label": "Saidi"
+    },
+    {
+     "value": 27,
+     "label": "6/8 Bell"
+    },
+    {
+     "value": 28,
+     "label": "Khaleeji"
+    },
+    {
+     "value": 29,
+     "label": "Euclid"
+    }
+   ]
+  },
+  {
+   "id": "variant",
+   "name": "Variant",
+   "minimum": 1,
+   "maximum": 3,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "density",
+   "name": "Density",
+   "minimum": 0,
+   "maximum": 100,
+   "default": 50,
+   "unit": "%",
+   "taper": "linear",
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "mutate",
+   "name": "Mutate",
+   "minimum": 0,
+   "maximum": 100,
+   "default": 0,
+   "unit": "%",
+   "taper": "linear",
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "seed",
+   "name": "Seed",
+   "minimum": 0,
+   "maximum": 9999,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "evolve",
+   "name": "Evolve",
+   "minimum": 0,
+   "maximum": 100,
+   "default": 0,
+   "unit": "%",
+   "taper": "linear",
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "every",
+   "name": "Every",
+   "minimum": 0,
+   "maximum": 4,
+   "default": 2,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "1 bar"
+    },
+    {
+     "value": 1,
+     "label": "2 bars"
+    },
+    {
+     "value": 2,
+     "label": "4 bars"
+    },
+    {
+     "value": 3,
+     "label": "8 bars"
+    },
+    {
+     "value": 4,
+     "label": "16 bars"
+    }
+   ]
+  },
+  {
+   "id": "fills",
+   "name": "Fills",
+   "minimum": 0,
+   "maximum": 100,
+   "default": 50,
+   "unit": "%",
+   "taper": "linear",
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "shuffle",
+   "name": "Shuffle",
+   "minimum": 0,
+   "maximum": 200,
+   "default": 100,
+   "unit": "%",
+   "taper": "linear",
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "key",
+   "name": "Key",
+   "minimum": 0,
+   "maximum": 11,
+   "default": 9,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "C"
+    },
+    {
+     "value": 1,
+     "label": "C#"
+    },
+    {
+     "value": 2,
+     "label": "D"
+    },
+    {
+     "value": 3,
+     "label": "D#"
+    },
+    {
+     "value": 4,
+     "label": "E"
+    },
+    {
+     "value": 5,
+     "label": "F"
+    },
+    {
+     "value": 6,
+     "label": "F#"
+    },
+    {
+     "value": 7,
+     "label": "G"
+    },
+    {
+     "value": 8,
+     "label": "G#"
+    },
+    {
+     "value": 9,
+     "label": "A"
+    },
+    {
+     "value": 10,
+     "label": "A#"
+    },
+    {
+     "value": 11,
+     "label": "B"
+    }
+   ]
+  },
+  {
+   "id": "scale",
+   "name": "Scale",
+   "minimum": 0,
+   "maximum": 9,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Style"
+    },
+    {
+     "value": 1,
+     "label": "Minor"
+    },
+    {
+     "value": 2,
+     "label": "Dorian"
+    },
+    {
+     "value": 3,
+     "label": "Phrygian"
+    },
+    {
+     "value": 4,
+     "label": "Major"
+    },
+    {
+     "value": 5,
+     "label": "Mixolydian"
+    },
+    {
+     "value": 6,
+     "label": "Minor pent"
+    },
+    {
+     "value": 7,
+     "label": "Major pent"
+    },
+    {
+     "value": 8,
+     "label": "Harmonic minor"
+    },
+    {
+     "value": 9,
+     "label": "Hijaz"
+    }
+   ]
+  },
+  {
+   "id": "octave",
+   "name": "Octave",
+   "minimum": 1,
+   "maximum": 4,
+   "default": 2,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "lane4",
+   "name": "Lane 4",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Bass"
+    },
+    {
+     "value": 1,
+     "label": "Chords"
+    }
+   ]
+  },
+  {
+   "id": "length",
+   "name": "Length",
+   "minimum": 0,
+   "maximum": 3,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Style"
+    },
+    {
+     "value": 1,
+     "label": "1 bar"
+    },
+    {
+     "value": 2,
+     "label": "2 bars"
+    },
+    {
+     "value": 3,
+     "label": "4 bars"
+    }
+   ]
+  },
+  {
+   "id": "send",
+   "name": "Send",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true
+  }
+ ]
+}

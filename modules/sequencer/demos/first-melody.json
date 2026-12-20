@@ -1,0 +1,285 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "Sequencer melody into VCO, ADSR and VCA",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 4,
+ "seed": 7,
+ "peak_limit": 1.2,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7,
+   "feedback_block": 16,
+   "max_channels": 16
+  },
+  "name": "Sequencer first melody",
+  "modules": [
+   {
+    "id": 1,
+    "module": "essentials.sequencer",
+    "version": 1,
+    "parameters": {},
+    "data": {
+     "pattern": {
+      "format": 1,
+      "t1_length": 16,
+      "t1_speed": "1/16",
+      "t1_steps": [
+       {
+        "kind": "note",
+        "keys": [
+         48,
+         48,
+         48,
+         48,
+         48
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50
+       },
+       {
+        "kind": "rest"
+       },
+       {
+        "kind": "note",
+        "keys": [
+         55,
+         55,
+         55,
+         55,
+         55
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50
+       },
+       {
+        "kind": "note",
+        "keys": [
+         60,
+         60,
+         60,
+         60,
+         60
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 90
+       },
+       {
+        "kind": "tie",
+        "gate": 60
+       },
+       {
+        "kind": "rest"
+       },
+       {
+        "kind": "note",
+        "keys": [
+         63,
+         63,
+         63,
+         63,
+         63
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50
+       },
+       {
+        "kind": "note",
+        "keys": [
+         62,
+         62,
+         62,
+         62,
+         62
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50,
+        "chance": 60
+       },
+       {
+        "kind": "note",
+        "keys": [
+         48,
+         48,
+         48,
+         48,
+         48
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50
+       },
+       {
+        "kind": "rest"
+       },
+       {
+        "kind": "note",
+        "keys": [
+         55,
+         55,
+         55,
+         55,
+         55
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50
+       },
+       {
+        "kind": "note",
+        "keys": [
+         58,
+         58,
+         58,
+         58,
+         58
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 90
+       },
+       {
+        "kind": "tie",
+        "gate": 60
+       },
+       {
+        "kind": "rest"
+       },
+       {
+        "kind": "note",
+        "keys": [
+         67,
+         67,
+         67,
+         67,
+         67
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50,
+        "condition": "a_of_b",
+        "cond_a": 2,
+        "cond_b": 2
+       },
+       {
+        "kind": "note",
+        "keys": [
+         65,
+         65,
+         65,
+         65,
+         65
+        ],
+        "key_count": 1,
+        "velocity": 0.8,
+        "gate": 50
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": 2,
+    "module": "essentials.vco",
+    "version": 3,
+    "parameters": {}
+   },
+   {
+    "id": 3,
+    "module": "essentials.adsr",
+    "version": 2,
+    "parameters": {}
+   },
+   {
+    "id": 4,
+    "module": "essentials.vca",
+    "version": 3,
+    "parameters": {
+     "gain": 0.6
+    }
+   },
+   {
+    "id": 5,
+    "module": "essentials.output",
+    "version": 2,
+    "parameters": {}
+   }
+  ],
+  "connections": [
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "t1_pitch"
+    },
+    "to": {
+     "module": 2,
+     "port": "pitch"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "t1_gate"
+    },
+    "to": {
+     "module": 3,
+     "port": "gate"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 3,
+     "port": "envelope"
+    },
+    "to": {
+     "module": 4,
+     "port": "gain_cv"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "saw"
+    },
+    "to": {
+     "module": 4,
+     "port": "audio"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 4,
+     "port": "audio"
+    },
+    "to": {
+     "module": 5,
+     "port": "audio"
+    }
+   }
+  ],
+  "outputs": [
+   {
+    "module": 5,
+    "port": "audio",
+    "bus_channel": 0
+   },
+   {
+    "module": 5,
+    "port": "audio",
+    "bus_channel": 1
+   }
+  ]
+ }
+}
