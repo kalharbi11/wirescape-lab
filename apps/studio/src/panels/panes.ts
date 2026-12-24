@@ -2,7 +2,7 @@
 import type { ModuleDescriptor, ModuleParam } from '../modules/types';
 import type { PatchDoc } from '../patch/PatchDoc';
 import type { Ticker } from '../runtime/Ticker';
-import type { PaneKind } from './layouts';
+import type { KnobTier, PaneKind } from './layouts';
 import { Meter } from './widgets/Meter';
 import { Scope } from './widgets/Scope';
 import { WavePreview } from './widgets/WavePreview';
@@ -16,6 +16,11 @@ import { QuantizerPane } from './widgets/QuantizerPane';
 import { GroovePane, type GrooveHost } from './widgets/GroovePane';
 import { ChordPane } from './widgets/ChordPane';
 import { ShapeLfoPane } from './widgets/ShapeLfoPane';
+import { TapePane } from './widgets/TapePane';
+import { SoundFieldPane } from './widgets/SoundFieldPane';
+import { LimiterPane } from './widgets/LimiterPane';
+import { ChannelMixerPane } from './widgets/ChannelMixerPane';
+import type { Knob } from './widgets/Knob';
 
 /** Everything a display pane may read or write. Values go through the engine via `setValue`. */
 export interface PaneContext {
@@ -28,6 +33,8 @@ export interface PaneContext {
   setValue(id: string, v: number, commit?: boolean): void;
   /** Free-form options from `panels/<id>.json` → `paneOptions[kind]`. */
   options: Record<string, unknown>;
+  /** A standard knob for one parameter (drop target, modulation arc, MIDI Learn), for a pane to place and own. */
+  knob(id: string, tier: KnobTier, name?: string): Knob | null;
   /** Present when the app can apply Groove drafts (the `groove` pane needs it). */
   groove?: GrooveHost;
   /** The pane changed its own height (e.g. a longer Groove track). */
@@ -80,9 +87,9 @@ export function buildPane(kind: PaneKind, c: PaneContext): Pane | null {
       const str = (k: string, fb: string) => (typeof c.options[k] === 'string' ? c.options[k] as string : fb);
       const cutoff = str('cutoff', 'cutoff'), resonance = str('resonance', 'resonance');
       if (!c.param(cutoff) || !c.param(resonance)) return null;
-      const mode = typeof c.options.mode === 'string' && c.param(c.options.mode) ? c.options.mode : undefined;
+      const opt = (k: string) => { const o = c.options[k]; return typeof o === 'string' && c.param(o) ? o : undefined; };
       return new FilterDisplay({
-        moduleId: id, ticker, cutoff, resonance, mode, graph: c.options.graph === true,
+        moduleId: id, ticker, cutoff, resonance, mode: opt('mode'), slope: opt('slope'), spread: opt('spread'), graph: c.options.graph === true,
         get: pid => c.getValue(pid),
         set: (pid, val, commit) => c.setValue(pid, val, commit),
         range: pid => { const p = c.param(pid); return { min: p?.minimum ?? 0, max: p?.maximum ?? 1 }; },
@@ -112,6 +119,14 @@ export function buildPane(kind: PaneKind, c: PaneContext): Pane | null {
     case 'chord': return new ChordPane(c);
     case 'shapelfo':
       return c.param('shape') ? new ShapeLfoPane(c) : null;
+    case 'tape':
+      return c.param('hold') ? new TapePane(c) : null;
+    case 'soundfield':
+      return c.param('c1_x') && c.param('t1_source') ? new SoundFieldPane(c) : null;
+    case 'limiter':
+      return c.param('ceiling') ? new LimiterPane(c) : null;
+    case 'channelmixer':
+      return c.param('level1') && c.param('channels') ? new ChannelMixerPane(c) : null;
     default: return null;
   }
 }

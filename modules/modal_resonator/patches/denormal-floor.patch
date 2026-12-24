@@ -1,0 +1,86 @@
+--- a/rings/dsp/part.cc
++++ b/rings/dsp/part.cc
+@@ -516,6 +516,14 @@
+     } else {
+       fill(&resonator_input_[0], &resonator_input_[size], 0.0f);
+     }
++#ifdef __EMSCRIPTEN__
++    // Wirescape: a floor at -360 dB. In silence the filters would otherwise ring
++    // down into denormal numbers, which WebAssembly can't flush to zero and
++    // which are very slow on many processors.
++    for (size_t i = 0; i < size; ++i) {
++      resonator_input_[i] += 1e-18f;
++    }
++#endif
+     
+     if (model_ == RESONATOR_MODEL_MODAL) {
+       RenderModalVoice(
+@@ -562,6 +570,15 @@
+   }
+   
+   // Apply limiter to string output.
++#ifdef __EMSCRIPTEN__
++  // Wirescape: the limiter's soft clip squares the output, which falls far
++  // below -360 dB in silence; this floor keeps the square out of the
++  // denormal range.
++  for (size_t i = 0; i < size; ++i) {
++    out[i] += 1e-18f;
++    aux[i] += 1e-18f;
++  }
++#endif
+   limiter_.Process(out, aux, size, model_gains_[model_]);
+ }
+ 
+--- a/rings/dsp/fm_voice.cc
++++ b/rings/dsp/fm_voice.cc
+@@ -103,12 +103,23 @@
+   while (size--) {
+     // Envelope follower and internal envelope.
+     float amplitude_envelope, brightness_envelope;
++#ifdef __EMSCRIPTEN__
++    // Wirescape: the input carries part.cc's -360 dB constant, which the
++    // follower's high-pass bands remove. As much again at the Nyquist
++    // frequency keeps them out of the denormal range in silence.
++    float in_sample = *in++ + ((size & 1) ? 1e-18f : -1e-18f);
++#else
++    float in_sample = *in++;
++#endif
+     follower_.Process(
+-        *in++,
++        in_sample,
+         &amplitude_envelope,
+         &brightness_envelope);
+     
+     brightness_envelope *= 2.0f * amplitude_envelope * (2.0f - amplitude_envelope);
++#ifdef __EMSCRIPTEN__
++    brightness_envelope += 1e-18f;  // Wirescape: the same floor, for its slope.
++#endif
+     
+     SLOPE(amplitude_envelope_, amplitude_envelope, 0.05f, amplitude_decay);
+     SLOPE(brightness_envelope_, brightness_envelope, 0.01f, brightness_decay);
+@@ -141,6 +152,9 @@
+ 
+     // Compute amplitude envelope.
+     float gain = 1.0f + envelope_amount * (amplitude_envelope_ - 1.0f);
++#ifdef __EMSCRIPTEN__
++    gain += 1e-18f;  // Wirescape: and for the amplitude, which falls to zero.
++#endif
+     ONE_POLE(gain_, gain, 0.005f + 0.045f * fm_amount_);
+     
+     *out++ = (carrier + 0.5f * modulator) * gain_;
+--- a/rings/dsp/string_synth_oscillator.h
++++ b/rings/dsp/string_synth_oscillator.h
+@@ -79,6 +79,13 @@
+         return;
+       }
+     }
++#ifdef __EMSCRIPTEN__
++    // Wirescape: a gain ramping down to zero leaves a rounding residue that
++    // can stay in the denormal range for good, which WebAssembly can't flush
++    // to zero and which is very slow. Below -400 dB it is cleared here.
++    if (fabsf(gain_) < 1e-20f) gain_ = 0.0f;
++    if (fabsf(gain_saw_) < 1e-20f) gain_saw_ = 0.0f;
++#endif
+     float phase = phase_;
+     ParameterInterpolator phase_increment(
+         &phase_increment_,

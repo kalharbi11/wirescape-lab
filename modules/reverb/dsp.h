@@ -253,6 +253,12 @@ struct Reverb {
             if (std::abs(pre_samples - predelay_target) < .001f) pre_samples = predelay_target;
             const float drive = 1.f - freeze_amount;
             float d[2] = {l * drive, r * drive};
+#ifdef __EMSCRIPTEN__
+            // A floor at -360 dB. In silence the diffusers and the tank would otherwise ring down into denormal
+            // numbers, which WebAssembly can't flush to zero (the desktop engine does) and which are very slow.
+            d[0] += 1e-18f;
+            d[1] += 1e-18f;
+#endif
             for (uint32_t c = 0; c < 2; ++c) {
                 const float old = pre_samples < 1 ? d[c]
                                                   : tap(pre[c], pre_capacity, pre_write,
@@ -360,6 +366,12 @@ struct Reverb {
             if (std::abs(pre_samples - predelay_target) < .001f) pre_samples = predelay_target;
             const float drive = 1.f - freeze_amount;
             float d[2] = {l * drive, r * drive};
+#ifdef __EMSCRIPTEN__
+            // A floor at -360 dB. In silence the diffusers and the tank would otherwise ring down into denormal
+            // numbers, which WebAssembly can't flush to zero (the desktop engine does) and which are very slow.
+            d[0] += 1e-18f;
+            d[1] += 1e-18f;
+#endif
             for (uint32_t c = 0; c < 2; ++c) {
                 const float old = pre_samples < 1 ? d[c]
                                                   : tap(pre[c], pre_capacity, pre_write,

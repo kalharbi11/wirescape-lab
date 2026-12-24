@@ -1,0 +1,28 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "accent": "standard",
+  "sections": [
+    {
+      "rows": [
+        ["knob1", "knob2", "knob3", "knob4"],
+        ["knob5", "knob6", "knob7", "knob8"]
+      ]
+    }
+  ],
+  "widgets": {
+    "knob1": "macro",
+    "knob2": "macro",
+    "knob3": "macro",
+    "knob4": "macro",
+    "knob5": "macro",
+    "knob6": "macro",
+    "knob7": "macro",
+    "knob8": "macro"
+  },
+  "modPorts": ["knob1", "knob2", "knob3", "knob4", "knob5", "knob6", "knob7", "knob8"],
+  "ports": {
+    "output": {
+      "shown": 8
+    }
+  }
+}

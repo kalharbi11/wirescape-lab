@@ -5,8 +5,9 @@ import { PanelOverrides } from '../panels/layouts';
 import { PatchDoc, type RouteEdit } from '../patch/PatchDoc';
 import { History, type HistoryCheckpoint } from '../patch/History';
 import type { Connection, Endpoint, PatchUi, PatchV2 } from '../patch/types';
-import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, mappingOwner, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, planOscLearn, targetState, type MappingGraphEdit, type OscLearnEvent } from './mappings';
+import { MAPPING_SOURCE_MODULES, deriveMappings, mappingSource, ownerRefusal, planMappingRange, planAddMapping, planRemoveMapping, planAddMacroPage, planOscLearn, alsoMovedByCc, replacesKnob, type MappingView, oscAlreadyMoves, moduleName, paramName, targetState, type MappingGraphEdit, type OscLearnEvent } from './mappings';
 import { MappingsPanel } from './MappingsPanel';
+import { MappingEditor } from '../canvas/MappingEditor';
 import { MapMode, PARAM_CONTROL } from './MapMode';
 import { FakeEngine } from '../engine/FakeEngine';
 import { RealEngine, sameConfig, type DeferredCompletion } from '../engine/RealEngine';
@@ -52,7 +53,9 @@ const ACTIVE_SESSION_KEY = 'wirescape.session.active.v1';
 const CLIPBOARD_KEY = 'wirescape.clipboard.v1';
 
 interface ClipModule { id: number; module: string; parameters: Record<string, number>; pos: [number, number]; label?: string; extra: Record<string, unknown> }
-interface Clip { modules: ClipModule[]; connections: Connection[]; colors: Record<string, string> }
+interface Clip { modules: ClipModule[]; connections: Connection[]; colors: Record<string, string>;
+  /** How each modulation was drawn (`ui.mappingView`); absent in an older clipboard. */
+  views?: Record<string, MappingView> }
 type PlayingDocument = {
   patch: PatchV2; name: string; bundled: boolean; dirty: boolean;
   restoreHistory?: HistoryCheckpoint;
@@ -75,6 +78,7 @@ export class App {
   private maxModuleId = 0;
   private canvas!: PatchCanvas;
   private mappingsPanel!: MappingsPanel;
+  private mappingEditor!: MappingEditor;
   private mapMode!: MapMode;
   private library!: Library;
   private libraryScrim!: HTMLButtonElement;
@@ -218,6 +222,8 @@ export class App {
       commitParam: (m, p, v, c) => this.commitParam(m, p, v, c),
       applyModulePreset: (m, values) => this.applyModulePreset(m, values),
       commitModAmount: (c, a, commit) => this.commitModAmount(c, a, commit),
+      editMappings: (t, anchor) => this.mappingEditor.open(t, anchor),
+      peekCable: c => this.canvas.peekCable(c),
       listMidiDevices: () => this.engine.listMidiDevices(),
       setModuleEndpoint: (id, endpoint, sys) => this.setMidiEndpoint(id, endpoint, sys),
       editRoutes: e => this.editRoutes(e),
@@ -303,13 +309,27 @@ export class App {
     this.piano = new OnScreenKeyboard(this.keyboard);
     this.keyboard.onOctaveChange = o => { this.octaveEl.textContent = `OCT ${o}`; this.piano.refresh(); };
     this.devPanel = new DevPanel(this.engine, this.ticker);
+    this.mappingEditor = new MappingEditor({
+      doc: this.doc, registry: this.registry,
+      commitModAmount: (c, a, commit) => this.commitModAmount(c, a, commit),
+      flip: c => this.flipMapping(c),
+      remove: c => this.removeModulation(c),
+      setView: (c, view) => { if (!this.documentBusy) this.doc.setMappingView(c, view); },
+      addSource: to => this.canvas.beginMapping({ to: { module: to.module, param: to.port } }),
+      peek: c => this.canvas.peekCable(c),
+    });
+    this.canvas.setShowMappings(this.prefs.showMappingCables);
     this.mappingsPanel = new MappingsPanel({
       doc: this.doc, registry: this.registry,
       editRange: (c, end, n) => this.editMappingRange(c, end, n),
-      removeMapping: c => this.removeMapping(c),
+      removeMapping: async c => this.removeModulation(c),
+      setAmount: (c, a) => this.commitModAmount(c, a, true),
+      flip: c => this.flipMapping(c),
+      setView: (c, view) => { if (!this.documentBusy) this.doc.setMappingView(c, view); },
+      showCables: this.prefs.showMappingCables,
       addPage: () => this.addMacroPage(),
       selectModule: id => this.canvas.selectModule(id, false),
-      setShowMappings: on => { this.canvas.setShowMappings(on); this.markMappedTargets(); },
+      setShowMappings: on => { this.setPref({ showMappingCables: on }); this.canvas.setShowMappings(on); this.markMappedTargets(); },
       fail: err => this.toasts.show(err instanceof Error ? err.message : 'Mapping edit refused.', 'error'),
     });
     this.mapMode = new MapMode({
@@ -321,10 +341,13 @@ export class App {
       ccLearnAvailable: () => this.learn.available(),
       beginCcLearn: t => { this.learnEpoch = this.viewEpoch; this.learn.begin(t.module, t.port); },
       cancelCcLearn: () => this.learn.cancel(),
+      oscAlreadyMoves: ev => oscAlreadyMoves(this.doc.view(), this.registry, ev),
       commitOsc: (t, ev) => void this.commitOscLearn(t, ev).catch(err =>
         this.toasts.show(err instanceof Error ? err.message : 'OSC learn refused.', 'error')),
       selectOwned: owner => { this.mappingsPanel.toggle(true); this.mappingsPanel.selectRow(connKey(owner.connection)); },
       changed: () => this.markMappedTargets(),
+      connect: (from, to) => this.canvas.commitMapping(from, { module: to.module, param: to.port }, undefined, 'label'),
+      pickParam: (e, id, pick) => this.canvas.pickParam(e, id, pick),
     }, this.action('MAP', () => this.mapMode.toggle(), 'map-mode-btn'));
     this.doc.on(() => queueMicrotask(() => this.markMappedTargets()));
 
@@ -347,7 +370,7 @@ export class App {
 
     this.root.append(
       this.library.root, main, this.libraryScrim, this.toasts.root, this.quick.root,
-      this.devPanel.root, this.mappingsPanel.root, this.mapMode.root, this.learn.root, this.settings.root, this.oscEditor.root, this.shortcuts.root, this.patchBrowser.root, this.bundleExport.root, this.recovery.root, this.fileInput,
+      this.devPanel.root, this.mappingsPanel.root, this.mappingEditor.root, this.mapMode.root, this.learn.root, this.settings.root, this.oscEditor.root, this.shortcuts.root, this.patchBrowser.root, this.bundleExport.root, this.recovery.root, this.fileInput,
     );
 
     this.attachDropTarget();
@@ -1155,7 +1178,9 @@ export class App {
       .map(c => JSON.parse(JSON.stringify(c)) as Connection);
     const colors: Record<string, string> = {};
     for (const c of connections) { const col = this.doc.cableColor(connKey(c)); if (col) colors[connKey(c)] = col; }
-    this.clip = { modules, connections, colors };
+    const views: Record<string, MappingView> = {};
+    for (const c of connections) if (c.kind === 'modulation') views[connKey(c)] = this.doc.mappingView(c);
+    this.clip = { modules, connections, colors, views };
     this.pasteCount = 0;
     try { localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(this.clip)); } catch { /* storage unavailable */ }
     return true;
@@ -1236,6 +1261,7 @@ export class App {
       this.doc.connect(nc);
       try { this.editEngine().connect(nc); this.trackRollback(() => this.doc.disconnect(nc)); }
       catch { this.doc.disconnect(nc); continue; }
+      if (clip.views?.[connKey(c)]) this.doc.setMappingView(nc, clip.views[connKey(c)]);
       const col = clip.colors[connKey(c)];
       if (col) this.doc.setCableColor(connKey(nc), col);
     }
@@ -1265,12 +1291,8 @@ export class App {
         if (from === undefined || to === undefined) continue;
         const nc = { ...c, from: { ...c.from, module: from }, to: { ...c.to, module: to } };
         if (this.doc.has(nc)) continue;
-        const patch = this.doc.toJSON();
-        if (nc.kind === 'modulation' && mappingSource(patch, nc.from)) {
-          const owner = mappingOwner(patch, this.registry, nc.to);
-          if (owner) throw ownerRefusal(owner);
-        }
         this.doc.connect(nc);
+        if (clip.views?.[connKey(c)]) this.doc.setMappingView(nc, clip.views[connKey(c)]);
         const col = clip.colors[connKey(c)];
         if (col) this.doc.setCableColor(connKey(nc), col);
       }
@@ -1656,10 +1678,8 @@ export class App {
   }
 
   private learnLabel(t: LearnTarget): string {
-    const m = this.doc.modules.get(t.module);
-    const d = m && this.registry.get(m.module);
-    const p = d && findParam(d, t.param);
-    return `${this.doc.label(t.module) ?? d?.name ?? '#' + t.module} · ${p?.name ?? t.param}`;
+    const patch = this.doc.view();
+    return `${moduleName(patch, this.registry, t.module)} · ${paramName(patch, this.registry, { module: t.module, port: t.param })}`;
   }
 
   private learnServices(): LearnServices {
@@ -1683,6 +1703,8 @@ export class App {
         m.source.kind !== 'cc');
       if (owner) throw ownerRefusal(owner);
       const r = commitLearn(this.learnServices(), target, capture, anyChannel);
+      const shared = alsoMovedByCc(this.doc.view(), this.registry, { module: target.module, port: target.param });
+      if (shared.length) r.notes.push(`it also moves ${shared.join(' and ')}`);
       const note = r.notes.length ? ` (${r.notes.join('; ')})` : '';
       return { revert: r.revert, message: `CC ${capture.controller} learned${note}.` };
     }, 'MIDI Learn');
@@ -2036,13 +2058,19 @@ export class App {
     }
   }
 
-  /** A Macro page is one more hidden node: one applyGraph, one undo step (I1, I5, I7). */
+  /** The next Macros module is one more node in free space below the last one: one applyGraph, one undo step (I1, I5, I7). */
   private addMacroPage(): Promise<void> {
     return this.mutateMappingGraph(previous => {
       const plan = planAddMacroPage(previous, this.registry); // refuses at the 65th node before any edit (A101)
       // Ordinary document edits (not replace, which resets history), so the page is one undo step (I7).
-      this.doc.addModule('essentials.macro', {}, 20, 20, plan.id);
-      this.doc.ui.mappingNodes = plan.patch.ui?.mappingNodes;
+      const last = previous.modules.filter(m => m.module === 'essentials.macro').pop();
+      const above = last && this.canvas.cardFor(last.id);
+      const r = this.canvas.viewport.rect(), world = this.canvas.viewport.toWorld(r.left + 40, r.top + 40);
+      const [x, y] = last ? this.doc.position(last.id) : [world.x, world.y];
+      const at = y + (above ? above.height + 24 : 0);
+      this.doc.addModule('essentials.macro', {}, x, at, plan.id);
+      const card = this.canvas.cardFor(plan.id);
+      if (card) this.placeInFreeSpace(plan.id, x, at, card.width, card.height);
     });
   }
 
@@ -2058,7 +2086,8 @@ export class App {
       const id = Number(k.closest<HTMLElement>('.module')!.dataset.id);
       const st = targetState(patch, this.registry, { module: id, port: k.dataset.param! });
       const owned = st.state === 'owned';
-      if (owned) { k.dataset.mapped = 'true'; k.title = 'Mapped to ' + st.owner.source.label; }
+      // Only a control that sweeps the whole range locks the knob; a smaller amount leaves it as the starting point.
+      if (owned && replacesKnob(st.owner)) { k.dataset.mapped = 'true'; k.title = 'Mapped to ' + st.owner.source.label; }
       else { delete k.dataset.mapped; if (k.title.startsWith('Mapped to ')) k.removeAttribute('title'); }
       if (mapping && st.state === 'free') k.dataset.mapFree = 'true'; else delete k.dataset.mapFree;
       if (mapping && owned) k.dataset.mapSource = st.owner.source.label; else delete k.dataset.mapSource;
@@ -2141,7 +2170,10 @@ export class App {
   private describeSource(c: Connection): string {
     const m = this.doc.modules.get(c.from.module);
     const d = m && this.registry.get(m.module);
-    const label = this.doc.label(c.from.module) ?? d?.name ?? m?.module ?? `#${c.from.module}`;
+    // A mapping source says which knob, CC or OSC address it is, not "Out 1" or "Row 1".
+    const source = mappingSource(this.doc.view(), c.from);
+    if (source) return source.kind === 'macro' ? source.label.replace(' · ', ' ') : source.label;
+    const label = moduleName(this.doc.view(), this.registry, c.from.module);
     const port = d ? findPort(d, 'output', c.from.port)?.name ?? c.from.port : c.from.port;
     return `${label} ${port}`;
   }
@@ -2168,6 +2200,8 @@ export class App {
     if (type === 'essentials.clock' && 'sync' in params) params.sync = NEW_MODULE_TEMPO_DEFAULT === 'host' ? 1 : 0;
     // chord-ui: new Chords start in Scale mode. The descriptor default stays 0, so old patches keep Shifts.
     if (type === 'essentials.chord' && 'mode' in params) params.mode = 2;
+    // A new Sound Field always plays. The default stays Tiles, so old patches keep their silent spots.
+    if (type === 'essentials.sound_field' && 'play' in params) params.play = 2;
 
     const id = this.allocateId();
     try {
@@ -2321,6 +2355,26 @@ export class App {
       this.canvas.shake(c.to.module);
     });
     return true;
+  }
+
+  /** Remove one modulation, whatever its source. A macro, CC or OSC row leaves the value where it was. */
+  private removeModulation(c: Connection): void {
+    if (this.documentBusy || this.removeMappingFromCanvas(c)) return;
+    this.doc.disconnect(c);
+    try { this.editEngine().disconnect(c); this.trackRollback(() => this.doc.connect(c)); }
+    catch { /* optimistic, as for any cable */ }
+    this.toasts.show('Mapping removed.');
+  }
+
+  /** Turn one modulation around. A sweep of the whole range swaps its ends; anything else changes sign around the knob. */
+  private flipMapping(c: Connection): void {
+    const m = deriveMappings(this.doc.view(), this.registry).find(x => connKey(x.connection) === connKey(c));
+    if (m && replacesKnob(m)) void this.editMappingRange(c, 'min', m.max).catch(err =>
+      this.toasts.show(err instanceof Error ? err.message : 'Mapping edit refused.', 'error'));
+    else {
+      const amount = this.doc.connections.find(x => connKey(x) === connKey(c))?.amount ?? 0;
+      this.commitModAmount(c, -amount, true);
+    }
   }
 
   private deleteSelection(): void {
@@ -2518,6 +2572,15 @@ export class App {
       const reported = this.lastStatus?.audio.unavailableDrivers;
       const unavailable = Array.isArray(reported) ? reported.filter(d =>
         d && typeof d.hostApi === 'string' && typeof d.name === 'string') : [];
+      if (!devices.length && !unavailable.length && window.wirescape?.web) {
+        // A browser offers no device list: it plays through the system's current output.
+        const rate = this.lastStatus?.audio.sampleRate;
+        const web = el('div', 'muted', `Browser audio${rate ? ` · ${(rate / 1000).toFixed(1)} kHz` : ''}. ` +
+          'Sound plays through this device\'s current output; choose speakers or headphones in its sound settings.');
+        web.dataset.testid = 'audio-web-output';
+        audioFields.append(web);
+        return;
+      }
       if (!devices.length && !unavailable.length) {
         const missing = this.lastStatus?.audio.deviceId;
         const empty = el('div', 'muted', missing

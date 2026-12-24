@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleRegistry } from '../modules/registry';
-import { findParam, normToValue, valueToNorm } from '../modules/registry';
+import { findParam, normToValue, outputs, valueToNorm } from '../modules/registry';
 import type { ModuleParam } from '../modules/types';
 import type { Connection, Endpoint, PatchModule, PatchV2 } from '../patch/types';
 import { connKey } from '../patch/types';
@@ -9,10 +9,14 @@ import { ccEffectiveRows, splitOscEditorSave } from './ioData';
 import { matchOscAddress } from './oscCapture';
 import type { OscConfig } from './OscEditor';
 
-/** The one list of module types that can be a mapping source. */
+/** Controls you turn: a new mapping from one of these takes the knob over and sweeps its whole range. Any other
+ * signal output (LFO, envelope, random ...) can be mapped too, but adds to the knob's own value (`deriveModulations`). */
 export const MAPPING_SOURCE_MODULES: readonly string[] = ['essentials.macro', 'midi.cc_to_cv', 'osc.in'];
-export type MappingSourceKind = 'macro' | 'cc' | 'osc';
+export type MappingSourceKind = 'macro' | 'cc' | 'osc' | 'mod';
+/** `row` is 1-8 for a Macros knob, CC or OSC row, and 0 for any other output (kind `mod`). */
 export interface MappingSource { kind: MappingSourceKind; label: string; row: number }
+/** What a new mapping adds when it does not take the knob over, as a share of the knob's travel. */
+export const ADD_AMOUNT = 0.3;
 export interface Mapping {
   connection: Connection;
   source: MappingSource;
@@ -30,6 +34,66 @@ const node = (patch: PatchV2, id: number) => patch.modules.find(m => m.id === id
 const rowIndex = (port: string, prefix: string) =>
   new RegExp('^' + prefix + '([1-8])$').exec(port)?.[1];
 
+const MACRO = 'essentials.macro';
+/** Names of one Macros module. Page n is the nth Macros in the patch, and its knobs count on
+ * from the page before: 1-8, then 9-16, then 17-24. Parameter and port IDs stay knob1..knob8 / out1..out8. */
+export interface MacroNames { page: number; title: string; first: number; knobs: string[] }
+export function macroNames(patch: PatchV2, id: number): MacroNames {
+  const page = patch.modules.filter(m => m.module === MACRO).findIndex(m => m.id === id) + 1;
+  const labels = ioObject(ioObject(node(patch, id)?.data).labels);
+  const rows = Array.isArray(labels.rows) ? labels.rows : [];
+  const first = (Math.max(1, page) - 1) * 8 + 1;
+  return { page, first, title: patch.ui?.labels?.[String(id)] ?? text(labels.page, 'Macros ' + page),
+    knobs: Array.from({ length: 8 }, (_, i) => text(ioObject(rows[i]).name, 'Knob ' + (first + i))) };
+}
+
+/** A module's name as the user sees it; two unnamed modules of one type also show their ID. */
+export function moduleName(patch: PatchV2, registry: ModuleRegistry, id: number): string {
+  const m = node(patch, id);
+  const own = patch.ui?.labels?.[String(id)];
+  if (own) return own;
+  if (!m) return '#' + id;
+  if (m.module === MACRO) return macroNames(patch, id).title;
+  const twins = patch.modules.some(x => x.id !== id && x.module === m.module && !patch.ui?.labels?.[String(x.id)]);
+  return (registry.get(m.module)?.name ?? m.module) + (twins ? ' #' + id : '');
+}
+export function paramName(patch: PatchV2, registry: ModuleRegistry, target: Endpoint): string {
+  const m = node(patch, target.module), d = m && registry.get(m.module);
+  const knob = m?.module === MACRO ? rowIndex(target.port, 'knob') : undefined;
+  if (knob) return macroNames(patch, target.module).knobs[Number(knob) - 1];
+  return (d && findParam(d, target.port)?.name) ?? target.port;
+}
+
+/** Modules that only reshape a control signal: "where does this go" looks through them to the parameters behind. */
+const CV_THROUGH: readonly string[] = ['essentials.scale_offset', 'essentials.slew', 'essentials.arithmetic',
+  'essentials.min_max', 'essentials.compare', 'essentials.logic', 'essentials.ab_switch', 'essentials.poly_split'];
+export interface OutputTarget { module: string; param: string; via: string[]; to: Endpoint; modulation: boolean }
+/** Everything one output moves, by name: modulated parameters and patched inputs, for any module's output. */
+export function outputTargets(patch: PatchV2, registry: ModuleRegistry, from: Endpoint): OutputTarget[] {
+  const out = new Map<string, OutputTarget>(), seen = new Set<number>([from.module]);
+  const walk = (cables: Connection[], via: string[]): void => {
+    for (const c of cables) {
+      const m = node(patch, c.to.module);
+      if (!m) continue;
+      const name = moduleName(patch, registry, m.id);
+      if (c.kind !== 'modulation' && CV_THROUGH.includes(m.module)) {
+        const next = patch.connections.filter(x => x.from.module === m.id);
+        if (next.length) {
+          if (!seen.has(m.id)) { seen.add(m.id); walk(next, [...via, name]); }
+          continue;
+        }
+      }
+      const d = registry.get(m.module);
+      const param = c.kind === 'modulation' ? paramName(patch, registry, c.to)
+        : d?.ports.find(p => p.direction === 'input' && p.id === c.to.port)?.name ?? c.to.port;
+      const key = c.kind + ':' + m.id + ':' + c.to.port;
+      if (!out.has(key)) out.set(key, { module: name, param, via, to: c.to, modulation: c.kind === 'modulation' });
+    }
+  };
+  walk(patch.connections.filter(c => c.from.module === from.module && c.from.port === from.port), []);
+  return [...out.values()];
+}
+
 /** Recognize only the eight signal outputs on the three defined mapping modules.
  * Unknown/legacy document bytes remain untouched; ordinary modulation is not ownership. */
 export function mappingSource(patch: PatchV2, endpoint: Endpoint): MappingSource | undefined {
@@ -38,11 +102,8 @@ export function mappingSource(patch: PatchV2, endpoint: Endpoint): MappingSource
   if (m.module === 'essentials.macro') {
     const row = rowIndex(endpoint.port, 'out');
     if (!row) return;
-    const labels = ioObject(ioObject(m.data).labels);
-    const names = Array.isArray(labels.rows) ? labels.rows : [];
-    const page = patch.modules.filter(x => x.module === m.module).findIndex(x => x.id === m.id) + 1;
-    return { kind: 'macro', row: Number(row), label: text(labels.page, 'Macros ' + page) +
-      ' · ' + text(ioObject(names[Number(row) - 1]).name, 'Knob ' + row) };
+    const names = macroNames(patch, m.id);
+    return { kind: 'macro', row: Number(row), label: names.title + ' · ' + names.knobs[Number(row) - 1] };
   }
   if (m.module === 'midi.cc_to_cv') {
     const row = rowIndex(endpoint.port, 'cc');
@@ -57,8 +118,8 @@ export function mappingSource(patch: PatchV2, endpoint: Endpoint): MappingSource
   if (m.module === 'osc.in') {
     const row = rowIndex(endpoint.port, 'row');
     if (!row) return;
-    const config = ioObject(ioRows(m, 'routes')[Number(row) - 1]);
-    return { kind: 'osc', row: Number(row), label: 'OSC ' + text(config.pattern, 'row ' + row) };
+    const config = oscEffectiveRows(m)[Number(row) - 1];
+    return { kind: 'osc', row: Number(row), label: 'OSC ' + text(config.label, text(config.pattern, 'row ' + row)) };
   }
 }
 
@@ -85,9 +146,98 @@ export function deriveMappings(patch: PatchV2, registry: ModuleRegistry): Mappin
   return out;
 }
 
+/** Every modulation in the patch as a mapping, whatever its source: what the knob labels, the target lists
+ * and the Mappings panel show. `deriveMappings` is the part of it that comes from Macros, CC and OSC. */
+export function deriveModulations(patch: PatchV2, registry: ModuleRegistry): Mapping[] {
+  const out: Mapping[] = [];
+  for (const c of patch.connections) {
+    if (c.kind !== 'modulation') continue;
+    const m = mappingOf(patch, registry, c);
+    if (m) out.push(m);
+  }
+  return out;
+}
+function mappingOf(patch: PatchV2, registry: ModuleRegistry, c: Connection): Mapping | undefined {
+  const parameter = targetParameter(patch, registry, c.to);
+  if (!parameter) return;
+  const source = mappingSource(patch, c.from) ?? { kind: 'mod' as const, row: 0, label: sourceName(patch, registry, c.from) };
+  const base = node(patch, c.to.module)?.parameters?.[c.to.port] ?? parameter.default;
+  const amount = c.amount ?? 0, min = valueToNorm(parameter, base);
+  return { connection: c, source, parameter, base, amount, min, max: clamp(min + amount), inverted: amount < 0 };
+}
+
+/** A control that sweeps the knob's whole travel replaces it: the knob itself is locked until the amount is lowered.
+ * Anything less, and every LFO or envelope, adds to the knob, which stays movable as the starting point. */
+export function replacesKnob(m: Mapping): boolean {
+  return m.source.kind !== 'mod' && Math.abs(m.amount) >= 0.999 && (m.amount > 0 ? m.min <= 0.001 : m.min >= 0.999);
+}
+
+/** The short name a knob label has room for: "LFO", "Macro 9" or the Macros knob's own name, "CC 21", "OSC Kick". */
+export function sourceName(patch: PatchV2, registry: ModuleRegistry, from: Endpoint): string {
+  const s = mappingSource(patch, from);
+  if (s?.kind === 'macro') {
+    const names = macroNames(patch, from.module), name = names.knobs[s.row - 1];
+    return name === `Knob ${names.first + s.row - 1}` ? `Macro ${names.first + s.row - 1}` : name;
+  }
+  if (s) return s.label.split(' · ')[0];
+  const name = moduleName(patch, registry, from.module), m = node(patch, from.module), d = m && registry.get(m.module);
+  const outs = d ? outputs(d).filter(p => p.kind === 'signal') : [];
+  // A module's first output is the one its name stands for; the others say which they are.
+  return outs[0]?.id === from.port || !d ? name : `${name} ${outs.find(p => p.id === from.port)?.name ?? from.port}`;
+}
+
+/** The lowest and highest value an output sends: -1..1, or 0..1 for macros, envelopes, gates and velocities. */
+export function sourceSpan(patch: PatchV2, registry: ModuleRegistry, from: Endpoint): [number, number] {
+  const m = node(patch, from.module);
+  if (!m) return [-1, 1];
+  const s = mappingSource(patch, from);
+  if (s) return isUnipolar(m, s) ? [0, 1] : [-1, 1];
+  const d = registry.get(m.module), hint = String(d && outputs(d).find(p => p.id === from.port)?.hint);
+  return ['cv_uni', 'gate', 'trigger'].includes(hint) ? [0, 1] : [-1, 1];
+}
+
+/** How one modulation is drawn: a label on its knob, or a cable. Saved per connection in `ui.mappingView`, only
+ * where it differs from the default: Macros, CC and OSC are labels, a cable somebody drew from anything else stays one. */
+export type MappingView = 'label' | 'cable';
+export const defaultMappingView = (sourceModule: string | undefined): MappingView =>
+  MAPPING_SOURCE_MODULES.includes(sourceModule ?? '') ? 'label' : 'cable';
+
 export function mappingOwner(patch: PatchV2, registry: ModuleRegistry, target: Endpoint): Mapping | undefined {
   return deriveMappings(patch, registry).find(m =>
     m.connection.to.module === target.module && m.connection.to.port === target.port);
+}
+
+/** What an incoming OSC address already moves on this port: learning it again would tie both together. */
+export function oscAlreadyMoves(patch: PatchV2, registry: ModuleRegistry, ev: OscLearnEvent): string[] {
+  const out: string[] = [];
+  for (const m of patch.modules) {
+    if (m.module !== 'osc.in' || oscPort(m) !== ev.port) continue;
+    oscEffectiveRows(m).forEach((r, i) => {
+      if (r.enabled === false || typeof r.pattern !== 'string' || !matchOscAddress(r.pattern, ev.address)) return;
+      for (const t of outputTargets(patch, registry, { module: m.id, port: 'row' + (i + 1) }))
+        out.push(t.module + ' · ' + t.param);
+    });
+  }
+  return [...new Set(out)];
+}
+
+/** The other parameters the same controller knob moves: a CC learned twice drives both (the usual reason
+ * a second Macros seems tied to the first). Channel 0 and an all-devices MIDI In overlap with any. */
+export function alsoMovedByCc(patch: PatchV2, registry: ModuleRegistry, target: Endpoint): string[] {
+  const cc = deriveMappings(patch, registry).filter(m => m.source.kind === 'cc').map(m => {
+    const from = node(patch, m.connection.from.module)!;
+    const feed = patch.connections.find(c => c.kind === 'event' && c.to.module === from.id && c.to.port === 'midi');
+    const config = feed && ioObject(node(patch, feed.from.module)?.config);
+    const device = typeof config?.endpoint === 'string' && config.endpoint !== 'all_enabled'
+      ? config.endpoint + '|' + (config.system_name ?? '') : '';
+    return { m, device, row: ccEffectiveRows(from)[m.source.row - 1] };
+  });
+  const mine = cc.find(x => x.m.connection.to.module === target.module && x.m.connection.to.port === target.port);
+  if (!mine) return [];
+  return cc.filter(x => x !== mine && x.row.controller === mine.row.controller &&
+    (x.row.channel === mine.row.channel || !x.row.channel || !mine.row.channel) &&
+    (x.device === mine.device || !x.device || !mine.device))
+    .map(x => moduleName(patch, registry, x.m.connection.to.module) + ' · ' + paramName(patch, registry, x.m.connection.to));
 }
 
 export function ownerRefusal(owner: Mapping): Error {
@@ -121,31 +271,37 @@ function write(patch: PatchV2, writes: ParamWrite[], module: number, param: stri
   writes.push({ module, param, value });
 }
 
-/** New mappings require a unipolar source; historical bipolar CC/OSC
- * mappings remain visible with their actual authored base/amount. */
-function requireUnipolar(m: PatchModule, source: MappingSource): void {
-  if (source.kind === 'macro') return;
+/** Does this CC or OSC row send 0..1 (a macro always does)? Only such a source can sweep a knob from end to end. */
+function isUnipolar(m: PatchModule, source: MappingSource): boolean {
+  if (source.kind === 'macro') return true;
   const row = source.kind === 'cc' ? ccEffectiveRows(m)[source.row - 1] :
     ioObject(ioRows(m, 'routes')[source.row - 1]);
   const lo = source.kind === 'cc' ? row.min : row.output_min ?? 0;
   const hi = source.kind === 'cc' ? row.max : row.output_max ?? 1;
-  if (lo !== 0 || hi !== 1) throw new Error('Mapping source must output 0..1.');
-  if (source.kind === 'osc' && row.enabled === false) throw new Error('Mapping source is disabled.');
+  return lo === 0 && hi === 1;
 }
 
-/** Pure graph plans: one applyGraph transaction, no mutation before acceptance. */
+/** Pure graph plans: one applyGraph transaction, no mutation before acceptance.
+ * A 0..1 control on a knob no other control moves takes the whole range. On a knob another control already moves,
+ * and for a control that also goes below zero, it adds a part of the range and leaves the knob's value alone. */
 export function planAddMapping(patch: PatchV2, registry: ModuleRegistry, from: Endpoint, to: Endpoint,
   currentTarget?: number, newNodes = 0): MappingGraphEdit {
   requireNodes(patch, newNodes);
-  const owner = mappingOwner(patch, registry, to);
-  if (owner) throw ownerRefusal(owner);
   const source = mappingSource(patch, from);
   const p = targetParameter(patch, registry, to);
   if (!source) throw new Error('Not a mapping source.');
   if (!p) throw new Error('sets voices or structure; map it in the Player');
-  requireUnipolar(node(patch, from.module)!, source);
+  const sourceNode = node(patch, from.module)!;
+  if (source.kind === 'osc' && ioObject(ioRows(sourceNode, 'routes')[source.row - 1]).enabled === false)
+    throw new Error('Mapping source is disabled.');
+  const takesOver = !mappingOwner(patch, registry, to) && isUnipolar(sourceNode, source);
   const next = structuredClone(patch), writes: ParamWrite[] = [];
-  const connection: Connection = { kind: 'modulation', from: structuredClone(from), to: structuredClone(to), amount: 1 };
+  const connection: Connection = { kind: 'modulation', from: structuredClone(from), to: structuredClone(to),
+    amount: takesOver ? 1 : ADD_AMOUNT };
+  if (!takesOver) { next.connections.push(connection); return { patch: next, connection, writes }; }
+  // With an LFO on the knob the value heard now is already modulated; start from the knob's own value instead.
+  if (patch.connections.some(c => c.kind === 'modulation' && c.to.module === to.module && c.to.port === to.port))
+    currentTarget = undefined;
   if (source.kind === 'macro' && !deriveMappings(patch, registry).some(m =>
     m.connection.from.module === from.module && m.connection.from.port === from.port)) {
     const base = node(patch, to.module)?.parameters?.[to.port] ?? p.default;
@@ -181,17 +337,16 @@ function requireNodes(patch: PatchV2, extra: number): void {
       '). Mapping nodes and Macro pages count against it; remove a module first.');
 }
 
-/** Studio-only `ui.mappingNodes` (0024 3.5): modules the canvas does not draw. */
+/** Studio-only `ui.mappingNodes` (0024 3.5): modules the canvas does not draw (Macros are always drawn). */
 export const mappingNodeIds = (patch: PatchV2): number[] =>
   Array.isArray(patch.ui?.mappingNodes) ? (patch.ui.mappingNodes as unknown[]).filter((n): n is number => typeof n === 'number') : [];
 
-/** A new Macro page: one more node, hidden from the canvas, shown in the Mappings panel. */
+/** The next Macros module (knobs 9-16, 17-24 ...): one more node, drawn on the canvas like any other. */
 export function planAddMacroPage(patch: PatchV2, _registry: ModuleRegistry): { patch: PatchV2; id: number } {
   requireNodes(patch, 1);
   const next = structuredClone(patch);
   const id = Math.max(0, ...next.modules.map(m => m.id)) + 1;
   next.modules.push({ id, module: 'essentials.macro' });
-  next.ui = { ...next.ui, mappingNodes: [...mappingNodeIds(patch), id] };
   return { patch: next, id };
 }
 

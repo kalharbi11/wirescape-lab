@@ -145,3 +145,30 @@ Signed: gpt-builder4, 2026-11-16
 - Workshop batch/modules-2 (glue + ember, after the lab base 02fe15d keywords update): `s0_catalogue.ndjson` -> 127115 bytes,
   sha256 `88c786431ae513592b50efdbdce3259e01ba244be19795b0727c5d4060d48fbc`; exactly `essentials.glue` and `essentials.ember`
   added vs `main`, every other module identical. Captured with `app/local/glue_check.py --write-s0`.
+- Workshop lush-reverb (local only, not upstream): `s0_catalogue.ndjson` -> 130251 bytes, sha256
+  `bd543e80ff32f991227f6e536b42990c332c1b755b318e0f796bdfcc4aaf0ccd`; one workshop ID added (`essentials.lush_reverb`).
+  Captured from the Release engine's `hello.catalogue` (`app/local/lush_reverb_check.py <engine> --write-s0 <file>`).
+- Workshop tape (after lush-reverb): `s0_catalogue.ndjson` 130251 -> 135076 bytes, sha256
+  `9b474eec29827a342c5aa3bcfbeb88c54a07021cf619c37d669d88988f0e9bb3`; one workshop ID added (`essentials.tape`);
+  every other module identical. Captured from the Release engine's `hello.catalogue` (`app/local/tape_check.py --write-s0`).
+- Workshop sound-field (local only, not upstream): `s0_catalogue.ndjson` -> 146196 bytes, sha256
+  `ef4207c2207bef6f64bd230f0e352f60b0ce607a1f3edc47e439d800ff66a98c`; one workshop ID added (`essentials.sound_field`).
+  Captured from the Release engine's `hello.catalogue` (`app/local/sound_field_check.py --write-s0`).
+- Workshop ensemble (local only, not upstream): `s0_catalogue.ndjson` 146196 -> 148232 bytes, sha256
+  `12d9bfd04664635d51178934a10d1aa1cf920a44d8662eb06ee1884ef9f8a6d7`; exactly `essentials.ensemble` added, every other module identical.
+  Captured with `app/local/ensemble_check.py --write-s0`.
+- Workshop spectral-blur (local only, not upstream): `s0_catalogue.ndjson` 148232 -> 149946 bytes, sha256
+  `f102c21e8d54789a42df8344fa89688265669a1a3962444be6a0bd1a15145d90`; exactly `fx.spectral_blur` added, every other module identical.
+  Captured with `app/local/spectral_blur_check.py <engine> --write-s0 <file>`.
+- Workshop channel-mixer (local only, not upstream): `s0_catalogue.ndjson` 149946 -> 156452 bytes, sha256
+  `a318a900adc4a805c70a775c8bb2663ae0360045a1863c233dc40e4391964ee9`; exactly `essentials.channel_mixer` added, every other module identical.
+  Captured with `app/local/channel_mixer_check.py <engine> --write-s0 <file>`.
+- Workshop sound-field and shape-lfo (local only, not upstream): `s0_catalogue.ndjson` 156452 -> 156857 bytes, sha256
+  `34301347bda24db7c0fd28697137b7af22261c284b1b9dcea8a01ed1173e23eb`; only `essentials.sound_field` (`play`, `level_cv`) and `essentials.shape_lfo` (`slow`, longer cycle readout) changed.
+  Captured with `app/local/sound_field_check.py <engine> --write-s0 <file>`.
+- Workshop limiter-vca (local only, not upstream): `s0_catalogue.ndjson` 156857 -> 157742 bytes, sha256
+  `15b8a077672f15d130d8c7d276c4ba75aa9666020fa9f76e18ca546a90441c52`; only `essentials.limiter` (five readouts) and `essentials.vca` (CV 1 name, `cv2`, two parameters) changed.
+  Captured with `app/local/limiter_vca_check.py <engine> --write-s0 <file>`.
+- Workshop multi-filter (local only, not upstream): `s0_catalogue.ndjson` 157754 -> 159630 bytes, sha256
+  `f8b6bee40373902cf31518759e5a66794ff7a32e107aea4db4fae41e8541d542`; exactly `essentials.multi_filter` added, every other module identical.
+  Captured with `app/local/multi_filter_check.py <engine> --write-s0 <file>`.

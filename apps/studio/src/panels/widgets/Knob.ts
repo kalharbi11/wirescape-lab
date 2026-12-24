@@ -32,6 +32,8 @@ export interface KnobOptions {
   setValue(v: number, commit: boolean): void;
   getMods(): Connection[];
   describeSource(c: Connection): string;
+  /** The lowest and highest value this source sends: -1..1, or 0..1 for a macro or an envelope. */
+  sourceSpan?(c: Connection): [number, number];
   /** The source's current value (-1..1), for the info box sparkline. */
   sourceValue(c: Connection): number;
   /** The colour the user picked for this cable. */
@@ -61,7 +63,6 @@ export class Knob {
   private pitchWasConnected = false;
   private readonly liveEl: HTMLElement;
   private readonly pitchValue: HTMLElement | null;
-  private readonly chips: HTMLElement | null;
   private unbind: () => void;
   private info: { destroy(): void };
   private live: number;
@@ -155,7 +156,7 @@ export class Knob {
     }
     wrap.append(svg, this.dial);
 
-    // Readout: name, value (the value you set), live value, source chips (L).
+    // Readout: name, value (the value you set), live value. The card adds the source labels (MapLabels).
     const labels = el('div', 'knob-labels');
     this.labelEl = el('div', 'control-label', p.name);
     labels.append(this.labelEl);
@@ -170,8 +171,6 @@ export class Knob {
       this.pitchValue.dataset.testid = `pitch-${o.moduleId}`;
       labels.append(el('div', 'knob-pitch-caption', 'NOMINAL BASE · FM NOT SHOWN'), this.pitchValue);
     }
-    this.chips = o.tier === 'L' ? el('div', 'knob-chips') : null;
-    if (this.chips) labels.append(this.chips);
     this.root.append(wrap, labels);
 
     this.attachDrag();
@@ -233,17 +232,18 @@ export class Knob {
     this.valArc.style.strokeDasharray = `0 ${a.toFixed(2)} ${l.toFixed(2)} 200`;
     this.rotor.style.transform = `rotate(${ang(n)}deg)`;
 
-    // One combined modulation range: n ± Σ|amount| (DESIGN §5).
+    // One combined modulation range: n ± Σ|amount| (DESIGN §5), only one way from n for a 0..1 source.
     this.mods = this.o.getMods();
-    const sum = this.mods.reduce((s, m) => s + Math.abs(m.amount ?? 0), 0);
-    const lo = clamp01(n - sum), hi = clamp01(n + sum);
+    let down = 0, up = 0;
+    for (const m of this.mods) {
+      const ends = (this.o.sourceSpan?.(m) ?? [-1, 1]).map(s => s * (m.amount ?? 0));
+      down += Math.min(...ends); up += Math.max(...ends);
+    }
+    const lo = clamp01(n + down), hi = clamp01(n + up);
     this.modArc.style.strokeDasharray = `0 ${(lo * 100).toFixed(2)} ${((hi - lo) * 100).toFixed(2)} 200`;
     const modded = this.mods.length > 0;
     this.root.classList.toggle('has-mod', modded);
     this.root.dataset.modCount = String(this.mods.length);
-    if (this.chips) {
-      this.chips.replaceChildren(...this.mods.map(m => el('i', '', this.o.describeSource(m).split(' · ')[0])));
-    }
     if (!modded) { this.liveEl.textContent = ''; delete this.root.dataset.live; }
 
     this.live = base;

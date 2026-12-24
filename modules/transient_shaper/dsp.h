@@ -67,7 +67,13 @@ struct TransientShaper {
             const float r = right_connected ? b.in(1).value(0, i) : l;
             const float fl = finite(l), fr = finite(r);
             // Linked detector: both channels share one gain.
+#ifdef __EMSCRIPTEN__
+            // A floor at -360 dB. In silence the two followers would otherwise decay into denormal numbers, which
+            // WebAssembly can't flush to zero (the desktop engine does) and which are very slow.
+            const float x = std::min(1e6f, std::max(std::fabs(fl), std::fabs(fr))) + 1e-18f;
+#else
             const float x = std::min(1e6f, std::max(std::fabs(fl), std::fabs(fr)));
+#endif
             fast_ = x + (x > fast_ ? fast_attack_ : fast_release_) * (fast_ - x);
             slow_ = x + (x > slow_ ? slow_attack_ : slow_release_) * (slow_ - x);
             const float diff_db = 20.f * std::log10((fast_ + kFloor) / (slow_ + kFloor));

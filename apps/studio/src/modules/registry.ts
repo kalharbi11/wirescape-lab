@@ -34,6 +34,37 @@ function wordRank(m: ModuleDescriptor, w: string): { rank: number; keyword?: str
   return undefined;
 }
 
+type StaticParam = Pick<ModuleParam, 'choices' | 'visibleWhen'>;
+/** Presentation-only parameter data from the static catalogue, by "module/param". The engine's hello
+ *  carries no option labels (its descriptors don't declare them), so without this every dropdown is empty. */
+const STATIC_PARAM_PRESENTATION = new Map<string, StaticParam>();
+for (const m of catalogue.modules as unknown as { id: string; parameters: (StaticParam & { id: string })[] }[]) {
+  for (const p of m.parameters) {
+    if (p.choices?.length || p.visibleWhen) STATIC_PARAM_PRESENTATION.set(`${m.id}/${p.id}`, { choices: p.choices, visibleWhen: p.visibleWhen });
+  }
+}
+
+/** Engine `choices` may arrive as bare label strings (index = value from the minimum); make them {value,label}. */
+function normalizeChoices(p: ModuleParam): ModuleParam['choices'] {
+  return (p.choices as unknown[] | undefined)?.map((c, i) =>
+    typeof c === 'string' ? { value: p.minimum + i, label: c } : c as { value: number; label: string });
+}
+
+/** Fill what hello leaves out (option labels, visibleWhen) from the static catalogue; never overrides the engine's own. */
+export function withStaticPresentation(m: ModuleDescriptor): ModuleDescriptor {
+  return {
+    ...m,
+    parameters: m.parameters.map(p => {
+      const own = normalizeChoices(p);
+      const st = STATIC_PARAM_PRESENTATION.get(`${m.id}/${p.id}`);
+      const choices = own?.length ? own : st?.choices;
+      const visibleWhen = p.visibleWhen ?? st?.visibleWhen;
+      if (choices === p.choices && visibleWhen === p.visibleWhen) return p;
+      return { ...p, ...(choices ? { choices } : {}), ...(visibleWhen ? { visibleWhen } : {}) };
+    }),
+  };
+}
+
 export class ModuleRegistry {
   private readonly byId = new Map<string, ModuleDescriptor>();
 
@@ -54,9 +85,10 @@ export class ModuleRegistry {
 
   /** Replace the palette with the exact list of modules advertised by hello. */
   replace(modules: ModuleDescriptor[]): void {
-    this.all.splice(0, this.all.length, ...modules);
+    const merged = modules.map(withStaticPresentation);
+    this.all.splice(0, this.all.length, ...merged);
     this.byId.clear();
-    for (const m of modules) this.byId.set(m.id, m);
+    for (const m of merged) this.byId.set(m.id, m);
   }
 
   get(type: string): ModuleDescriptor | undefined { return this.byId.get(type); }

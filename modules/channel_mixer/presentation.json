@@ -1,0 +1,478 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.channel_mixer",
+ "name": "Channel Mixer",
+ "category": "Mixing",
+ "keywords": [
+  "mixer",
+  "mix",
+  "channels",
+  "pan",
+  "panning",
+  "fade",
+  "fader",
+  "crossfade",
+  "level",
+  "volume",
+  "vca",
+  "stereo",
+  "bus",
+  "sum",
+  "console",
+  "meter"
+ ],
+ "ports": [
+  {
+   "id": "in1_l",
+   "name": "1 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch1"
+  },
+  {
+   "id": "in1_r",
+   "name": "1 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch1"
+  },
+  {
+   "id": "level1_cv",
+   "name": "1 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in2_l",
+   "name": "2 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch2"
+  },
+  {
+   "id": "in2_r",
+   "name": "2 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch2"
+  },
+  {
+   "id": "level2_cv",
+   "name": "2 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in3_l",
+   "name": "3 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch3"
+  },
+  {
+   "id": "in3_r",
+   "name": "3 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch3"
+  },
+  {
+   "id": "level3_cv",
+   "name": "3 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in4_l",
+   "name": "4 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch4"
+  },
+  {
+   "id": "in4_r",
+   "name": "4 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch4"
+  },
+  {
+   "id": "level4_cv",
+   "name": "4 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in5_l",
+   "name": "5 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch5"
+  },
+  {
+   "id": "in5_r",
+   "name": "5 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch5"
+  },
+  {
+   "id": "level5_cv",
+   "name": "5 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in6_l",
+   "name": "6 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch6"
+  },
+  {
+   "id": "in6_r",
+   "name": "6 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch6"
+  },
+  {
+   "id": "level6_cv",
+   "name": "6 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in7_l",
+   "name": "7 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch7"
+  },
+  {
+   "id": "in7_r",
+   "name": "7 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch7"
+  },
+  {
+   "id": "level7_cv",
+   "name": "7 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "in8_l",
+   "name": "8 L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch8"
+  },
+  {
+   "id": "in8_r",
+   "name": "8 R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "ch8"
+  },
+  {
+   "id": "level8_cv",
+   "name": "8 Level",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "cv_uni",
+   "poly": "poly",
+   "stereo_pair": null
+  },
+  {
+   "id": "left",
+   "name": "Out L",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "right",
+   "name": "Out R",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  }
+ ],
+ "parameters": [
+  {
+   "id": "level1",
+   "name": "Level 1",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan1",
+   "name": "Pan 1",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level2",
+   "name": "Level 2",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan2",
+   "name": "Pan 2",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level3",
+   "name": "Level 3",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan3",
+   "name": "Pan 3",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level4",
+   "name": "Level 4",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan4",
+   "name": "Pan 4",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level5",
+   "name": "Level 5",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan5",
+   "name": "Pan 5",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level6",
+   "name": "Level 6",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan6",
+   "name": "Pan 6",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level7",
+   "name": "Level 7",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan7",
+   "name": "Pan 7",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "level8",
+   "name": "Level 8",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "pan8",
+   "name": "Pan 8",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 3,
+   "modulatable": true
+  },
+  {
+   "id": "master",
+   "name": "Master",
+   "minimum": -60,
+   "maximum": 6,
+   "default": 0,
+   "unit": "dB",
+   "taper": "exp",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "channels",
+   "name": "Channels",
+   "minimum": 4,
+   "maximum": 8,
+   "default": 4,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false
+  }
+ ]
+}

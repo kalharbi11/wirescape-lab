@@ -1,0 +1,15 @@
+--- a/plaits/dsp/envelope.h
++++ b/plaits/dsp/envelope.h
+@@ -80,6 +80,12 @@
+         ? 0.6f
+         : short_decay + (1.0f - vactrol_state_4) * decay_tail;
+     vactrol_state_ += vactrol_coefficient * vactrol_error;
++#ifdef __EMSCRIPTEN__
++    // Wirescape: a floor at -360 dB. As the gate closes, the gain and the
++    // low-pass gate's filter would otherwise decay into denormal numbers,
++    // which WebAssembly can't flush to zero and which are very slow.
++    vactrol_state_ += 1e-18f;
++#endif
+     
+     gain_ = vactrol_state_;
+     frequency_ = 0.003f + 0.3f * vactrol_state_4 + hf * 0.04f;

@@ -40,7 +40,7 @@ export class ReadoutsPane {
   private offGlobal: () => void;
 
   constructor(private readonly moduleId: number, private readonly decls: ReadoutDecl[], ticker: Ticker,
-    private readonly host: HTMLElement) {
+    private readonly host: HTMLElement, private readonly showRows = true) {
     this.root.dataset.testid = `readouts-${moduleId}`;
     mounted.set(moduleId, this);
     this.offTicker = ticker.bind(moduleId, t => this.apply(t));
@@ -54,7 +54,7 @@ export class ReadoutsPane {
   }
 
   apply(t: Telemetry): void {
-    const values = t.readouts?.[this.moduleId];
+    const values = this.showRows ? t.readouts?.[this.moduleId] : undefined;
     if (!values) return;
     for (const d of this.decls) {
       const v = values[d.id];

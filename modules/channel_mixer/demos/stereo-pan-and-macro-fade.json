@@ -1,0 +1,139 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "name": "Channel Mixer: a stereo source panned and faded by modulation",
+ "rate": 48000,
+ "block": 128,
+ "seconds": 4,
+ "seed": 7,
+ "peak_limit": 1.5,
+ "patch": {
+  "format": "wirescape.native.patch",
+  "version": 2,
+  "settings": {
+   "seed": 7
+  },
+  "name": "Channel Mixer: a stereo source panned and faded by modulation",
+  "modules": [
+   {
+    "id": 1,
+    "module": "essentials.vco",
+    "version": 2,
+    "parameters": {
+     "frequency": 220
+    }
+   },
+   {
+    "id": 2,
+    "module": "essentials.ensemble",
+    "version": 1,
+    "parameters": {}
+   },
+   {
+    "id": 3,
+    "module": "essentials.lfo",
+    "version": 2,
+    "parameters": {
+     "rate": 0.25
+    }
+   },
+   {
+    "id": 4,
+    "module": "essentials.lfo",
+    "version": 2,
+    "parameters": {
+     "rate": 0.4
+    }
+   },
+   {
+    "id": 5,
+    "module": "essentials.channel_mixer",
+    "version": 1,
+    "parameters": {
+     "level1": -60,
+     "master": -3
+    }
+   }
+  ],
+  "connections": [
+   {
+    "kind": "signal",
+    "from": {
+     "module": 1,
+     "port": "audio"
+    },
+    "to": {
+     "module": 2,
+     "port": "left"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "left"
+    },
+    "to": {
+     "module": 5,
+     "port": "in1_l"
+    }
+   },
+   {
+    "kind": "signal",
+    "from": {
+     "module": 2,
+     "port": "right"
+    },
+    "to": {
+     "module": 5,
+     "port": "in1_r"
+    }
+   },
+   {
+    "kind": "modulation",
+    "from": {
+     "module": 3,
+     "port": "phase"
+    },
+    "to": {
+     "module": 5,
+     "port": "level1"
+    },
+    "amount": 0.75
+   },
+   {
+    "kind": "modulation",
+    "from": {
+     "module": 4,
+     "port": "control"
+    },
+    "to": {
+     "module": 5,
+     "port": "pan1"
+    },
+    "amount": 0.4
+   }
+  ],
+  "outputs": [
+   {
+    "module": 5,
+    "port": "left",
+    "bus_channel": 0
+   },
+   {
+    "module": 5,
+    "port": "right",
+    "bus_channel": 1
+   }
+  ]
+ },
+ "events": [],
+ "windows": [
+  {
+   "kind": "active",
+   "start": 60000,
+   "end": 130000
+  }
+ ],
+ "frequencies": [],
+ "stereo": "independent"
+}

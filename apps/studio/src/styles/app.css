@@ -409,9 +409,6 @@ body.hide-port-labels .port-label { display: none; }
 /* Measured nominal oscillator pitch is separate from rust modulation markers. */
 .knob-pitch-caption { margin-top: 3px; font: 7px var(--mono); letter-spacing: .045em; color: var(--mute); }
 .knob-pitch-value { font: 9px var(--mono); min-height: 12px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.knob-chips { display: flex; gap: 4px; margin-top: 2px; }
-.knob-chips:empty { display: none; }
-.knob-chips i { font: normal 8px var(--mono); padding: 0 3px; border: 0.5px solid var(--hair); color: var(--mute); border-radius: 1px; }
 .readout-input {
   width: 74px; font: 400 11px var(--mono); text-align: center; color: var(--ink);
   border: 0; border-bottom: 1px dotted var(--graph); background: transparent; outline: none; padding: 0;
@@ -739,12 +736,15 @@ body.motion-off .tring { transition: none !important; }
 .mappings-panel[hidden] { display: none; }
 .mappings-head { display: flex; justify-content: space-between; align-items: center; }
 .mappings-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.mapping-row { display: grid; grid-template-columns: 1fr auto auto auto auto auto; gap: 4px; align-items: center; }
+.mapping-row { display: grid; grid-template-columns: 1fr auto auto auto auto auto auto; gap: 4px; align-items: center; }
 .mapping-source { grid-column: 1 / -1; font-size: 11px; opacity: .8; }
 .mapping-target { text-align: left; grid-column: 1 / 2; background: none; border: 0; color: inherit; cursor: pointer; }
-.mapping-min, .mapping-max { width: 48px; }
+.mapping-min, .mapping-max, .mapping-amount { width: 48px; }
+.mapping-view[aria-pressed="true"] { color: var(--rust); border-color: var(--rust); }
+.mappings-empty { font-size: 12px; color: var(--mute); }
 .mappings-budget { font-size: 11px; opacity: .8; }
-.knob-unit[data-mapped="true"] { opacity: .55; }
+/* Grey the dial and its value, not the whole unit: the map-mode badge must stay readable. */
+.knob-unit[data-mapped="true"] :is(.dial-wrap, .knob-labels) { opacity: .55; }
 .knob-unit[data-mapped="true"] .dial-wrap { pointer-events: none; }
 .knob-unit[data-map-dim="true"], .map-mode [data-map-dim="true"] { opacity: .35; }
 .cable.mapping { stroke-dasharray: 6 4; }
@@ -761,7 +761,9 @@ body.motion-off .tring { transition: none !important; }
 .map-mode [data-map-source] { position: relative; cursor: pointer; }
 .map-mode [data-map-source]::after { content: attr(data-map-source); position: absolute; left: 50%; top: 0;
   transform: translateX(-50%); padding: 1px 4px; font-size: 9px; white-space: nowrap; background: var(--card);
+  max-width: 84px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; z-index: 1;
   border: .5px solid var(--rust); border-radius: var(--radius-sm); color: var(--rust); }
+.map-mode .macro-cell [data-map-source]::after { max-width: 120px; }
 .mapping-row[aria-selected="true"] { outline: 1px solid var(--rust); }
 
 /* Groove Play/Stop armed state (A146): the stop icon blinks on the beat while a stop is queued. */

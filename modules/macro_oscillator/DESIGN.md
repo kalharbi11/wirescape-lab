@@ -90,6 +90,10 @@ The existing direct-reference, all-24-model, allocation and isolation tests rema
 - `empty-resource-table.patch` adds a null sentinel to the otherwise empty
   `lookup_table_i32_table` (C2466). The pinned DSP closure never references that
   table; no used lookup table or model is changed.
+- `denormal-floor.patch` (workshop, 2026-12-17): web builds only (`__EMSCRIPTEN__`). Adds 1e-18 (-360 dB)
+  to the low-pass gate's vactrol state, so its gain and filter don't decay into denormals after the gate
+  closes. WebAssembly can't flush them to zero, and the module became 14 times slower in silence. Desktop
+  output stays bit-identical to upstream.
 - `apply.cmake` normalizes patch CRLF to LF and uses `git apply --ignore-whitespace`
   for application and reverse checks, so Windows checkouts can apply/reapply the
   same pinned patches. Source/context mismatches still fail configuration.

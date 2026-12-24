@@ -23,6 +23,10 @@ protocol change. Original Wirescape code, GPL-3.0-only.
 - **Sync → Hz** sets `acc = fract(beat / length)` from this sample's beat, so the phase (and the phase
   offset) continue without a jump. **Hz → Sync** uses the grid phase at once.
 
+- **Slower** (`slow`) is a divider on top of both rates, not a wider `rate` range or new divisions: widening would
+  rescale every saved modulation of `rate` and `division`. 2^slow is exact, so `slow` 0 is bit-identical to the module
+  without it. Changing it while free keeps the phase; synced, it goes to the new grid at once, like `division`.
+
 ## Random steps
 - `pattern` is 16 continuous values from `ws::Random::bipolar()`, drawn at every (re)seed, slot 0 first.
 - **Entry:** the playhead enters step `k` when `k` differs from the previous sample's, or when the cycle
@@ -48,11 +52,11 @@ protocol change. Original Wirescape code, GPL-3.0-only.
 - **`step` pulse** is 1 ms (`ceil(rate / 1000)` samples), as Random.
 - **Readouts** are written at the end of every non-empty `process()`. `pos` is `k` for shapes 5–6, else 0.
   `cycle_s` is `beats × samples_per_beat / rate` when synced (the measured clock period with a cable, else
-  the tempo), `1 / rate` when free, clamped to 0..6000. The pattern words use the last sample's `levels`.
+  the tempo), `1 / rate` when free, clamped to 0..20000. The pattern words use the last sample's `levels`.
 - **`phase`** (output and readout) is clamped just below 1 in float, as LFO.
 - **Mono outputs** (one channel), as Random. A mono patch to both buses gives left = right.
 - **Tests** use a module-local copy of the lab fixture (`test_fixture.h`, as `rhythm_lanes` does): the lab
-  fixture holds 8 parameters, this module has 13, and the tests need readout slots and a transport.
+  fixture holds 8 parameters, this module has 14, and the tests need readout slots and a transport.
 
 ## Realtime and portability
 No allocation, locks, I/O, exceptions or logging in `process` or `reset`; fixed state (one voice).

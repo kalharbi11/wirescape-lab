@@ -1,0 +1,303 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "id": "essentials.lush_reverb",
+ "name": "Lush Reverb",
+ "category": "Effect",
+ "keywords": [
+  "reverb",
+  "verb",
+  "ambient",
+  "ambience",
+  "hall",
+  "plate",
+  "space",
+  "lush",
+  "cloudseed",
+  "smear",
+  "diffusion",
+  "freeze",
+  "infinite",
+  "pad",
+  "modulated"
+ ],
+ "ports": [
+  {
+   "id": "left",
+   "name": "In L",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "right",
+   "name": "In R",
+   "direction": "input",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "sum",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "left",
+   "name": "Out L",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  },
+  {
+   "id": "right",
+   "name": "Out R",
+   "direction": "output",
+   "kind": "signal",
+   "hint": "audio",
+   "poly": "poly",
+   "stereo_pair": "stereo"
+  }
+ ],
+ "parameters": [
+  {
+   "id": "space",
+   "name": "Space",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": false,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Plate"
+    },
+    {
+     "value": 1,
+     "label": "Mirror"
+    },
+    {
+     "value": 2,
+     "label": "Fields"
+    },
+    {
+     "value": 3,
+     "label": "Plane"
+    },
+    {
+     "value": 4,
+     "label": "Drift"
+    },
+    {
+     "value": 5,
+     "label": "Hall"
+    }
+   ]
+  },
+  {
+   "id": "size",
+   "name": "Size",
+   "minimum": 20,
+   "maximum": 1000,
+   "default": 96,
+   "unit": "ms",
+   "taper": "log",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "decay",
+   "name": "Decay",
+   "minimum": 0.1,
+   "maximum": 300,
+   "default": 4.8,
+   "unit": "s",
+   "taper": "log",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "smear",
+   "name": "Smear",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "bloom",
+   "name": "Bloom",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "motion",
+   "name": "Motion",
+   "minimum": 0,
+   "maximum": 4,
+   "default": 1,
+   "unit": "x",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "rate",
+   "name": "Rate",
+   "minimum": 0.1,
+   "maximum": 4,
+   "default": 1,
+   "unit": "x",
+   "taper": "log",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "predelay",
+   "name": "Pre-delay",
+   "minimum": 0,
+   "maximum": 1000,
+   "default": 0,
+   "unit": "ms",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "low_cut",
+   "name": "Low Cut",
+   "minimum": 20,
+   "maximum": 1000,
+   "default": 340,
+   "unit": "Hz",
+   "taper": "log",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "high_cut",
+   "name": "High Cut",
+   "minimum": 400,
+   "maximum": 20000,
+   "default": 20000,
+   "unit": "Hz",
+   "taper": "log",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "low_damp",
+   "name": "Low Damp",
+   "minimum": -20,
+   "maximum": 0,
+   "default": 0,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "high_damp",
+   "name": "High Damp",
+   "minimum": -20,
+   "maximum": 0,
+   "default": -4.6,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "damp_freq",
+   "name": "Damp Freq",
+   "minimum": 400,
+   "maximum": 20000,
+   "default": 4500,
+   "unit": "Hz",
+   "taper": "log",
+   "step": 0,
+   "decimals": 0,
+   "modulatable": true
+  },
+  {
+   "id": "width",
+   "name": "Width",
+   "minimum": 0,
+   "maximum": 2,
+   "default": 1,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  },
+  {
+   "id": "freeze",
+   "name": "Freeze",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0,
+   "unit": "",
+   "taper": "linear",
+   "step": 1,
+   "decimals": 0,
+   "modulatable": true,
+   "choices": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    }
+   ]
+  },
+  {
+   "id": "level",
+   "name": "Level",
+   "minimum": -24,
+   "maximum": 12,
+   "default": 0,
+   "unit": "dB",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 1,
+   "modulatable": true
+  },
+  {
+   "id": "mix",
+   "name": "Mix",
+   "minimum": 0,
+   "maximum": 1,
+   "default": 0.35,
+   "unit": "",
+   "taper": "linear",
+   "step": 0,
+   "decimals": 2,
+   "modulatable": true
+  }
+ ]
+}

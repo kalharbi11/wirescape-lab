@@ -78,16 +78,15 @@ test('MM1 Studio: descriptor, min then amount, max amount only, one history step
   expect(r.depthMax).toBe(r.before + 2);
 });
 
-test('MM1 Studio: second owner refused; new macro mapping full range; removal and refused graph atomic', async ({ page }) => {
+test('MM1 Studio: a second control adds to the knob; new macro mapping full range; removal and refused graph atomic', async ({ page }) => {
   await boot(page);
   const result = await page.evaluate(async p => {
     const a = window.__wirescapeTest;
     await a.load(p);
     a.flushHistory();
     const before = a.state();
-    let duplicate = '';
-    try { await a.addMapping({module: 5, port: 'row1'}, {module: 3, port: 'depth'}); }
-    catch (e) { duplicate = String((e as Error).message); }
+    const second = await a.addMapping({module: 5, port: 'row1'}, {module: 3, port: 'depth'}).then(() => a.state());
+    a.undo();
     const afterDuplicate = a.state();
     const e = a.engine, original = e.applyGraph.bind(e);
     let applies = 0;
@@ -102,10 +101,13 @@ test('MM1 Studio: second owner refused; new macro mapping full range; removal an
     let refused = false;
     try { await a.addMapping({module: 1, port: 'out3'}, {module: 4, port: 'depth'}); }
     catch { refused = true; }
-    return {before, afterDuplicate, duplicate, added, removed, refused, final: a.state(), depth0, depth1, depth2, finalDepth: a.historyDepth().past, applies};
+    return {before, afterDuplicate, second, added, removed, refused, final: a.state(), depth0, depth1, depth2, finalDepth: a.historyDepth().past, applies};
   }, fixture());
-  expect(result.duplicate).toMatch(/^Mapped to .+\. Remove that mapping, or map the source to a macro\.$/);
-  expect(result.afterDuplicate).toEqual(result.before);
+  // Shared knob: the first control keeps its range and the knob its value (item `mapping`, replaces 0024's one owner).
+  expect(result.second.modules).toEqual(result.before.modules);
+  expect(result.second.connections).toEqual([...result.before.connections, cable(5, 'row1', 3, 'depth', .3)]);
+  expect(result.afterDuplicate.modules).toEqual(result.before.modules);
+  expect(result.afterDuplicate.connections).toEqual(result.before.connections);
   expect(result.added.modules.find((m: any) => m.id === 1).parameters.knob2).toBe(1);
   expect(result.added.modules.find((m: any) => m.id === 4).parameters.depth).toBe(0);
   expect(result.added.connections.find((c: any) => c.from.port === 'out2').amount).toBe(1);
@@ -120,7 +122,7 @@ test('MM1 Studio: second owner refused; new macro mapping full range; removal an
 });
 
 
-test('MM1 canvas: one owner enforced before mutation, ordinary modulation still adds', async ({ page }) => {
+test('MM1 canvas: a second control on an owned knob adds, and so does ordinary modulation', async ({ page }) => {
   await boot(page);
   await page.evaluate(async p => {
     const a = window.__wirescapeTest;
@@ -136,8 +138,10 @@ test('MM1 canvas: one owner enforced before mutation, ordinary modulation still 
   await page.evaluate(async c => {
     await (window.__wirescapeTest.canvas as any).commitConnection(c, false);
   }, cable(1, 'out2'));
-  expect(await snapshot()).toEqual(before);
-  await expect(page.getByText('Mapped to Macros 1 · Knob 1. Remove that mapping, or map the source to a macro.', { exact: true })).toBeVisible();
+  const shared = (await snapshot()).patch;
+  expect(shared.connections).toContainEqual(cable(1, 'out1'));
+  expect(shared.connections).toContainEqual(cable(1, 'out2', 3, 'depth', .3));
+  expect(shared.modules).toEqual(before.patch.modules);
   await page.evaluate(async c => {
     await (window.__wirescapeTest.canvas as any).commitConnection(c, false);
   }, cable(4, 'control', 3, 'offset', .15));
@@ -215,7 +219,7 @@ test('MM1 A101 fake: partial ACK is refused and compensated exactly once', async
   expect(result.finalHistory).toEqual(result.history);
 });
 
-test('MM1 canvas: grabbing a mapping preserves it until an atomic reconnect; occupied destination refuses', async ({ page }) => {
+test('MM1 canvas: grabbing a mapping preserves it until an atomic reconnect; a shared destination adds', async ({ page }) => {
   await boot(page);
   const p = fixture();
   p.connections = [p.connections[0], p.connections[2]];
@@ -238,11 +242,13 @@ test('MM1 canvas: grabbing a mapping preserves it until an atomic reconnect; occ
     canvas.dropOnKnob(3, 'offset');
     canvas.cancelPatch();
   });
-  await expect(page.getByText(/^Mapped to CC /)).toBeVisible();
-  expect(await page.evaluate(() => {
-    const a = window.__wirescapeTest;
-    return { patch: a.state(), history: a.historyDepth() };
-  })).toEqual(before);
+  // Onto a knob CC already moves: it joins at 30 %, and that knob keeps its value.
+  await expect.poll(() => page.evaluate(() => {
+    const s = window.__wirescapeTest.state();
+    return [s.connections, s.modules.find((m: any) => m.id === 3).parameters.offset];
+  })).toEqual([[p.connections[1], cable(1, 'out1', 3, 'offset', .3)], .2]);
+  await page.evaluate(() => window.__wirescapeTest.undo());
+  await expect.poll(() => page.evaluate(() => window.__wirescapeTest.state().connections)).toEqual(before.patch.connections);
   await page.evaluate(c => {
     const canvas = window.__wirescapeTest.canvas as any;
     canvas.beginGrabEnd(c, { clientX: 0, clientY: 0, pointerId: 1, currentTarget: {} });
@@ -362,13 +368,14 @@ test('MM2 Node: nodes n/64 counts every module; a mapping that needs a 65th node
   expect(m.planAddMacroPage(p, reg).patch.modules.length).toBe(6);
 });
 
-test('MM2 Node: a macro page lands in ui.mappingNodes; a patch without the key is not given one', async () => {
+test('MM2 Node: a new Macros module is an ordinary visible module; a patch without ui.mappingNodes is not given one', async () => {
   const m = await import('../src/app/mappings');
   const reg = { get: () => undefined } as unknown as ModuleRegistry;
   const p = fixture();
   expect(JSON.stringify(p)).not.toContain('mappingNodes');
   const next = m.planAddMacroPage(p, reg).patch;
-  expect(next.ui?.mappingNodes).toEqual([6]);
+  expect(next.modules.at(-1)).toEqual({ id: 6, module: 'essentials.macro' });
+  expect(next.ui?.mappingNodes).toBeUndefined();
   expect(JSON.stringify(p)).not.toContain('mappingNodes');
 });
 

@@ -98,6 +98,12 @@ mix 0.5; feedback 0; reverb 0.3 (audible but not washed); quality 0 (stereo hi-f
   to eurorack's (see "Origin"). Adds members only.
 - `overlay-random-oscillator-include.patch` (mode 4): applied to the build overlay's copy of Parasites'
   `random_oscillator.h` only (the `overlay-` prefix keeps it out of the eurorack set).
+- `denormal-floor.patch`: web builds only (`__EMSCRIPTEN__`). Adds 1e-18 (-360 dB), alternating in sign so
+  the high-pass filters keep it, to the granular output before the diffuser, filters, feedback and reverb.
+  WebAssembly can't flush denormals to zero, and in silence they made the module 8 times slower. Desktop
+  output stays bit-identical to upstream. It also adds 1e-18 before the looping delay and stretch modes' low-pass filters, an
+  alternating 1e-18 after their high-pass, and 1e-15 before SoftConvert's square; `core.cpp` adds 2e-15 to every other sample of
+  the shimmer mode's wet signal. Modes 2 and 4 were still 40% and 18% of a core in silence.
 
 No MSVC fix was needed in the Clouds or Oliverb sources beyond the stmlib patch. The reference
 executable needs `clouds/dsp/frame.h` included before `oliverb.h`, which uses `FloatFrame` without

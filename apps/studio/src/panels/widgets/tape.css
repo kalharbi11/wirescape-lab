@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Tape display: reels and the pull trace. Displays have no box (displays.css). */
+.tape-pane { width: 100%; min-width: 0; margin: 0 0 8px; flex: none; cursor: grab; touch-action: none; border-radius: 7px; user-select: none; }
+.tape-pane[aria-pressed="true"] { cursor: grabbing; background: var(--card2, #f4f4f2); }
+.tape-pane:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.tape-canvas { height: 78px; }
+.tape-label {
+  position: absolute; left: 0; right: 0; top: 0; text-align: center; pointer-events: none;
+  font: 400 10px var(--mono); color: var(--graph); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+}
+/* The pane draws the readouts; the generic rows would only repeat them as numbers. */
+.panel-core:has(.tape-pane) .readouts-pane { display: none; }

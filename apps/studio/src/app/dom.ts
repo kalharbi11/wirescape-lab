@@ -18,6 +18,9 @@ export function svgEl<K extends keyof SVGElementTagNameMap>(
   return e;
 }
 
+/** An element (marked `data-own-touch`) that may claim a finger before the canvas counts it for a pinch. */
+export interface TouchSurface extends HTMLElement { ownsTouch?(e: PointerEvent): boolean }
+
 /** Set `data-testid`, which every interactive element must carry. */
 export function testid<T extends HTMLElement | SVGElement>(e: T, id: string): T {
   e.setAttribute('data-testid', id);

@@ -16,6 +16,11 @@ struct CombBody {
         std::fill_n(low, 3, 0.f);
     }
     float process(float input, float delay, float feedback, float damping) {
+#ifdef __EMSCRIPTEN__
+        // A floor at -360 dB. In silence the combs would otherwise ring down into denormal numbers, which
+        // WebAssembly can't flush to zero (the desktop engine does) and which are very slow.
+        input += 1e-18f;
+#endif
         constexpr float ratios[] = {1.f, 1.4983f, 2.003f};
         float sum = 0;
         for (uint32_t tap = 0; tap < 3; ++tap) {

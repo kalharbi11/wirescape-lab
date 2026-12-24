@@ -81,7 +81,13 @@ struct Gate {
             const float hold_ms = clean(b.param(HOLD).value(0, i), 0.f, 500.f);
 
             // Peak detector: instant attack, 20 ms release (hides the zero crossings of a sine).
+#ifdef __EMSCRIPTEN__
+            // A floor at -360 dB. In silence the peak follower would otherwise decay into denormal numbers, which
+            // WebAssembly can't flush to zero (the desktop engine does) and which are very slow.
+            env_ = std::max(det + 1e-18f, env_ * env_release_);
+#else
             env_ = std::max(det, env_ * env_release_);
+#endif
             const float open_level = std::exp(thr_db_ * kLn10Over20);
             const float close_level = open_level * kHysteresis;
             if (env_ >= open_level) {

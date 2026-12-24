@@ -58,6 +58,62 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.channel_mixer",
+   "inputs": {
+    "in1_l": "signal",
+    "in1_r": "signal",
+    "in2_l": "signal",
+    "in2_r": "signal",
+    "in3_l": "signal",
+    "in3_r": "signal",
+    "in4_l": "signal",
+    "in4_r": "signal",
+    "in5_l": "signal",
+    "in5_r": "signal",
+    "in6_l": "signal",
+    "in6_r": "signal",
+    "in7_l": "signal",
+    "in7_r": "signal",
+    "in8_l": "signal",
+    "in8_r": "signal",
+    "level1_cv": "signal",
+    "level2_cv": "signal",
+    "level3_cv": "signal",
+    "level4_cv": "signal",
+    "level5_cv": "signal",
+    "level6_cv": "signal",
+    "level7_cv": "signal",
+    "level8_cv": "signal"
+   },
+   "name": "Channel Mixer",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "channels": 17,
+    "level1": 0,
+    "level2": 2,
+    "level3": 4,
+    "level4": 6,
+    "level5": 8,
+    "level6": 10,
+    "level7": 12,
+    "level8": 14,
+    "master": 16,
+    "pan1": 1,
+    "pan2": 3,
+    "pan3": 5,
+    "pan4": 7,
+    "pan5": 9,
+    "pan6": 11,
+    "pan7": 13,
+    "pan8": 15
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.chaos_lite",
    "inputs": {
     "fm": "signal",
@@ -246,6 +302,66 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.ember",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Ember",
+   "outputs": {
+    "env": "signal",
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "auto_gain": 13,
+    "character": 2,
+    "circuit": 1,
+    "cutoff": 5,
+    "drive": 0,
+    "emphasis": 3,
+    "env_attack": 9,
+    "env_drive": 11,
+    "env_filter": 12,
+    "env_release": 10,
+    "filter_type": 4,
+    "high": 8,
+    "low": 7,
+    "mix": 16,
+    "output": 15,
+    "resonance": 6,
+    "width": 14
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.ensemble",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Ensemble",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "bloom": 7,
+    "depth": 1,
+    "drift": 4,
+    "mix": 9,
+    "mode": 0,
+    "shimmer": 3,
+    "size": 5,
+    "speed": 2,
+    "warmth": 6,
+    "width": 8
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.envelope_follower",
    "inputs": {
     "in": "signal"
@@ -357,6 +473,34 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.glue",
+   "inputs": {
+    "left": "signal",
+    "right": "signal",
+    "sidechain": "signal"
+   },
+   "name": "Glue",
+   "outputs": {
+    "gain_reduction": "signal",
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "attack": 2,
+    "colour": 8,
+    "makeup": 4,
+    "mix": 5,
+    "range": 7,
+    "ratio": 1,
+    "release": 3,
+    "sc_hpf": 6,
+    "threshold": 0,
+    "voice": 9
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.ladder",
    "inputs": {
     "audio": "signal"
@@ -426,6 +570,39 @@
    },
    "parameters": {
     "threshold": 0
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.lush_reverb",
+   "inputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Lush Reverb",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "bloom": 4,
+    "damp_freq": 12,
+    "decay": 2,
+    "freeze": 14,
+    "high_cut": 9,
+    "high_damp": 11,
+    "level": 15,
+    "low_cut": 8,
+    "low_damp": 10,
+    "mix": 16,
+    "motion": 5,
+    "predelay": 7,
+    "rate": 6,
+    "size": 1,
+    "smear": 3,
+    "space": 0,
+    "width": 13
    },
    "version": 1
   },
@@ -506,6 +683,31 @@
     "level_b": 1
    },
    "version": 2
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.multi_filter",
+   "inputs": {
+    "left": "signal",
+    "pitch": "signal",
+    "right": "signal"
+   },
+   "name": "Multi Filter",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "cutoff": 1,
+    "drift": 6,
+    "drive": 4,
+    "mode": 0,
+    "resonance": 2,
+    "slope": 3,
+    "spread": 5,
+    "track": 7
+   },
+   "version": 1
   },
   {
    "abi_version": 2,
@@ -843,6 +1045,7 @@
     "seed": 11,
     "shape": 0,
     "skew": 7,
+    "slow": 13,
     "steps": 8,
     "sync": 1
    },
@@ -866,6 +1069,85 @@
   },
   {
    "abi_version": 2,
+   "id": "essentials.sound_field",
+   "inputs": {
+    "level_cv": "signal",
+    "live_left": "signal",
+    "live_right": "signal",
+    "record": "signal"
+   },
+   "name": "Sound Field",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "c1_density": 4,
+    "c1_level": 7,
+    "c1_pitch": 5,
+    "c1_reach": 2,
+    "c1_size": 3,
+    "c1_spread": 6,
+    "c1_x": 0,
+    "c1_y": 1,
+    "c2_density": 12,
+    "c2_level": 15,
+    "c2_pitch": 13,
+    "c2_reach": 10,
+    "c2_size": 11,
+    "c2_spread": 14,
+    "c2_x": 8,
+    "c2_y": 9,
+    "c3_density": 20,
+    "c3_level": 23,
+    "c3_pitch": 21,
+    "c3_reach": 18,
+    "c3_size": 19,
+    "c3_spread": 22,
+    "c3_x": 16,
+    "c3_y": 17,
+    "c4_density": 28,
+    "c4_level": 31,
+    "c4_pitch": 29,
+    "c4_reach": 26,
+    "c4_size": 27,
+    "c4_spread": 30,
+    "c4_x": 24,
+    "c4_y": 25,
+    "drift": 53,
+    "drift_rate": 54,
+    "level": 59,
+    "play": 60,
+    "reverse": 56,
+    "scatter": 55,
+    "space": 58,
+    "t1_source": 32,
+    "t1_x": 33,
+    "t1_y": 34,
+    "t2_source": 35,
+    "t2_x": 36,
+    "t2_y": 37,
+    "t3_source": 38,
+    "t3_x": 39,
+    "t3_y": 40,
+    "t4_source": 41,
+    "t4_x": 42,
+    "t4_y": 43,
+    "t5_source": 44,
+    "t5_x": 45,
+    "t5_y": 46,
+    "t6_source": 47,
+    "t6_x": 48,
+    "t6_y": 49,
+    "t7_source": 50,
+    "t7_x": 51,
+    "t7_y": 52,
+    "tone": 57
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
    "id": "essentials.stereo_tool",
    "inputs": {
     "left": "signal",
@@ -883,6 +1165,48 @@
     "invert_right": 5,
     "mono": 3,
     "width": 2
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "essentials.tape",
+   "inputs": {
+    "clock": "signal",
+    "left": "signal",
+    "pull": "signal",
+    "right": "signal"
+   },
+   "name": "Tape",
+   "outputs": {
+    "left": "signal",
+    "pulled": "signal",
+    "right": "signal",
+    "speed": "signal"
+   },
+   "parameters": {
+    "age": 11,
+    "catch_up": 4,
+    "drive": 10,
+    "echo": 18,
+    "flutter": 14,
+    "hold": 9,
+    "mix": 21,
+    "motion": 2,
+    "often": 0,
+    "output": 20,
+    "pull": 1,
+    "react": 8,
+    "repeats": 16,
+    "smear": 17,
+    "snag": 6,
+    "spread": 19,
+    "time": 15,
+    "tuning": 5,
+    "vary": 7,
+    "wear": 12,
+    "weight": 3,
+    "wow": 13
    },
    "version": 1
   },
@@ -910,6 +1234,7 @@
    "id": "essentials.vca",
    "inputs": {
     "audio": "signal",
+    "cv2": "signal",
     "gain_cv": "signal"
    },
    "name": "VCA",
@@ -917,6 +1242,8 @@
     "audio": "signal"
    },
    "parameters": {
+    "combine": 2,
+    "cv2_amount": 1,
     "gain": 0
    },
    "version": 2
@@ -1084,6 +1411,30 @@
     "motion": 5,
     "predelay": 3,
     "size": 0,
+    "width": 4
+   },
+   "version": 1
+  },
+  {
+   "abi_version": 2,
+   "id": "fx.spectral_blur",
+   "inputs": {
+    "freeze": "signal",
+    "left": "signal",
+    "right": "signal"
+   },
+   "name": "Spectral Blur",
+   "outputs": {
+    "left": "signal",
+    "right": "signal"
+   },
+   "parameters": {
+    "blur": 0,
+    "freeze": 5,
+    "mix": 6,
+    "spread": 2,
+    "time": 1,
+    "tone": 3,
     "width": 4
    },
    "version": 1

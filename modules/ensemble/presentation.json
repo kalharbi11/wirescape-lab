@@ -1,0 +1,207 @@
+{
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "id": "essentials.ensemble",
+  "name": "Ensemble",
+  "category": "Effect",
+  "keywords": [
+    "chorus",
+    "strings",
+    "string machine",
+    "widener",
+    "stereo",
+    "detune",
+    "thicken",
+    "lush",
+    "warm",
+    "bbd",
+    "bucket brigade",
+    "juno",
+    "solina",
+    "vibrato",
+    "flanger",
+    "ambient",
+    "pad"
+  ],
+  "ports": [
+    {
+      "id": "left",
+      "name": "In L",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "In R",
+      "direction": "input",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "sum",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "left",
+      "name": "Out L",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    },
+    {
+      "id": "right",
+      "name": "Out R",
+      "direction": "output",
+      "kind": "signal",
+      "hint": "audio",
+      "poly": "poly",
+      "stereo_pair": "stereo"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "mode",
+      "name": "Mode",
+      "minimum": 0,
+      "maximum": 4,
+      "default": 3,
+      "unit": "",
+      "taper": "linear",
+      "step": 1,
+      "decimals": 0,
+      "modulatable": true,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Chorus I"
+        },
+        {
+          "value": 1,
+          "label": "Chorus II"
+        },
+        {
+          "value": 2,
+          "label": "Chorus I+II"
+        },
+        {
+          "value": 3,
+          "label": "Strings"
+        },
+        {
+          "value": 4,
+          "label": "Orchestra"
+        }
+      ]
+    },
+    {
+      "id": "depth",
+      "name": "Depth",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "speed",
+      "name": "Speed",
+      "minimum": 0.1,
+      "maximum": 6,
+      "default": 1,
+      "unit": "x",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "shimmer",
+      "name": "Shimmer",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.35,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "drift",
+      "name": "Drift",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.3,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "size",
+      "name": "Size",
+      "minimum": 0.5,
+      "maximum": 4,
+      "default": 1,
+      "unit": "x",
+      "taper": "log",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "warmth",
+      "name": "Warmth",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.4,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "bloom",
+      "name": "Bloom",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "width",
+      "name": "Width",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 1,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    },
+    {
+      "id": "mix",
+      "name": "Mix",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5,
+      "unit": "",
+      "taper": "linear",
+      "step": 0,
+      "decimals": 3,
+      "modulatable": true
+    }
+  ]
+}

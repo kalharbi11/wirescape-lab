@@ -11,9 +11,11 @@ export type Role =
   | 'hero' | 'primary' | 'secondary' | 'trim'
   | 'mode' | 'toggle' | 'fader' | 'slider' | 'number' | 'readout' | 'select';
 
-export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'slider' | 'number';
+export type WidgetKind = 'knob' | 'segmented' | 'toggle' | 'readout' | 'select' | 'fader' | 'slider' | 'number'
+  /** A knob with what moves it and what it moves written underneath (Macros). */
+  | 'macro';
 export type KnobTier = 'L' | 'M' | 'S';
-export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo';
+export type PaneKind = 'wave' | 'envelope' | 'meter' | 'scope' | 'steps' | 'filter' | 'models' | 'channels' | 'groove' | 'quantizer' | 'chord' | 'shapelfo' | 'tape' | 'soundfield' | 'channelmixer' | 'limiter';
 /** Card proportion (DESIGN §7): `tall` stacks displays above controls, `wide` puts them side by side. */
 export type CardShape = 'tall' | 'wide';
 
@@ -82,6 +84,8 @@ export interface PanelOverride {
   hidden?: string[];
   /** Modulatable parameters that always have a node on the left rail. Default: hero + primary, at most 2. */
   modPorts?: string[];
+  /** `hidden`: no number rows for the module's readouts (a pane draws them). The subscription still runs. */
+  readouts?: 'hidden';
   /** Rail options per side: how many ports show when collapsed, which first, editable CC numbers. */
   ports?: Partial<Record<'input' | 'output', { shown?: number; priority?: string[]; assign?: 'cc' }>>;
 }
@@ -102,6 +106,8 @@ export interface ResolvedLayout {
   tiers: Record<string, KnobTier>;
   panes: PaneKind[];
   paneOptions: Partial<Record<PaneKind, Record<string, unknown>>>;
+  /** Show a row per declared readout (false: `readouts: 'hidden'`). */
+  readoutRows: boolean;
 }
 
 /* ---- geometry (recorded in DESIGN.md "Card sizing") -------------------- */
@@ -117,7 +123,7 @@ const CELL_PAD = 11;
 const BAND_PAD = 12;
 /** Footprint of each control, in px. Heights are measured; widths decide the card width. */
 const W_TIER: Record<KnobTier, number> = { L: 150, M: 84, S: 58 };
-const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264 };
+const PANE_MIN_W: Record<PaneKind, number> = { wave: 230, envelope: 240, meter: 160, scope: 220, steps: 430, filter: 220, models: 260, channels: 200, groove: 1060, quantizer: 216, chord: 304, shapelfo: 264, tape: 264, soundfield: 560, channelmixer: 268, limiter: 264 };
 
 /** Vertical distance between side-rail ports. Touch needs more room. */
 export let portMinPitch = 30;
@@ -162,6 +168,7 @@ const ROLE_TIER: Partial<Record<Role, KnobTier>> = { hero: 'L', primary: 'M', se
 function itemWidth(p: ModuleParam, w: WidgetKind, tier: KnobTier | undefined, label: string): number {
   switch (w) {
     case 'knob': return W_TIER[tier ?? 'M'];
+    case 'macro': return 124;
     case 'segmented': return 8 + (p.choices ?? []).reduce((n, c) => n + Math.max(28, 14 + c.label.length * 6.2), 0);
     case 'toggle': return 26 + label.length * 6.4;
     case 'number': return Math.max(96, 30 + label.length * 6);
@@ -258,7 +265,7 @@ export function resolveLayout(d: ModuleDescriptor, ov: PanelOverride | undefined
 
   return {
     width, minHeight, shape, accent: isAccentToken(ov?.accent) ? ov!.accent : undefined, gutterIn, gutterOut, sections, short, roles, widgets, tiers,
-    panes, paneOptions: ov?.paneOptions ?? {},
+    panes, paneOptions: ov?.paneOptions ?? {}, readoutRows: ov?.readouts !== 'hidden',
   };
 }
 

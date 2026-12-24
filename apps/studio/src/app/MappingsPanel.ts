@@ -5,23 +5,29 @@ import type { PatchDoc } from '../patch/PatchDoc';
 import type { Connection } from '../patch/types';
 import { connKey } from '../patch/types';
 import { el } from './dom';
-import { deriveMappings, nodeBudget, type Mapping } from './mappings';
+import { deriveModulations, macroNames, moduleName, nodeBudget, paramName, type Mapping, type MappingView } from './mappings';
 
 export interface MappingsPanelHost {
   doc: PatchDoc;
   registry: ModuleRegistry;
   editRange(c: Connection, end: 'min' | 'max', normalized: number): Promise<void>;
   removeMapping(c: Connection): Promise<void>;
+  setAmount(c: Connection, amount: number): void;
+  flip(c: Connection): void;
+  setView(c: Connection, view: MappingView): void;
+  showCables: boolean;
   addPage(): Promise<void>;
   selectModule(id: number): void;
   setShowMappings(on: boolean): void;
   fail(err: unknown): void;
 }
 
-/** The docked Mappings panel (0024 3.6): list, ranges, invert, remove, nodes n/64. */
+/** The docked Mappings panel (0024 3.6): every modulation in the patch, whatever its source: range or amount,
+ * direction, label or cable, remove, nodes n/64. */
 export class MappingsPanel {
   readonly root = el('aside', 'mappings-panel');
   private list = el('div', 'mappings-list');
+  private add = el('button', 'mappings-add', 'Add Macros') as HTMLButtonElement;
   private budget = el('div', 'mappings-budget');
   private filter = el('input', 'mappings-filter') as HTMLInputElement;
   private open = false;
@@ -40,10 +46,10 @@ export class MappingsPanel {
     this.filter.addEventListener('input', () => this.render());
     const show = el('label', 'mappings-show');
     const box = el('input') as HTMLInputElement;
-    box.type = 'checkbox'; box.dataset.testid = 'show-mappings';
+    box.type = 'checkbox'; box.dataset.testid = 'show-mappings'; box.checked = h.showCables;
     box.addEventListener('change', () => h.setShowMappings(box.checked));
-    show.append(box, ' Show mappings');
-    const add = el('button', 'mappings-add', 'Add Macro page') as HTMLButtonElement;
+    show.append(box, ' Show mapping cables');
+    const add = this.add;
     add.type = 'button'; add.dataset.testid = 'mappings-add-page';
     add.addEventListener('click', () => void h.addPage().catch(e => h.fail(e)));
     this.budget.dataset.testid = 'mappings-budget';
@@ -70,22 +76,21 @@ export class MappingsPanel {
   private render(): void {
     const patch = this.h.doc.toJSON();
     const q = this.filter.value.trim().toLowerCase();
-    const rows = deriveMappings(patch, this.h.registry);
+    const rows = deriveModulations(patch, this.h.registry);
     this.list.replaceChildren();
+    if (!rows.length) this.list.append(el('div', 'mappings-empty',
+      'Nothing is mapped yet. Right-click an output and choose “Map to a parameter…”, or use MAP.'));
     for (const m of rows) {
-      const target = this.targetLabel(m);
+      const target = moduleName(patch, this.h.registry, m.connection.to.module) + ' · ' +
+        paramName(patch, this.h.registry, m.connection.to);
       if (q && !(m.source.label + ' ' + target).toLowerCase().includes(q)) continue;
       this.list.append(this.row(m, target));
     }
+    const pages = patch.modules.filter(m => m.module === 'essentials.macro');
+    const first = pages.length ? macroNames(patch, pages[pages.length - 1].id).first + 8 : 1;
+    this.add.textContent = `Add Macros ${first}–${first + 7}`;
     const b = nodeBudget(patch);
     this.budget.textContent = `nodes ${b.used}/${b.cap}`;
-  }
-
-  private targetLabel(m: Mapping): string {
-    const id = m.connection.to.module;
-    const mod = this.h.doc.modules.get(id);
-    const d = mod && this.h.registry.get(mod.module);
-    return (this.h.doc.label(id) ?? d?.name ?? mod?.module ?? '#' + id) + ' · ' + m.parameter.name;
   }
 
   private row(m: Mapping, target: string): HTMLElement {
@@ -111,17 +116,38 @@ export class MappingsPanel {
       i.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
       return i;
     };
+    // A control that sweeps the knob has two ends; anything that adds to the knob has one amount around its value.
+    const amount = () => {
+      const i = el('input', 'mapping-amount') as HTMLInputElement;
+      i.type = 'number'; i.min = '-100'; i.max = '100'; i.step = '1';
+      i.title = 'Amount (% of the parameter range), added to the knob';
+      i.setAttribute('aria-label', m.parameter.name + ' amount percent');
+      i.value = String(Math.round(m.amount * 100));
+      i.addEventListener('change', () => {
+        const n = Number(i.value);
+        if (i.value === '' || !Number.isFinite(n)) { this.render(); return; }
+        this.h.setAmount(m.connection, Math.max(-100, Math.min(100, n)) / 100);
+      });
+      return i;
+    };
     const invert = el('button', 'mapping-invert', '⇅') as HTMLButtonElement;
     invert.type = 'button'; invert.title = 'Invert range'; invert.setAttribute('aria-label', 'Invert range');
     invert.setAttribute('aria-pressed', String(m.inverted));
     invert.addEventListener('click', () => {
       // Swapping the ends is one live edit: min takes the old max and the amount follows.
-      void this.h.editRange(m.connection, 'min', m.max).catch(e => this.h.fail(e));
+      if (m.source.kind !== 'mod') void this.h.editRange(m.connection, 'min', m.max).catch(e => this.h.fail(e));
+      else this.h.flip(m.connection);
     });
+    const isCable = this.h.doc.mappingView(m.connection) === 'cable';
+    const view = el('button', 'mapping-view', '∿') as HTMLButtonElement;
+    view.type = 'button'; view.dataset.testid = 'mapping-view';
+    view.title = isCable ? 'Drawn as a cable. Click to show it as a label' : 'Shown as a label. Click to draw its cable';
+    view.setAttribute('aria-label', 'Draw as a cable'); view.setAttribute('aria-pressed', String(isCable));
+    view.addEventListener('click', () => this.h.setView(m.connection, isCable ? 'label' : 'cable'));
     const rm = el('button', 'mapping-remove', '×') as HTMLButtonElement;
     rm.type = 'button'; rm.dataset.testid = 'mapping-remove'; rm.setAttribute('aria-label', 'Remove mapping');
     rm.addEventListener('click', () => void this.h.removeMapping(m.connection).catch(e => this.h.fail(e)));
-    row.append(src, tgt, end('min'), end('max'), invert, rm);
+    row.append(src, tgt, ...(m.source.kind === 'mod' ? [el('span'), amount()] : [end('min'), end('max')]), invert, view, rm);
     row.dataset.key = connKey(m.connection);
     if (row.dataset.key === this.selected) row.setAttribute('aria-selected', 'true');
     return row;

@@ -116,13 +116,19 @@ void Core::run(uint32_t &rng, Performance &ps, const Patch &patch, int32_t model
         strummer(strummer_).Process(nullptr, kBlock, &state);
         synth(synth_).Process(state, settings, in, out, aux, kBlock);
     } else {
-        // rings.cc:104-114: the input noise gate.
+        // rings.cc:104-114: the input noise gate. On the web kFloor (-360 dB) keeps its follower and the onset
+        // detector's filters out of the denormal range in silence, as patches/denormal-floor.patch does for the voices.
+#ifdef __EMSCRIPTEN__
+        constexpr float kFloor = 1e-18f;
+#else
+        constexpr float kFloor = 0.f; // the engine flushes denormals to zero here
+#endif
         for (uint32_t i = 0; i < kBlock; ++i) {
             const float in_sample = in[i];
-            const float error = in_sample * in_sample - in_level_;
+            const float error = in_sample * in_sample + kFloor - in_level_;
             in_level_ += error * (error > 0.0f ? 0.1f : 0.0001f);
             const float gain = in_level_ <= kNoiseGateThreshold ? (1.0f / kNoiseGateThreshold) * in_level_ : 1.0f;
-            gated_[i] = gain * in_sample;
+            gated_[i] = gain * in_sample + kFloor;
         }
         strummer(strummer_).Process(gated_, kBlock, &state);
         part(part_).Process(state, settings, gated_, out, aux, kBlock);

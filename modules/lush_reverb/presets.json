@@ -1,0 +1,42 @@
+{
+ "SPDX-License-Identifier": "GPL-3.0-only",
+ "format": 1,
+ "presets": [
+  {
+   "name": "Dark Plate",
+   "params": {"space": 0, "size": 96.07970695517862, "decay": 4.798645331313447, "smear": 0, "bloom": 0, "motion": 1, "rate": 1, "predelay": 0, "low_cut": 339.9423401711934, "high_cut": 20000, "low_damp": 0, "high_damp": -4.639999866485596, "damp_freq": 4517.836431243559, "width": 1, "freeze": 0, "level": 0, "mix": 0.35}
+  },
+  {
+   "name": "Looking Glass",
+   "params": {"space": 1, "size": 664, "decay": 16.1, "smear": 0, "bloom": 0, "motion": 1, "rate": 1, "predelay": 0, "low_cut": 20, "high_cut": 9261, "low_damp": 0, "high_damp": -12, "damp_freq": 12000, "width": 1, "freeze": 0, "level": 0, "mix": 0.5}
+  },
+  {
+   "name": "Open Fields",
+   "params": {"space": 2, "size": 242, "decay": 18.5, "smear": 0, "bloom": 0, "motion": 1, "rate": 1, "predelay": 0, "low_cut": 20, "high_cut": 20000, "low_damp": 0, "high_damp": -10, "damp_freq": 14000, "width": 1, "freeze": 0, "level": 0, "mix": 0.4}
+  },
+  {
+   "name": "Thin Air",
+   "params": {"space": 3, "size": 38, "decay": 14.6, "smear": 0, "bloom": 0, "motion": 1, "rate": 1, "predelay": 0, "low_cut": 281, "high_cut": 15383, "low_damp": -1.6, "high_damp": -1, "damp_freq": 10600, "width": 1, "freeze": 0, "level": 0, "mix": 0.4}
+  },
+  {
+   "name": "Slow Drift",
+   "params": {"space": 4, "size": 242, "decay": 6.6, "smear": 0, "bloom": 0, "motion": 1, "rate": 1, "predelay": 70, "low_cut": 20, "high_cut": 20000, "low_damp": 0, "high_damp": -11, "damp_freq": 12500, "width": 1, "freeze": 0, "level": 0, "mix": 0.4}
+  },
+  {
+   "name": "Wide Hall",
+   "params": {"space": 5, "size": 242, "decay": 4.65, "smear": 0, "bloom": 0, "motion": 1, "rate": 1, "predelay": 0, "low_cut": 20, "high_cut": 7584, "low_damp": 0, "high_damp": -6.7, "damp_freq": 8320, "width": 1, "freeze": 0, "level": 0, "mix": 0.4}
+  },
+  {
+   "name": "Pluck to Cloud",
+   "params": {"space": 1, "size": 420, "decay": 22, "smear": 0.8, "bloom": 0.6, "motion": 1.4, "rate": 0.8, "predelay": 0, "low_cut": 110, "high_cut": 12000, "low_damp": -0.5, "high_damp": -5, "damp_freq": 7000, "width": 1.2, "freeze": 0, "level": 3, "mix": 0.8}
+  },
+  {
+   "name": "Endless",
+   "params": {"space": 2, "size": 320, "decay": 300, "smear": 0.5, "bloom": 0.3, "motion": 1.5, "rate": 0.7, "predelay": 0, "low_cut": 150, "high_cut": 14000, "low_damp": -0.3, "high_damp": -1, "damp_freq": 9000, "width": 1.1, "freeze": 0, "level": -3, "mix": 0.6}
+  },
+  {
+   "name": "Seasick Glow",
+   "params": {"space": 4, "size": 180, "decay": 12, "smear": 0.4, "bloom": 0.2, "motion": 3, "rate": 1.3, "predelay": 0, "low_cut": 90, "high_cut": 9000, "low_damp": 0, "high_damp": -6, "damp_freq": 6000, "width": 1.3, "freeze": 0, "level": 0, "mix": 0.55}
+  }
+ ]
+}

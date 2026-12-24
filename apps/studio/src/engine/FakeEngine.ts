@@ -976,8 +976,13 @@ export class FakeEngine implements EngineClient {
         break;
       case 'ports.macro_oscillator': out = 0.6 * (this.voices.length ? env : 0.7); break;
       case 'essentials.vca': {
-        const gainCv = this.conns.find(c => c.kind === 'signal' && c.to.module === moduleId && c.to.port === 'gain_cv');
-        const cv = gainCv ? Math.max(0, this.sourceValue(gainCv, cache)) : 1;
+        const cvIn = (port: string) => this.conns.find(c => c.kind === 'signal' && c.to.module === moduleId && c.to.port === port);
+        const one = cvIn('gain_cv'), two = cvIn('cv2');
+        let cv = one ? Math.max(0, this.sourceValue(one, cache)) : 1;
+        if (two) {
+          const amount = this.effectiveParam(n, 'cv2_amount') ?? 1, second = amount * this.sourceValue(two, cache);
+          cv = Math.max(0, (n.params.combine ?? 0) >= 0.5 ? cv * (1 - amount + second) : (one ? cv : 0) + second);
+        }
         out = upstream('audio') * (this.effectiveParam(n, 'gain') ?? 1) * cv;
         break;
       }

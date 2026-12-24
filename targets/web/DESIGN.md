@@ -42,6 +42,8 @@ first refused event on, those parameters are listed in `unapplied` and reverted 
 the document. The reply carries `result: {path: "live"|"restart", replaced, unapplied}`,
 which `WebBridge.ts` forwards. The engine announces `applyGraph` in its catalogue's
 `capabilities`, and the bridge adds that to `hello`, so a stale wasm never claims it.
+`telemetry.readouts` is announced the same way: `subscribeReadouts` fills the set that
+`telemetry.sample` filters by, as `Session` does, and the catalogue lists each module's readouts.
 Unlike the sidecar, the web engine does not refuse a reused module ID; Studio never
 reuses one through `addModule`, and an `applyGraph` that brings an ID back builds a
 fresh instance while the old one's tail fades.

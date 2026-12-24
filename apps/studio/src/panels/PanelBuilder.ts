@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ModuleDescriptor, ModuleParam } from '../modules/types';
 import type { Device } from '../engine/EngineClient';
-import type { Connection } from '../patch/types';
+import type { Connection, Endpoint } from '../patch/types';
 import type { PatchDoc, RouteEdit } from '../patch/PatchDoc';
 import type { Ticker } from '../runtime/Ticker';
 import type { ModuleRegistry } from '../modules/registry';
 import { findParam, formatValue } from '../modules/registry';
-import { resolveLayout, sectionParams, sectionRows, isSliderRun, SLIDER_W, type PanelOverride, type PanelSection, type ResolvedLayout } from './layouts';
+import { resolveLayout, sectionParams, sectionRows, isSliderRun, SLIDER_W, type KnobTier, type PanelOverride, type PanelSection, type ResolvedLayout } from './layouts';
 import { el } from '../app/dom';
 import {
   MODULE_PRESETS, buildPresetFile, deleteUserPreset, describeMerge, mergeUserPresets, onUserPresetsChanged,
@@ -14,6 +14,8 @@ import {
 } from '../app/modulePresets';
 import { downloadTextFile, pickTextFile } from '../app/presetFiles';
 import { Knob } from './widgets/Knob';
+import { MacroKnob } from './widgets/MacroKnob';
+import { sourceSpan } from '../app/mappings';
 import { Segmented } from './widgets/Segmented';
 import { Selector } from './widgets/Selector';
 import { Toggle } from './widgets/Toggle';
@@ -34,6 +36,10 @@ export interface PanelHost {
   applyModulePreset(moduleId: number, values: Readonly<Record<string, number>>): void;
   toast(message: string, tone?: 'info' | 'error'): void;
   commitModAmount(c: Connection, amount: number, commit: boolean): void;
+  /** Open the mapping editor for one parameter, next to `anchor`. */
+  editMappings?(target: Endpoint, anchor: HTMLElement): void;
+  /** Show one hidden mapping cable while its label is under the pointer; null hides it again. */
+  peekCable?(c: Connection | null): void;
   listMidiDevices(): Promise<Device[]>;
   setModuleEndpoint(moduleId: number, endpoint: string, systemName?: string): void;
   describeSource(c: Connection): string;
@@ -85,6 +91,10 @@ export class Panel {
         getValue: pid => this.value(pid),
         setValue: (pid, v, commit = true) => host.commitParam(moduleId, pid, v, commit),
         options: this.layout.paneOptions[kind] ?? {},
+        knob: (pid, tier, name) => {
+          const p = findParam(d, pid);
+          return p ? this.buildKnob(name ? { ...p, name } : p, tier) : null;
+        },
         groove: host.groove,
         layoutChanged: () => requestAnimationFrame(() => { if (this.root.isConnected) this.onLayoutChanged?.(); }),
       });
@@ -315,7 +325,7 @@ export class Panel {
     // Declared readouts (0029 §5): rows appear only once a value arrives, so a static card is unchanged.
     const decls = readoutsOf(d);
     if (decls.length) {
-      this.readouts = new ReadoutsPane(moduleId, decls, host.ticker, this.root);
+      this.readouts = new ReadoutsPane(moduleId, decls, host.ticker, this.root, this.layout.readoutRows);
     }
     this.refreshVisibility();
   }
@@ -455,23 +465,34 @@ export class Panel {
       default: {
         let tier = L.tiers[p.id] ?? 'M';
         if (heroSection && tier === 'S' && L.roles[p.id] !== 'trim') tier = 'M';
-        const t = this.host.ticker;
         const musical = this.d.id === 'essentials.vco' && p.id === 'frequency' ? 'vco'
           : this.d.id === 'ports.macro_oscillator' && p.id === 'coarse' ? 'macro-coarse' : undefined;
-        const knob = new Knob({
-          param: named, moduleId, tier, ticker: t, musical,
-          pitchConnected: musical === 'vco' ? () => this.host.doc.connections.some(c =>
-            c.to.module === moduleId && c.to.port === 'pitch') : undefined,
-          getValue: get,
-          setValue: (v, commit) => set(v, commit),
-          getMods: () => this.host.doc.modsInto(moduleId, p.id),
-          describeSource: c => this.host.describeSource(c),
-          cableColor: c => this.host.cableColor(c),
-          sourceValue: c => t.last?.outputs?.[`${c.from.module}:${c.from.port}`] ?? 0,
-        });
+        const knob = this.buildKnob(named, tier, musical);
         if (L.accent && L.roles[p.id] === 'hero') knob.root.dataset.accent = L.accent;
+        if (kind === 'macro') return new MacroKnob(knob, {
+          param: named, moduleId, doc: this.host.doc, registry: this.host.registry,
+          describeSource: c => this.host.describeSource(c),
+          layoutChanged: () => this.onLayoutChanged?.(),
+          editMappings: (t, anchor) => this.host.editMappings?.(t, anchor),
+          peekCable: c => this.host.peekCable?.(c),
+        });
         return knob;
       }
     }
+  }
+  private buildKnob(param: ModuleParam, tier: KnobTier, musical?: 'vco' | 'macro-coarse'): Knob {
+    const moduleId = this.moduleId, t = this.host.ticker;
+    return new Knob({
+      param, moduleId, tier, ticker: t, musical,
+      pitchConnected: musical === 'vco' ? () => this.host.doc.connections.some(c =>
+        c.to.module === moduleId && c.to.port === 'pitch') : undefined,
+      getValue: () => this.value(param.id),
+      setValue: (v, commit) => this.host.commitParam(moduleId, param.id, v, commit),
+      getMods: () => this.host.doc.modsInto(moduleId, param.id),
+      describeSource: c => this.host.describeSource(c),
+      cableColor: c => this.host.cableColor(c),
+      sourceSpan: c => sourceSpan(this.host.doc.view(), this.host.registry, c.from),
+      sourceValue: c => t.last?.outputs?.[`${c.from.module}:${c.from.port}`] ?? 0,
+    });
   }
 }

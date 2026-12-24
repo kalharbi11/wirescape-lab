@@ -12,7 +12,11 @@ Actions. Internals: [DESIGN.md](DESIGN.md).
   `web_engine_tests` checks that the web catalogue equals the engine catalogue minus that
   prefix. A newly registered module appears in the browser with no extra change.
 - Browsers: Chrome, Edge and other Chromium browsers; Firefox and Firefox-based browsers (Zen).
-  Safari is not tested.
+  Safari is not tested. The build uses wasm SIMD and native wasm exceptions, so it needs Chrome 91+,
+  Firefox 100+ or Safari 16.4+ (iOS 16.4+).
+- Audio the browser stops by itself (iPhone: app switch, screen lock, a call, the silent switch)
+  comes back when the page is visible again or on the next tap; a "Sound paused" notice shows
+  meanwhile (`WebBridge.keepRunning`). Simulated in `audio-resume.spec.ts`, not run on an iPhone.
 - MIDI input through Web MIDI (Chrome, Edge, other Chromium browsers, Firefox and Firefox-based
   browsers; Firefox first asks to install a small site-permission add-on). Settings › MIDI ›
   Connect MIDI asks the browser for access (only on that click; a visitor who already allowed it
